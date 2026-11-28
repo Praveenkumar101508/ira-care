@@ -110,31 +110,52 @@ def test_an_unknown_step_is_refused(j):
         j.flow([{"swipe": "left"}])
 
 
-def test_a_sign_in_left_on_the_sign_in_screen_is_tried_once_more_and_both_attempts_recorded(j):
-    """Run 46158686899: on a slow runner the wearer's sign-in stayed on the sign-in screen, nothing refused."""
-    journey = j.Journey.__new__(j.Journey)
-    journey.steps, recorded = [], []
-    journey.step = lambda name, ok, t0, **info: (recorded.append({"step": name, "ok": ok, **info}), ok)[1]
-    journey.shot = lambda label: f"{label}.png"
-    on_sign_in = [{"resource-id": "sign-in", "text": "Sign in"}, {"resource-id": "username", "text": ""}]
-    home = [{"resource-id": "tab-home", "text": "Home"}]
-    tries = iter([(False, on_sign_in, True), (True, home, True)])
-    journey._sign_in_once = lambda login, label: next(tries)
-    assert journey.sign_in({"email": "w@x"}, "wearer") is True
-    assert [a["attempt"] for a in recorded[0]["attempts"]] == [1, 2] and recorded[0]["attempts"][1]["home"] is True
-    # Negative controls: a refusal on screen is not retried, and two failures stay a failure.
-    recorded.clear()
-    refused = on_sign_in + [{"resource-id": "", "text": "Wrong username or password."}]
-    tries = iter([(False, refused, True), (True, home, True)])
-    journey._sign_in_once = lambda login, label: next(tries)
-    assert journey.sign_in({"email": "w@x"}, "wearer") is False and len(recorded[0]["attempts"]) == 1
-    recorded.clear()
-    tries = iter([(False, on_sign_in, True), (False, on_sign_in, True)])
-    journey._sign_in_once = lambda login, label: next(tries)
-    assert journey.sign_in({"email": "w@x"}, "wearer") is False and len(recorded[0]["attempts"]) == 2
+def test_a_password_left_as_the_placeholder_is_noticed(j):
+    # Run 46142872577: the carer's username was typed, the password field still read "Password".
+    assert j.password_missing({"resource-id": "password", "text": "Password"})
+    assert j.password_missing({"resource-id": "password", "text": ""})
+    assert j.password_missing(None)
+    assert not j.password_missing({"resource-id": "password", "text": "••••••••••••••••••••"})
 
 
-def test_refusal_words_match_the_app_whatever_the_case(j):
-    assert j.refused_on_screen([{"text": "Wrong username or password."}])
-    assert j.refused_on_screen([{"text": "Too many sign-in attempts. Try again in a minute."}])
-    assert not j.refused_on_screen([{"text": "IRA CARE Sign in with the account your care circle gave you. Username Password Sign in"}])
+def _sign_in_journey(j, screens):
+    """A Journey whose screen reads come from `screens` (the last one repeats) and whose flows are recorded."""
+    from types import SimpleNamespace
+    jr = object.__new__(j.Journey)
+    jr.a = SimpleNamespace(ui_timeout=0, type_server=False)
+    jr.server = SimpleNamespace(creds={"workspace_id": "w1"})
+    jr.ran, jr.steps_seen = [], []
+    jr.nodes = lambda: screens.pop(0) if len(screens) > 1 else screens[0]
+    jr.wait_for = lambda check, seconds: jr.nodes()
+    jr.run = lambda steps: jr.ran.append(steps) or True
+    jr.shot = lambda name: name
+    jr.step = lambda name, ok, t0, **kw: jr.steps_seen.append((name, ok)) or ok
+    return jr
+
+
+LOGIN = {"email": "sravani@example.com", "password": "not-a-real-password"}
+
+
+def _sign_in_screen(password_text):
+    return [{"resource-id": "sign-in", "text": "Sign in"}, {"resource-id": "username", "text": LOGIN["email"]},
+            {"resource-id": "password", "text": password_text}]
+
+
+HOME = [{"resource-id": "tab-home", "text": "Home"}]
+
+
+@pytest.mark.parametrize("password_text, retyped", [("•" * 20, False), ("Password", True)])
+def test_a_sign_in_that_did_not_take_is_tried_once_more(j, password_text, retyped):
+    # Runs 46142872577 (password left as the placeholder) and 46150368809 (both filled, the tap did not take).
+    stuck = _sign_in_screen(password_text)
+    jr = _sign_in_journey(j, [stuck, stuck, stuck, stuck, HOME])
+    assert jr.sign_in(LOGIN, "family") is True
+    retry = jr.ran[-1]
+    assert {"tap": "sign-in", "up": True} in retry
+    assert ({"type": ["password", LOGIN["password"]], "slow": True} in retry) is retyped
+
+
+def test_a_sign_in_that_never_takes_still_fails(j):
+    stuck = _sign_in_screen("•" * 20)
+    jr = _sign_in_journey(j, [stuck])
+    assert jr.sign_in(LOGIN, "family") is False and jr.steps_seen[-1] == ("family_signed_in", False)
