@@ -202,3 +202,18 @@ terms (Gemma 4, Apache 2.0) are recorded in [`docs/ai/MODEL_WEIGHTS.md`](ai/MODE
   authors was drafted, and sent on 26 November 2026.
 
 **Re-read at source, 27 November 2026.** Every row with a published source was read again where its licence is stated, by `scripts/legal/verify_licence_sources.py`; the results, and the sources that could not be reached from the build machine, are in `docs/legal/LICENCE_SOURCE_CHECK.md`. No row disagreed with its source.
+
+## Owner's browser check, 29 November 2026
+
+The six sources this environment cannot reach, read by the owner in a browser on 29 November 2026.
+Nothing was downloaded and no terms were accepted.
+
+| Row | What the page says | What it changes |
+|---|---|---|
+| SisFall | Down: both <http://sistemic.udea.edu.co/en/investigacion/proyectos/english-falls/> and <https://sistemic.udea.edu.co/> give a browser error (also down on 27 November) | nothing: the authors' own terms are still unread, so SisFall stays excluded from commercial training and from every build (D-077, D-082), and F1.a stays short of accepted |
+| MobiFall v2.0 | Still by request only: email bmi@hmu.gr; non-commercial, research and educational use only; a signed usage agreement | confirms the register's "no": excluded from commercial training; nothing depends on it |
+| UMAFall | CC BY 4.0 on figshare version 8 (posted 1 December 2025, DOI 10.6084/m9.figshare.4214283.v8); version 7 (2018) is also CC BY 4.0. The non-commercial record <https://riuma.uma.es/xmlui/handle/10630/41001> now says "No item found for the identifier", and a RIUMA search for "UMAFall" finds nothing | the conflicting non-commercial listing no longer exists; every figshare version read says CC BY 4.0. F1.g still needs the version 8 file downloaded with its checksum recorded (the "dataset provenance (manual)" workflow) |
+| LibriSpeech test-clean | CC BY 4.0 (<https://www.openslr.org/12>, "License: CC BY 4.0") | agrees with the register and the Hugging Face copy used |
+| Mozilla Common Voice | "Common Voice Scripted Speech 27.0 - English" (dataset ID `cmu5jplf300nwmh07iqvk9leo`, `cv-corpus-27.0-2026-09-11`, released 17 September 2026, 88.43 GB) is CC0-1.0. Conditions on the page: do not try to identify speakers; do not re-host or re-share the dataset ("By downloading this data you agree to not determine the identity of speakers"). Download is on mozilladatacollective.com, behind a sign-in. Speakers who gave their age: 917 in their sixties, 365 in their seventies, 55 in their eighties, 12 in their nineties. A British English subset (6.97 GB, CC0-1.0, version 26.0) is also published | the exact release is now recorded. F8.c (accuracy on older speakers) is possible with it; downloading means signing in and agreeing to those conditions, which is the owner's decision |
+| Gemma 4 | <https://ai.google.dev/gemma/docs/gemma_4_license> redirects to <https://gemma.ai/resources/apache-2/>: Apache License 2.0. The separate "Gemma Terms of Use" (<https://gemma.ai/resources/terms/>, last modified 1 April 2026) applies only to the models in its appendix (Gemma 1 to 3, Gemma 3n and others) and says "For Gemma 4 terms, see the Gemma 4 license" | confirms Apache 2.0 for every Gemma 4 model IRA CARE ships. The Gemma 3 and 3n models named in IRA's inherited model layer (`reasoning/model_profiles.py`) are under the Terms of Use: IRA CARE's conversation now refuses them by name and no longer hands `IRA_CARE_MODEL=local` to that layer (`care/conversation.py`, `licence_refused`) |
+

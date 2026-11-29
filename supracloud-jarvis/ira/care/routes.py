@@ -378,6 +378,11 @@ async def _idempotent(principal: Principal, device: dict, key: Optional[str], ki
     already answered gets the stored answer back and changes nothing; the watch's
     outbox re-sends until it hears one of these."""
     from fastapi.responses import JSONResponse
+    if key is not None and not (8 <= len(key) <= 120):
+        # Refused before anything happens: a key the server cannot store would otherwise open the alert
+        # and then fail (500), and the watch would send it again and open another (care_device_events
+        # stores keys of 8 to 120 characters; the watch sends UUIDs).
+        raise HTTPException(status_code=422, detail="X-Idempotency-Key must be 8 to 120 characters.")
     replayed = await sos.replay(principal, device, key)
     if replayed is not None:
         code, body = replayed

@@ -17,6 +17,7 @@ import care.ira.watch.api.HelpRequest
 import care.ira.watch.outbox.FallOutbox
 import care.ira.watch.outbox.Outbox
 import care.ira.watch.outbox.SosState
+import care.ira.watch.queue.WearerWindow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import care.ira.watch.checkin.CheckinController
@@ -111,7 +112,7 @@ class CareForegroundService : LifecycleService() {
     private suspend fun collectReadings() {
         deps.sensors.readings().onEach { reading ->
             if (reading.kind == ReadingKinds.ON_WRIST) deps.lastOnWrist = reading.value >= 0.5
-            deps.queue.append(listOf(reading))
+            deps.queue.append(WearerWindow.keep(listOf(reading), deps.pairing.pairedAtMillis))
             deps.status.value = deps.status.value.copy(queued = deps.queue.size())
             if (reading.kind == ReadingKinds.HEART_RATE && deps.readingSettings.outOfRange(reading.value)) syncNow()
         }.collect()
@@ -402,7 +403,7 @@ class CareForegroundService : LifecycleService() {
     }
 
     private suspend fun syncNow() = withContext(Dispatchers.IO) {
-        deps.sensors.snapshot().takeIf { it.isNotEmpty() }?.let { deps.queue.append(it) }
+        deps.sensors.snapshot().takeIf { it.isNotEmpty() }?.let { deps.queue.append(WearerWindow.keep(it, deps.pairing.pairedAtMillis)) }
         val result = deps.sync.syncOnce()
         deps.status.value = deps.status.value.copy(queued = deps.queue.size(), online = result != SyncResult.Offline)
     }

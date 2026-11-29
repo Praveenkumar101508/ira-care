@@ -122,6 +122,7 @@ class CareDependencies private constructor(context: Context) {
                 else care.ira.watch.activity.ActivitySummariser.SOURCE_DEVICE),
             care.ira.watch.activity.ActivityQueue({ activityFiles.current() }, sealer = sealer),
             send = { periods -> api.activity(periods) },
+            pairedAtMillis = { pairing.pairedAtMillis },
         )
     }
     /** The trained fall model and its normalisation, when the build carries them; null means rules only. */

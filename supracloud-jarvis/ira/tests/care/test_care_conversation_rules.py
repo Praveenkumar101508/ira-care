@@ -155,8 +155,10 @@ def test_configured_model_follows_the_setting(monkeypatch):
     assert isinstance(conv.configured_model(), conv.FakeModel)
     monkeypatch.setenv("IRA_CARE_MODEL", "off")
     assert conv.configured_model() is None
+    # "local" no longer hands the conversation to IRA's model layer, whose profiles end on Gemma 3n
+    # (Gemma Terms of Use): it means the licence-checked chain.
     monkeypatch.setenv("IRA_CARE_MODEL", "local")
-    assert isinstance(conv.configured_model(), conv.LayerModel)
+    assert isinstance(conv.configured_model(), conv.ChainModel)
     conv.use_model(conv.FakeModel())
     try:
         assert isinstance(conv.configured_model(), conv.FakeModel)
@@ -229,3 +231,20 @@ def test_the_configured_model_is_warmed_only_when_it_can_be(monkeypatch):
         assert run(conv.warm_configured_model()) == 0.25
     finally:
         conv.use_model(None)
+
+
+def test_models_under_the_gemma_terms_of_use_are_refused_by_name(monkeypatch):
+    for name in ("gemma3n:e4b", "gemma3:12b", "gemma2:9b", "gemma:7b", "codegemma", "PaliGemma2", "medgemma:4b"):
+        assert conv.licence_refused(name), name
+    for name in ("gemma4:e4b", "gemma4:e2b", "qwen3:14b"):
+        assert not conv.licence_refused(name), name
+    monkeypatch.setenv("IRA_CARE_MODEL", "ollama")
+    monkeypatch.setenv("IRA_CARE_MODEL_PRIMARY", "gemma3n:e4b")
+    monkeypatch.setenv("IRA_CARE_MODEL_SECONDARY", "gemma3:4b")
+    chain = conv.configured_model()
+    names = [m.name for m in chain.models]
+    assert names == [conv.DEFAULT_PRIMARY], names
+    # Negative control: licence-checked names set in the environment are used as given.
+    monkeypatch.setenv("IRA_CARE_MODEL_PRIMARY", "gemma4:e2b")
+    monkeypatch.setenv("IRA_CARE_MODEL_SECONDARY", "qwen3:14b")
+    assert [m.name for m in conv.configured_model().models] == ["gemma4:e2b", "qwen3:14b"]

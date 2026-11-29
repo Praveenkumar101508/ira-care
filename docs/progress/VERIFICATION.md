@@ -345,3 +345,19 @@ by one in `docs/progress/VERIFICATION_MATRIX.md`, with its single route to integ
 | C-21.b Unpair refused while something urgent is unfinished | a fall while the unpair screen is open: refused, no Unpair button; the countdown answered and the watch still paired |
 | D1.f Watch sends location with an SOS | Help on the Wear emulator with a GPS fix set: the alert carries 51.5071983, −0.1275983 (5 m), run 46154458625, after the watch was made to ask a high-accuracy fix and to send a late position when Help goes without one |
 
+
+## 29 November 2026: readings, storage and a second wearer on the watch
+
+Software verification: 118 to 126 of 210.
+
+| Item | Evidence |
+|---|---|
+| D1.c Watch heart-rate and wrist readings batched and sent | a Wear emulator job with the simulated-sensor build: heart-rate, on-wrist and step readings reach the server, three in one upload (`docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md`, job 141185176007) |
+| E3.b App-level simulated sensor source, readings marked simulated | the same job: every reading's unit is marked simulated |
+| C-19.a Watch storage encrypted per wearer with a Keystore key | the Wear emulator's files read with run-as while a Help waits offline: 1 outbox line and 53 readings, every one sealed; the pairing store sealed; no id in plain text; one file per wearer (`docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md`, job 141203230282) |
+| C-21.a Re-pairing another wearer does not read the previous one's data | the watch revoked from one wearer and paired to another: 27 readings under the second, none recorded before the pairing, after fixing the hand-over minute's steps (job 141203230175) |
+| C-24.a Watch keeps retryable server failures | the demo server answers the watch's Help with 503 three times: the watch keeps it, and the fourth attempt opens exactly one alert (job 141233175719) |
+| C-20.b Outbox events back off on failure | **back to accepted, 29 November**: later runs gave 3.8 s and 3.9 s for the first wait (the outbox's is 5 s), one Help each time; under investigation (`docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md`) |
+| F7.d Activity inference integrated in the watch app | a recording of a person walking played into the Wear emulator's accelerometer and gyroscope: the face shows the watch's own estimate, "On the move today: about 1 min" (jobs 141276206457, 141282673826) |
+| F7.f Hourly activity summaries sent only under consent | consent off: the period closed and nothing reached the server; consent on: the period arrived, marked simulated (job 141282673826) |
+| C-20.a Offline queue survives a crash | the app killed three times with the watch offline: no line lost (3, 23, 45, 64), every line whole and sealed; all 65 reached the server afterwards (job 141294434030) |

@@ -33,7 +33,7 @@ def synthetic_fall_references(src: Path) -> list[str]:
 
 def test_debug_source_set_declares_the_receiver_and_main_only_the_boot_receiver():
     debug = (APP / "debug" / "AndroidManifest.xml").read_text(encoding="utf-8")
-    assert receivers(debug) == ["care.ira.watch.debug.SyntheticFallReceiver"]
+    assert receivers(debug) == ["care.ira.watch.debug.SyntheticFallReceiver", "care.ira.watch.debug.ActivityHourReceiver"]
     assert "care.ira.watch.debug.SYNTHETIC_FALL" in debug
     assert (APP / "debug" / "java" / "care" / "ira" / "watch" / "debug" / "SyntheticFallReceiver.kt").exists()
     assert receivers((APP / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")) == [".service.BootReceiver"]
@@ -71,3 +71,18 @@ def test_negative_control_a_receiver_in_release_is_caught(tmp_path):
     (tmp_path / "main" / "java").mkdir(parents=True)
     (tmp_path / "main" / "java" / "X.kt").write_text('sendBroadcast(Intent("care.ira.watch.debug.SYNTHETIC_FALL"))')
     assert synthetic_fall_references(tmp_path) == ["main/java/X.kt", "release/AndroidManifest.xml"]
+
+
+def test_the_activity_hour_receiver_is_debug_only_and_uses_the_consent_rule():
+    """ActivityHourReceiver closes the open activity estimate now for the emulator journey (F7.f)."""
+    hits = []
+    for f in APP.rglob("*"):
+        if f.is_file() and f.suffix in (".kt", ".xml") and ("ActivityHourReceiver" in f.read_text(encoding="utf-8", errors="ignore")
+                                                           or "CLOSE_ACTIVITY_HOUR" in f.read_text(encoding="utf-8", errors="ignore")):
+            hits.append(f.relative_to(APP).parts[0])
+    assert set(hits) == {"debug"}, hits
+    receiver = (APP / "debug/java/care/ira/watch/debug/ActivityHourReceiver.kt").read_text(encoding="utf-8")
+    # It goes through ActivitySharing, whose closed() keeps a period only while sharing is granted.
+    assert "closeOpenNow(System.currentTimeMillis())" in receiver
+    sharing = (APP / "main/java/care/ira/watch/activity/ActivitySharing.kt").read_text(encoding="utf-8")
+    assert "private fun closed(p: ActivityPeriod) { if (sharing) queue.append(p) else discarded++ }" in sharing

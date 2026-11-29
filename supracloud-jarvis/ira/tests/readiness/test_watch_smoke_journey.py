@@ -488,3 +488,67 @@ def test_an_expired_session_is_renewed_in_place_and_the_call_retried_once(smoke,
     with pytest.raises(RuntimeError):
         s.api("GET", "/api/v1/care/devices/me", None, {"Authorization": "Bearer old"})   # not one of the journey's sessions
     assert [p for p, _ in seen] == ["/api/v1/care/devices/me"]
+
+
+def test_the_readings_group_runs_only_when_named_and_storage_is_part_of_all(smoke):
+    g, o = smoke.GROUPS, smoke.OPT_IN_GROUPS
+    assert "readings" in o and "readings" not in g and "storage" in g
+    assert "readings" not in smoke.select_groups(g, "all", None, o)
+    assert smoke.select_groups(g, "readings", None, o) == ["readings"]
+    assert smoke.select_groups(g, "readings,checkin", None, o) == ["checkin", "readings"]
+    with pytest.raises(ValueError):
+        smoke.select_groups(g, "readings", None)   # not a valid name without the opt-in list
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert smoke.select_groups(g, "readings,second_wearer", None, o) == ["readings", "second_wearer"]
+    assert smoke.select_groups(g, "readings,activity,second_wearer", None, o) == ["readings", "activity", "second_wearer"]
+    assert "crash" in g and g.index("crash") > g.index("storage")
+    for name in ("storage_sealed_on_disk", "offline_storage_sealed", "readings_reached_server", "readings_marked_simulated",
+                 "first_wearer_revoked_back_to_pairing", "second_wearer_data_kept_apart",
+                 "crash_queue_intact", "crash_queue_sent_after", "activity_replay_prepared", "activity_estimate_shown",
+                 "activity_hours_not_sent_without_consent", "activity_hours_sent_under_consent"):
+        assert f'"{name}"' in text, name
+
+
+def test_native_checks_run_a_second_wear_job_with_simulated_sensors(smoke):
+    import yaml
+    wf = ROOT / ".github" / "workflows"
+    nc = yaml.safe_load((wf / "native-checks.yml").read_text(encoding="utf-8"))
+    sim = nc["jobs"]["wear-emulator-simulated"]["with"]
+    assert sim["simulated_sensors"] is True and sim["steps"] == "readings,activity,second_wearer,activity_hours"
+    em = (wf / "emulator.yml").read_text(encoding="utf-8")
+    assert "IRA_WATCH_SIMULATED_SENSORS: ${{ inputs.simulated_sensors && '1' || '0' }}" in em
+    # The two calls must not cancel each other, nor overwrite each other's results.
+    assert "inputs.simulated_sensors && 'simulated' || 'device'" in em and "-simulated' || ''" in em
+
+
+def test_the_demo_fault_switch_is_off_unless_asked_for_and_never_in_a_deployment(smoke):
+    demo = (ROOT / "scripts" / "demo" / "api.py").read_text(encoding="utf-8")
+    assert 'if os.environ.get("IRA_DEMO_FAULTS") == "1":\n        install_fault_switch(app)' in demo
+    # Nothing that deploys or serves the product mentions it: only the emulator workflow turns it on.
+    for folder in ("deploy", "supracloud-jarvis/ira/app", "supracloud-jarvis/ira/care", "supracloud-jarvis/ira/api"):
+        for f in (ROOT / folder).rglob("*"):
+            if f.is_file() and f.suffix in (".py", ".yml", ".yaml", ".env", ".sh", ".conf", ""):
+                assert "IRA_DEMO_FAULTS" not in f.read_text(encoding="utf-8", errors="ignore"), f
+    em = (ROOT / ".github" / "workflows" / "emulator.yml").read_text(encoding="utf-8")
+    assert "IRA_DEMO_FAULTS=1 IRA_CARE_DEMO_PORT=8000" in em
+    assert "server_errors" in smoke.GROUPS and smoke.GROUPS.index("server_errors") > smoke.GROUPS.index("reboot")
+    text = SCRIPT.read_text(encoding="utf-8")
+    for name in ("server_errors_switch_set", "server_errors_help_kept_and_sent_once", "server_errors_backed_off"):
+        assert f'"{name}"' in text, name
+
+
+def test_the_har_walking_replay_is_pinned_and_read_without_numpy(smoke):
+    text = SCRIPT.read_text(encoding="utf-8")
+    v2 = (ROOT / "scripts" / "training" / "fall_model_v2.py").read_text(encoding="utf-8")
+    # The same pinned UCI HAR bytes the training scripts use; nothing is downloaded unchecked.
+    assert f'HAR_SHA256 = "{smoke.HAR_SHA256}"' in v2 and f'HAR_URL = "{smoke.HAR_URL}"' in v2
+    assert "raise RuntimeError(f\"{url}: sha256" in text
+    assert "import numpy" not in text
+
+
+def test_the_activity_hour_broadcast_names_the_debug_receiver(smoke):
+    args = smoke.activity_hour_broadcast("care.ira.watch.debug")
+    assert args == ["shell", "am", "broadcast", "-n", "care.ira.watch.debug/care.ira.watch.debug.ActivityHourReceiver",
+                    "-a", "care.ira.watch.debug.CLOSE_ACTIVITY_HOUR"]
+    receiver = (ROOT / "watch/app/src/debug/java/care/ira/watch/debug/ActivityHourReceiver.kt").read_text(encoding="utf-8")
+    assert f'const val ACTION = "{smoke.ACTIVITY_HOUR_ACTION}"' in receiver

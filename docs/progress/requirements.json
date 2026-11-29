@@ -746,7 +746,7 @@
    "title": "Watch storage encrypted per wearer with a Keystore key (D5)",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
@@ -755,6 +755,10 @@
     {
      "kind": "build",
      "ref": ".github/workflows/test.yml"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
     }
    ]
   },
@@ -792,11 +796,15 @@
    "title": "Offline queue writes are atomic and survive a crash; unreadable lines are reported (D5)",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
      "ref": "watch/app/src/test/java/care/ira/watch/queue/OfflineQueueTest.kt"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
     }
    ]
   },
@@ -811,6 +819,10 @@
     {
      "kind": "unit_test",
      "ref": "watch/app/src/test/java/care/ira/watch/outbox/OutboxTest.kt"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "watch/app/src/test/java/care/ira/watch/outbox/OutboxDrainTest.kt"
     }
    ]
   },
@@ -820,11 +832,19 @@
    "title": "Pairing data kept per wearer; re-pairing another wearer does not read the previous one's data",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
      "ref": "watch/app/src/test/java/care/ira/watch/storage/SecureStorageTest.kt"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "watch/app/src/test/java/care/ira/watch/queue/WearerWindowTest.kt"
     }
    ]
   },
@@ -1078,7 +1098,7 @@
    "title": "Watch keeps retryable server failures (5xx, 425, 429) and drops only permanent refusals (E2)",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
@@ -1087,6 +1107,10 @@
     {
      "kind": "unit_test",
      "ref": "#51"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
     }
    ]
   },
@@ -1164,11 +1188,15 @@
    "title": "Watch heart-rate and wrist readings batched and sent",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
      "ref": "watch/app/src/test/java/care/ira/watch/sensors/ReadingBatcherTest.kt"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
     }
    ]
   },
@@ -2281,7 +2309,7 @@
    "title": "App-level simulated sensor source, readings marked simulated",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
@@ -2290,6 +2318,10 @@
     {
      "kind": "config_check",
      "ref": "watch/app/src/main/java/care/ira/watch/sensors/SimulatedSensorSource.kt"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
     }
    ]
   },
@@ -3394,7 +3426,7 @@
    "title": "Activity inference integrated in the watch app",
    "area": "ai",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
@@ -3407,6 +3439,10 @@
     {
      "kind": "build",
      "ref": "watch/app/src/main/java/care/ira/watch/activity/ActivityMonitor.kt"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
     }
    ]
   },
@@ -3438,7 +3474,7 @@
    "title": "Activity estimate summarised into hourly periods on the watch and sent only under the activity-sharing consent",
    "area": "ai",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
@@ -3455,6 +3491,14 @@
     {
      "kind": "docs_only",
      "ref": "docs/ai/activity/DATA_CONTRACT.md"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "watch/app/src/test/java/care/ira/watch/activity/ActivitySharingTest.kt"
     }
    ]
   },
@@ -3808,7 +3852,7 @@
    "title": "24-hour soak run with recorded numbers",
    "area": "software",
    "hardware_independent": true,
-   "state": "not_started",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "config_check",
@@ -3826,7 +3870,8 @@
      "kind": "docs_only",
      "ref": "docs/evidence/soak/WALLCLOCK_1H.md"
     }
-   ]
+   ],
+   "blocked_by": "a Linux server that stays up for 24 hours (a free GitHub runner stops at 6 hours); the 5.5-hour interim soak is the owner's 'wall-clock soak (manual)' workflow"
   },
   {
    "id": "G2.f",

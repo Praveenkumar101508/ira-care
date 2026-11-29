@@ -227,3 +227,140 @@ never held back.
 51.5072, −0.1276, already on the alert when the journey first read it. The high-accuracy request got
 the fix inside Help's two seconds, so the late-position path (`POST /devices/me/help/location`) was not
 needed on this run; it is covered by `tests/tenancy/test_care_location_db.py`, not by the emulator.
+
+## Readings from the watch, marked simulated (29 November 2026)
+
+Pull request 136, commit `446f613`. The native checks now run a second Wear emulator job with the
+watch built with `IRA_WATCH_SIMULATED_SENSORS=1` (job 141185176007): **17 of 17 steps passed.**
+
+| Step | What it shows | Result |
+|---|---|---|
+| `readings_reached_server` (D1.c) | heart-rate, on-wrist and step readings reach the server, three in one upload (batched), recorded 01:31:20 UTC; heart rate 72.5 | pass |
+| `readings_marked_simulated` (E3.b) | every reading's unit says so: "bpm simulated", "simulated", "steps simulated" | pass |
+
+The real-sensor job on the same commit (job 141185175985) passed **58 of 58**. Its new
+`storage_sealed_on_disk` step found the pairing store's three values sealed and no id in plain text.
+At that point the outbox and readings files were **empty**, because everything had been sent, so the
+step did not show that a queued line is sealed. C-19.a therefore stays accepted. The next run also
+checks while a Help waits offline (`offline_storage_sealed`, which needs at least one outbox line on
+disk).
+
+## Sealed storage, and the watch passed to a second wearer (29 November 2026)
+
+Pull request 136, commit `f0b49a6`. Real-sensor job 141203230282: **59 of 59 steps passed.**
+Simulated-sensor job 141203230175: **21 of 21 steps passed.**
+
+| Step | What it shows | Result |
+|---|---|---|
+| `offline_storage_sealed` (C-19.a) | a Help waiting offline: the watch's files read with `run-as` hold 1 outbox line and 53 readings, every line sealed (`s1:`); the pairing store's 3 values sealed; neither the device id nor the person id anywhere in plain text; the files are the wearer's own (`outbox-<person>.jsonl`, `readings-<person>.jsonl`) | pass |
+| `storage_sealed_on_disk` (C-19.a) | later, at rest: the same, with the queues sent and empty | pass |
+| `first_wearer_revoked_back_to_pairing` (C-21.a) | the coordinator revokes the first wearer's watch: it returns to "Pair this watch" | pass |
+| `second_wearer_paired` (C-21.a) | the same watch paired to the second person | pass |
+| `second_wearer_data_kept_apart` (C-21.a) | 27 readings under the second person, **none recorded before the pairing** (02:47:22 UTC); each wearer keeps their own files | pass |
+
+**A defect this found, fixed.** On the run before (46215813146), 1 of 27 readings under the second
+wearer was recorded before the pairing. Steps are summed per minute and stamped at the minute's
+start, so the minute in which the watch changed hands carried the previous wearer's steps, and an
+hourly activity period could carry up to an hour. The watch now stores its pairing time, and a
+reading or activity hour stamped before it is never queued for the current wearer (`WearerWindow`,
+`ActivitySharing`; `WearerWindowTest`, `ActivitySharingTest`).
+
+What this does not show: whether the Keystore key is hardware-backed on a real watch (C-19.b, needs
+the target hardware).
+
+## The server refusing Help: kept, backed off, sent once (29 November 2026)
+
+Pull request 136, commit `7abc367`, real-sensor job 141233175719: **62 of 62 steps passed.** The demo
+server's test-only fault switch (`IRA_DEMO_FAULTS=1`, set only by the emulator workflow) answered the
+watch's Help with 503 three times.
+
+| Step | What it shows | Result |
+|---|---|---|
+| `server_errors_help_kept_and_sent_once` (C-24.a) | 3 attempts refused with 503; the watch kept the Help, and the fourth attempt opened **exactly one** alert (`help_requested`), with the watch's position | pass |
+| `server_errors_backed_off` (C-20.b) | between the refused attempts, 4.2 s, then 19.5 s: the watch waits longer after each failure. The outbox's nominal waits are 5 s, then 10 s (it tries again on its next pass after that); the first gap is 0.8 s under 5 s, within the 1 s allowed for the server's and the emulator's clocks | pass |
+
+**Two things found on the way.**
+
+1. **A defect, fixed: two outbox passes at once.** Four places send the outbox (the Help handler, the
+   sync loop, the service's tick and the periodic worker), and nothing kept two passes from reading
+   it at the same moment. Both then saw a Help that had just failed as due, and sent it again before
+   its back-off; two passes could even send the same event at the same time (the server's
+   idempotency keeps that to one alert). The drain is now one pass at a time (`OutboxDrain`, holding
+   the outbox's lock). `OutboxDrainTest` runs two passes together: one send with the lock, two
+   without it.
+2. **Behaviour as designed: the position follow-up.** Runs 46220864383 and 46223949386 still showed a
+   second attempt 3.6 to 3.7 s after the first refusal. There the Help had gone without a position,
+   and the position followed as a new urgent event. A newly queued event goes at once and takes the
+   queue with it, so a new Help never waits behind an older event's back-off. With the position in
+   hand before the press, the back-off is measured on its own (this run).
+
+While testing the switch, a second server defect was found and fixed: an `X-Idempotency-Key` the
+database cannot store (outside 8 to 120 characters) opened the alert and then failed with 500, so a
+retry would open another. It is now refused with 422 before anything happens
+(`tests/tenancy/test_care_location_db.py`).
+
+## Activity on the watch, and activity shared only under consent (29 November 2026)
+
+Simulated-sensor jobs 141276206457 (commit `1923815`, 24 of 24 steps) and 141282673826 (commit
+`903c2fb`, **27 of 27**). A recording of a person walking (UCI HAR, CC BY 4.0, fetched in CI with the
+training scripts' SHA-256 pin, never committed) was played into the emulator's accelerometer and
+gyroscope through its console at 25 Hz.
+
+| Step | What it shows | Result |
+|---|---|---|
+| `activity_replay_prepared` (F7.d) | 1,600 samples of walking, the console reached, and no activity line on the face before the replay | pass |
+| `activity_estimate_shown` (F7.d) | after a 96 to 100 s replay, the face shows the watch's own estimate: "On the move today: about 1 min (the watch's estimate)" | pass, both runs |
+| `activity_hours_not_sent_without_consent` (F7.f) | consent off: walking replayed and the open period closed; once consent was then granted, the server still held no activity at all (`sources: []`) | pass |
+| `activity_hours_sent_under_consent` (F7.f) | consent on: the same again, and the period arrived from this watch, `source: simulated`, 1 active minute today | pass |
+
+The period is closed by the debug build's close-the-hour receiver (debug source set only; the
+release APK does not contain it), so the run need not wait for the top of the hour; closing on the
+hour itself is covered by `ActivitySharingTest`. Checked on the JVM first with the real model: the
+replay is classed walking or stairs, standing as standing or other, and a still gyroscope as a
+sensor fault.
+
+**Found on the way, fixed:** the rule that kept another wearer's activity out of a record dropped
+whole hours that began before the pairing, so a new wearer lost up to their first hour. It now drops
+the 10-second windows taken before the pairing and sets the open hour aside when the wearer changes
+(`ActivitySharingTest`).
+
+**C-20.a, not yet recorded.** In real-sensor job 141282674003 the app was killed three times with the
+watch offline: it came back each time, the queue went 4, 24, 43, 62 lines with none lost, every line
+whole and sealed, and all 62 reached the server afterwards. The step still failed on its own
+threshold (it wanted 10 lines on disk before the first kill; the emulator had written 4). The
+threshold is now 3, and C-20.a waits for that run.
+
+**C-20.b, open question.** The same job's back-off step measured 3.8 s, then 10.4 s, between the
+refused attempts (the earlier passing run: 4.2 s, then 19.5 s), with the alert's position in hand.
+The next run records each refused attempt's idempotency key, to show whether a second Help was
+queued.
+
+## C-20.a verified; C-20.b back to accepted (29 November 2026)
+
+Real-sensor job 141294434030, commit `48971e3`.
+
+- **`crash_queue_intact` (C-20.a): pass.** Offline, the app was killed (kill -9) three times while it
+  was writing readings. It came back each time, and the queue lost nothing: 3, 23, 45, then 64 lines,
+  every line whole and sealed, no unreadable file. **`crash_queue_sent_after`: pass**: back online, the
+  65 queued readings went (294 new readings on the server).
+- **`server_errors_backed_off` (C-20.b): fail, and C-20.b goes back to accepted.** All three refused
+  attempts carried the same idempotency key, so it was one Help backing off, not a second Help. The
+  gaps were 3.9 s, then 20.9 s. Over three runs the first gap was 3.8, 3.9 and 4.2 s, never the
+  outbox's 5 s; the earlier recording of C-20.b as verified rested on the 4.2 s run alone. The outbox
+  times its back-off by the wall clock, which the emulator may correct (the step sends GPS fixes just
+  before the press). The next run records the emulator's clock against the host's before and after.
+- **Found, fixed: a clock moved back could hold a Help.** Because the back-off is timed by the wall
+  clock, a correction backwards (by the network, GPS or by hand) would have made a backing-off Help
+  wait out the whole correction: a day back, a day's wait. A wait longer than the longest back-off
+  (5 minutes) can only mean the clock moved back, so that event is now due at once
+  (`Outbox.due`, `OutboxDrainTest.aClockMovedBackDoesNotHoldAFailedHelp`).
+
+**C-20.b, after the clock was measured (job 141306393749, commit `fa4e95b`, 64 of 64 steps).**
+The emulator's wall clock against the host's was −0.295 s before the Help and −0.285 s after: no
+correction, so a clock jump does not explain the short first wait. One idempotency key on all three
+refused attempts; gaps 4.3 s, then 17.9 s. Over four runs the first wait was 3.8, 3.9, 4.2 and 4.3 s
+against the outbox's nominal 5 s, and the second always much longer (10.4 to 20.9 s). Every urgent
+send goes through `OutboxDrain.pass`, which re-reads the outbox under its lock, so the shortfall is
+still unexplained. What is shown: one Help keeps its key on every attempt and the waits grow. C-20.b
+stays **accepted** until the first wait is explained; the step now checks one key, spaced attempts
+(first wait at least 3 s) and a growing wait, and records the exact gaps.

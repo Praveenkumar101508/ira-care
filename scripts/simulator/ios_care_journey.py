@@ -120,7 +120,10 @@ def flow(steps: list[dict], bundle_id: str = BUNDLE_ID) -> str:
             # and the sign-in fields submit nothing on Return. Tapping the heading did not close it, so
             # the next tap landed on the keyboard (run 46060791832: the server address went into the
             # password field).
-            lines += into_view(rid) + ["- tapOn:", f"    id: {_q(rid)}", "- eraseText: 80"]
+            # The field has focus (and the keyboard is up) before anything is typed: on a slow runner the
+            # text went nowhere and the field kept its placeholder (run 46231370925).
+            lines += into_view(rid) + ["- tapOn:", f"    id: {_q(rid)}", "- waitForAnimationToEnd:", "    timeout: 5000",
+                                       "- eraseText: 80"]
             chunks = list(text) if s.get("slow") else [text]
             lines += [f"- inputText: {_q(chunk)}" for chunk in chunks]
             lines += ["- pressKey: Enter"]
@@ -264,14 +267,18 @@ class Journey:
         # iOS can reorder characters during a single Maestro inputText command.
         # Verify the seeded username before submitting, with individual keystrokes as a fallback.
         email = login["email"]
-        for slow in (False, True):
+        attempts = []
+        for slow in (False, True, True):
             typed = self.run([{"type": ["username", email], "slow": slow}])
-            username = find_id(self.nodes(), "username")
-            if typed and username and username.get("text") == email:
+            # The typed text can take a moment to show in the hierarchy: wait for it, do not read once.
+            nodes = self.wait_for(lambda n: (find_id(n, "username") or {}).get("text") == email, 10)
+            shown = (find_id(nodes, "username") or {}).get("text")
+            attempts.append({"slow": slow, "flow_ok": typed, "shown": "the seeded username" if shown == email else shown})
+            if typed and shown == email:
                 break
         else:
             return self.step(f"{label}_signed_in", False, t0, reason="Simulator did not enter the seeded username",
-                             screenshot=self.shot(f"{label}_username_mismatch"))
+                             typing_attempts=attempts, screenshot=self.shot(f"{label}_username_mismatch"))
 
         steps = [{"type": ["password", login["password"]]}]
         # The test build's default server is this one (the workflow sets it, as the Android test build's

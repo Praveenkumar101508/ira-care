@@ -92,7 +92,9 @@ class Outbox(
     fun due(): List<UrgentEvent> {
         val now = clock.nowMillis()
         val all = readAll()
-        return if (all.any { it.nextAttemptAt <= now }) all else emptyList()
+        // A wait longer than the longest back-off can only mean the clock was moved back (corrected by
+        // the network or GPS, or by hand): that event is due now, or a Help would wait out the change.
+        return if (all.any { it.nextAttemptAt <= now || it.nextAttemptAt - now > maxBackoffMs }) all else emptyList()
     }
 
     /** The server answered (success or a definite refusal): forget the event. */

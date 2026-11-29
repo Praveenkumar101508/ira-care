@@ -62,6 +62,43 @@ async def lifespan(app: FastAPI):
         await close_pool()
 
 
+def install_fault_switch(app: FastAPI) -> None:
+    """A test-only switch for the emulator journey (C-24.a, C-20.b): the next `count` requests to one
+    method and path are answered with `status` (503 by default) before any handler runs, and the time
+    of each refused request is kept so the watch's back-off can be read. Only on the demo server, and
+    only when IRA_DEMO_FAULTS=1 (the emulator workflow sets it); nothing else can turn it on."""
+    import time as _time
+    from fastapi import Request
+    from fastapi.responses import JSONResponse
+
+    state: dict = {"rules": [], "hits": []}
+
+    @app.middleware("http")
+    async def _faults(request: Request, call_next):
+        for rule in state["rules"]:
+            if rule["remaining"] > 0 and request.method == rule["method"] and request.url.path == rule["path"]:
+                rule["remaining"] -= 1
+                state["hits"].append({"method": request.method, "path": request.url.path, "status": rule["status"],
+                                      "at": _time.time(), "key": request.headers.get("X-Idempotency-Key")})
+                return JSONResponse({"error_code": "unavailable", "message": "Test fault (demo server).", "retryable": True},
+                                    status_code=rule["status"])
+        return await call_next(request)
+
+    @app.post("/_demo/faults")
+    async def set_fault(body: dict):
+        status = int(body.get("status", 503))
+        if status < 400 or status > 599:
+            return JSONResponse({"detail": "status must be 4xx or 5xx"}, status_code=422)
+        state["rules"] = [{"method": str(body.get("method", "POST")).upper(), "path": str(body["path"]),
+                           "status": status, "remaining": max(0, min(int(body.get("count", 1)), 20))}]
+        state["hits"] = []
+        return {"rules": state["rules"]}
+
+    @app.get("/_demo/faults")
+    async def fault_hits():
+        return {"rules": state["rules"], "hits": state["hits"]}
+
+
 def create_demo_app() -> FastAPI:
     from config import get_settings
     from api.middleware.request_context import RequestContextMiddleware
@@ -94,6 +131,9 @@ def create_demo_app() -> FastAPI:
     @app.get("/health")
     async def health():
         return {"status": "ok", "service": "ira-care-demo"}
+
+    if os.environ.get("IRA_DEMO_FAULTS") == "1":
+        install_fault_switch(app)
 
     # Outermost, so the browser preflight for the demo origins is answered here.
     app.add_middleware(CORSMiddleware, allow_origins=DEMO_ORIGINS, allow_credentials=True,

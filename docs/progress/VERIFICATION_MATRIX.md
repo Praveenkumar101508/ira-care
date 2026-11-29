@@ -9,7 +9,7 @@ document, a dataset decision), the row says so instead of inventing a test.
 |---|---|
 | not an integration target | 18 |
 | the AOSP build host (Cuttlefish) | 17 |
-| watch emulator journey on CI | 15 (D1.b, D1.f, D1.g and C-21.b verified since, 28 November) |
+| watch emulator journey on CI | 15 (D1.b, D1.f, D1.g and C-21.b verified 28 November; C-19.a, C-20.a, C-21.a, C-24.a, D1.c, E3.b, F7.d and F7.f, 29 November; C-20.b back to accepted) |
 | a physical watch or phone | 7 |
 | browser or database, here | 4 (C-10.b, C-10.c, C-12.b and C-23.b verified since, 28 November) |
 | a staging server | 4 |
@@ -24,16 +24,11 @@ document, a dataset decision), the row says so instead of inventing a test.
 | C-15.a | Push token is unregistered on sign-out, and being offline does not block sign-out | unit_test | a physical watch or phone | push tokens need Firebase or APNs on a device; the web build has no push |
 | C-17.a | Watch speech recognition: one listener at a time, destroyed on every path, crash recovery  | build, unit_test | a physical watch or phone | the emulator has no speech recogniser to drive |
 | C-18.a | Watch text-to-speech: time limit, volume restored, one at a time (D2) | build, unit_test | watch emulator journey on CI | watch text-to-speech runs on the emulator; checking the time limit and the restored volume needs a journey step |
-| C-19.a | Watch storage encrypted per wearer with a Keystore key (D5) | build, unit_test | watch emulator journey on CI | files on the emulator read with run-as: not readable as plain text; per-wearer key |
 | C-19.c | Watch storage never falls back to plain text for sensitive data when sealing fails; Help i | unit_test | a physical watch or phone | a sealing failure needs a Keystore fault, which only a device's TEE or a test double gives |
-| C-20.a | Offline queue writes are atomic and survive a crash; unreadable lines are reported (D5) | unit_test | watch emulator journey on CI | kill the app mid-write on the emulator; the queue is intact after restart |
-| C-20.b | Outbox events are on disk before sending, keep their key and back off on failure | unit_test | watch emulator journey on CI | partly shown by the offline and reboot groups (on disk, delivered once); back-off needs a failing server step |
-| C-21.a | Pairing data kept per wearer; re-pairing another wearer does not read the previous one's d | unit_test | watch emulator journey on CI | pair a second wearer on the same emulator; the first wearer's data is not read |
+| C-20.b | Outbox events are on disk before sending, keep their key and back off on failure | unit_test | watch emulator journey on CI | server_errors: one Help, three 503s; the first wait was 3.8 to 4.3 s against the outbox's 5 s with the emulator's clock steady (unexplained); one key, growing waits |
 | C-22.c | System-wide security review of the integrated stack (threat model, secrets, dependencies,  | browser, docs_only, unit_test | a reviewer | a system-wide security review: an independent reviewer (C-22.d is the penetration test) |
-| C-24.a | Watch keeps retryable server failures (5xx, 425, 429) and drops only permanent refusals (E | unit_test | watch emulator journey on CI | a journey step with the server answering 503 then 200: the request is kept and sent |
 | C-5.a | A negative, a doubt or trouble never ends the watch fall countdown as OK (A4b) | build, unit_test | watch emulator journey on CI | a synthetic fall's countdown answered with a doubt: the alert must stay open |
 | D1.a | Watch check-ins by voice and touch | build, unit_test | a physical watch or phone | touch is shown on the emulator; voice needs a microphone |
-| D1.c | Watch heart-rate and wrist readings batched and sent | unit_test | watch emulator journey on CI | simulated readings from the watch arrive at the server, marked simulated |
 | D1b.a | AOSP flavour builds and unit-tests with no Google service dependency | build | the AOSP build host (Cuttlefish) | the AOSP flavour on Cuttlefish |
 | D1b.b | Platform layer behind interfaces (one app for Wear OS and AOSP) | unit_test | the AOSP build host (Cuttlefish) | the AOSP flavour on Cuttlefish |
 | D2.f | Phone app typecheck and tests in CI | build | not an integration target | a CI build-and-test job: its evidence is the job |
@@ -50,7 +45,6 @@ document, a dataset decision), the row says so instead of inventing a test.
 | E2.m | Device-owner policy app: developer options and factory reset behind an administrator | db_test, docs_only, unit_test | the AOSP build host (Cuttlefish) | the server half has database tests; the device-owner half needs the image |
 | E2.o | Deployment-administrator instructions: an authority no care role implies, signed single-us | db_test, docs_only, unit_test | the AOSP build host (Cuttlefish) | the server half has database tests; the watch collecting an instruction needs the image or a device |
 | E3.a | Sensor HAL contract (types, units, rates, batching, wake) | docs_only, unit_test | the AOSP build host (Cuttlefish) |  |
-| E3.b | App-level simulated sensor source, readings marked simulated | config_check, unit_test | watch emulator journey on CI | the app-level simulated source on the emulator: readings marked simulated |
 | E3.c | Simulated sensors HAL driver: heart rate | config_check, unit_test | the AOSP build host (Cuttlefish) |  |
 | E3.d | Simulated sensors HAL driver: accelerometer and gyroscope | config_check, unit_test | the AOSP build host (Cuttlefish) |  |
 | E3.e | Simulated sensors HAL driver: off-body detection | config_check, unit_test | the AOSP build host (Cuttlefish) |  |
@@ -61,9 +55,7 @@ document, a dataset decision), the row says so instead of inventing a test.
 | F4.d | SisFall-trained model kept out of every build, debug included, and the OS image (D-077, D- | build, unit_test | not an integration target | an exclusion from builds: checked in every build |
 | F4.i | Confirmation stage after a suspected fall: a still wrist is always asked, a wrist that kep | docs_only, model_eval, unit_test | not an integration target | switched off after failing its gate twice (D-110, D-113): nothing to verify in the product |
 | F7.a | Wrist IMU activity dataset with a licence that allows commercial use selected | docs_only, model_eval | not an integration target | a dataset choice |
-| F7.d | Activity inference integrated in the watch app | build, unit_test | watch emulator journey on CI | activity inference on the emulator with replayed motion |
 | F7.e | Activity model card | docs_only, model_eval | not an integration target | a model card |
-| F7.f | Activity estimate summarised into hourly periods on the watch and sent only under the acti | build, docs_only, unit_test | watch emulator journey on CI | hourly summaries sent only under consent, from the emulator (the server half is browser-verified, F7.i) |
 | F8.a | Speech engine licences reviewed (OmniVoice is CC BY-NC) | docs_only, unit_test | not an integration target | a licence review |
 | G1.b | API and dashboard Docker images rebuilt and checked in CI | build, unit_test | not an integration target | image builds in CI; running them is the deployment-guide workflow (G4.a) |
 | G1.d | HTTPS reverse proxy configuration | build, config_check | a staging server | HTTPS through Caddy with a real certificate needs a domain; the deployment-guide workflow runs it on localhost |

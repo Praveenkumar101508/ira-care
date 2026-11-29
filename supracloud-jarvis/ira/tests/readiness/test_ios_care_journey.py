@@ -63,7 +63,9 @@ def test_flows_are_valid_yaml_with_the_app_id_and_quoted_text(j):
     assert "hideKeyboard" not in cmds and {"pressKey": "Enter"} in cmds
     # a field is cleared before typing, so the server field's default address is replaced (run 46057616511)
     i = cmds.index({"inputText": 'a"b: c#d'})
-    assert cmds[i - 1] == {"eraseText": 80} and cmds[i - 2] == {"tapOn": {"id": "password"}}
+    # ...after the field has focus: the focus animation ends before anything is cleared or typed (run 46231370925)
+    assert cmds[i - 1] == {"eraseText": 80} and cmds[i - 2] == {"waitForAnimationToEnd": {"timeout": 5000}}
+    assert cmds[i - 3] == {"tapOn": {"id": "password"}}
     assert {"scrollUntilVisible": {"element": {"id": "sign-out"}, "direction": "DOWN", "timeout": 15000}} in cmds
     assert cmds[-1] == "stopApp"
     # every tap and every typed field is scrolled into view first (run 46032445452)

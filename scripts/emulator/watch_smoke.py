@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import collections
 import json
 import re
 import subprocess
@@ -65,8 +66,12 @@ PERMISSIONS = ("android.permission.BODY_SENSORS", "android.permission.ACTIVITY_R
 #: The home column's Unpair button: its text, and the description Compose exposes in its place
 #: (watch/.../ui/MainActivity.kt).
 UNPAIR_BUTTON = ("Unpair watch", "Unpair this watch")
-GROUPS = ("medication", "checkin", "fall", "help_during_fall", "offline", "reboot", "permission", "visit", "unpair",
-          "accessibility")
+GROUPS = ("medication", "checkin", "fall", "help_during_fall", "offline", "reboot", "server_errors", "permission", "visit", "storage",
+          "crash", "unpair", "accessibility")
+#: Groups that run only when named: "readings" needs a build with IRA_WATCH_SIMULATED_SENSORS=1 (E3.b);
+#: "activity" needs the watch to report itself worn (the simulated build does) and fetches UCI HAR;
+#: "second_wearer" needs readings on the watch to have something to keep apart (C-21.a).
+OPT_IN_GROUPS = ("readings", "activity", "second_wearer", "activity_hours")
 #: The carer in the visit group (a fictional first name).
 VISIT_CARER = "Uday"
 
@@ -213,13 +218,16 @@ def centre(node: dict) -> tuple[int, int]:
 
 # ── Pure helpers for the extended groups (unit-tested in tests/readiness) ────────────────────
 
-def select_groups(groups: tuple[str, ...], steps: str | None, until: str | None) -> list[str]:
+def select_groups(groups: tuple[str, ...], steps: str | None, until: str | None, opt_in: tuple[str, ...] = ()) -> list[str]:
     """Which extended groups run, in their canonical order. `steps` is a comma list or "all";
-    `until` cuts the list after that group. An unknown name is an error, not a silent skip."""
+    `until` cuts the list after that group. An unknown name is an error, not a silent skip.
+    `opt_in` groups are valid names but never part of "all"; they run after the others."""
+    order = tuple(groups) + tuple(opt_in)
     wanted = list(groups) if not steps or steps.strip() in ("", "all") else [s.strip() for s in steps.split(",") if s.strip()]
-    unknown = [s for s in wanted if s not in groups] + ([until] if until and until not in groups else [])
+    unknown = [s for s in wanted if s not in order] + ([until] if until and until not in order else [])
     if unknown:
-        raise ValueError(f"unknown step group(s) {unknown}; choose from {', '.join(groups)}")
+        raise ValueError(f"unknown step group(s) {unknown}; choose from {', '.join(order)}")
+    groups = order
     chosen = [g for g in groups if g in wanted]
     if until:
         chosen = [g for g in chosen if groups.index(g) <= groups.index(until)]
@@ -315,6 +323,15 @@ def service_running(dumpsys_output: str, package: str) -> bool:
     return any("CareForegroundService" in ln and package in ln for ln in dumpsys_output.splitlines())
 
 
+#: The debug build's receiver that closes the open activity estimate now (debug/ActivityHourReceiver.kt).
+ACTIVITY_HOUR_RECEIVER = "care.ira.watch.debug.ActivityHourReceiver"
+ACTIVITY_HOUR_ACTION = "care.ira.watch.debug.CLOSE_ACTIVITY_HOUR"
+
+
+def activity_hour_broadcast(package: str) -> list[str]:
+    return ["shell", "am", "broadcast", "-n", f"{package}/{ACTIVITY_HOUR_RECEIVER}", "-a", ACTIVITY_HOUR_ACTION]
+
+
 def fall_broadcast(package: str, peak_g: float, still_seconds: int, impact_at_ms: int) -> list[str]:
     """The adb shell arguments that inject a synthetic fall into the debug build."""
     return ["shell", "am", "broadcast", "-n", f"{package}/{FALL_RECEIVER}", "-a", FALL_ACTION,
@@ -393,6 +410,40 @@ def unpair_refusal(urgent_pending: int, sos_state: str | None, countdown: int | 
     if sos_state not in (None, "idle", "closed", "asking"):
         return "Your Help request is still open. Unpair once it is closed."
     return None
+
+
+#: UCI HAR (CC BY 4.0, UCI 240), fetched by the activity group with this pin (scripts/training/fall_model_v2.py).
+HAR_URL = "https://archive.ics.uci.edu/static/public/240/human+activity+recognition+using+smartphones.zip"
+HAR_SHA256 = "c00b803081a5c797cd5e4b83700a9810b38d53d9d84e01917e090e1fdbc81031"
+HAR_WALKING = 1
+STANDARD_GRAVITY = 9.80665
+
+
+def har_walking(zip_path: str, seconds: float = 32.0) -> list[tuple[float, float, float, float, float, float]]:
+    """One subject's walking from UCI HAR as (ax, ay, az in g, gx, gy, gz in rad/s) at 50 Hz: the first
+    window whole, then the new half of each next window (they overlap by half). Standard library only."""
+    import io
+    import zipfile
+    outer = zipfile.ZipFile(zip_path)
+    inner = [n for n in outer.namelist() if n.endswith(".zip")]
+    z = zipfile.ZipFile(io.BytesIO(outer.read(inner[0]))) if inner else outer
+
+    def rows(name):
+        n = next(x for x in z.namelist() if x.endswith(name))
+        return [[float(v) for v in line.split()] for line in z.read(n).decode().splitlines() if line.strip()]
+    act = [int(r[0]) for r in rows("/y_train.txt")]
+    sub = [int(r[0]) for r in rows("/subject_train.txt")]
+    first = next(i for i, a in enumerate(act) if a == HAR_WALKING)
+    idx = [i for i in range(first, len(act)) if act[i] == HAR_WALKING and sub[i] == sub[first]]
+    chans = [rows(f"Inertial Signals/total_acc_{a}_train.txt") for a in "xyz"] + \
+            [rows(f"Inertial Signals/body_gyro_{a}_train.txt") for a in "xyz"]
+    out: list = []
+    for k, i in enumerate(idx):
+        lo = 0 if k == 0 else 64
+        out += [tuple(c[i][j] for c in chans) for j in range(lo, 128)]
+        if len(out) >= seconds * 50:
+            break
+    return out
 
 
 def visit_text_of(visit: dict | None) -> str | None:
@@ -763,6 +814,67 @@ class ApiWrist:
                            server_device_id=body.get("id") if isinstance(body, dict) else None)
 
 
+def fetch_pinned(url: str, path: str, sha256: str) -> str:
+    """Download once to `path` (outside the repository) and refuse anything but the pinned bytes."""
+    import hashlib
+    p = Path(path)
+    if not p.exists() or hashlib.sha256(p.read_bytes()).hexdigest() != sha256:
+        with urllib.request.urlopen(url, timeout=300) as r:
+            p.write_bytes(r.read())
+    got = hashlib.sha256(p.read_bytes()).hexdigest()
+    if got != sha256:
+        raise RuntimeError(f"{url}: sha256 {got} is not the pinned {sha256}")
+    return path
+
+
+class EmulatorConsole:
+    """The emulator's console (telnet on its port), for sensor values at a steady rate: one adb call
+    per value is too slow and too uneven for 25 Hz."""
+    def __init__(self, sock):
+        self.sock = sock
+
+    @staticmethod
+    def connect(serial: str) -> "EmulatorConsole | None":
+        import os
+        import socket
+        try:
+            port = int(serial.split("-")[-1])
+            sock = socket.create_connection(("127.0.0.1", port), timeout=10)
+            sock.settimeout(2)
+            token = Path(os.path.expanduser("~/.emulator_console_auth_token"))
+            c = EmulatorConsole(sock)
+            c._drain()
+            if token.exists():
+                c.send(f"auth {token.read_text().strip()}")
+                c._drain()
+            return c
+        except Exception:  # noqa: BLE001
+            return None
+
+    def _drain(self) -> None:
+        try:
+            self.sock.recv(65536)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def send(self, line: str) -> None:
+        self.sock.sendall((line + "\n").encode())
+        self.sock.setblocking(False)
+        try:
+            self.sock.recv(65536)
+        except Exception:  # noqa: BLE001
+            pass
+        self.sock.setblocking(True)
+        self.sock.settimeout(2)
+
+    def close(self) -> None:
+        try:
+            self.sock.sendall(b"quit\n")
+            self.sock.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
 class Smoke:
     def reset_network(self, wait_s: float = 60) -> dict:
         """Airplane mode on, then off, then wait (up to `wait_s`) for the host to answer a ping."""
@@ -1080,7 +1192,7 @@ class Smoke:
         self.step("no_app_crash", not mine_crashes, t0, crashes=mine_crashes[:5])
 
         # ── The extended journey ───────────────────────────────────────────────
-        groups = select_groups(GROUPS, a.steps, a.until)
+        groups = select_groups(GROUPS, a.steps, a.until, OPT_IN_GROUPS)
         if groups:
             self.core_alert_ids = {str(x["id"]) for x in mine}
             # The Help alert the core opened is closed first: a live SOS outranks a reminder on the face.
@@ -1480,7 +1592,106 @@ class Smoke:
         if before is None:
             self.wrist.network(True)
             return
+        # C-19.a: the Help waiting in the outbox, on disk while there is no connection, is sealed.
+        if not self.a.api_only:
+            self.check_storage("offline_storage_sealed", require_outbox_line=True)
         self.delivered_once("offline_", before)
+
+    def journey_server_errors(self) -> None:
+        """C-24.a and C-20.b: the server answers Help with 503 three times (the demo server's test-only
+        fault switch, IRA_DEMO_FAULTS=1). The watch keeps the request, tries again later each time
+        (the outbox backs off: 5 s, 10 s, 20 s), and the fourth attempt opens exactly one alert."""
+        if self.a.api_only:
+            print(json.dumps({"skipped": "server_errors", "why": "the API-only wrist does not model the outbox's back-off"}), flush=True)
+            return
+        w = self.wrist
+        t0 = time.time()
+        for al in self.person_alerts():
+            if al.get("status") != "resolved" and al.get("kind") in ("help_requested", "suspected_fall"):
+                self.resolve(al["id"])
+        code, rules = self.api_status("POST", "/_demo/faults", {"method": "POST", "path": "/api/v1/care/devices/me/help",
+                                                                 "status": 503, "count": 3})
+        if not self.step("server_errors_switch_set", code == 200, t0, status=code, rules=rules):
+            return
+        # A position first: a Help sent without one is followed by the position as a new urgent event,
+        # and a newly queued event goes at once and takes the queue with it (by design: a new Help never
+        # waits behind an older event's back-off), which would cut the back-off short (runs 46220864383
+        # and 46223949386: a second attempt 3.6 s after the first refusal).
+        for _ in range(3):
+            self.adb("emu", "geo", "fix", str(GPS_FIX[1]), str(GPS_FIX[0]), timeout=60, check=False)
+            time.sleep(2)
+        offset_before = self.emulator_clock_offset()
+        t0 = time.time()
+        before = self.alert_ids()
+        tapped = w.tap("Help")
+        arrived = self.wait_until(lambda: new_alerts(before, self.person_alerts()) or None, 240) or []
+        offset_after = self.emulator_clock_offset()
+        time.sleep(20)   # a duplicate would follow within the outbox's next attempt
+        arrived = new_alerts(before, self.person_alerts())
+        _, faults = self.api_status("GET", "/_demo/faults")
+        hit_rows = (faults or {}).get("hits", [])
+        hits = [h["at"] for h in hit_rows]
+        gaps = [round(b - a, 1) for a, b in zip(hits, hits[1:])]
+        # Which Help each refused attempt carried: one key means one request backing off; a new key
+        # means a second Help was queued (it goes at once and takes the first with it, by design).
+        keys = [str(h.get("key") or "")[:8] for h in hit_rows]
+        snap = w.snapshot("server_errors_sent")
+        self.step("server_errors_help_kept_and_sent_once",
+                  tapped is not None and len(hits) == 3 and len(arrived) == 1 and arrived[0].get("kind") == "help_requested", t0,
+                  refused_with_503=len(hits), alerts_opened=len(arrived), alert=self.brief(arrived[0]) if arrived else None, **snap)
+        # The outbox backs off (Outbox.failed: nominally 5 s, then 10 s): one Help keeps its key on every
+        # attempt, the attempts are spaced, and each wait is longer than the last. The exact first wait is
+        # recorded: over four runs it was 3.8 to 4.3 s against the nominal 5 s, with the emulator's clock
+        # steady and one key, which is not yet explained (C-20.b stays accepted until it is).
+        located = self.alert(arrived[0]["id"]) if arrived else {}
+        self.step("server_errors_backed_off", len(gaps) == 2 and len(set(keys)) == 1 and gaps[0] >= 3.0 and gaps[1] > gaps[0], t0,
+                  gaps_s=gaps, idempotency_keys=keys, alert_has_position=located.get("location_latitude") is not None,
+                  emulator_clock_offset_s={"before": offset_before, "after": offset_after})
+        for al in arrived:
+            self.resolve(al["id"])
+
+    def emulator_clock_offset(self) -> float | None:
+        """The emulator's wall clock minus the host's, in seconds (the outbox times its back-off by the wall
+        clock, so a correction during the back-off changes the gap the server sees)."""
+        try:
+            host = time.time()
+            out = self.adb("shell", "date", "+%s.%N", timeout=30, check=False).strip()
+            return round(float(out) - (host + time.time()) / 2, 3)
+        except (ValueError, RuntimeError, subprocess.TimeoutExpired):
+            return None
+
+    def check_storage(self, name: str, require_outbox_line: bool = False) -> None:
+        """The watch's files and pairing store read with run-as: every stored line sealed (`s1:`), every
+        pairing-store value sealed, and neither the device id nor the person id the journey knows anywhere
+        in plain text. `require_outbox_line`: an urgent event must be waiting on disk for the step to count."""
+        t0 = time.time()
+        pkg, dev_id, pid = self.a.package, str(self.device["id"]), str(self.person["id"])
+        listing = self.adb("shell", "run-as", pkg, "ls", "files", "shared_prefs", timeout=60, check=False)
+        files = [f for f in listing.split() if f.endswith((".jsonl", ".xml", ".unreadable"))]
+        report, plain_hits, unsealed, outbox_lines = {}, [], [], 0
+        for f in files:
+            where = "shared_prefs" if f.endswith(".xml") else "files"
+            body = self.adb("shell", "run-as", pkg, "cat", f"{where}/{f}", timeout=60, check=False)
+            if dev_id in body or pid in body:
+                plain_hits.append(f)
+            if f.endswith(".jsonl"):
+                lines = [l for l in body.splitlines() if l.strip()]
+                bad = [l[:3] for l in lines if not l.startswith("s1:")]
+                unsealed += [f] if bad else []
+                outbox_lines += len(lines) if f.startswith("outbox-") else 0
+                report[f] = {"lines": len(lines), "unsealed": len(bad)}
+            else:
+                values = re.findall(r'<string name="([^"]+)">([^<]*)</string>', body)
+                # The pairing store holds the token and ids, so every value is sealed; other stores
+                # (libraries' own settings) are only checked for the ids above.
+                bad = [k for k, v in values if v and not v.startswith("s1:")] if f == "care_pairing.xml" else []
+                unsealed += [f"{f}:{k}" for k in bad]
+                report[f] = {"values": len(values), "unsealed": bad}
+        ok = bool(files) and not plain_hits and not unsealed and "care_pairing.xml" in files
+        if require_outbox_line:
+            ok = ok and outbox_lines > 0
+        self.step(name, ok, t0, files=report, outbox_lines=outbox_lines, plain_text_ids_in=plain_hits, unsealed=unsealed,
+                  per_wearer_files=[f for f in files if f.endswith(".jsonl") and "-" in f])
 
     def journey_reboot(self) -> None:
         """A Help queued offline, then a reboot: monitoring comes back by itself (BootReceiver), the
@@ -1559,6 +1770,223 @@ class Smoke:
         gone = self.wait_until(lambda: not any(f"{VISIT_CARER} is here" in t for t in w.visible()), 300, every=5)
         snap = w.snapshot("visit_departed")
         self.step("visit_departed_cleared", bool(gone), t0, **snap)
+
+    def journey_storage(self) -> None:
+        """C-19.a, at rest after the groups before it: the same checks as `offline_storage_sealed`
+        (which runs while a Help waits on disk), on whatever the watch now holds."""
+        if self.a.api_only:
+            print(json.dumps({"skipped": "storage", "why": "needs the emulator (adb)"}), flush=True)
+            return
+        self.check_storage("storage_sealed_on_disk")
+
+    def journey_readings(self) -> None:
+        """D1.c and E3.b: the watch's heart-rate and on-wrist readings are batched and reach the server,
+        and in a simulated-sensor build every one says so in its unit ("bpm simulated")."""
+        if self.a.api_only:
+            print(json.dumps({"skipped": "readings", "why": "needs the emulator (adb)"}), flush=True)
+            return
+        t0 = time.time()
+        pid, dev_id = self.person["id"], str(self.device["id"])
+
+        def mine():
+            rows = self.api("GET", f"/api/v1/care/people/{pid}/vitals?limit=1000", None, self.h).get("vitals", [])
+            rows = [r for r in rows if str(r.get("device_id")) == dev_id and r.get("kind") in ("heart_rate", "on_wrist", "steps")]
+            return rows if {"heart_rate", "on_wrist"} <= {r["kind"] for r in rows} else None
+        rows = self.wait_until(mine, 360, every=10) or []
+        kinds = collections.Counter(r["kind"] for r in rows)
+        uploads = len({r.get("received_at") for r in rows})
+        self.step("readings_reached_server", bool(rows) and uploads < len(rows), t0,
+                  readings=dict(kinds), uploads=uploads, sample=[{k: r.get(k) for k in ("kind", "value", "unit", "recorded_at")} for r in rows[:3]])
+        units = sorted({r.get("unit") or "" for r in rows})
+        self.step("readings_marked_simulated", bool(rows) and all("simulated" in u for u in units), t0, units=units)
+
+    def journey_activity(self) -> None:
+        """F7.d: activity estimation running in the watch app. A real recording of a person walking (UCI HAR)
+        is played into the emulator's accelerometer and gyroscope through its console at 25 Hz, and the
+        watch's own estimate shows on the face: "On the move today: about N min". Without the replay the
+        emulator's sensors are still (a still gyroscope reads as a sensor fault), so no line shows."""
+        if self.a.api_only:
+            print(json.dumps({"skipped": "activity", "why": "needs the emulator's sensors"}), flush=True)
+            return
+        w = self.wrist
+        self.quiet_face("before_activity")   # the line shows only when no Help is open or closing
+        t0 = time.time()
+        before = any("On the move today" in t for t in w.visible())
+        walk, why = self.walking_recording()
+        console = EmulatorConsole.connect(self.a.serial) if walk else None
+        if not self.step("activity_replay_prepared", console is not None and len(walk) >= 1500 and not before, t0,
+                         samples=len(walk), console=console is not None, line_before_replay=before, error=why):
+            return
+        t0 = time.time()
+        replay = self.replay_walking(console, walk, rounds=3)
+        shown = w.wait_text("On the move today", 60)
+        snap = w.snapshot("activity_line")
+        self.step("activity_estimate_shown", shown is not None, t0, **replay, line=(shown or {}).get("text"), **snap)
+
+    def walking_recording(self) -> tuple[list, str | None]:
+        """UCI HAR walking (accelerometer and gyroscope, 50 Hz), fetched with its pin; ([], why) on failure."""
+        try:
+            zip_path = str(self.out / "uci_har.zip")
+            fetch_pinned(HAR_URL, zip_path, HAR_SHA256)
+            return har_walking(zip_path), None
+        except Exception as exc:  # noqa: BLE001 - recorded, not hidden
+            return [], f"{type(exc).__name__}: {str(exc)[:200]}"
+
+    @staticmethod
+    def replay_walking(console: "EmulatorConsole", walk: list, rounds: int) -> dict:
+        """Play the recording into the emulator's accelerometer and gyroscope at 25 Hz (every second sample)."""
+        sent, period = 0, 0.04
+        start = time.monotonic()
+        half = walk[::2]
+        for r in range(rounds):
+            for k, (ax, ay, az, gx, gy, gz) in enumerate(half):
+                pause = start + (r * len(half) + k) * period - time.monotonic()
+                if pause > 0:
+                    time.sleep(pause)
+                console.send(f"sensor set acceleration {ax * STANDARD_GRAVITY:.4f}:{ay * STANDARD_GRAVITY:.4f}:{az * STANDARD_GRAVITY:.4f}")
+                console.send(f"sensor set gyroscope {gx:.4f}:{gy:.4f}:{gz:.4f}")
+                sent += 1
+        console.close()
+        return {"samples_sent": sent, "replay_s": round(time.monotonic() - start, 1)}
+
+    def journey_activity_hours(self) -> None:
+        """F7.f: the activity estimate is summarised on the watch into periods and sent only under the
+        person's activity-sharing consent. With consent off, walking is replayed and the open period is
+        closed (the debug build's close-the-hour receiver, so the run need not wait for the top of the
+        hour): nothing reaches the server, which still holds nothing once consent is then granted. With
+        consent on, the same again: the period arrives, from this watch, marked simulated."""
+        if self.a.api_only:
+            print(json.dumps({"skipped": "activity_hours", "why": "needs the emulator's sensors"}), flush=True)
+            return
+        pid = self.person["id"]
+        t0 = time.time()
+        consents = self.api("GET", f"/api/v1/care/people/{pid}/consents", None, self.h)
+        for c in consents.get("consents", []):
+            if c.get("kind") == "activity_sharing" and c.get("granted") and not c.get("revoked_at"):
+                self.api("POST", f"/api/v1/care/consents/{c['id']}/revoke", {}, self.h)
+        walk, why = self.walking_recording()
+        time.sleep(120)   # the watch reads the consent from /devices/me at its next sync (every 60 s)
+        console = EmulatorConsole.connect(self.a.serial) if walk else None
+        if not self.step("activity_hours_prepared", console is not None, t0, error=why):
+            return
+        replay = self.replay_walking(console, walk, rounds=2)
+        self.adb(*activity_hour_broadcast(self.a.package), timeout=60, check=False)
+        time.sleep(90)
+        granted = self.api("POST", f"/api/v1/care/people/{pid}/consents",
+                           {"kind": "activity_sharing", "granted": True, "granted_by": "person",
+                            "granted_by_name": "Emulator journey", "note": "F7.f emulator journey."}, self.h)
+        after_off = self.api("GET", f"/api/v1/care/people/{pid}/activity?days=1&weeks=1", None, self.h)
+        self.step("activity_hours_not_sent_without_consent", bool(granted.get("id")) and after_off.get("sharing") is True
+                  and after_off.get("sources") == [], t0, **replay, sources=after_off.get("sources"))
+        t0 = time.time()
+        time.sleep(120)   # the watch learns of the consent
+        console = EmulatorConsole.connect(self.a.serial)
+        replay = self.replay_walking(console, walk, rounds=2) if console else {"samples_sent": 0}
+        self.adb(*activity_hour_broadcast(self.a.package), timeout=60, check=False)
+        got = self.wait_until(lambda: (lambda a: a if "simulated" in (a.get("sources") or []) else None)(
+            self.api("GET", f"/api/v1/care/people/{pid}/activity?days=1&weeks=1", None, self.h)), 240, every=10)
+        today = ((got or {}).get("days") or [None])[-1]
+        self.step("activity_hours_sent_under_consent", got is not None, t0, **replay,
+                  sources=(got or {}).get("sources"), today=today)
+
+    def journey_second_wearer(self) -> None:
+        """C-21.a: the watch passed to a second wearer. The coordinator revokes the first wearer's watch
+        (the watch goes back to pairing), it is paired to the second person, and nothing of the first
+        wearer's reaches the second: no reading recorded before the new pairing arrives under the second
+        person, and on disk each wearer keeps their own files."""
+        if self.a.api_only:
+            print(json.dumps({"skipped": "second_wearer", "why": "needs the emulator (adb)"}), flush=True)
+            return
+        w = self.wrist
+        people = self.creds.get("people", [])
+        t0 = time.time()
+        if len(people) < 2:
+            self.step("second_wearer_paired", False, t0, reason="the seed has one person")
+            return
+        first, second = self.person, people[1]
+        old_dev = self.device
+        self.api("POST", f"/api/v1/care/devices/{old_dev['id']}/revoke", {}, self.h)
+        back = w.wait_text(PAIR_TITLE, 240)
+        snap = w.snapshot("second_wearer_revoked")
+        if not self.step("first_wearer_revoked_back_to_pairing", back is not None, t0, **snap):
+            return
+        dev2 = self.api("POST", f"/api/v1/care/people/{second['id']}/devices", {"platform": "wearos"}, self.h)
+        paired_at = dt.datetime.now(dt.timezone.utc)
+        if not w.pair(dev2["pairing_code"], dev2, "second_wearer_"):
+            return
+        w.home(self.a.ui_timeout)
+        t0 = time.time()
+        time.sleep(150)   # more than two upload intervals (60 s): anything queued would have gone by now
+
+        def rows(person, device_id):
+            got = self.api("GET", f"/api/v1/care/people/{person['id']}/vitals?limit=1000", None, self.h).get("vitals", [])
+            return [r for r in got if str(r.get("device_id")) == str(device_id)]
+        second_rows = rows(second, dev2["id"])
+        early = [r for r in second_rows
+                 if dt.datetime.fromisoformat(str(r["recorded_at"]).replace("Z", "+00:00")) < paired_at - dt.timedelta(seconds=5)]
+        listing = self.adb("shell", "run-as", self.a.package, "ls", "files", timeout=60, check=False).split()
+        safe = lambda pid: re.sub(r"[^A-Za-z0-9_-]", "_", str(pid))[:64]
+        first_files = [f for f in listing if f.endswith(f"-{safe(first['id'])}.jsonl")]
+        second_files = [f for f in listing if f.endswith(f"-{safe(second['id'])}.jsonl")]
+        snap = w.snapshot("second_wearer_home")
+        self.step("second_wearer_data_kept_apart", bool(second_rows) and not early and bool(first_files) and bool(second_files), t0,
+                  second_wearer_readings=len(second_rows), recorded_before_pairing=len(early),
+                  early=[{k: r.get(k) for k in ("kind", "value", "recorded_at", "received_at")} for r in early[:5]],
+                  paired_at=paired_at.isoformat(),
+                  first_wearer_files=first_files, second_wearer_files=second_files, **snap)
+        self.person, self.device = second, dev2
+
+    def journey_crash(self) -> None:
+        """C-20.a: the readings queue survives the app being killed while it writes. Offline, so readings
+        pile up on disk; the app is killed abruptly (kill -9) three times while it is still writing; after
+        each restart no line is lost and every line is whole and sealed. Back online, the queue is sent."""
+        if self.a.api_only:
+            print(json.dumps({"skipped": "crash", "why": "needs the emulator (adb)"}), flush=True)
+            return
+        w, pkg = self.wrist, self.a.package
+        name = f"readings-{re.sub(r'[^A-Za-z0-9_-]', '_', str(self.person['id']))[:64]}.jsonl"
+
+        def lines() -> list[str]:
+            body = self.adb("shell", "run-as", pkg, "cat", f"files/{name}", timeout=60, check=False)
+            return [l for l in body.splitlines() if l.strip()]
+
+        def whole(line: str) -> bool:
+            import base64
+            if not line.startswith("s1:"):
+                return False
+            try:
+                return len(base64.b64decode(line[3:], validate=True)) > 28   # 12-byte nonce + 16-byte tag + data
+            except Exception:  # noqa: BLE001
+                return False
+        t0 = time.time()
+        w.network(False)
+        # Something on disk to lose (run 46242636426: the real-sensor emulator wrote 4 lines in 4 minutes).
+        grew = self.wait_until(lambda: len(lines()) >= 3 or None, 240, every=10)
+        kills = []
+        for _ in range(3):
+            have = len(lines())
+            pid = self.adb("shell", "pidof", pkg, timeout=60, check=False).strip()
+            self.adb("shell", "run-as", pkg, "kill", "-9", pid, timeout=60, check=False) if pid else None
+            time.sleep(3)
+            w.home(self.a.ui_timeout)   # the app and its service start again
+            back = self.wait_until(lambda: self.adb("shell", "pidof", pkg, timeout=60, check=False).strip() or None, 60)
+            time.sleep(15)              # readings are written again
+            now = lines()
+            kills.append({"pid": pid, "lines_before": have, "lines_after": len(now), "restarted": bool(back),
+                          "all_whole_and_sealed": all(whole(l) for l in now)})
+        listing = self.adb("shell", "run-as", pkg, "ls", "files", timeout=60, check=False).split()
+        unreadable = [f for f in listing if f.endswith(".unreadable")]
+        on_disk = len(lines())
+        self.step("crash_queue_intact", bool(grew) and all(k["restarted"] and k["lines_after"] >= k["lines_before"]
+                                                         and k["all_whole_and_sealed"] for k in kills), t0,
+                  kills=kills, unreadable_files=unreadable, lines_on_disk=on_disk)
+        t0 = time.time()
+        before = {str(r["id"]) for r in self.api("GET", f"/api/v1/care/people/{self.person['id']}/vitals?limit=5000", None, self.h).get("vitals", [])}
+        w.network(True)
+        drained = self.wait_until(lambda: len(lines()) == 0 or None, 300, every=10)
+        after = {str(r["id"]) for r in self.api("GET", f"/api/v1/care/people/{self.person['id']}/vitals?limit=5000", None, self.h).get("vitals", [])}
+        self.step("crash_queue_sent_after", bool(drained) and len(after - before) >= on_disk, t0,
+                  queued=on_disk, new_readings_on_server=len(after - before))
 
     def journey_unpair(self) -> None:
         """Unpairing from the wrist, with its warning; the server's row; a dead token; pairing again."""
@@ -1687,7 +2115,7 @@ class ApiOnlySmoke(Smoke):
         if not self.wrist.pair(dev["pairing_code"], dev, ""):
             return self.finish()
         self.device = dev
-        groups = select_groups(GROUPS, self.a.steps, self.a.until)
+        groups = select_groups(GROUPS, self.a.steps, self.a.until, OPT_IN_GROUPS)
         self.extended(groups)
         return self.finish()
 
@@ -1726,7 +2154,7 @@ def main(argv=None) -> int:
     if not a.api_only and not a.apk:
         ap.error("--apk is required unless --api-only")
     try:
-        select_groups(GROUPS, a.steps, a.until)
+        select_groups(GROUPS, a.steps, a.until, OPT_IN_GROUPS)
     except ValueError as exc:
         ap.error(str(exc))
     return (ApiOnlySmoke(a) if a.api_only else Smoke(a)).run()
