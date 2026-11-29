@@ -48,7 +48,7 @@ on:
         type: boolean
         default: false
       steps:
-        description: "Extended journey groups after the eleven core steps (care-journey only): all, or a comma list of medication, checkin, fall, help_during_fall, offline, reboot, server_errors, permission, visit, storage, unpair, accessibility; or readings (simulated-sensor build only)"
+        description: "Extended journey groups after the eleven core steps (care-journey only): all, or a comma list of medication, checkin, fall, help_during_fall, offline, reboot, server_errors, permission, visit, storage, crash, unpair, accessibility; or readings, activity, second_wearer (simulated-sensor build only)"
         type: string
         default: all
       simulated_sensors:

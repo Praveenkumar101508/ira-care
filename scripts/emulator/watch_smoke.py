@@ -67,10 +67,11 @@ PERMISSIONS = ("android.permission.BODY_SENSORS", "android.permission.ACTIVITY_R
 #: (watch/.../ui/MainActivity.kt).
 UNPAIR_BUTTON = ("Unpair watch", "Unpair this watch")
 GROUPS = ("medication", "checkin", "fall", "help_during_fall", "offline", "reboot", "server_errors", "permission", "visit", "storage",
-          "unpair", "accessibility")
+          "crash", "unpair", "accessibility")
 #: Groups that run only when named: "readings" needs a build with IRA_WATCH_SIMULATED_SENSORS=1 (E3.b);
+#: "activity" needs the watch to report itself worn (the simulated build does) and fetches UCI HAR;
 #: "second_wearer" needs readings on the watch to have something to keep apart (C-21.a).
-OPT_IN_GROUPS = ("readings", "second_wearer")
+OPT_IN_GROUPS = ("readings", "activity", "second_wearer")
 #: The carer in the visit group (a fictional first name).
 VISIT_CARER = "Uday"
 
@@ -400,6 +401,40 @@ def unpair_refusal(urgent_pending: int, sos_state: str | None, countdown: int | 
     if sos_state not in (None, "idle", "closed", "asking"):
         return "Your Help request is still open. Unpair once it is closed."
     return None
+
+
+#: UCI HAR (CC BY 4.0, UCI 240), fetched by the activity group with this pin (scripts/training/fall_model_v2.py).
+HAR_URL = "https://archive.ics.uci.edu/static/public/240/human+activity+recognition+using+smartphones.zip"
+HAR_SHA256 = "c00b803081a5c797cd5e4b83700a9810b38d53d9d84e01917e090e1fdbc81031"
+HAR_WALKING = 1
+STANDARD_GRAVITY = 9.80665
+
+
+def har_walking(zip_path: str, seconds: float = 32.0) -> list[tuple[float, float, float, float, float, float]]:
+    """One subject's walking from UCI HAR as (ax, ay, az in g, gx, gy, gz in rad/s) at 50 Hz: the first
+    window whole, then the new half of each next window (they overlap by half). Standard library only."""
+    import io
+    import zipfile
+    outer = zipfile.ZipFile(zip_path)
+    inner = [n for n in outer.namelist() if n.endswith(".zip")]
+    z = zipfile.ZipFile(io.BytesIO(outer.read(inner[0]))) if inner else outer
+
+    def rows(name):
+        n = next(x for x in z.namelist() if x.endswith(name))
+        return [[float(v) for v in line.split()] for line in z.read(n).decode().splitlines() if line.strip()]
+    act = [int(r[0]) for r in rows("/y_train.txt")]
+    sub = [int(r[0]) for r in rows("/subject_train.txt")]
+    first = next(i for i, a in enumerate(act) if a == HAR_WALKING)
+    idx = [i for i in range(first, len(act)) if act[i] == HAR_WALKING and sub[i] == sub[first]]
+    chans = [rows(f"Inertial Signals/total_acc_{a}_train.txt") for a in "xyz"] + \
+            [rows(f"Inertial Signals/body_gyro_{a}_train.txt") for a in "xyz"]
+    out: list = []
+    for k, i in enumerate(idx):
+        lo = 0 if k == 0 else 64
+        out += [tuple(c[i][j] for c in chans) for j in range(lo, 128)]
+        if len(out) >= seconds * 50:
+            break
+    return out
 
 
 def visit_text_of(visit: dict | None) -> str | None:
@@ -768,6 +803,67 @@ class ApiWrist:
             self.token, self.device_id, self.paired, self.screen = body["device_token"], body["id"], True, "home"
         return self.s.step(f"{prefix}paired", ok, t0, api_only=True, status=status,
                            server_device_id=body.get("id") if isinstance(body, dict) else None)
+
+
+def fetch_pinned(url: str, path: str, sha256: str) -> str:
+    """Download once to `path` (outside the repository) and refuse anything but the pinned bytes."""
+    import hashlib
+    p = Path(path)
+    if not p.exists() or hashlib.sha256(p.read_bytes()).hexdigest() != sha256:
+        with urllib.request.urlopen(url, timeout=300) as r:
+            p.write_bytes(r.read())
+    got = hashlib.sha256(p.read_bytes()).hexdigest()
+    if got != sha256:
+        raise RuntimeError(f"{url}: sha256 {got} is not the pinned {sha256}")
+    return path
+
+
+class EmulatorConsole:
+    """The emulator's console (telnet on its port), for sensor values at a steady rate: one adb call
+    per value is too slow and too uneven for 25 Hz."""
+    def __init__(self, sock):
+        self.sock = sock
+
+    @staticmethod
+    def connect(serial: str) -> "EmulatorConsole | None":
+        import os
+        import socket
+        try:
+            port = int(serial.split("-")[-1])
+            sock = socket.create_connection(("127.0.0.1", port), timeout=10)
+            sock.settimeout(2)
+            token = Path(os.path.expanduser("~/.emulator_console_auth_token"))
+            c = EmulatorConsole(sock)
+            c._drain()
+            if token.exists():
+                c.send(f"auth {token.read_text().strip()}")
+                c._drain()
+            return c
+        except Exception:  # noqa: BLE001
+            return None
+
+    def _drain(self) -> None:
+        try:
+            self.sock.recv(65536)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def send(self, line: str) -> None:
+        self.sock.sendall((line + "\n").encode())
+        self.sock.setblocking(False)
+        try:
+            self.sock.recv(65536)
+        except Exception:  # noqa: BLE001
+            pass
+        self.sock.setblocking(True)
+        self.sock.settimeout(2)
+
+    def close(self) -> None:
+        try:
+            self.sock.sendall(b"quit\n")
+            self.sock.close()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 class Smoke:
@@ -1676,6 +1772,47 @@ class Smoke:
         units = sorted({r.get("unit") or "" for r in rows})
         self.step("readings_marked_simulated", bool(rows) and all("simulated" in u for u in units), t0, units=units)
 
+    def journey_activity(self) -> None:
+        """F7.d: activity estimation running in the watch app. A real recording of a person walking (UCI HAR)
+        is played into the emulator's accelerometer and gyroscope through its console at 25 Hz, and the
+        watch's own estimate shows on the face: "On the move today: about N min". Without the replay the
+        emulator's sensors are still (a still gyroscope reads as a sensor fault), so no line shows."""
+        if self.a.api_only:
+            print(json.dumps({"skipped": "activity", "why": "needs the emulator's sensors"}), flush=True)
+            return
+        w = self.wrist
+        self.quiet_face("before_activity")   # the line shows only when no Help is open or closing
+        t0 = time.time()
+        before = any("On the move today" in t for t in w.visible())
+        try:
+            zip_path = str(self.out / "uci_har.zip")
+            fetch_pinned(HAR_URL, zip_path, HAR_SHA256)
+            walk = har_walking(zip_path)
+        except Exception as exc:  # noqa: BLE001 - recorded, not hidden
+            self.step("activity_replay_prepared", False, t0, error=f"{type(exc).__name__}: {str(exc)[:200]}")
+            return
+        console = EmulatorConsole.connect(self.a.serial)
+        if not self.step("activity_replay_prepared", console is not None and len(walk) >= 1500 and not before, t0,
+                         samples=len(walk), console=console is not None, line_before_replay=before):
+            return
+        t0 = time.time()
+        sent, rounds, period = 0, 3, 0.04   # every second sample: 25 Hz
+        start = time.monotonic()
+        for r in range(rounds):
+            for k, (ax, ay, az, gx, gy, gz) in enumerate(walk[::2]):
+                due = start + (r * len(walk[::2]) + k) * period
+                pause = due - time.monotonic()
+                if pause > 0:
+                    time.sleep(pause)
+                console.send(f"sensor set acceleration {ax * STANDARD_GRAVITY:.4f}:{ay * STANDARD_GRAVITY:.4f}:{az * STANDARD_GRAVITY:.4f}")
+                console.send(f"sensor set gyroscope {gx:.4f}:{gy:.4f}:{gz:.4f}")
+                sent += 1
+        console.close()
+        shown = w.wait_text("On the move today", 60)
+        snap = w.snapshot("activity_line")
+        self.step("activity_estimate_shown", shown is not None, t0, samples_sent=sent, replay_s=round(time.monotonic() - start, 1),
+                  line=(shown or {}).get("text"), **snap)
+
     def journey_second_wearer(self) -> None:
         """C-21.a: the watch passed to a second wearer. The coordinator revokes the first wearer's watch
         (the watch goes back to pairing), it is paired to the second person, and nothing of the first
@@ -1722,6 +1859,57 @@ class Smoke:
                   paired_at=paired_at.isoformat(),
                   first_wearer_files=first_files, second_wearer_files=second_files, **snap)
         self.person, self.device = second, dev2
+
+    def journey_crash(self) -> None:
+        """C-20.a: the readings queue survives the app being killed while it writes. Offline, so readings
+        pile up on disk; the app is killed abruptly (kill -9) three times while it is still writing; after
+        each restart no line is lost and every line is whole and sealed. Back online, the queue is sent."""
+        if self.a.api_only:
+            print(json.dumps({"skipped": "crash", "why": "needs the emulator (adb)"}), flush=True)
+            return
+        w, pkg = self.wrist, self.a.package
+        name = f"readings-{re.sub(r'[^A-Za-z0-9_-]', '_', str(self.person['id']))[:64]}.jsonl"
+
+        def lines() -> list[str]:
+            body = self.adb("shell", "run-as", pkg, "cat", f"files/{name}", timeout=60, check=False)
+            return [l for l in body.splitlines() if l.strip()]
+
+        def whole(line: str) -> bool:
+            import base64
+            if not line.startswith("s1:"):
+                return False
+            try:
+                return len(base64.b64decode(line[3:], validate=True)) > 28   # 12-byte nonce + 16-byte tag + data
+            except Exception:  # noqa: BLE001
+                return False
+        t0 = time.time()
+        w.network(False)
+        grew = self.wait_until(lambda: len(lines()) >= 10 or None, 240, every=10)
+        kills = []
+        for _ in range(3):
+            have = len(lines())
+            pid = self.adb("shell", "pidof", pkg, timeout=60, check=False).strip()
+            self.adb("shell", "run-as", pkg, "kill", "-9", pid, timeout=60, check=False) if pid else None
+            time.sleep(3)
+            w.home(self.a.ui_timeout)   # the app and its service start again
+            back = self.wait_until(lambda: self.adb("shell", "pidof", pkg, timeout=60, check=False).strip() or None, 60)
+            time.sleep(15)              # readings are written again
+            now = lines()
+            kills.append({"pid": pid, "lines_before": have, "lines_after": len(now), "restarted": bool(back),
+                          "all_whole_and_sealed": all(whole(l) for l in now)})
+        listing = self.adb("shell", "run-as", pkg, "ls", "files", timeout=60, check=False).split()
+        unreadable = [f for f in listing if f.endswith(".unreadable")]
+        on_disk = len(lines())
+        self.step("crash_queue_intact", bool(grew) and all(k["restarted"] and k["lines_after"] >= k["lines_before"]
+                                                         and k["all_whole_and_sealed"] for k in kills), t0,
+                  kills=kills, unreadable_files=unreadable, lines_on_disk=on_disk)
+        t0 = time.time()
+        before = {str(r["id"]) for r in self.api("GET", f"/api/v1/care/people/{self.person['id']}/vitals?limit=5000", None, self.h).get("vitals", [])}
+        w.network(True)
+        drained = self.wait_until(lambda: len(lines()) == 0 or None, 300, every=10)
+        after = {str(r["id"]) for r in self.api("GET", f"/api/v1/care/people/{self.person['id']}/vitals?limit=5000", None, self.h).get("vitals", [])}
+        self.step("crash_queue_sent_after", bool(drained) and len(after - before) >= on_disk, t0,
+                  queued=on_disk, new_readings_on_server=len(after - before))
 
     def journey_unpair(self) -> None:
         """Unpairing from the wrist, with its warning; the server's row; a dead token; pairing again."""

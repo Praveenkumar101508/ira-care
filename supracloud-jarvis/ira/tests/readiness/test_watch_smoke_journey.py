@@ -500,8 +500,11 @@ def test_the_readings_group_runs_only_when_named_and_storage_is_part_of_all(smok
         smoke.select_groups(g, "readings", None)   # not a valid name without the opt-in list
     text = SCRIPT.read_text(encoding="utf-8")
     assert smoke.select_groups(g, "readings,second_wearer", None, o) == ["readings", "second_wearer"]
+    assert smoke.select_groups(g, "readings,activity,second_wearer", None, o) == ["readings", "activity", "second_wearer"]
+    assert "crash" in g and g.index("crash") > g.index("storage")
     for name in ("storage_sealed_on_disk", "offline_storage_sealed", "readings_reached_server", "readings_marked_simulated",
-                 "first_wearer_revoked_back_to_pairing", "second_wearer_data_kept_apart"):
+                 "first_wearer_revoked_back_to_pairing", "second_wearer_data_kept_apart",
+                 "crash_queue_intact", "crash_queue_sent_after", "activity_replay_prepared", "activity_estimate_shown"):
         assert f'"{name}"' in text, name
 
 
@@ -510,7 +513,7 @@ def test_native_checks_run_a_second_wear_job_with_simulated_sensors(smoke):
     wf = ROOT / ".github" / "workflows"
     nc = yaml.safe_load((wf / "native-checks.yml").read_text(encoding="utf-8"))
     sim = nc["jobs"]["wear-emulator-simulated"]["with"]
-    assert sim["simulated_sensors"] is True and sim["steps"] == "readings,second_wearer"
+    assert sim["simulated_sensors"] is True and sim["steps"] == "readings,activity,second_wearer"
     em = (wf / "emulator.yml").read_text(encoding="utf-8")
     assert "IRA_WATCH_SIMULATED_SENSORS: ${{ inputs.simulated_sensors && '1' || '0' }}" in em
     # The two calls must not cancel each other, nor overwrite each other's results.
@@ -531,3 +534,12 @@ def test_the_demo_fault_switch_is_off_unless_asked_for_and_never_in_a_deployment
     text = SCRIPT.read_text(encoding="utf-8")
     for name in ("server_errors_switch_set", "server_errors_help_kept_and_sent_once", "server_errors_backed_off"):
         assert f'"{name}"' in text, name
+
+
+def test_the_har_walking_replay_is_pinned_and_read_without_numpy(smoke):
+    text = SCRIPT.read_text(encoding="utf-8")
+    v2 = (ROOT / "scripts" / "training" / "fall_model_v2.py").read_text(encoding="utf-8")
+    # The same pinned UCI HAR bytes the training scripts use; nothing is downloaded unchecked.
+    assert f'HAR_SHA256 = "{smoke.HAR_SHA256}"' in v2 and f'HAR_URL = "{smoke.HAR_URL}"' in v2
+    assert "raise RuntimeError(f\"{url}: sha256" in text
+    assert "import numpy" not in text
