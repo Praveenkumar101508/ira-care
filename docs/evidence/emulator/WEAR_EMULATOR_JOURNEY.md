@@ -244,3 +244,26 @@ At that point the outbox and readings files were **empty**, because everything h
 step did not show that a queued line is sealed. C-19.a therefore stays accepted. The next run also
 checks while a Help waits offline (`offline_storage_sealed`, which needs at least one outbox line on
 disk).
+
+## Sealed storage, and the watch passed to a second wearer (29 November 2026)
+
+Pull request 136, commit `f0b49a6`. Real-sensor job 141203230282: **59 of 59 steps passed.**
+Simulated-sensor job 141203230175: **21 of 21 steps passed.**
+
+| Step | What it shows | Result |
+|---|---|---|
+| `offline_storage_sealed` (C-19.a) | a Help waiting offline: the watch's files read with `run-as` hold 1 outbox line and 53 readings, every line sealed (`s1:`); the pairing store's 3 values sealed; neither the device id nor the person id anywhere in plain text; the files are the wearer's own (`outbox-<person>.jsonl`, `readings-<person>.jsonl`) | pass |
+| `storage_sealed_on_disk` (C-19.a) | later, at rest: the same, with the queues sent and empty | pass |
+| `first_wearer_revoked_back_to_pairing` (C-21.a) | the coordinator revokes the first wearer's watch: it returns to "Pair this watch" | pass |
+| `second_wearer_paired` (C-21.a) | the same watch paired to the second person | pass |
+| `second_wearer_data_kept_apart` (C-21.a) | 27 readings under the second person, **none recorded before the pairing** (02:47:22 UTC); each wearer keeps their own files | pass |
+
+**A defect this found, fixed.** On the run before (46215813146), 1 of 27 readings under the second
+wearer was recorded before the pairing. Steps are summed per minute and stamped at the minute's
+start, so the minute in which the watch changed hands carried the previous wearer's steps, and an
+hourly activity period could carry up to an hour. The watch now stores its pairing time, and a
+reading or activity hour stamped before it is never queued for the current wearer (`WearerWindow`,
+`ActivitySharing`; `WearerWindowTest`, `ActivitySharingTest`).
+
+What this does not show: whether the Keystore key is hardware-backed on a real watch (C-19.b, needs
+the target hardware).

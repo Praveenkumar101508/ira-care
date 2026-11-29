@@ -746,7 +746,7 @@
    "title": "Watch storage encrypted per wearer with a Keystore key (D5)",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
@@ -755,6 +755,10 @@
     {
      "kind": "build",
      "ref": ".github/workflows/test.yml"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
     }
    ]
   },
@@ -820,11 +824,19 @@
    "title": "Pairing data kept per wearer; re-pairing another wearer does not read the previous one's data",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
      "ref": "watch/app/src/test/java/care/ira/watch/storage/SecureStorageTest.kt"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "watch/app/src/test/java/care/ira/watch/queue/WearerWindowTest.kt"
     }
    ]
   },

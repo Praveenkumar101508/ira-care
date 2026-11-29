@@ -9,7 +9,7 @@ document, a dataset decision), the row says so instead of inventing a test.
 |---|---|
 | not an integration target | 18 |
 | the AOSP build host (Cuttlefish) | 17 |
-| watch emulator journey on CI | 15 (D1.b, D1.f, D1.g and C-21.b verified 28 November; D1.c and E3.b, 29 November) |
+| watch emulator journey on CI | 15 (D1.b, D1.f, D1.g and C-21.b verified 28 November; C-19.a, C-21.a, D1.c and E3.b, 29 November) |
 | a physical watch or phone | 7 |
 | browser or database, here | 4 (C-10.b, C-10.c, C-12.b and C-23.b verified since, 28 November) |
 | a staging server | 4 |
@@ -24,11 +24,9 @@ document, a dataset decision), the row says so instead of inventing a test.
 | C-15.a | Push token is unregistered on sign-out, and being offline does not block sign-out | unit_test | a physical watch or phone | push tokens need Firebase or APNs on a device; the web build has no push |
 | C-17.a | Watch speech recognition: one listener at a time, destroyed on every path, crash recovery  | build, unit_test | a physical watch or phone | the emulator has no speech recogniser to drive |
 | C-18.a | Watch text-to-speech: time limit, volume restored, one at a time (D2) | build, unit_test | watch emulator journey on CI | watch text-to-speech runs on the emulator; checking the time limit and the restored volume needs a journey step |
-| C-19.a | Watch storage encrypted per wearer with a Keystore key (D5) | build, unit_test | watch emulator journey on CI | files on the emulator read with run-as: not readable as plain text; per-wearer key |
 | C-19.c | Watch storage never falls back to plain text for sensitive data when sealing fails; Help i | unit_test | a physical watch or phone | a sealing failure needs a Keystore fault, which only a device's TEE or a test double gives |
 | C-20.a | Offline queue writes are atomic and survive a crash; unreadable lines are reported (D5) | unit_test | watch emulator journey on CI | kill the app mid-write on the emulator; the queue is intact after restart |
 | C-20.b | Outbox events are on disk before sending, keep their key and back off on failure | unit_test | watch emulator journey on CI | partly shown by the offline and reboot groups (on disk, delivered once); back-off needs a failing server step |
-| C-21.a | Pairing data kept per wearer; re-pairing another wearer does not read the previous one's d | unit_test | watch emulator journey on CI | pair a second wearer on the same emulator; the first wearer's data is not read |
 | C-22.c | System-wide security review of the integrated stack (threat model, secrets, dependencies,  | browser, docs_only, unit_test | a reviewer | a system-wide security review: an independent reviewer (C-22.d is the penetration test) |
 | C-24.a | Watch keeps retryable server failures (5xx, 425, 429) and drops only permanent refusals (E | unit_test | watch emulator journey on CI | a journey step with the server answering 503 then 200: the request is kept and sent |
 | C-5.a | A negative, a doubt or trouble never ends the watch fall countdown as OK (A4b) | build, unit_test | watch emulator journey on CI | a synthetic fall's countdown answered with a doubt: the alert must stay open |

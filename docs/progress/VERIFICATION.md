@@ -346,11 +346,13 @@ by one in `docs/progress/VERIFICATION_MATRIX.md`, with its single route to integ
 | D1.f Watch sends location with an SOS | Help on the Wear emulator with a GPS fix set: the alert carries 51.5071983, −0.1275983 (5 m), run 46154458625, after the watch was made to ask a high-accuracy fix and to send a late position when Help goes without one |
 
 
-## 29 November 2026: readings from the watch
+## 29 November 2026: readings, storage and a second wearer on the watch
 
-Software verification: 118 to 120 of 210.
+Software verification: 118 to 122 of 210.
 
 | Item | Evidence |
 |---|---|
 | D1.c Watch heart-rate and wrist readings batched and sent | a Wear emulator job with the simulated-sensor build: heart-rate, on-wrist and step readings reach the server, three in one upload (`docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md`, job 141185176007) |
 | E3.b App-level simulated sensor source, readings marked simulated | the same job: every reading's unit is marked simulated |
+| C-19.a Watch storage encrypted per wearer with a Keystore key | the Wear emulator's files read with run-as while a Help waits offline: 1 outbox line and 53 readings, every one sealed; the pairing store sealed; no id in plain text; one file per wearer (`docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md`, job 141203230282) |
+| C-21.a Re-pairing another wearer does not read the previous one's data | the watch revoked from one wearer and paired to another: 27 readings under the second, none recorded before the pairing, after fixing the hand-over minute's steps (job 141203230175) |
