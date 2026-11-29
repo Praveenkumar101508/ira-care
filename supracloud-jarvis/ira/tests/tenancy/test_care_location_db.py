@@ -191,3 +191,25 @@ async def test_a_position_that_arrives_after_help_is_attached_once_to_the_open_s
     assert (await client.post(f"{C}/devices/me/help/location", json={"latitude": 99, "longitude": 0}, headers=dev)).status_code == 422
     # Without a device token: refused.
     assert (await client.post(f"{C}/devices/me/help/location", json={"latitude": 51.5, "longitude": -0.12})).status_code == 401
+
+
+async def test_an_idempotency_key_the_server_cannot_store_is_refused_before_any_alert_opens(client, families):
+    """A key outside 8 to 120 characters used to open the alert and then fail with 500, so a retry
+    opened another. It is refused first now, and nothing is opened."""
+    fam = families["a"]
+    p = await _setup(client, fam)
+    client.act_as(fam, "admin", "workspace_admin")
+    before = len((await client.get(f"{C}/alerts", params={"person_id": p["id"], "open_only": "false"})).json()["alerts"])
+    for bad in ("k-1", "x" * 121):
+        r = await client.post(f"{C}/devices/me/help", json={"via": "button"},
+                              headers={"X-Device-Token": p["token"], "X-Idempotency-Key": bad})
+        assert r.status_code == 422, r.text
+    client.act_as(fam, "admin", "workspace_admin")
+    after = len((await client.get(f"{C}/alerts", params={"person_id": p["id"], "open_only": "false"})).json()["alerts"])
+    assert after == before
+    # Negative control: a key the watch actually sends (a UUID) still works, once.
+    key = str(uuid.uuid4())
+    first = await client.post(f"{C}/devices/me/help", json={"via": "button"}, headers={"X-Device-Token": p["token"], "X-Idempotency-Key": key})
+    again = await client.post(f"{C}/devices/me/help", json={"via": "button"}, headers={"X-Device-Token": p["token"], "X-Idempotency-Key": key})
+    assert first.status_code == 201 and again.status_code == 201 and again.headers.get("X-Idempotent-Replay") == "true"
+    assert first.json()["id"] == again.json()["id"]

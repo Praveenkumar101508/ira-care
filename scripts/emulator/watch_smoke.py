@@ -66,7 +66,7 @@ PERMISSIONS = ("android.permission.BODY_SENSORS", "android.permission.ACTIVITY_R
 #: The home column's Unpair button: its text, and the description Compose exposes in its place
 #: (watch/.../ui/MainActivity.kt).
 UNPAIR_BUTTON = ("Unpair watch", "Unpair this watch")
-GROUPS = ("medication", "checkin", "fall", "help_during_fall", "offline", "reboot", "permission", "visit", "storage",
+GROUPS = ("medication", "checkin", "fall", "help_during_fall", "offline", "reboot", "server_errors", "permission", "visit", "storage",
           "unpair", "accessibility")
 #: Groups that run only when named: "readings" needs a build with IRA_WATCH_SIMULATED_SENSORS=1 (E3.b);
 #: "second_wearer" needs readings on the watch to have something to keep apart (C-21.a).
@@ -1491,6 +1491,42 @@ class Smoke:
         if not self.a.api_only:
             self.check_storage("offline_storage_sealed", require_outbox_line=True)
         self.delivered_once("offline_", before)
+
+    def journey_server_errors(self) -> None:
+        """C-24.a and C-20.b: the server answers Help with 503 three times (the demo server's test-only
+        fault switch, IRA_DEMO_FAULTS=1). The watch keeps the request, tries again later each time
+        (the outbox backs off: 5 s, 10 s, 20 s), and the fourth attempt opens exactly one alert."""
+        if self.a.api_only:
+            print(json.dumps({"skipped": "server_errors", "why": "the API-only wrist does not model the outbox's back-off"}), flush=True)
+            return
+        w = self.wrist
+        t0 = time.time()
+        for al in self.person_alerts():
+            if al.get("status") != "resolved" and al.get("kind") in ("help_requested", "suspected_fall"):
+                self.resolve(al["id"])
+        code, rules = self.api_status("POST", "/_demo/faults", {"method": "POST", "path": "/api/v1/care/devices/me/help",
+                                                                 "status": 503, "count": 3})
+        if not self.step("server_errors_switch_set", code == 200, t0, status=code, rules=rules):
+            return
+        t0 = time.time()
+        before = self.alert_ids()
+        tapped = w.tap("Help")
+        arrived = self.wait_until(lambda: new_alerts(before, self.person_alerts()) or None, 240) or []
+        time.sleep(20)   # a duplicate would follow within the outbox's next attempt
+        arrived = new_alerts(before, self.person_alerts())
+        _, faults = self.api_status("GET", "/_demo/faults")
+        hits = [h["at"] for h in (faults or {}).get("hits", [])]
+        gaps = [round(b - a, 1) for a, b in zip(hits, hits[1:])]
+        snap = w.snapshot("server_errors_sent")
+        self.step("server_errors_help_kept_and_sent_once",
+                  tapped is not None and len(hits) == 3 and len(arrived) == 1 and arrived[0].get("kind") == "help_requested", t0,
+                  refused_with_503=len(hits), alerts_opened=len(arrived), alert=self.brief(arrived[0]) if arrived else None, **snap)
+        # The outbox's back-off: at least 5 s, then at least 10 s between the refused attempts (CareApi and
+        # Outbox.failed); a second or so of slack for the emulator's clock and the service's tick.
+        self.step("server_errors_backed_off", len(gaps) == 2 and gaps[0] >= 4.0 and gaps[1] >= 9.0 and gaps[1] > gaps[0], t0,
+                  gaps_s=gaps)
+        for al in arrived:
+            self.resolve(al["id"])
 
     def check_storage(self, name: str, require_outbox_line: bool = False) -> None:
         """The watch's files and pairing store read with run-as: every stored line sealed (`s1:`), every

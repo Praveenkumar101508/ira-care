@@ -515,3 +515,19 @@ def test_native_checks_run_a_second_wear_job_with_simulated_sensors(smoke):
     assert "IRA_WATCH_SIMULATED_SENSORS: ${{ inputs.simulated_sensors && '1' || '0' }}" in em
     # The two calls must not cancel each other, nor overwrite each other's results.
     assert "inputs.simulated_sensors && 'simulated' || 'device'" in em and "-simulated' || ''" in em
+
+
+def test_the_demo_fault_switch_is_off_unless_asked_for_and_never_in_a_deployment(smoke):
+    demo = (ROOT / "scripts" / "demo" / "api.py").read_text(encoding="utf-8")
+    assert 'if os.environ.get("IRA_DEMO_FAULTS") == "1":\n        install_fault_switch(app)' in demo
+    # Nothing that deploys or serves the product mentions it: only the emulator workflow turns it on.
+    for folder in ("deploy", "supracloud-jarvis/ira/app", "supracloud-jarvis/ira/care", "supracloud-jarvis/ira/api"):
+        for f in (ROOT / folder).rglob("*"):
+            if f.is_file() and f.suffix in (".py", ".yml", ".yaml", ".env", ".sh", ".conf", ""):
+                assert "IRA_DEMO_FAULTS" not in f.read_text(encoding="utf-8", errors="ignore"), f
+    em = (ROOT / ".github" / "workflows" / "emulator.yml").read_text(encoding="utf-8")
+    assert "IRA_DEMO_FAULTS=1 IRA_CARE_DEMO_PORT=8000" in em
+    assert "server_errors" in smoke.GROUPS and smoke.GROUPS.index("server_errors") > smoke.GROUPS.index("reboot")
+    text = SCRIPT.read_text(encoding="utf-8")
+    for name in ("server_errors_switch_set", "server_errors_help_kept_and_sent_once", "server_errors_backed_off"):
+        assert f'"{name}"' in text, name
