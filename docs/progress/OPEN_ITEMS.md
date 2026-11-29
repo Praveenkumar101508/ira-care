@@ -1,13 +1,47 @@
 # What is not verified, and what each item waits for
 
 Generated from `docs/progress/requirements.json` and `docs/progress/VERIFICATION_MATRIX.md`.
-Of 258 requirements: 124 verified, 52 accepted (working, with unit, build or browser evidence, not yet integration-verified), 82 blocked by something outside the project, 0 implemented or not started.
 
-Nothing here is waiting on work this environment can do, except the rows marked **in CI now** and F7.f (hourly
+Of 258 requirements: **124 verified**, **52 accepted** (working, with unit, build or browser evidence, not yet integration-verified), **28 implemented** (the code or document is in place; a review or a run is missing), **54 blocked** (cannot progress without something outside the project), 0 not started.
+
+Nothing here waits on work this environment can do, except the rows marked **in CI now** and F7.f (hourly
 activity summaries: possible on the emulator once an hour has passed on its clock, not yet built). C-5.a and
 C-18.a need a voice, which the emulator cannot give; the Galaxy Watch test (step 8) covers the fall countdown.
 
-## Accepted: working, verification waits on
+## Implemented: built, waiting for a review or a run (28)
+
+| ID | Area | Requirement | Missing |
+|---|---|---|---|
+| C-13.d | external | DPIA updated to cover the platform speech recognisers | a data protection officer's review of the updated DPIA (speech recognisers) |
+| E6.b | external | Qualcomm dependency register (14 supplier components) | Qualcomm supplier access (NDA) to confirm the 14 supplier components |
+| F1.a | external | Dataset licence register re-verified row by row against the original source | a person reading the SisFall laboratory page (down on 27 and 29 November); the other 50 sources agree or are recorded (owner's browser check, 29 November 2026) |
+| F1.c | external | Permission requests drafted for KFall, FallAllD, SisFall and UMAFall | the owner sending the drafted permission requests to the KFall, FallAllD, SisFall and UMAFall authors |
+| F1.g | external | UMAFall terms reconciled (CC BY 4.0 against a CC BY-NC record) | the 'dataset provenance (manual)' workflow on main: UMAFall version 8 downloaded with its checksum recorded (every figshare version reads CC BY 4.0; the non-commercial record no longer exists) |
+| G4.b | external | Hosting proposal and cost model | the owner's hosting and spending decision |
+| H1–H4.d | external | Qualcomm engagement document | Qualcomm engagement (the owner contacting Qualcomm) |
+| H1–H4.g | external | Certification roadmap (UKCA, RED, battery, SAR, IP68, PSTI) | a certification body or test lab (UKCA, RED, SAR, IP68, PSTI) |
+| I.a | external | Intended purpose statement | a clinical safety officer's and an MHRA adviser's review of the intended purpose |
+| I.b | external | Claims register (every claim in product, store and marketing text, with evidence) | a clinical safety officer's and legal review of the claims register |
+| I.c | external | Clinical safety case and hazard log (DCB0129 structure) | a qualified clinical safety officer's review and sign-off of the safety case and hazard log (DCB0129) |
+| I.d | external | Data protection impact assessment | a data protection officer's review of the DPIA |
+| I.e | external | Pilot protocol | a clinical safety officer's review of the pilot protocol, and a pilot site |
+| I.f | external | DTAC answers | an NHS reviewer for the DTAC answers |
+| I.g | external | Incident and complaints process | a clinical safety officer's and the owner's adoption of the incident and complaints process |
+| I.h | external | Privacy policy and terms of use | legal review of the privacy policy and terms of use |
+| L.a | external | Endorsement evidence pack assembled, every claim linked to its evidence | the reviewers above (clinical safety, data protection, legal) before the evidence pack can be final |
+| L.b | external | GO / NO-GO decision recorded per area with its evidence | the owner's GO / NO-GO decision, after the reviews |
+| H1–H4.a | hardware | Watch blueprint: dimensioned drawings, 3D model, internal stack | an ODM or hardware engineer reviewing the blueprint against a real design |
+| H1–H4.b | hardware | Candidate components list | supplier quotes and samples for the candidate components |
+| H1–H4.c | hardware | Sensor evaluation plan (bench method, reference instruments, pass criteria) | prototype hardware and reference instruments for the bench evaluation |
+| H1–H4.e | hardware | ODM specification | an ODM to receive and quote the specification |
+| H1–H4.f | hardware | EVT / DVT / PVT roadmap with exit criteria | an ODM and a board to run EVT against the roadmap |
+| E1.a | os | Five-layer architecture (app, launcher, system image, firmware, production OS) written down with what exists | an AOSP build host (about 400 GB disk, 64 GB RAM) to build and boot the layers the architecture describes |
+| E2.f | os | Boot animation frames produced and shown at boot | an AOSP build host to build the image and show the boot animation at boot |
+| G1.c | software | GPU profile (compose) for the local model chain | a machine with an NVIDIA GPU to start the GPU compose profile |
+| G4.a | software | Single-machine deployment guide with backups and updates | the owner running the 'deployment guide (manual)' workflow on main |
+| J.c | software | Presenter guide | the owner's sign-off of the presenter guide (J.c) |
+
+## Accepted: working, verification waits on (52)
 
 ### watch emulator journey on CI (5)
 
@@ -93,7 +127,7 @@ complete as accepted: a document, a CI run or a model card, with no end-to-end t
 | K.e | Secret scan in CI | a CI scan |
 | L.c | Final evidence pack index generated from requirements.json | a generated index |
 
-## Blocked: cannot progress without
+## Blocked: cannot progress without (54)
 
 | ID | Area | Requirement | Waits for |
 |---|---|---|---|
@@ -104,54 +138,29 @@ complete as accepted: a document, a CI run or a model card, with no end-to-end t
 | F8.c | ai | Recognition accuracy measured on a public older-adult speech set with a usable licence | a Mozilla Data Collective account whose terms the owner accepts (Common Voice 27.0 English is CC0 per Mozilla's catalogue); then a remote run of docs/ai/speech/OLDER_ADULT_EVAL_PLAN.md |
 | F8.d | ai | Recognition accuracy on consented recordings of older people | consented recordings |
 | F8.e | ai | Synthesis intelligibility checked with older listeners | consented listening sessions |
-| C-13.d | external | DPIA updated to cover the platform speech recognisers | a data protection officer's review of the updated DPIA (speech recognisers) |
 | C-22.d | external | Independent penetration test by a qualified tester | a contracted, qualified tester and the owner's approval to spend |
 | D2.j | external | Google Play listing submitted | a Google Play developer account |
 | D2.k | external | App Store listing submitted | an Apple developer account |
 | E4.g | external | Release, platform and verified-boot key custody decided | the owner's key-custody decision |
-| E6.b | external | Qualcomm dependency register (14 supplier components) | Qualcomm supplier access (NDA) to confirm the 14 supplier components |
 | E6.d | external | Supplier access to the board support package | Qualcomm supplier access (NDA) |
-| F1.a | external | Dataset licence register re-verified row by row against the original source | a person reading the 6 licence sources this environment cannot reach (SisFall page, MobiFall, UMAFall figshare, LibriSpeech, Common Voice, gemma4:e4b); the other 45 agree |
-| F1.c | external | Permission requests drafted for KFall, FallAllD, SisFall and UMAFall | the owner sending the drafted permission requests to the KFall, FallAllD, SisFall and UMAFall authors |
 | F1.d | external | KFall permission granted | the KFall authors |
 | F1.e | external | FallAllD permission granted | the FallAllD authors |
 | F1.f | external | SisFall terms confirmed by the authors (or the owner accepts the risk) | the SisFall authors, or the owner's risk decision |
-| F1.g | external | UMAFall terms reconciled (CC BY 4.0 against a CC BY-NC record) | the owner running the 'dataset provenance (manual)' workflow on main |
 | G3.e | external | Live delivery through a real provider | provider credentials and a decision to pay |
 | G3.f | external | Monitoring-centre contract | a monitoring-centre contract |
-| G4.b | external | Hosting proposal and cost model | the owner's hosting and spending decision |
 | G4.d | external | Server rented and hosting agreed | the owner's approval to spend |
-| H1–H4.d | external | Qualcomm engagement document | Qualcomm engagement (the owner contacting Qualcomm) |
-| H1–H4.g | external | Certification roadmap (UKCA, RED, battery, SAR, IP68, PSTI) | a certification body or test lab (UKCA, RED, SAR, IP68, PSTI) |
-| I.a | external | Intended purpose statement | a clinical safety officer's and an MHRA adviser's review of the intended purpose |
-| I.b | external | Claims register (every claim in product, store and marketing text, with evidence) | a clinical safety officer's and legal review of the claims register |
-| I.c | external | Clinical safety case and hazard log (DCB0129 structure) | a qualified clinical safety officer's review and sign-off of the safety case and hazard log (DCB0129) |
-| I.d | external | Data protection impact assessment | a data protection officer's review of the DPIA |
-| I.e | external | Pilot protocol | a clinical safety officer's review of the pilot protocol, and a pilot site |
-| I.f | external | DTAC answers | an NHS reviewer for the DTAC answers |
-| I.g | external | Incident and complaints process | a clinical safety officer's and the owner's adoption of the incident and complaints process |
-| I.h | external | Privacy policy and terms of use | legal review of the privacy policy and terms of use |
 | I.i | external | Compliance documents updated against current MHRA and ICO guidance | the ICO's guidance pages (ico.org.uk, refused by the build environment's network) read by the operator's data protection officer; the MHRA half is done (read on gov.uk on 2026-11-25) |
 | I.j | external | Clinical safety officer review and sign-off | a qualified clinical safety officer |
 | I.k | external | MHRA qualification and classification confirmed | an MHRA regulatory adviser |
-| L.a | external | Endorsement evidence pack assembled, every claim linked to its evidence | the reviewers above (clinical safety, data protection, legal) before the evidence pack can be final |
-| L.b | external | GO / NO-GO decision recorded per area with its evidence | the owner's GO / NO-GO decision, after the reviews |
 | C-19.b | hardware | Keystore key confirmed hardware-backed on the target watch | a physical watch with a TEE / StrongBox |
 | D4.c | hardware | New sensors (SpO2, ECG, blood pressure) selected and validated | hardware and clinical validation |
 | E3.f | hardware | Real sensors HAL implementation on the target board | the target board and its BSP |
 | E4.h | hardware | Hardware root of trust: fused key hash and locked bootloader | the target board and supplier signing process |
 | E4.i | hardware | Tamper-evident rollback storage (RPMB) enforced by the bootloader | the target board |
 | E4.j | hardware | Attestation-key provisioning and eSIM profile download | the target board, suppliers and an eSIM provider |
-| H1–H4.a | hardware | Watch blueprint: dimensioned drawings, 3D model, internal stack | an ODM or hardware engineer reviewing the blueprint against a real design |
-| H1–H4.b | hardware | Candidate components list | supplier quotes and samples for the candidate components |
-| H1–H4.c | hardware | Sensor evaluation plan (bench method, reference instruments, pass criteria) | prototype hardware and reference instruments for the bench evaluation |
-| H1–H4.e | hardware | ODM specification | an ODM to receive and quote the specification |
-| H1–H4.f | hardware | EVT / DVT / PVT roadmap with exit criteria | an ODM and a board to run EVT against the roadmap |
 | H1–H4.h | hardware | Physical prototype built | an ODM and money |
 | H1–H4.i | hardware | Sensor bench evaluation on prototype hardware | prototype hardware |
 | H1–H4.j | hardware | EVT build and tests | an ODM, a board and money |
-| E1.a | os | Five-layer architecture (app, launcher, system image, firmware, production OS) written down with what exists | an AOSP build host (about 400 GB disk, 64 GB RAM) to build and boot the layers the architecture describes |
-| E2.f | os | Boot animation frames produced and shown at boot | an AOSP build host to build the image and show the boot animation at boot |
 | E2.h | os | Cuttlefish image built | an AOSP build host (about 400 GB disk, 64 GB RAM) |
 | E2.i | os | Cuttlefish image boots with the IRA app preinstalled (record of the boot) | an AOSP build host |
 | E2.l | os | Launcher: IRA as the home screen confirmed on a Cuttlefish boot | an AOSP build host |
@@ -171,11 +180,8 @@ complete as accepted: a document, a CI run or a model card, with no end-to-end t
 | D1.j | software | Watch app run on a physical watch | a physical watch |
 | D1b.c | software | Signed aospRelease APK produced | IRA's release signing key (owner's key-custody decision) |
 | D2.i | software | Phone app run on a physical Android phone and iPhone | physical phones and device builds |
-| G1.c | software | GPU profile (compose) for the local model chain | a machine with an NVIDIA GPU to start the GPU compose profile |
 | G1.e | software | Staging environment on a rented server | the owner's approval to spend on a server |
 | G2.e | software | 24-hour soak run with recorded numbers | a Linux server that stays up for 24 hours (a free GitHub runner stops at 6 hours); the 5.5-hour interim soak is the owner's 'wall-clock soak (manual)' workflow |
 | G2.f | software | Capacity load test on a representative deployment | a representative server (owner's approval to spend) |
-| G4.a | software | Single-machine deployment guide with backups and updates | the owner running the 'deployment guide (manual)' workflow on main |
-| J.c | software | Presenter guide | the owner's sign-off of the presenter guide (J.c) |
 | J.f | software | The care-journey demo run on a physical watch and phone | a physical watch or phone, and a device build |
 | K.h | software | Device runs of the watch and phone apps on integrated main | a physical watch or phone, and a device build |

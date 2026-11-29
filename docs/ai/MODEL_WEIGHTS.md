@@ -85,3 +85,12 @@ care code path loads these. They are listed so that nobody enables one without s
   (`MODEL_LICENCE_DETERMINATIONS_REQUIRED.md`, item L-06) that is not in this repository.
 
 **Re-read at source, 27 November 2026.** Every row with a published source was read again where its licence is stated, by `scripts/legal/verify_licence_sources.py`; the results, and the sources that could not be reached from the build machine, are in `docs/legal/LICENCE_SOURCE_CHECK.md`. No row disagreed with its source.
+
+**Gemma 3 and Gemma 3n are not IRA CARE models (29 November 2026).** IRA's inherited model layer
+(`reasoning/model_profiles.py`) names `gemma3n:e4b` as its last-resort model and `gemma3:4b` and
+`gemma3:12b` for vision. Those are under the Gemma Terms of Use, which covers Gemma 1 to 3 and
+Gemma 3n but not Gemma 4 (<https://gemma.ai/resources/terms/>, read in a browser by the owner on
+29 November 2026). IRA CARE's conversation refuses them by name, whatever the environment sets
+(`care/conversation.py`, `licence_refused`), and `IRA_CARE_MODEL=local` now uses the licence-checked
+chain instead of that layer (`tests/care/test_care_conversation_rules.py`).
+

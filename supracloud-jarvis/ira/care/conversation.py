@@ -349,9 +349,29 @@ def first_token_budget_s() -> float:
         return FIRST_TOKEN_S
 
 
+#: Model families under the Gemma Terms of Use (gemma.ai/resources/terms/, last modified 1 April 2026: its
+#: appendix lists Gemma 1 to 3, Gemma 3n and related models; "For Gemma 4 terms, see the Gemma 4 license",
+#: which is Apache 2.0). IRA CARE's conversation runs only on models in its licence register
+#: (docs/ai/MODEL_WEIGHTS.md); these are refused by name, whatever the environment says.
+GEMMA_TERMS_PREFIXES = ("gemma:", "gemma2", "gemma3", "codegemma", "paligemma", "recurrentgemma",
+                        "shieldgemma", "datagemma", "medgemma", "txgemma", "t5gemma")
+
+
+def licence_refused(name: str) -> bool:
+    """True for a model whose licence IRA CARE does not ship under (the Gemma Terms of Use families)."""
+    n = (name or "").strip().lower()
+    return n == "gemma" or n.startswith(GEMMA_TERMS_PREFIXES)
+
+
 def chain_from_env() -> ChainModel:
     primary = (os.getenv("IRA_CARE_MODEL_PRIMARY") or DEFAULT_PRIMARY).strip()
     secondary = (os.getenv("IRA_CARE_MODEL_SECONDARY") or DEFAULT_SECONDARY).strip()
+    if licence_refused(primary):
+        logger.warning("care model %s is under the Gemma Terms of Use; using %s", primary, DEFAULT_PRIMARY)
+        primary = DEFAULT_PRIMARY
+    if licence_refused(secondary):
+        logger.warning("care model %s is under the Gemma Terms of Use; not used", secondary)
+        secondary = ""
     models: list[Model] = [OllamaModel(primary)]
     if secondary and secondary.lower() not in ("off", "none", "") and secondary != primary:
         models.append(OllamaModel(secondary))
@@ -368,7 +388,11 @@ def configured_model() -> Optional[Model]:
     if choice == "fake":
         return FakeModel()
     if choice == "local":
-        return LayerModel()
+        # IRA's inherited model layer picks its own model, and its profiles end on Gemma 3n and use
+        # Gemma 3 (reasoning/model_profiles.py), both under the Gemma Terms of Use. IRA CARE does not
+        # hand the conversation to it: "local" means the licence-checked chain.
+        logger.warning("IRA_CARE_MODEL=local: using the licence-checked chain, not IRA's model layer")
+        return chain_from_env()
     return chain_from_env()
 
 
