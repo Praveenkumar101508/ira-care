@@ -20,12 +20,15 @@ class PairingStore(private val prefs: SharedPreferences, private val sealer: Sea
     val deviceId: String? get() = read(KEY_DEVICE)
     val personId: String? get() = read(KEY_PERSON)
     val isPaired: Boolean get() = token != null
+    /** When this wearer's pairing was saved; null for a pairing saved by an earlier version. */
+    val pairedAtMillis: Long? get() = prefs.getLong(KEY_PAIRED_AT, -1L).takeIf { it >= 0 }
 
-    fun save(token: String, deviceId: String, personId: String) {
+    fun save(token: String, deviceId: String, personId: String, pairedAtMillis: Long = System.currentTimeMillis()) {
         // commit(), not apply(): the pairing is on disk before the watch acts on it.
         prefs.edit().putString(KEY_TOKEN, LineCodec.encode(sealer, token))
             .putString(KEY_DEVICE, LineCodec.encode(sealer, deviceId))
-            .putString(KEY_PERSON, LineCodec.encode(sealer, personId)).commit()
+            .putString(KEY_PERSON, LineCodec.encode(sealer, personId))
+            .putLong(KEY_PAIRED_AT, pairedAtMillis).commit()
     }
 
     fun clear() {
@@ -44,6 +47,7 @@ class PairingStore(private val prefs: SharedPreferences, private val sealer: Sea
         private const val KEY_TOKEN = "device_token"
         private const val KEY_DEVICE = "device_id"
         private const val KEY_PERSON = "person_id"
+        private const val KEY_PAIRED_AT = "paired_at_ms"
 
         /** Pairing codes look like `cp1.<scope>.<SECRET>`: three dot-separated parts. */
         fun looksLikePairingCode(text: String): Boolean {

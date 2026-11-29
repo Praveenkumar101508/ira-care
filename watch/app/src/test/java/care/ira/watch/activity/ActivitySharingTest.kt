@@ -196,6 +196,20 @@ class ActivitySharingTest {
         assertEquals(ActivitySharing.Result.NothingToSend, a.sync(3 * hour))
     }
 
+    @Test fun anHourThatBeganBeforeThisWearersPairingIsNeverQueuedForThem() {
+        // The watch passed to a new wearer 90 minutes in: hours 0 and 1 began before the pairing.
+        val server = FakeServer()
+        val q = queue()
+        val a = ActivitySharing(ActivitySummariser(id, ActivitySummariser.SOURCE_SIMULATED), q, server::send,
+            ActivityToday { ZoneOffset.UTC }, pairedAtMillis = { 90 * 60_000L })
+        a.setSharing(true)
+        feedHours(a, 4)
+        assertEquals(ActivitySharing.Result.Sent, a.sync(4 * hour))
+        assertEquals("only the hours that began after the pairing", 2, server.received.size)
+        assertTrue(server.received.all { java.time.Instant.parse(it.periodStart).toEpochMilli() >= 90 * 60_000L })
+        assertEquals(2, a.discarded)
+    }
+
     @Test fun consentWithdrawnOnTheServerClearsWhatIsWaitingAndStopsQueueing() {
         val server = FakeServer(sharing = false)
         val q = queue()

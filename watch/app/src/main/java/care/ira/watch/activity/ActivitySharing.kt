@@ -92,6 +92,8 @@ class ActivitySharing(
     private val queue: ActivityQueue,
     private val send: (List<ActivityPeriod>) -> ApiOutcome<ActivityAck>,
     val today: ActivityToday = ActivityToday(),
+    /** When the current wearer was paired: an hour that began before it was someone else's (WearerWindow). */
+    private val pairedAtMillis: () -> Long? = { null },
 ) {
     /** The server's latest word on the person's consent. False until it has said otherwise. */
     @Volatile var sharing: Boolean = false
@@ -114,7 +116,16 @@ class ActivitySharing(
     /** Close the open hour if it is over (called on every sync, so an hour off the wrist still closes). */
     fun tick(nowMillis: Long) { summariser.flushIfDue(nowMillis)?.let(::closed) }
 
-    private fun closed(p: ActivityPeriod) { if (sharing) queue.append(p) else discarded++ }
+    private fun closed(p: ActivityPeriod) {
+        if (!sharing || !forThisWearer(p)) { discarded++; return }
+        queue.append(p)
+    }
+
+    private fun forThisWearer(p: ActivityPeriod): Boolean {
+        val since = pairedAtMillis() ?: return true
+        val start = runCatching { java.time.Instant.parse(p.periodStart).toEpochMilli() }.getOrNull() ?: return true
+        return start >= since
+    }
 
     enum class Result { Sent, NothingToSend, NotShared, Offline, Unauthorised }
 

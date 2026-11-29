@@ -1674,6 +1674,8 @@ class Smoke:
         snap = w.snapshot("second_wearer_home")
         self.step("second_wearer_data_kept_apart", bool(second_rows) and not early and bool(first_files) and bool(second_files), t0,
                   second_wearer_readings=len(second_rows), recorded_before_pairing=len(early),
+                  early=[{k: r.get(k) for k in ("kind", "value", "recorded_at", "received_at")} for r in early[:5]],
+                  paired_at=paired_at.isoformat(),
                   first_wearer_files=first_files, second_wearer_files=second_files, **snap)
         self.person, self.device = second, dev2
 
