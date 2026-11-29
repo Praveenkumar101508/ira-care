@@ -1508,6 +1508,13 @@ class Smoke:
                                                                  "status": 503, "count": 3})
         if not self.step("server_errors_switch_set", code == 200, t0, status=code, rules=rules):
             return
+        # A position first: a Help sent without one is followed by the position as a new urgent event,
+        # and a newly queued event goes at once and takes the queue with it (by design: a new Help never
+        # waits behind an older event's back-off), which would cut the back-off short (runs 46220864383
+        # and 46223949386: a second attempt 3.6 s after the first refusal).
+        for _ in range(3):
+            self.adb("emu", "geo", "fix", str(GPS_FIX[1]), str(GPS_FIX[0]), timeout=60, check=False)
+            time.sleep(2)
         t0 = time.time()
         before = self.alert_ids()
         tapped = w.tap("Help")
@@ -1523,8 +1530,9 @@ class Smoke:
                   refused_with_503=len(hits), alerts_opened=len(arrived), alert=self.brief(arrived[0]) if arrived else None, **snap)
         # The outbox's back-off: at least 5 s, then at least 10 s between the refused attempts (CareApi and
         # Outbox.failed); a second or so of slack for the emulator's clock and the service's tick.
+        located = self.alert(arrived[0]["id"]) if arrived else {}
         self.step("server_errors_backed_off", len(gaps) == 2 and gaps[0] >= 4.0 and gaps[1] >= 9.0 and gaps[1] > gaps[0], t0,
-                  gaps_s=gaps)
+                  gaps_s=gaps, alert_has_position=located.get("location_latitude") is not None)
         for al in arrived:
             self.resolve(al["id"])
 
