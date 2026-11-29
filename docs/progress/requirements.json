@@ -796,11 +796,15 @@
    "title": "Offline queue writes are atomic and survive a crash; unreadable lines are reported (D5)",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
      "ref": "watch/app/src/test/java/care/ira/watch/queue/OfflineQueueTest.kt"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
     }
    ]
   },
@@ -810,15 +814,11 @@
    "title": "Outbox events are on disk before sending, keep their key and back off on failure",
    "area": "software",
    "hardware_independent": true,
-   "state": "verified",
+   "state": "accepted",
    "evidence": [
     {
      "kind": "unit_test",
      "ref": "watch/app/src/test/java/care/ira/watch/outbox/OutboxTest.kt"
-    },
-    {
-     "kind": "emulator",
-     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
     },
     {
      "kind": "unit_test",

@@ -57,4 +57,18 @@ class OutboxDrainTest {
         assertEquals(listOf("delivered /help", "refused /answer 422"), seen)
         assertEquals(0, box.size())
     }
+
+    @Test fun aClockMovedBackDoesNotHoldAFailedHelp() {
+        val box = Outbox(tmp(), clock)
+        box.enqueue(Outbox.KIND_HELP, "/help", "{}")
+        val off = object : OutboxDrain.Handler { override fun send(event: UrgentEvent): ApiOutcome<String> = ApiOutcome.Offline("503") }
+        assertFalse(OutboxDrain.pass(box, off))
+        assertTrue("backing off: not due yet", box.due().isEmpty())
+        // The clock is corrected back by a day: the Help is due now, not in a day.
+        clock.now -= 24 * 3_600_000L
+        assertEquals(1, box.due().size)
+        // Negative control: an ordinary wait within the back-off is still respected.
+        clock.now += 24 * 3_600_000L
+        assertTrue(box.due().isEmpty())
+    }
 }

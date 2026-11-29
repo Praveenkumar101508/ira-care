@@ -1620,10 +1620,12 @@ class Smoke:
         for _ in range(3):
             self.adb("emu", "geo", "fix", str(GPS_FIX[1]), str(GPS_FIX[0]), timeout=60, check=False)
             time.sleep(2)
+        offset_before = self.emulator_clock_offset()
         t0 = time.time()
         before = self.alert_ids()
         tapped = w.tap("Help")
         arrived = self.wait_until(lambda: new_alerts(before, self.person_alerts()) or None, 240) or []
+        offset_after = self.emulator_clock_offset()
         time.sleep(20)   # a duplicate would follow within the outbox's next attempt
         arrived = new_alerts(before, self.person_alerts())
         _, faults = self.api_status("GET", "/_demo/faults")
@@ -1641,9 +1643,20 @@ class Smoke:
         # Outbox.failed); a second or so of slack for the emulator's clock and the service's tick.
         located = self.alert(arrived[0]["id"]) if arrived else {}
         self.step("server_errors_backed_off", len(gaps) == 2 and gaps[0] >= 4.0 and gaps[1] >= 9.0 and gaps[1] > gaps[0], t0,
-                  gaps_s=gaps, idempotency_keys=keys, alert_has_position=located.get("location_latitude") is not None)
+                  gaps_s=gaps, idempotency_keys=keys, alert_has_position=located.get("location_latitude") is not None,
+                  emulator_clock_offset_s={"before": offset_before, "after": offset_after})
         for al in arrived:
             self.resolve(al["id"])
+
+    def emulator_clock_offset(self) -> float | None:
+        """The emulator's wall clock minus the host's, in seconds (the outbox times its back-off by the wall
+        clock, so a correction during the back-off changes the gap the server sees)."""
+        try:
+            host = time.time()
+            out = self.adb("shell", "date", "+%s.%N", timeout=30, check=False).strip()
+            return round(float(out) - (host + time.time()) / 2, 3)
+        except (ValueError, RuntimeError, subprocess.TimeoutExpired):
+            return None
 
     def check_storage(self, name: str, require_outbox_line: bool = False) -> None:
         """The watch's files and pairing store read with run-as: every stored line sealed (`s1:`), every

@@ -334,3 +334,23 @@ threshold is now 3, and C-20.a waits for that run.
 refused attempts (the earlier passing run: 4.2 s, then 19.5 s), with the alert's position in hand.
 The next run records each refused attempt's idempotency key, to show whether a second Help was
 queued.
+
+## C-20.a verified; C-20.b back to accepted (29 November 2026)
+
+Real-sensor job 141294434030, commit `48971e3`.
+
+- **`crash_queue_intact` (C-20.a): pass.** Offline, the app was killed (kill -9) three times while it
+  was writing readings. It came back each time, and the queue lost nothing: 3, 23, 45, then 64 lines,
+  every line whole and sealed, no unreadable file. **`crash_queue_sent_after`: pass**: back online, the
+  65 queued readings went (294 new readings on the server).
+- **`server_errors_backed_off` (C-20.b): fail, and C-20.b goes back to accepted.** All three refused
+  attempts carried the same idempotency key, so it was one Help backing off, not a second Help. The
+  gaps were 3.9 s, then 20.9 s. Over three runs the first gap was 3.8, 3.9 and 4.2 s, never the
+  outbox's 5 s; the earlier recording of C-20.b as verified rested on the 4.2 s run alone. The outbox
+  times its back-off by the wall clock, which the emulator may correct (the step sends GPS fixes just
+  before the press). The next run records the emulator's clock against the host's before and after.
+- **Found, fixed: a clock moved back could hold a Help.** Because the back-off is timed by the wall
+  clock, a correction backwards (by the network, GPS or by hand) would have made a backing-off Help
+  wait out the whole correction: a day back, a day's wait. A wait longer than the longest back-off
+  (5 minutes) can only mean the clock moved back, so that event is now due at once
+  (`Outbox.due`, `OutboxDrainTest.aClockMovedBackDoesNotHoldAFailedHelp`).
