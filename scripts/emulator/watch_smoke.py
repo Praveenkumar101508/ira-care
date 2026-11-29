@@ -68,8 +68,9 @@ PERMISSIONS = ("android.permission.BODY_SENSORS", "android.permission.ACTIVITY_R
 UNPAIR_BUTTON = ("Unpair watch", "Unpair this watch")
 GROUPS = ("medication", "checkin", "fall", "help_during_fall", "offline", "reboot", "permission", "visit", "storage",
           "unpair", "accessibility")
-#: Groups that run only when named: "readings" needs a build with IRA_WATCH_SIMULATED_SENSORS=1 (E3.b).
-OPT_IN_GROUPS = ("readings",)
+#: Groups that run only when named: "readings" needs a build with IRA_WATCH_SIMULATED_SENSORS=1 (E3.b);
+#: "second_wearer" needs readings on the watch to have something to keep apart (C-21.a).
+OPT_IN_GROUPS = ("readings", "second_wearer")
 #: The carer in the visit group (a fictional first name).
 VISIT_CARER = "Uday"
 
@@ -1620,6 +1621,51 @@ class Smoke:
                   readings=dict(kinds), uploads=uploads, sample=[{k: r.get(k) for k in ("kind", "value", "unit", "recorded_at")} for r in rows[:3]])
         units = sorted({r.get("unit") or "" for r in rows})
         self.step("readings_marked_simulated", bool(rows) and all("simulated" in u for u in units), t0, units=units)
+
+    def journey_second_wearer(self) -> None:
+        """C-21.a: the watch passed to a second wearer. The coordinator revokes the first wearer's watch
+        (the watch goes back to pairing), it is paired to the second person, and nothing of the first
+        wearer's reaches the second: no reading recorded before the new pairing arrives under the second
+        person, and on disk each wearer keeps their own files."""
+        if self.a.api_only:
+            print(json.dumps({"skipped": "second_wearer", "why": "needs the emulator (adb)"}), flush=True)
+            return
+        w = self.wrist
+        people = self.creds.get("people", [])
+        t0 = time.time()
+        if len(people) < 2:
+            self.step("second_wearer_paired", False, t0, reason="the seed has one person")
+            return
+        first, second = self.person, people[1]
+        old_dev = self.device
+        self.api("POST", f"/api/v1/care/devices/{old_dev['id']}/revoke", {}, self.h)
+        back = w.wait_text(PAIR_TITLE, 240)
+        snap = w.snapshot("second_wearer_revoked")
+        if not self.step("first_wearer_revoked_back_to_pairing", back is not None, t0, **snap):
+            return
+        dev2 = self.api("POST", f"/api/v1/care/people/{second['id']}/devices", {"platform": "wearos"}, self.h)
+        paired_at = dt.datetime.now(dt.timezone.utc)
+        if not w.pair(dev2["pairing_code"], dev2, "second_wearer_"):
+            return
+        w.home(self.a.ui_timeout)
+        t0 = time.time()
+        time.sleep(150)   # more than two upload intervals (60 s): anything queued would have gone by now
+
+        def rows(person, device_id):
+            got = self.api("GET", f"/api/v1/care/people/{person['id']}/vitals?limit=1000", None, self.h).get("vitals", [])
+            return [r for r in got if str(r.get("device_id")) == str(device_id)]
+        second_rows = rows(second, dev2["id"])
+        early = [r for r in second_rows
+                 if dt.datetime.fromisoformat(str(r["recorded_at"]).replace("Z", "+00:00")) < paired_at - dt.timedelta(seconds=5)]
+        listing = self.adb("shell", "run-as", self.a.package, "ls", "files", timeout=60, check=False).split()
+        safe = lambda pid: re.sub(r"[^A-Za-z0-9_-]", "_", str(pid))[:64]
+        first_files = [f for f in listing if f.endswith(f"-{safe(first['id'])}.jsonl")]
+        second_files = [f for f in listing if f.endswith(f"-{safe(second['id'])}.jsonl")]
+        snap = w.snapshot("second_wearer_home")
+        self.step("second_wearer_data_kept_apart", bool(second_rows) and not early and bool(first_files) and bool(second_files), t0,
+                  second_wearer_readings=len(second_rows), recorded_before_pairing=len(early),
+                  first_wearer_files=first_files, second_wearer_files=second_files, **snap)
+        self.person, self.device = second, dev2
 
     def journey_unpair(self) -> None:
         """Unpairing from the wrist, with its warning; the server's row; a dead token; pairing again."""
