@@ -1487,7 +1487,43 @@ class Smoke:
         if before is None:
             self.wrist.network(True)
             return
+        # C-19.a: the Help waiting in the outbox, on disk while there is no connection, is sealed.
+        if not self.a.api_only:
+            self.check_storage("offline_storage_sealed", require_outbox_line=True)
         self.delivered_once("offline_", before)
+
+    def check_storage(self, name: str, require_outbox_line: bool = False) -> None:
+        """The watch's files and pairing store read with run-as: every stored line sealed (`s1:`), every
+        pairing-store value sealed, and neither the device id nor the person id the journey knows anywhere
+        in plain text. `require_outbox_line`: an urgent event must be waiting on disk for the step to count."""
+        t0 = time.time()
+        pkg, dev_id, pid = self.a.package, str(self.device["id"]), str(self.person["id"])
+        listing = self.adb("shell", "run-as", pkg, "ls", "files", "shared_prefs", timeout=60, check=False)
+        files = [f for f in listing.split() if f.endswith((".jsonl", ".xml", ".unreadable"))]
+        report, plain_hits, unsealed, outbox_lines = {}, [], [], 0
+        for f in files:
+            where = "shared_prefs" if f.endswith(".xml") else "files"
+            body = self.adb("shell", "run-as", pkg, "cat", f"{where}/{f}", timeout=60, check=False)
+            if dev_id in body or pid in body:
+                plain_hits.append(f)
+            if f.endswith(".jsonl"):
+                lines = [l for l in body.splitlines() if l.strip()]
+                bad = [l[:3] for l in lines if not l.startswith("s1:")]
+                unsealed += [f] if bad else []
+                outbox_lines += len(lines) if f.startswith("outbox-") else 0
+                report[f] = {"lines": len(lines), "unsealed": len(bad)}
+            else:
+                values = re.findall(r'<string name="([^"]+)">([^<]*)</string>', body)
+                # The pairing store holds the token and ids, so every value is sealed; other stores
+                # (libraries' own settings) are only checked for the ids above.
+                bad = [k for k, v in values if v and not v.startswith("s1:")] if f == "care_pairing.xml" else []
+                unsealed += [f"{f}:{k}" for k in bad]
+                report[f] = {"values": len(values), "unsealed": bad}
+        ok = bool(files) and not plain_hits and not unsealed and "care_pairing.xml" in files
+        if require_outbox_line:
+            ok = ok and outbox_lines > 0
+        self.step(name, ok, t0, files=report, outbox_lines=outbox_lines, plain_text_ids_in=plain_hits, unsealed=unsealed,
+                  per_wearer_files=[f for f in files if f.endswith(".jsonl") and "-" in f])
 
     def journey_reboot(self) -> None:
         """A Help queued offline, then a reboot: monitoring comes back by itself (BootReceiver), the
@@ -1568,38 +1604,12 @@ class Smoke:
         self.step("visit_departed_cleared", bool(gone), t0, **snap)
 
     def journey_storage(self) -> None:
-        """C-19.a: what the watch keeps on disk is sealed with its Keystore key. Read with run-as (a debug
-        build): every stored line is sealed (`s1:`), never plain text, and neither the device id nor the
-        person id the journey knows appears anywhere in the files or the pairing store. File names carry
-        the wearer (per-wearer files); that much is metadata, by design."""
+        """C-19.a, at rest after the groups before it: the same checks as `offline_storage_sealed`
+        (which runs while a Help waits on disk), on whatever the watch now holds."""
         if self.a.api_only:
             print(json.dumps({"skipped": "storage", "why": "needs the emulator (adb)"}), flush=True)
             return
-        t0 = time.time()
-        pkg, dev_id, pid = self.a.package, str(self.device["id"]), str(self.person["id"])
-        listing = self.adb("shell", "run-as", pkg, "ls", "files", "shared_prefs", timeout=60, check=False)
-        files = [f for f in listing.split() if f.endswith((".jsonl", ".xml", ".unreadable"))]
-        report, plain_hits, unsealed = {}, [], []
-        for f in files:
-            where = "shared_prefs" if f.endswith(".xml") else "files"
-            body = self.adb("shell", "run-as", pkg, "cat", f"{where}/{f}", timeout=60, check=False)
-            if dev_id in body or pid in body:
-                plain_hits.append(f)
-            if f.endswith(".jsonl"):
-                lines = [l for l in body.splitlines() if l.strip()]
-                bad = [l[:3] for l in lines if not l.startswith("s1:")]
-                unsealed += [f] if bad else []
-                report[f] = {"lines": len(lines), "unsealed": len(bad)}
-            else:
-                values = re.findall(r'<string name="([^"]+)">([^<]*)</string>', body)
-                # The pairing store holds the token and ids, so every value is sealed; other stores
-                # (libraries' own settings) are only checked for the ids above.
-                bad = [k for k, v in values if v and not v.startswith("s1:")] if f == "care_pairing.xml" else []
-                unsealed += [f"{f}:{k}" for k in bad]
-                report[f] = {"values": len(values), "unsealed": bad}
-        wearer_files = [f for f in files if f.endswith(".jsonl") and "-" in f]
-        self.step("storage_sealed_on_disk", bool(files) and not plain_hits and not unsealed and "care_pairing.xml" in files, t0,
-                  files=report, plain_text_ids_in=plain_hits, unsealed=unsealed, per_wearer_files=wearer_files)
+        self.check_storage("storage_sealed_on_disk")
 
     def journey_readings(self) -> None:
         """D1.c and E3.b: the watch's heart-rate and on-wrist readings are batched and reach the server,

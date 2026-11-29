@@ -227,3 +227,20 @@ never held back.
 51.5072, −0.1276, already on the alert when the journey first read it. The high-accuracy request got
 the fix inside Help's two seconds, so the late-position path (`POST /devices/me/help/location`) was not
 needed on this run; it is covered by `tests/tenancy/test_care_location_db.py`, not by the emulator.
+
+## Readings from the watch, marked simulated (29 November 2026)
+
+Pull request 136, commit `446f613`. The native checks now run a second Wear emulator job with the
+watch built with `IRA_WATCH_SIMULATED_SENSORS=1` (job 141185176007): **17 of 17 steps passed.**
+
+| Step | What it shows | Result |
+|---|---|---|
+| `readings_reached_server` (D1.c) | heart-rate, on-wrist and step readings reach the server, three in one upload (batched), recorded 01:31:20 UTC; heart rate 72.5 | pass |
+| `readings_marked_simulated` (E3.b) | every reading's unit says so: "bpm simulated", "simulated", "steps simulated" | pass |
+
+The real-sensor job on the same commit (job 141185175985) passed **58 of 58**. Its new
+`storage_sealed_on_disk` step found the pairing store's three values sealed and no id in plain text.
+At that point the outbox and readings files were **empty**, because everything had been sent, so the
+step did not show that a queued line is sealed. C-19.a therefore stays accepted. The next run also
+checks while a Help waits offline (`offline_storage_sealed`, which needs at least one outbox line on
+disk).

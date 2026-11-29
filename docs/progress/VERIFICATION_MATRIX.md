@@ -9,7 +9,7 @@ document, a dataset decision), the row says so instead of inventing a test.
 |---|---|
 | not an integration target | 18 |
 | the AOSP build host (Cuttlefish) | 17 |
-| watch emulator journey on CI | 15 (D1.b, D1.f, D1.g and C-21.b verified since, 28 November) |
+| watch emulator journey on CI | 15 (D1.b, D1.f, D1.g and C-21.b verified 28 November; D1.c and E3.b, 29 November) |
 | a physical watch or phone | 7 |
 | browser or database, here | 4 (C-10.b, C-10.c, C-12.b and C-23.b verified since, 28 November) |
 | a staging server | 4 |
@@ -33,7 +33,6 @@ document, a dataset decision), the row says so instead of inventing a test.
 | C-24.a | Watch keeps retryable server failures (5xx, 425, 429) and drops only permanent refusals (E | unit_test | watch emulator journey on CI | a journey step with the server answering 503 then 200: the request is kept and sent |
 | C-5.a | A negative, a doubt or trouble never ends the watch fall countdown as OK (A4b) | build, unit_test | watch emulator journey on CI | a synthetic fall's countdown answered with a doubt: the alert must stay open |
 | D1.a | Watch check-ins by voice and touch | build, unit_test | a physical watch or phone | touch is shown on the emulator; voice needs a microphone |
-| D1.c | Watch heart-rate and wrist readings batched and sent | unit_test | watch emulator journey on CI | simulated readings from the watch arrive at the server, marked simulated |
 | D1b.a | AOSP flavour builds and unit-tests with no Google service dependency | build | the AOSP build host (Cuttlefish) | the AOSP flavour on Cuttlefish |
 | D1b.b | Platform layer behind interfaces (one app for Wear OS and AOSP) | unit_test | the AOSP build host (Cuttlefish) | the AOSP flavour on Cuttlefish |
 | D2.f | Phone app typecheck and tests in CI | build | not an integration target | a CI build-and-test job: its evidence is the job |
@@ -50,7 +49,6 @@ document, a dataset decision), the row says so instead of inventing a test.
 | E2.m | Device-owner policy app: developer options and factory reset behind an administrator | db_test, docs_only, unit_test | the AOSP build host (Cuttlefish) | the server half has database tests; the device-owner half needs the image |
 | E2.o | Deployment-administrator instructions: an authority no care role implies, signed single-us | db_test, docs_only, unit_test | the AOSP build host (Cuttlefish) | the server half has database tests; the watch collecting an instruction needs the image or a device |
 | E3.a | Sensor HAL contract (types, units, rates, batching, wake) | docs_only, unit_test | the AOSP build host (Cuttlefish) |  |
-| E3.b | App-level simulated sensor source, readings marked simulated | config_check, unit_test | watch emulator journey on CI | the app-level simulated source on the emulator: readings marked simulated |
 | E3.c | Simulated sensors HAL driver: heart rate | config_check, unit_test | the AOSP build host (Cuttlefish) |  |
 | E3.d | Simulated sensors HAL driver: accelerometer and gyroscope | config_check, unit_test | the AOSP build host (Cuttlefish) |  |
 | E3.e | Simulated sensors HAL driver: off-body detection | config_check, unit_test | the AOSP build host (Cuttlefish) |  |

@@ -345,3 +345,12 @@ by one in `docs/progress/VERIFICATION_MATRIX.md`, with its single route to integ
 | C-21.b Unpair refused while something urgent is unfinished | a fall while the unpair screen is open: refused, no Unpair button; the countdown answered and the watch still paired |
 | D1.f Watch sends location with an SOS | Help on the Wear emulator with a GPS fix set: the alert carries 51.5071983, −0.1275983 (5 m), run 46154458625, after the watch was made to ask a high-accuracy fix and to send a late position when Help goes without one |
 
+
+## 29 November 2026: readings from the watch
+
+Software verification: 118 to 120 of 210.
+
+| Item | Evidence |
+|---|---|
+| D1.c Watch heart-rate and wrist readings batched and sent | a Wear emulator job with the simulated-sensor build: heart-rate, on-wrist and step readings reach the server, three in one upload (`docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md`, job 141185176007) |
+| E3.b App-level simulated sensor source, readings marked simulated | the same job: every reading's unit is marked simulated |

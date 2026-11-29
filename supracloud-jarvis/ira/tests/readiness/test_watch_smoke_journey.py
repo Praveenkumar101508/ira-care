@@ -500,7 +500,7 @@ def test_the_readings_group_runs_only_when_named_and_storage_is_part_of_all(smok
         smoke.select_groups(g, "readings", None)   # not a valid name without the opt-in list
     text = SCRIPT.read_text(encoding="utf-8")
     assert smoke.select_groups(g, "readings,second_wearer", None, o) == ["readings", "second_wearer"]
-    for name in ("storage_sealed_on_disk", "readings_reached_server", "readings_marked_simulated",
+    for name in ("storage_sealed_on_disk", "offline_storage_sealed", "readings_reached_server", "readings_marked_simulated",
                  "first_wearer_revoked_back_to_pairing", "second_wearer_data_kept_apart"):
         assert f'"{name}"' in text, name
 

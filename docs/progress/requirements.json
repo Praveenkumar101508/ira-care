@@ -1164,11 +1164,15 @@
    "title": "Watch heart-rate and wrist readings batched and sent",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
      "ref": "watch/app/src/test/java/care/ira/watch/sensors/ReadingBatcherTest.kt"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
     }
    ]
   },
@@ -2281,7 +2285,7 @@
    "title": "App-level simulated sensor source, readings marked simulated",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
@@ -2290,6 +2294,10 @@
     {
      "kind": "config_check",
      "ref": "watch/app/src/main/java/care/ira/watch/sensors/SimulatedSensorSource.kt"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
     }
    ]
   },
