@@ -488,3 +488,28 @@ def test_an_expired_session_is_renewed_in_place_and_the_call_retried_once(smoke,
     with pytest.raises(RuntimeError):
         s.api("GET", "/api/v1/care/devices/me", None, {"Authorization": "Bearer old"})   # not one of the journey's sessions
     assert [p for p, _ in seen] == ["/api/v1/care/devices/me"]
+
+
+def test_the_readings_group_runs_only_when_named_and_storage_is_part_of_all(smoke):
+    g, o = smoke.GROUPS, smoke.OPT_IN_GROUPS
+    assert "readings" in o and "readings" not in g and "storage" in g
+    assert "readings" not in smoke.select_groups(g, "all", None, o)
+    assert smoke.select_groups(g, "readings", None, o) == ["readings"]
+    assert smoke.select_groups(g, "readings,checkin", None, o) == ["checkin", "readings"]
+    with pytest.raises(ValueError):
+        smoke.select_groups(g, "readings", None)   # not a valid name without the opt-in list
+    text = SCRIPT.read_text(encoding="utf-8")
+    for name in ("storage_sealed_on_disk", "readings_reached_server", "readings_marked_simulated"):
+        assert f'"{name}"' in text, name
+
+
+def test_native_checks_run_a_second_wear_job_with_simulated_sensors(smoke):
+    import yaml
+    wf = ROOT / ".github" / "workflows"
+    nc = yaml.safe_load((wf / "native-checks.yml").read_text(encoding="utf-8"))
+    sim = nc["jobs"]["wear-emulator-simulated"]["with"]
+    assert sim["simulated_sensors"] is True and sim["steps"] == "readings"
+    em = (wf / "emulator.yml").read_text(encoding="utf-8")
+    assert "IRA_WATCH_SIMULATED_SENSORS: ${{ inputs.simulated_sensors && '1' || '0' }}" in em
+    # The two calls must not cancel each other, nor overwrite each other's results.
+    assert "inputs.simulated_sensors && 'simulated' || 'device'" in em and "-simulated' || ''" in em

@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import collections
 import json
 import re
 import subprocess
@@ -65,8 +66,10 @@ PERMISSIONS = ("android.permission.BODY_SENSORS", "android.permission.ACTIVITY_R
 #: The home column's Unpair button: its text, and the description Compose exposes in its place
 #: (watch/.../ui/MainActivity.kt).
 UNPAIR_BUTTON = ("Unpair watch", "Unpair this watch")
-GROUPS = ("medication", "checkin", "fall", "help_during_fall", "offline", "reboot", "permission", "visit", "unpair",
-          "accessibility")
+GROUPS = ("medication", "checkin", "fall", "help_during_fall", "offline", "reboot", "permission", "visit", "storage",
+          "unpair", "accessibility")
+#: Groups that run only when named: "readings" needs a build with IRA_WATCH_SIMULATED_SENSORS=1 (E3.b).
+OPT_IN_GROUPS = ("readings",)
 #: The carer in the visit group (a fictional first name).
 VISIT_CARER = "Uday"
 
@@ -213,13 +216,16 @@ def centre(node: dict) -> tuple[int, int]:
 
 # ── Pure helpers for the extended groups (unit-tested in tests/readiness) ────────────────────
 
-def select_groups(groups: tuple[str, ...], steps: str | None, until: str | None) -> list[str]:
+def select_groups(groups: tuple[str, ...], steps: str | None, until: str | None, opt_in: tuple[str, ...] = ()) -> list[str]:
     """Which extended groups run, in their canonical order. `steps` is a comma list or "all";
-    `until` cuts the list after that group. An unknown name is an error, not a silent skip."""
+    `until` cuts the list after that group. An unknown name is an error, not a silent skip.
+    `opt_in` groups are valid names but never part of "all"; they run after the others."""
+    order = tuple(groups) + tuple(opt_in)
     wanted = list(groups) if not steps or steps.strip() in ("", "all") else [s.strip() for s in steps.split(",") if s.strip()]
-    unknown = [s for s in wanted if s not in groups] + ([until] if until and until not in groups else [])
+    unknown = [s for s in wanted if s not in order] + ([until] if until and until not in order else [])
     if unknown:
-        raise ValueError(f"unknown step group(s) {unknown}; choose from {', '.join(groups)}")
+        raise ValueError(f"unknown step group(s) {unknown}; choose from {', '.join(order)}")
+    groups = order
     chosen = [g for g in groups if g in wanted]
     if until:
         chosen = [g for g in chosen if groups.index(g) <= groups.index(until)]
@@ -1080,7 +1086,7 @@ class Smoke:
         self.step("no_app_crash", not mine_crashes, t0, crashes=mine_crashes[:5])
 
         # ── The extended journey ───────────────────────────────────────────────
-        groups = select_groups(GROUPS, a.steps, a.until)
+        groups = select_groups(GROUPS, a.steps, a.until, OPT_IN_GROUPS)
         if groups:
             self.core_alert_ids = {str(x["id"]) for x in mine}
             # The Help alert the core opened is closed first: a live SOS outranks a reminder on the face.
@@ -1560,6 +1566,61 @@ class Smoke:
         snap = w.snapshot("visit_departed")
         self.step("visit_departed_cleared", bool(gone), t0, **snap)
 
+    def journey_storage(self) -> None:
+        """C-19.a: what the watch keeps on disk is sealed with its Keystore key. Read with run-as (a debug
+        build): every stored line is sealed (`s1:`), never plain text, and neither the device id nor the
+        person id the journey knows appears anywhere in the files or the pairing store. File names carry
+        the wearer (per-wearer files); that much is metadata, by design."""
+        if self.a.api_only:
+            print(json.dumps({"skipped": "storage", "why": "needs the emulator (adb)"}), flush=True)
+            return
+        t0 = time.time()
+        pkg, dev_id, pid = self.a.package, str(self.device["id"]), str(self.person["id"])
+        listing = self.adb("shell", "run-as", pkg, "ls", "files", "shared_prefs", timeout=60, check=False)
+        files = [f for f in listing.split() if f.endswith((".jsonl", ".xml", ".unreadable"))]
+        report, plain_hits, unsealed = {}, [], []
+        for f in files:
+            where = "shared_prefs" if f.endswith(".xml") else "files"
+            body = self.adb("shell", "run-as", pkg, "cat", f"{where}/{f}", timeout=60, check=False)
+            if dev_id in body or pid in body:
+                plain_hits.append(f)
+            if f.endswith(".jsonl"):
+                lines = [l for l in body.splitlines() if l.strip()]
+                bad = [l[:3] for l in lines if not l.startswith("s1:")]
+                unsealed += [f] if bad else []
+                report[f] = {"lines": len(lines), "unsealed": len(bad)}
+            else:
+                values = re.findall(r'<string name="([^"]+)">([^<]*)</string>', body)
+                # The pairing store holds the token and ids, so every value is sealed; other stores
+                # (libraries' own settings) are only checked for the ids above.
+                bad = [k for k, v in values if v and not v.startswith("s1:")] if f == "care_pairing.xml" else []
+                unsealed += [f"{f}:{k}" for k in bad]
+                report[f] = {"values": len(values), "unsealed": bad}
+        wearer_files = [f for f in files if f.endswith(".jsonl") and "-" in f]
+        self.step("storage_sealed_on_disk", bool(files) and not plain_hits and not unsealed and "care_pairing.xml" in files, t0,
+                  files=report, plain_text_ids_in=plain_hits, unsealed=unsealed, per_wearer_files=wearer_files)
+
+    def journey_readings(self) -> None:
+        """D1.c and E3.b: the watch's heart-rate and on-wrist readings are batched and reach the server,
+        and in a simulated-sensor build every one says so in its unit ("bpm simulated")."""
+        if self.a.api_only:
+            print(json.dumps({"skipped": "readings", "why": "needs the emulator (adb)"}), flush=True)
+            return
+        t0 = time.time()
+        pid, dev_id = self.person["id"], str(self.device["id"])
+
+        def mine():
+            rows = self.api("GET", f"/api/v1/care/people/{pid}/vitals?limit=1000", None, self.h).get("vitals", [])
+            rows = [r for r in rows if str(r.get("device_id")) == dev_id and r.get("kind") in ("heart_rate", "on_wrist", "steps")]
+            return rows if {"heart_rate", "on_wrist"} <= {r["kind"] for r in rows} else None
+        rows = self.wait_until(mine, 360, every=10) or []
+        kinds = collections.Counter(r["kind"] for r in rows)
+        uploads = len({r.get("received_at") for r in rows})
+        self.step("readings_reached_server", bool(rows) and uploads < len(rows), t0,
+                  readings=dict(kinds), uploads=uploads, sample=[{k: r.get(k) for k in ("kind", "value", "unit", "recorded_at")} for r in rows[:3]])
+        units = sorted({r.get("unit") or "" for r in rows})
+        self.step("readings_marked_simulated", bool(rows) and all("simulated" in u for u in units), t0, units=units)
+
     def journey_unpair(self) -> None:
         """Unpairing from the wrist, with its warning; the server's row; a dead token; pairing again."""
         w, pid = self.wrist, self.person["id"]
@@ -1687,7 +1748,7 @@ class ApiOnlySmoke(Smoke):
         if not self.wrist.pair(dev["pairing_code"], dev, ""):
             return self.finish()
         self.device = dev
-        groups = select_groups(GROUPS, self.a.steps, self.a.until)
+        groups = select_groups(GROUPS, self.a.steps, self.a.until, OPT_IN_GROUPS)
         self.extended(groups)
         return self.finish()
 
@@ -1726,7 +1787,7 @@ def main(argv=None) -> int:
     if not a.api_only and not a.apk:
         ap.error("--apk is required unless --api-only")
     try:
-        select_groups(GROUPS, a.steps, a.until)
+        select_groups(GROUPS, a.steps, a.until, OPT_IN_GROUPS)
     except ValueError as exc:
         ap.error(str(exc))
     return (ApiOnlySmoke(a) if a.api_only else Smoke(a)).run()

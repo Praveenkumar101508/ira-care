@@ -31,6 +31,16 @@ jobs:
       journey: care-journey
       api_level: "34"
       instrumented: false
+  # The same watch built with the app's simulated sensor source (E3.b): the core journey, then the
+  # readings group: heart-rate and on-wrist readings batched, sent and marked simulated (D1.c).
+  wear-emulator-simulated:
+    uses: ./.github/workflows/emulator.yml
+    with:
+      journey: care-journey
+      api_level: "34"
+      instrumented: false
+      steps: readings
+      simulated_sensors: true
   ios-simulator:
     uses: ./.github/workflows/ios-simulator.yml
   phone-emulator:
