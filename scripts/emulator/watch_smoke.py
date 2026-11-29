@@ -1627,8 +1627,12 @@ class Smoke:
         time.sleep(20)   # a duplicate would follow within the outbox's next attempt
         arrived = new_alerts(before, self.person_alerts())
         _, faults = self.api_status("GET", "/_demo/faults")
-        hits = [h["at"] for h in (faults or {}).get("hits", [])]
+        hit_rows = (faults or {}).get("hits", [])
+        hits = [h["at"] for h in hit_rows]
         gaps = [round(b - a, 1) for a, b in zip(hits, hits[1:])]
+        # Which Help each refused attempt carried: one key means one request backing off; a new key
+        # means a second Help was queued (it goes at once and takes the first with it, by design).
+        keys = [str(h.get("key") or "")[:8] for h in hit_rows]
         snap = w.snapshot("server_errors_sent")
         self.step("server_errors_help_kept_and_sent_once",
                   tapped is not None and len(hits) == 3 and len(arrived) == 1 and arrived[0].get("kind") == "help_requested", t0,
@@ -1637,7 +1641,7 @@ class Smoke:
         # Outbox.failed); a second or so of slack for the emulator's clock and the service's tick.
         located = self.alert(arrived[0]["id"]) if arrived else {}
         self.step("server_errors_backed_off", len(gaps) == 2 and gaps[0] >= 4.0 and gaps[1] >= 9.0 and gaps[1] > gaps[0], t0,
-                  gaps_s=gaps, alert_has_position=located.get("location_latitude") is not None)
+                  gaps_s=gaps, idempotency_keys=keys, alert_has_position=located.get("location_latitude") is not None)
         for al in arrived:
             self.resolve(al["id"])
 
@@ -1941,7 +1945,8 @@ class Smoke:
                 return False
         t0 = time.time()
         w.network(False)
-        grew = self.wait_until(lambda: len(lines()) >= 10 or None, 240, every=10)
+        # Something on disk to lose (run 46242636426: the real-sensor emulator wrote 4 lines in 4 minutes).
+        grew = self.wait_until(lambda: len(lines()) >= 3 or None, 240, every=10)
         kills = []
         for _ in range(3):
             have = len(lines())

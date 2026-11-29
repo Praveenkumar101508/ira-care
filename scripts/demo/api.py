@@ -79,7 +79,7 @@ def install_fault_switch(app: FastAPI) -> None:
             if rule["remaining"] > 0 and request.method == rule["method"] and request.url.path == rule["path"]:
                 rule["remaining"] -= 1
                 state["hits"].append({"method": request.method, "path": request.url.path, "status": rule["status"],
-                                      "at": _time.time()})
+                                      "at": _time.time(), "key": request.headers.get("X-Idempotency-Key")})
                 return JSONResponse({"error_code": "unavailable", "message": "Test fault (demo server).", "retryable": True},
                                     status_code=rule["status"])
         return await call_next(request)

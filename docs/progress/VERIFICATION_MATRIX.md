@@ -9,7 +9,7 @@ document, a dataset decision), the row says so instead of inventing a test.
 |---|---|
 | not an integration target | 18 |
 | the AOSP build host (Cuttlefish) | 17 |
-| watch emulator journey on CI | 15 (D1.b, D1.f, D1.g and C-21.b verified 28 November; C-19.a, C-20.b, C-21.a, C-24.a, D1.c and E3.b, 29 November) |
+| watch emulator journey on CI | 15 (D1.b, D1.f, D1.g and C-21.b verified 28 November; C-19.a, C-20.b, C-21.a, C-24.a, D1.c, E3.b, F7.d and F7.f, 29 November) |
 | a physical watch or phone | 7 |
 | browser or database, here | 4 (C-10.b, C-10.c, C-12.b and C-23.b verified since, 28 November) |
 | a staging server | 4 |
@@ -55,9 +55,7 @@ document, a dataset decision), the row says so instead of inventing a test.
 | F4.d | SisFall-trained model kept out of every build, debug included, and the OS image (D-077, D- | build, unit_test | not an integration target | an exclusion from builds: checked in every build |
 | F4.i | Confirmation stage after a suspected fall: a still wrist is always asked, a wrist that kep | docs_only, model_eval, unit_test | not an integration target | switched off after failing its gate twice (D-110, D-113): nothing to verify in the product |
 | F7.a | Wrist IMU activity dataset with a licence that allows commercial use selected | docs_only, model_eval | not an integration target | a dataset choice |
-| F7.d | Activity inference integrated in the watch app | build, unit_test | watch emulator journey on CI | activity inference on the emulator with replayed motion |
 | F7.e | Activity model card | docs_only, model_eval | not an integration target | a model card |
-| F7.f | Activity estimate summarised into hourly periods on the watch and sent only under the acti | build, docs_only, unit_test | watch emulator journey on CI | hourly summaries sent only under consent, from the emulator (the server half is browser-verified, F7.i) |
 | F8.a | Speech engine licences reviewed (OmniVoice is CC BY-NC) | docs_only, unit_test | not an integration target | a licence review |
 | G1.b | API and dashboard Docker images rebuilt and checked in CI | build, unit_test | not an integration target | image builds in CI; running them is the deployment-guide workflow (G4.a) |
 | G1.d | HTTPS reverse proxy configuration | build, config_check | a staging server | HTTPS through Caddy with a real certificate needs a domain; the deployment-guide workflow runs it on localhost |

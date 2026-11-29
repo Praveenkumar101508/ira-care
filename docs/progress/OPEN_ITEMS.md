@@ -2,10 +2,9 @@
 
 Generated from `docs/progress/requirements.json` and `docs/progress/VERIFICATION_MATRIX.md`.
 
-Of 258 requirements: **124 verified**, **52 accepted** (working, with unit, build or browser evidence, not yet integration-verified), **28 implemented** (the code or document is in place; a review or a run is missing), **54 blocked** (cannot progress without something outside the project), 0 not started.
+Of 258 requirements: **126 verified**, **50 accepted** (working, with unit, build or browser evidence, not yet integration-verified), **28 implemented** (the code or document is in place; a review or a run is missing), **54 blocked** (cannot progress without something outside the project), 0 not started.
 
-Nothing here waits on work this environment can do, except the rows marked **in CI now** and F7.f (hourly
-activity summaries: possible on the emulator once an hour has passed on its clock, not yet built). C-5.a and
+Nothing here waits on work this environment can do, except the row marked **in CI now** (C-20.a). C-5.a and
 C-18.a need a voice, which the emulator cannot give; the Galaxy Watch test (step 8) covers the fall countdown.
 
 ## Implemented: built, waiting for a review or a run (28)
@@ -41,17 +40,15 @@ C-18.a need a voice, which the emulator cannot give; the Galaxy Watch test (step
 | G4.a | software | Single-machine deployment guide with backups and updates | the owner running the 'deployment guide (manual)' workflow on main |
 | J.c | software | Presenter guide | the owner's sign-off of the presenter guide (J.c) |
 
-## Accepted: working, verification waits on (52)
+## Accepted: working, verification waits on (50)
 
-### watch emulator journey on CI (5)
+### watch emulator journey on CI (3)
 
 | ID | Requirement | Route |
 |---|---|---|
 | C-5.a | A negative, a doubt or trouble never ends the watch fall countdown as OK (A4b) | a synthetic fall's countdown answered with a doubt: the alert must stay open |
 | C-18.a | Watch text-to-speech: time limit, volume restored, one at a time (D2) | watch text-to-speech runs on the emulator; checking the time limit and the restored volume needs a journey step |
 | C-20.a | Offline queue writes are atomic and survive a crash; unreadable lines are reported (D5) | **in CI now** (pull request 136): kill the app mid-write on the emulator; the queue is intact after restart |
-| F7.d | Activity inference integrated in the watch app | **in CI now** (pull request 136): activity inference on the emulator with replayed motion |
-| F7.f | Activity estimate summarised into hourly periods on the watch and sent only under the activity-sharing consent | hourly summaries sent only under consent, from the emulator (the server half is browser-verified, F7.i) |
 
 ### a physical watch or phone (7)
 

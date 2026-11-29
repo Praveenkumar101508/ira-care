@@ -298,3 +298,39 @@ While testing the switch, a second server defect was found and fixed: an `X-Idem
 database cannot store (outside 8 to 120 characters) opened the alert and then failed with 500, so a
 retry would open another. It is now refused with 422 before anything happens
 (`tests/tenancy/test_care_location_db.py`).
+
+## Activity on the watch, and activity shared only under consent (29 November 2026)
+
+Simulated-sensor jobs 141276206457 (commit `1923815`, 24 of 24 steps) and 141282673826 (commit
+`903c2fb`, **27 of 27**). A recording of a person walking (UCI HAR, CC BY 4.0, fetched in CI with the
+training scripts' SHA-256 pin, never committed) was played into the emulator's accelerometer and
+gyroscope through its console at 25 Hz.
+
+| Step | What it shows | Result |
+|---|---|---|
+| `activity_replay_prepared` (F7.d) | 1,600 samples of walking, the console reached, and no activity line on the face before the replay | pass |
+| `activity_estimate_shown` (F7.d) | after a 96 to 100 s replay, the face shows the watch's own estimate: "On the move today: about 1 min (the watch's estimate)" | pass, both runs |
+| `activity_hours_not_sent_without_consent` (F7.f) | consent off: walking replayed and the open period closed; once consent was then granted, the server still held no activity at all (`sources: []`) | pass |
+| `activity_hours_sent_under_consent` (F7.f) | consent on: the same again, and the period arrived from this watch, `source: simulated`, 1 active minute today | pass |
+
+The period is closed by the debug build's close-the-hour receiver (debug source set only; the
+release APK does not contain it), so the run need not wait for the top of the hour; closing on the
+hour itself is covered by `ActivitySharingTest`. Checked on the JVM first with the real model: the
+replay is classed walking or stairs, standing as standing or other, and a still gyroscope as a
+sensor fault.
+
+**Found on the way, fixed:** the rule that kept another wearer's activity out of a record dropped
+whole hours that began before the pairing, so a new wearer lost up to their first hour. It now drops
+the 10-second windows taken before the pairing and sets the open hour aside when the wearer changes
+(`ActivitySharingTest`).
+
+**C-20.a, not yet recorded.** In real-sensor job 141282674003 the app was killed three times with the
+watch offline: it came back each time, the queue went 4, 24, 43, 62 lines with none lost, every line
+whole and sealed, and all 62 reached the server afterwards. The step still failed on its own
+threshold (it wanted 10 lines on disk before the first kill; the emulator had written 4). The
+threshold is now 3, and C-20.a waits for that run.
+
+**C-20.b, open question.** The same job's back-off step measured 3.8 s, then 10.4 s, between the
+refused attempts (the earlier passing run: 4.2 s, then 19.5 s), with the alert's position in hand.
+The next run records each refused attempt's idempotency key, to show whether a second Help was
+queued.
