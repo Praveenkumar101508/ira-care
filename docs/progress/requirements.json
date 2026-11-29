@@ -590,13 +590,14 @@
    "title": "DPIA updated to cover the platform speech recognisers",
    "area": "external",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
      "ref": "docs/compliance/DPIA.md"
     }
-   ]
+   ],
+   "blocked_by": "a data protection officer's review of the updated DPIA (speech recognisers)"
   },
   {
    "id": "C-14.a",
@@ -1923,7 +1924,7 @@
    "title": "Five-layer architecture (app, launcher, system image, firmware, production OS) written down with what exists",
    "area": "os",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
@@ -1937,7 +1938,8 @@
      "kind": "docs_only",
      "ref": "docs/os/HOST_CHECKS.md"
     }
-   ]
+   ],
+   "blocked_by": "an AOSP build host (about 400 GB disk, 64 GB RAM) to build and boot the layers the architecture describes"
   },
   {
    "id": "E2.a",
@@ -2067,7 +2069,7 @@
    "title": "Boot animation frames produced and shown at boot",
    "area": "os",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "unit_test",
@@ -2081,7 +2083,8 @@
      "kind": "unit_test",
      "ref": "supracloud-jarvis/ira/tests/readiness/test_os_product_layer.py::test_the_boot_animation_is_deterministic"
     }
-   ]
+   ],
+   "blocked_by": "an AOSP build host to build the image and show the boot animation at boot"
   },
   {
    "id": "E2.g",
@@ -2549,7 +2552,7 @@
    "title": "Qualcomm dependency register (14 supplier components)",
    "area": "external",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
@@ -2559,7 +2562,8 @@
      "kind": "unit_test",
      "ref": "supracloud-jarvis/ira/tests/readiness/test_os_product_layer.py::test_supplier_register_has_fourteen_rows_each_with_a_status_from_the_fixed_set"
     }
-   ]
+   ],
+   "blocked_by": "Qualcomm supplier access (NDA) to confirm the 14 supplier components"
   },
   {
    "id": "E6.c",
@@ -2587,7 +2591,7 @@
    "title": "Dataset licence register re-verified row by row against the original source",
    "area": "external",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
@@ -2609,7 +2613,8 @@
      "kind": "docs_only",
      "ref": "#65"
     }
-   ]
+   ],
+   "blocked_by": "a person reading the 6 licence sources this environment cannot reach (SisFall page, MobiFall, UMAFall figshare, LibriSpeech, Common Voice, gemma4:e4b); the other 45 agree"
   },
   {
    "id": "F1.b",
@@ -2643,13 +2648,14 @@
    "title": "Permission requests drafted for KFall, FallAllD, SisFall and UMAFall",
    "area": "external",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
      "ref": "docs/legal/dataset_permission_requests/README.md"
     }
-   ]
+   ],
+   "blocked_by": "the owner sending the drafted permission requests to the KFall, FallAllD, SisFall and UMAFall authors"
   },
   {
    "id": "F1.d",
@@ -2702,7 +2708,7 @@
    "title": "UMAFall terms reconciled (CC BY 4.0 against a CC BY-NC record)",
    "area": "external",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
@@ -2712,7 +2718,8 @@
      "kind": "docs_only",
      "ref": "docs/legal/LICENCE_SOURCE_CHECK.md"
     }
-   ]
+   ],
+   "blocked_by": "the owner running the 'dataset provenance (manual)' workflow on main"
   },
   {
    "id": "F2.a",
@@ -3713,13 +3720,14 @@
    "title": "GPU profile (compose) for the local model chain",
    "area": "software",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "config_check",
      "ref": "deploy/compose.gpu.yml"
     }
-   ]
+   ],
+   "blocked_by": "a machine with an NVIDIA GPU to start the GPU compose profile"
   },
   {
    "id": "G1.d",
@@ -3840,7 +3848,7 @@
    "title": "24-hour soak run with recorded numbers",
    "area": "software",
    "hardware_independent": true,
-   "state": "not_started",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "config_check",
@@ -3858,7 +3866,8 @@
      "kind": "docs_only",
      "ref": "docs/evidence/soak/WALLCLOCK_1H.md"
     }
-   ]
+   ],
+   "blocked_by": "a Linux server that stays up for 24 hours (a free GitHub runner stops at 6 hours); the 5.5-hour interim soak is the owner's 'wall-clock soak (manual)' workflow"
   },
   {
    "id": "G2.f",
@@ -4060,13 +4069,14 @@
    "title": "Single-machine deployment guide with backups and updates",
    "area": "software",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
      "ref": "docs/DEPLOY.md"
     }
-   ]
+   ],
+   "blocked_by": "the owner running the 'deployment guide (manual)' workflow on main"
   },
   {
    "id": "G4.b",
@@ -4074,7 +4084,7 @@
    "title": "Hosting proposal and cost model",
    "area": "external",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
@@ -4084,7 +4094,8 @@
      "kind": "unit_test",
      "ref": "supracloud-jarvis/ira/tests/readiness/test_hosting_cost.py"
     }
-   ]
+   ],
+   "blocked_by": "the owner's hosting and spending decision"
   },
   {
    "id": "G4.c",
@@ -4136,7 +4147,7 @@
    "title": "Watch blueprint: dimensioned drawings, 3D model, internal stack",
    "area": "hardware",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
@@ -4146,7 +4157,8 @@
      "kind": "config_check",
      "ref": "docs/hardware/ira_watch.glb"
     }
-   ]
+   ],
+   "blocked_by": "an ODM or hardware engineer reviewing the blueprint against a real design"
   },
   {
    "id": "H1–H4.b",
@@ -4154,13 +4166,14 @@
    "title": "Candidate components list",
    "area": "hardware",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
      "ref": "docs/hardware/COMPONENTS.md"
     }
-   ]
+   ],
+   "blocked_by": "supplier quotes and samples for the candidate components"
   },
   {
    "id": "H1–H4.c",
@@ -4168,13 +4181,14 @@
    "title": "Sensor evaluation plan (bench method, reference instruments, pass criteria)",
    "area": "hardware",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
      "ref": "docs/hardware/SENSOR_EVALUATION_PLAN.md"
     }
-   ]
+   ],
+   "blocked_by": "prototype hardware and reference instruments for the bench evaluation"
   },
   {
    "id": "H1–H4.d",
@@ -4182,13 +4196,14 @@
    "title": "Qualcomm engagement document",
    "area": "external",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
      "ref": "docs/hardware/QUALCOMM_ENGAGEMENT.md"
     }
-   ]
+   ],
+   "blocked_by": "Qualcomm engagement (the owner contacting Qualcomm)"
   },
   {
    "id": "H1–H4.e",
@@ -4196,13 +4211,14 @@
    "title": "ODM specification",
    "area": "hardware",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
      "ref": "docs/hardware/ODM_SPECIFICATION.md"
     }
-   ]
+   ],
+   "blocked_by": "an ODM to receive and quote the specification"
   },
   {
    "id": "H1–H4.f",
@@ -4210,7 +4226,7 @@
    "title": "EVT / DVT / PVT roadmap with exit criteria",
    "area": "hardware",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
@@ -4220,7 +4236,8 @@
      "kind": "docs_only",
      "ref": "docs/hardware/BLUEPRINT.md"
     }
-   ]
+   ],
+   "blocked_by": "an ODM and a board to run EVT against the roadmap"
   },
   {
    "id": "H1–H4.g",
@@ -4228,13 +4245,14 @@
    "title": "Certification roadmap (UKCA, RED, battery, SAR, IP68, PSTI)",
    "area": "external",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
      "ref": "docs/hardware/BLUEPRINT.md"
     }
-   ]
+   ],
+   "blocked_by": "a certification body or test lab (UKCA, RED, SAR, IP68, PSTI)"
   },
   {
    "id": "H1–H4.h",
@@ -4272,13 +4290,14 @@
    "title": "Intended purpose statement",
    "area": "external",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
      "ref": "docs/compliance/INTENDED_PURPOSE.md"
     }
-   ]
+   ],
+   "blocked_by": "a clinical safety officer's and an MHRA adviser's review of the intended purpose"
   },
   {
    "id": "I.b",
@@ -4286,7 +4305,7 @@
    "title": "Claims register (every claim in product, store and marketing text, with evidence)",
    "area": "external",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
@@ -4296,7 +4315,8 @@
      "kind": "unit_test",
      "ref": "supracloud-jarvis/ira/tests/readiness/test_claims_register.py"
     }
-   ]
+   ],
+   "blocked_by": "a clinical safety officer's and legal review of the claims register"
   },
   {
    "id": "I.c",
@@ -4304,7 +4324,7 @@
    "title": "Clinical safety case and hazard log (DCB0129 structure)",
    "area": "external",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
@@ -4314,7 +4334,8 @@
      "kind": "unit_test",
      "ref": "supracloud-jarvis/ira/tests/readiness/test_hazard_log_traceability.py"
     }
-   ]
+   ],
+   "blocked_by": "a qualified clinical safety officer's review and sign-off of the safety case and hazard log (DCB0129)"
   },
   {
    "id": "I.d",
@@ -4322,13 +4343,14 @@
    "title": "Data protection impact assessment",
    "area": "external",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
      "ref": "docs/compliance/DPIA.md"
     }
-   ]
+   ],
+   "blocked_by": "a data protection officer's review of the DPIA"
   },
   {
    "id": "I.e",
@@ -4336,7 +4358,7 @@
    "title": "Pilot protocol",
    "area": "external",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
@@ -4346,7 +4368,8 @@
      "kind": "unit_test",
      "ref": "supracloud-jarvis/ira/tests/readiness/test_document_references.py"
     }
-   ]
+   ],
+   "blocked_by": "a clinical safety officer's review of the pilot protocol, and a pilot site"
   },
   {
    "id": "I.f",
@@ -4354,13 +4377,14 @@
    "title": "DTAC answers",
    "area": "external",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
      "ref": "docs/compliance/DTAC_ANSWERS.md"
     }
-   ]
+   ],
+   "blocked_by": "an NHS reviewer for the DTAC answers"
   },
   {
    "id": "I.g",
@@ -4368,13 +4392,14 @@
    "title": "Incident and complaints process",
    "area": "external",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
      "ref": "docs/compliance/INCIDENT_PROCESS.md"
     }
-   ]
+   ],
+   "blocked_by": "a clinical safety officer's and the owner's adoption of the incident and complaints process"
   },
   {
    "id": "I.h",
@@ -4382,7 +4407,7 @@
    "title": "Privacy policy and terms of use",
    "area": "external",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
@@ -4392,7 +4417,8 @@
      "kind": "docs_only",
      "ref": "docs/legal/TERMS_OF_USE.md"
     }
-   ]
+   ],
+   "blocked_by": "legal review of the privacy policy and terms of use"
   },
   {
    "id": "I.i",
@@ -4488,13 +4514,14 @@
    "title": "Presenter guide",
    "area": "software",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
      "ref": "docs/demo/DEMO_SCRIPT.md"
     }
-   ]
+   ],
+   "blocked_by": "the owner's sign-off of the presenter guide (J.c)"
   },
   {
    "id": "J.d",
@@ -4789,13 +4816,14 @@
    "title": "Endorsement evidence pack assembled, every claim linked to its evidence",
    "area": "external",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
      "ref": "docs/evidence/ENDORSEMENT_PACK.md"
     }
-   ]
+   ],
+   "blocked_by": "the reviewers above (clinical safety, data protection, legal) before the evidence pack can be final"
   },
   {
    "id": "L.b",
@@ -4803,13 +4831,14 @@
    "title": "GO / NO-GO decision recorded per area with its evidence",
    "area": "external",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "blocked_external",
    "evidence": [
     {
      "kind": "docs_only",
      "ref": "docs/progress/GO_NO_GO.md"
     }
-   ]
+   ],
+   "blocked_by": "the owner's GO / NO-GO decision, after the reviews"
   },
   {
    "id": "L.c",

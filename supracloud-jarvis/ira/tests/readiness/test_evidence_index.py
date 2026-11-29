@@ -61,8 +61,9 @@ def test_the_measures_match_the_completion_script():
 def test_an_invalid_requirements_file_is_refused_not_indexed():
     """Negative control: an accepted item whose only evidence is a document."""
     doc = copy.deepcopy(_doc())
-    victim = next(r for r in doc["requirements"] if r["state"] == "implemented")
+    victim = next(r for r in doc["requirements"] if r["state"] in ("implemented", "blocked_external"))
     victim["state"] = "accepted"
+    victim.pop("blocked_by", None)
     victim["evidence"] = [{"kind": "docs_only", "ref": "README.md"}]
     with pytest.raises(ValueError, match="does not validate"):
         ei.render(doc)
