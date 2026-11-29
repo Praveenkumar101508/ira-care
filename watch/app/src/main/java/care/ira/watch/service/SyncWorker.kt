@@ -74,27 +74,14 @@ class Syncer(private val deps: CareDependencies) {
      * same event twice in parallel or one event ahead of an older one (D-092).
      */
     @Synchronized
-    fun drainOutbox(): Boolean {
-        for (event in deps.outbox.due()) {
-            when (val out = deps.api.sendUrgent(event.path, event.body, event.idempotencyKey)) {
-                is ApiOutcome.Ok -> {
-                    deps.outbox.complete(event.idempotencyKey)
-                    deps.onUrgentDelivered(event, out.value)
-                }
-                is ApiOutcome.Failed -> {
-                    deps.outbox.complete(event.idempotencyKey)
-                    deps.onUrgentRefused(event, out.status)
-                }
-                is ApiOutcome.Offline -> {
-                    deps.outbox.failed(event.idempotencyKey, out.reason)
-                    deps.onUrgentWaiting(event)
-                    return false
-                }
-                is ApiOutcome.Unauthorised -> { deps.onUnauthorised(); return false }
-            }
-        }
-        return true
-    }
+    /** One pass over the outbox, one at a time (OutboxDrain). */
+    fun drainOutbox(): Boolean = care.ira.watch.outbox.OutboxDrain.pass(deps.outbox, object : care.ira.watch.outbox.OutboxDrain.Handler {
+        override fun send(event: care.ira.watch.outbox.UrgentEvent) = deps.api.sendUrgent(event.path, event.body, event.idempotencyKey)
+        override fun delivered(event: care.ira.watch.outbox.UrgentEvent, body: String) = deps.onUrgentDelivered(event, body)
+        override fun refused(event: care.ira.watch.outbox.UrgentEvent, status: Int) = deps.onUrgentRefused(event, status)
+        override fun waiting(event: care.ira.watch.outbox.UrgentEvent) = deps.onUrgentWaiting(event)
+        override fun unauthorised() = deps.onUnauthorised()
+    })
 
     fun syncOnce(): SyncResult {
         if (!drainOutbox()) return SyncResult.Offline
