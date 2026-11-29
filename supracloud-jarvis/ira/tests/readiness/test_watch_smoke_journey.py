@@ -504,7 +504,8 @@ def test_the_readings_group_runs_only_when_named_and_storage_is_part_of_all(smok
     assert "crash" in g and g.index("crash") > g.index("storage")
     for name in ("storage_sealed_on_disk", "offline_storage_sealed", "readings_reached_server", "readings_marked_simulated",
                  "first_wearer_revoked_back_to_pairing", "second_wearer_data_kept_apart",
-                 "crash_queue_intact", "crash_queue_sent_after", "activity_replay_prepared", "activity_estimate_shown"):
+                 "crash_queue_intact", "crash_queue_sent_after", "activity_replay_prepared", "activity_estimate_shown",
+                 "activity_hours_not_sent_without_consent", "activity_hours_sent_under_consent"):
         assert f'"{name}"' in text, name
 
 
@@ -513,7 +514,7 @@ def test_native_checks_run_a_second_wear_job_with_simulated_sensors(smoke):
     wf = ROOT / ".github" / "workflows"
     nc = yaml.safe_load((wf / "native-checks.yml").read_text(encoding="utf-8"))
     sim = nc["jobs"]["wear-emulator-simulated"]["with"]
-    assert sim["simulated_sensors"] is True and sim["steps"] == "readings,activity,second_wearer"
+    assert sim["simulated_sensors"] is True and sim["steps"] == "readings,activity,second_wearer,activity_hours"
     em = (wf / "emulator.yml").read_text(encoding="utf-8")
     assert "IRA_WATCH_SIMULATED_SENSORS: ${{ inputs.simulated_sensors && '1' || '0' }}" in em
     # The two calls must not cancel each other, nor overwrite each other's results.
@@ -543,3 +544,11 @@ def test_the_har_walking_replay_is_pinned_and_read_without_numpy(smoke):
     assert f'HAR_SHA256 = "{smoke.HAR_SHA256}"' in v2 and f'HAR_URL = "{smoke.HAR_URL}"' in v2
     assert "raise RuntimeError(f\"{url}: sha256" in text
     assert "import numpy" not in text
+
+
+def test_the_activity_hour_broadcast_names_the_debug_receiver(smoke):
+    args = smoke.activity_hour_broadcast("care.ira.watch.debug")
+    assert args == ["shell", "am", "broadcast", "-n", "care.ira.watch.debug/care.ira.watch.debug.ActivityHourReceiver",
+                    "-a", "care.ira.watch.debug.CLOSE_ACTIVITY_HOUR"]
+    receiver = (ROOT / "watch/app/src/debug/java/care/ira/watch/debug/ActivityHourReceiver.kt").read_text(encoding="utf-8")
+    assert f'const val ACTION = "{smoke.ACTIVITY_HOUR_ACTION}"' in receiver

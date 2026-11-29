@@ -34,14 +34,15 @@ jobs:
   # The same watch built with the app's simulated sensor source (E3.b): the core journey, then the
   # readings group: heart-rate and on-wrist readings batched, sent and marked simulated (D1.c); then
   # a recording of a person walking replayed into the sensors, the watch's activity estimate shown
-  # (F7.d); the watch passed to a second wearer, the first wearer's data kept apart (C-21.a).
+  # (F7.d); the watch passed to a second wearer, the first wearer's data kept apart (C-21.a); the
+  # activity estimate summarised and sent only under the activity-sharing consent (F7.f).
   wear-emulator-simulated:
     uses: ./.github/workflows/emulator.yml
     with:
       journey: care-journey
       api_level: "34"
       instrumented: false
-      steps: readings,activity,second_wearer
+      steps: readings,activity,second_wearer,activity_hours
       simulated_sensors: true
   ios-simulator:
     uses: ./.github/workflows/ios-simulator.yml

@@ -110,6 +110,7 @@ class ActivitySummariser(
     private var confSum = 0.0
     private var confN = 0
     private var lastClosedStart: Long = Long.MIN_VALUE
+    private var firstWindowStart: Long = Long.MIN_VALUE
 
     /** Add one window; returns the hours it closed (usually none, at most the one before). */
     @Synchronized
@@ -120,6 +121,7 @@ class ActivitySummariser(
         val closed = mutableListOf<ActivityPeriod>()
         if (periodStart != Long.MIN_VALUE && start != periodStart) close()?.let { closed += it }
         periodStart = start
+        if (firstWindowStart == Long.MIN_VALUE) firstWindowStart = w.startMillis
         val s = (w.endMillis - w.startMillis).coerceAtLeast(0) / 1000.0
         seconds.merge(w.label, s, Double::plus)
         if (w.reason != null) reasons.merge(w.reason, s, Double::plus)
@@ -133,6 +135,38 @@ class ActivitySummariser(
     fun flushIfDue(nowMillis: Long): ActivityPeriod? =
         if (periodStart != Long.MIN_VALUE && nowMillis >= periodStart + periodMillis) close() else null
 
+    /** Forget the open hour without handing it back (the watch has a new wearer). */
+    @Synchronized
+    fun discardOpen() { periodStart = Long.MIN_VALUE; reset() }
+
+    /**
+     * Close what is open now, as a period from its first window to [nowMillis] (shorter than an hour,
+     * never ending in the future), and keep counting the rest of the hour afresh. For the debug
+     * build's emulator journey only (the debug source set's close-the-hour receiver): normal hours close by [add] and
+     * [flushIfDue] on the hour.
+     */
+    @Synchronized
+    fun closeNow(nowMillis: Long): ActivityPeriod? {
+        if (periodStart == Long.MIN_VALUE || windows == 0 || firstWindowStart == Long.MIN_VALUE) return null
+        val start = firstWindowStart
+        if (nowMillis <= start) return null
+        val out = period(start, minOf(nowMillis, periodStart + periodMillis))
+        periodStart = Long.MIN_VALUE
+        reset()
+        return out
+    }
+
+    private fun period(start: Long, end: Long) = ActivityPeriod(
+        periodStart = iso(start), periodEnd = iso(end),
+        modelVersion = model.version, modelSha256 = model.sha256, source = source,
+        seconds = rounded(seconds), reasons = rounded(reasons), windows = windows,
+        meanConfidence = if (confN == 0) null else round(confSum / confN * 1000) / 1000,
+    )
+
+    private fun reset() {
+        seconds.clear(); reasons.clear(); windows = 0; confSum = 0.0; confN = 0; firstWindowStart = Long.MIN_VALUE
+    }
+
     private fun close(): ActivityPeriod? {
         if (periodStart == Long.MIN_VALUE || windows == 0) return null
         val out = ActivityPeriod(
@@ -143,7 +177,7 @@ class ActivitySummariser(
         )
         lastClosedStart = periodStart
         periodStart = Long.MIN_VALUE
-        seconds.clear(); reasons.clear(); windows = 0; confSum = 0.0; confN = 0
+        reset()
         return out
     }
 

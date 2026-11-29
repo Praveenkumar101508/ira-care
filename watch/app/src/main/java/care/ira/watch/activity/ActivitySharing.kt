@@ -92,7 +92,7 @@ class ActivitySharing(
     private val queue: ActivityQueue,
     private val send: (List<ActivityPeriod>) -> ApiOutcome<ActivityAck>,
     val today: ActivityToday = ActivityToday(),
-    /** When the current wearer was paired: an hour that began before it was someone else's (WearerWindow). */
+    /** When the current wearer was paired: a window taken before it was someone else's (WearerWindow). */
     private val pairedAtMillis: () -> Long? = { null },
 ) {
     /** The server's latest word on the person's consent. False until it has said otherwise. */
@@ -108,24 +108,30 @@ class ActivitySharing(
         if (!granted) queue.clear()
     }
 
+    /** Windows taken before the current wearer's pairing: dropped, never summarised for them. */
+    var droppedBeforePairing: Int = 0
+        private set
+    private var wearerSince: Long? = null
+
     fun onWindow(w: ActivityWindow) {
+        val since = pairedAtMillis()
+        if (since != wearerSince) {
+            // A new wearer: the hour still open holds the previous wearer's windows; it is not theirs.
+            if (wearerSince != null) summariser.discardOpen()
+            wearerSince = since
+        }
+        if (since != null && w.startMillis < since) { droppedBeforePairing++; return }
         today.add(w)
         summariser.add(w).forEach(::closed)
     }
 
+    /** Debug build only (the debug source set's close-the-hour receiver): close what is open now, under the same consent rule. */
+    fun closeOpenNow(nowMillis: Long) { summariser.closeNow(nowMillis)?.let(::closed) }
+
     /** Close the open hour if it is over (called on every sync, so an hour off the wrist still closes). */
     fun tick(nowMillis: Long) { summariser.flushIfDue(nowMillis)?.let(::closed) }
 
-    private fun closed(p: ActivityPeriod) {
-        if (!sharing || !forThisWearer(p)) { discarded++; return }
-        queue.append(p)
-    }
-
-    private fun forThisWearer(p: ActivityPeriod): Boolean {
-        val since = pairedAtMillis() ?: return true
-        val start = runCatching { java.time.Instant.parse(p.periodStart).toEpochMilli() }.getOrNull() ?: return true
-        return start >= since
-    }
+    private fun closed(p: ActivityPeriod) { if (sharing) queue.append(p) else discarded++ }
 
     enum class Result { Sent, NothingToSend, NotShared, Offline, Unauthorised }
 

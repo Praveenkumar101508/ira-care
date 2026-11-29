@@ -196,8 +196,8 @@ class ActivitySharingTest {
         assertEquals(ActivitySharing.Result.NothingToSend, a.sync(3 * hour))
     }
 
-    @Test fun anHourThatBeganBeforeThisWearersPairingIsNeverQueuedForThem() {
-        // The watch passed to a new wearer 90 minutes in: hours 0 and 1 began before the pairing.
+    @Test fun windowsTakenBeforeThisWearersPairingAreNeverSummarisedForThem() {
+        // The watch paired to this wearer 90 minutes in: the windows of hours 0 and 1 came before it.
         val server = FakeServer()
         val q = queue()
         val a = ActivitySharing(ActivitySummariser(id, ActivitySummariser.SOURCE_SIMULATED), q, server::send,
@@ -205,9 +205,44 @@ class ActivitySharingTest {
         a.setSharing(true)
         feedHours(a, 4)
         assertEquals(ActivitySharing.Result.Sent, a.sync(4 * hour))
-        assertEquals("only the hours that began after the pairing", 2, server.received.size)
+        assertEquals("only the hours with windows after the pairing", 2, server.received.size)
         assertTrue(server.received.all { java.time.Instant.parse(it.periodStart).toEpochMilli() >= 90 * 60_000L })
-        assertEquals(2, a.discarded)
+        assertEquals(12, a.droppedBeforePairing)
+    }
+
+    @Test fun aNewWearerMidHourStartsTheHourAfreshAndKeepsTheirOwnWindows() {
+        // Wearer A from the start; wearer B paired 30 minutes into the same hour.
+        val server = FakeServer()
+        var since = 0L
+        val a = ActivitySharing(ActivitySummariser(id, ActivitySummariser.SOURCE_SIMULATED), queue(), server::send,
+            ActivityToday { ZoneOffset.UTC }, pairedAtMillis = { since })
+        a.setSharing(true)
+        for (k in 0 until 6) a.onWindow(w(k * 10L, "walking"))             // A's minute
+        since = 30 * 60_000L
+        for (k in 0 until 3) a.onWindow(w(35 * 60L + k * 10L, "walking"))  // B's half minute
+        assertEquals(ActivitySharing.Result.Sent, a.sync(hour))
+        assertEquals(1, server.received.size)
+        assertEquals("only B's windows: A's minute is not B's", mapOf("walking" to 30), server.received.single().seconds)
+        // A's windows were not dropped as "before the pairing" one by one: the open hour was set aside whole.
+        assertEquals(0, a.droppedBeforePairing)
+    }
+
+    @Test fun closingNowSendsOnlyUnderConsentAndNeverEndsInTheFuture() {
+        val server = FakeServer()
+        val q = queue()
+        val a = sharing(server, q)
+        for (k in 0 until 6) a.onWindow(w(k * 10L, "walking"))
+        a.closeOpenNow(70_000L)                                           // no consent yet: discarded
+        assertEquals(1, a.discarded); assertEquals(0, q.size())
+        a.setSharing(true)
+        for (k in 0 until 6) a.onWindow(w(100L + k * 10L, "walking"))
+        a.closeOpenNow(170_000L)
+        assertEquals(1, q.size())
+        assertEquals(ActivitySharing.Result.Sent, a.sync(170_000L))
+        val p = server.received.single()
+        assertEquals(java.time.Instant.ofEpochMilli(100_000L).toString(), p.periodStart)
+        assertEquals(java.time.Instant.ofEpochMilli(170_000L).toString(), p.periodEnd)
+        assertEquals(mapOf("walking" to 60), p.seconds)
     }
 
     @Test fun consentWithdrawnOnTheServerClearsWhatIsWaitingAndStopsQueueing() {

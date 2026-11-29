@@ -71,7 +71,7 @@ GROUPS = ("medication", "checkin", "fall", "help_during_fall", "offline", "reboo
 #: Groups that run only when named: "readings" needs a build with IRA_WATCH_SIMULATED_SENSORS=1 (E3.b);
 #: "activity" needs the watch to report itself worn (the simulated build does) and fetches UCI HAR;
 #: "second_wearer" needs readings on the watch to have something to keep apart (C-21.a).
-OPT_IN_GROUPS = ("readings", "activity", "second_wearer")
+OPT_IN_GROUPS = ("readings", "activity", "second_wearer", "activity_hours")
 #: The carer in the visit group (a fictional first name).
 VISIT_CARER = "Uday"
 
@@ -321,6 +321,15 @@ def boot_completed(getprop_output: str) -> bool:
 def service_running(dumpsys_output: str, package: str) -> bool:
     """Whether the care foreground service is among the package's running services."""
     return any("CareForegroundService" in ln and package in ln for ln in dumpsys_output.splitlines())
+
+
+#: The debug build's receiver that closes the open activity estimate now (debug/ActivityHourReceiver.kt).
+ACTIVITY_HOUR_RECEIVER = "care.ira.watch.debug.ActivityHourReceiver"
+ACTIVITY_HOUR_ACTION = "care.ira.watch.debug.CLOSE_ACTIVITY_HOUR"
+
+
+def activity_hour_broadcast(package: str) -> list[str]:
+    return ["shell", "am", "broadcast", "-n", f"{package}/{ACTIVITY_HOUR_RECEIVER}", "-a", ACTIVITY_HOUR_ACTION]
 
 
 def fall_broadcast(package: str, peak_g: float, still_seconds: int, impact_at_ms: int) -> list[str]:
@@ -1784,34 +1793,82 @@ class Smoke:
         self.quiet_face("before_activity")   # the line shows only when no Help is open or closing
         t0 = time.time()
         before = any("On the move today" in t for t in w.visible())
+        walk, why = self.walking_recording()
+        console = EmulatorConsole.connect(self.a.serial) if walk else None
+        if not self.step("activity_replay_prepared", console is not None and len(walk) >= 1500 and not before, t0,
+                         samples=len(walk), console=console is not None, line_before_replay=before, error=why):
+            return
+        t0 = time.time()
+        replay = self.replay_walking(console, walk, rounds=3)
+        shown = w.wait_text("On the move today", 60)
+        snap = w.snapshot("activity_line")
+        self.step("activity_estimate_shown", shown is not None, t0, **replay, line=(shown or {}).get("text"), **snap)
+
+    def walking_recording(self) -> tuple[list, str | None]:
+        """UCI HAR walking (accelerometer and gyroscope, 50 Hz), fetched with its pin; ([], why) on failure."""
         try:
             zip_path = str(self.out / "uci_har.zip")
             fetch_pinned(HAR_URL, zip_path, HAR_SHA256)
-            walk = har_walking(zip_path)
+            return har_walking(zip_path), None
         except Exception as exc:  # noqa: BLE001 - recorded, not hidden
-            self.step("activity_replay_prepared", False, t0, error=f"{type(exc).__name__}: {str(exc)[:200]}")
-            return
-        console = EmulatorConsole.connect(self.a.serial)
-        if not self.step("activity_replay_prepared", console is not None and len(walk) >= 1500 and not before, t0,
-                         samples=len(walk), console=console is not None, line_before_replay=before):
-            return
-        t0 = time.time()
-        sent, rounds, period = 0, 3, 0.04   # every second sample: 25 Hz
+            return [], f"{type(exc).__name__}: {str(exc)[:200]}"
+
+    @staticmethod
+    def replay_walking(console: "EmulatorConsole", walk: list, rounds: int) -> dict:
+        """Play the recording into the emulator's accelerometer and gyroscope at 25 Hz (every second sample)."""
+        sent, period = 0, 0.04
         start = time.monotonic()
+        half = walk[::2]
         for r in range(rounds):
-            for k, (ax, ay, az, gx, gy, gz) in enumerate(walk[::2]):
-                due = start + (r * len(walk[::2]) + k) * period
-                pause = due - time.monotonic()
+            for k, (ax, ay, az, gx, gy, gz) in enumerate(half):
+                pause = start + (r * len(half) + k) * period - time.monotonic()
                 if pause > 0:
                     time.sleep(pause)
                 console.send(f"sensor set acceleration {ax * STANDARD_GRAVITY:.4f}:{ay * STANDARD_GRAVITY:.4f}:{az * STANDARD_GRAVITY:.4f}")
                 console.send(f"sensor set gyroscope {gx:.4f}:{gy:.4f}:{gz:.4f}")
                 sent += 1
         console.close()
-        shown = w.wait_text("On the move today", 60)
-        snap = w.snapshot("activity_line")
-        self.step("activity_estimate_shown", shown is not None, t0, samples_sent=sent, replay_s=round(time.monotonic() - start, 1),
-                  line=(shown or {}).get("text"), **snap)
+        return {"samples_sent": sent, "replay_s": round(time.monotonic() - start, 1)}
+
+    def journey_activity_hours(self) -> None:
+        """F7.f: the activity estimate is summarised on the watch into periods and sent only under the
+        person's activity-sharing consent. With consent off, walking is replayed and the open period is
+        closed (the debug build's close-the-hour receiver, so the run need not wait for the top of the
+        hour): nothing reaches the server, which still holds nothing once consent is then granted. With
+        consent on, the same again: the period arrives, from this watch, marked simulated."""
+        if self.a.api_only:
+            print(json.dumps({"skipped": "activity_hours", "why": "needs the emulator's sensors"}), flush=True)
+            return
+        pid = self.person["id"]
+        t0 = time.time()
+        consents = self.api("GET", f"/api/v1/care/people/{pid}/consents", None, self.h)
+        for c in consents.get("consents", []):
+            if c.get("kind") == "activity_sharing" and c.get("granted") and not c.get("revoked_at"):
+                self.api("POST", f"/api/v1/care/consents/{c['id']}/revoke", {}, self.h)
+        walk, why = self.walking_recording()
+        time.sleep(120)   # the watch reads the consent from /devices/me at its next sync (every 60 s)
+        console = EmulatorConsole.connect(self.a.serial) if walk else None
+        if not self.step("activity_hours_prepared", console is not None, t0, error=why):
+            return
+        replay = self.replay_walking(console, walk, rounds=2)
+        self.adb(*activity_hour_broadcast(self.a.package), timeout=60, check=False)
+        time.sleep(90)
+        granted = self.api("POST", f"/api/v1/care/people/{pid}/consents",
+                           {"kind": "activity_sharing", "granted": True, "granted_by": "person",
+                            "granted_by_name": "Emulator journey", "note": "F7.f emulator journey."}, self.h)
+        after_off = self.api("GET", f"/api/v1/care/people/{pid}/activity?days=1&weeks=1", None, self.h)
+        self.step("activity_hours_not_sent_without_consent", bool(granted.get("id")) and after_off.get("sharing") is True
+                  and after_off.get("sources") == [], t0, **replay, sources=after_off.get("sources"))
+        t0 = time.time()
+        time.sleep(120)   # the watch learns of the consent
+        console = EmulatorConsole.connect(self.a.serial)
+        replay = self.replay_walking(console, walk, rounds=2) if console else {"samples_sent": 0}
+        self.adb(*activity_hour_broadcast(self.a.package), timeout=60, check=False)
+        got = self.wait_until(lambda: (lambda a: a if "simulated" in (a.get("sources") or []) else None)(
+            self.api("GET", f"/api/v1/care/people/{pid}/activity?days=1&weeks=1", None, self.h)), 240, every=10)
+        today = ((got or {}).get("days") or [None])[-1]
+        self.step("activity_hours_sent_under_consent", got is not None, t0, **replay,
+                  sources=(got or {}).get("sources"), today=today)
 
     def journey_second_wearer(self) -> None:
         """C-21.a: the watch passed to a second wearer. The coordinator revokes the first wearer's watch
