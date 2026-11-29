@@ -810,11 +810,19 @@
    "title": "Outbox events are on disk before sending, keep their key and back off on failure",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
      "ref": "watch/app/src/test/java/care/ira/watch/outbox/OutboxTest.kt"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "watch/app/src/test/java/care/ira/watch/outbox/OutboxDrainTest.kt"
     }
    ]
   },
@@ -1090,7 +1098,7 @@
    "title": "Watch keeps retryable server failures (5xx, 425, 429) and drops only permanent refusals (E2)",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
@@ -1099,6 +1107,10 @@
     {
      "kind": "unit_test",
      "ref": "#51"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
     }
    ]
   },

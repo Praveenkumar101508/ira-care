@@ -267,3 +267,34 @@ reading or activity hour stamped before it is never queued for the current weare
 
 What this does not show: whether the Keystore key is hardware-backed on a real watch (C-19.b, needs
 the target hardware).
+
+## The server refusing Help: kept, backed off, sent once (29 November 2026)
+
+Pull request 136, commit `7abc367`, real-sensor job 141233175719: **62 of 62 steps passed.** The demo
+server's test-only fault switch (`IRA_DEMO_FAULTS=1`, set only by the emulator workflow) answered the
+watch's Help with 503 three times.
+
+| Step | What it shows | Result |
+|---|---|---|
+| `server_errors_help_kept_and_sent_once` (C-24.a) | 3 attempts refused with 503; the watch kept the Help, and the fourth attempt opened **exactly one** alert (`help_requested`), with the watch's position | pass |
+| `server_errors_backed_off` (C-20.b) | between the refused attempts, 4.2 s, then 19.5 s: the watch waits longer after each failure. The outbox's nominal waits are 5 s, then 10 s (it tries again on its next pass after that); the first gap is 0.8 s under 5 s, within the 1 s allowed for the server's and the emulator's clocks | pass |
+
+**Two things found on the way.**
+
+1. **A defect, fixed: two outbox passes at once.** Four places send the outbox (the Help handler, the
+   sync loop, the service's tick and the periodic worker), and nothing kept two passes from reading
+   it at the same moment. Both then saw a Help that had just failed as due, and sent it again before
+   its back-off; two passes could even send the same event at the same time (the server's
+   idempotency keeps that to one alert). The drain is now one pass at a time (`OutboxDrain`, holding
+   the outbox's lock). `OutboxDrainTest` runs two passes together: one send with the lock, two
+   without it.
+2. **Behaviour as designed: the position follow-up.** Runs 46220864383 and 46223949386 still showed a
+   second attempt 3.6 to 3.7 s after the first refusal. There the Help had gone without a position,
+   and the position followed as a new urgent event. A newly queued event goes at once and takes the
+   queue with it, so a new Help never waits behind an older event's back-off. With the position in
+   hand before the press, the back-off is measured on its own (this run).
+
+While testing the switch, a second server defect was found and fixed: an `X-Idempotency-Key` the
+database cannot store (outside 8 to 120 characters) opened the alert and then failed with 500, so a
+retry would open another. It is now refused with 422 before anything happens
+(`tests/tenancy/test_care_location_db.py`).

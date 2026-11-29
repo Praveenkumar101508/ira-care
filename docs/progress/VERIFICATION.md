@@ -348,7 +348,7 @@ by one in `docs/progress/VERIFICATION_MATRIX.md`, with its single route to integ
 
 ## 29 November 2026: readings, storage and a second wearer on the watch
 
-Software verification: 118 to 122 of 210.
+Software verification: 118 to 124 of 210.
 
 | Item | Evidence |
 |---|---|
@@ -356,3 +356,5 @@ Software verification: 118 to 122 of 210.
 | E3.b App-level simulated sensor source, readings marked simulated | the same job: every reading's unit is marked simulated |
 | C-19.a Watch storage encrypted per wearer with a Keystore key | the Wear emulator's files read with run-as while a Help waits offline: 1 outbox line and 53 readings, every one sealed; the pairing store sealed; no id in plain text; one file per wearer (`docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md`, job 141203230282) |
 | C-21.a Re-pairing another wearer does not read the previous one's data | the watch revoked from one wearer and paired to another: 27 readings under the second, none recorded before the pairing, after fixing the hand-over minute's steps (job 141203230175) |
+| C-24.a Watch keeps retryable server failures | the demo server answers the watch's Help with 503 three times: the watch keeps it, and the fourth attempt opens exactly one alert (job 141233175719) |
+| C-20.b Outbox events back off on failure | the same: 4.2 s, then 19.5 s between the refused attempts, after making the outbox drain one pass at a time (`OutboxDrainTest`) |
