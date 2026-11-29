@@ -354,3 +354,13 @@ Real-sensor job 141294434030, commit `48971e3`.
   wait out the whole correction: a day back, a day's wait. A wait longer than the longest back-off
   (5 minutes) can only mean the clock moved back, so that event is now due at once
   (`Outbox.due`, `OutboxDrainTest.aClockMovedBackDoesNotHoldAFailedHelp`).
+
+**C-20.b, after the clock was measured (job 141306393749, commit `fa4e95b`, 64 of 64 steps).**
+The emulator's wall clock against the host's was −0.295 s before the Help and −0.285 s after: no
+correction, so a clock jump does not explain the short first wait. One idempotency key on all three
+refused attempts; gaps 4.3 s, then 17.9 s. Over four runs the first wait was 3.8, 3.9, 4.2 and 4.3 s
+against the outbox's nominal 5 s, and the second always much longer (10.4 to 20.9 s). Every urgent
+send goes through `OutboxDrain.pass`, which re-reads the outbox under its lock, so the shortfall is
+still unexplained. What is shown: one Help keeps its key on every attempt and the waits grow. C-20.b
+stays **accepted** until the first wait is explained; the step now checks one key, spaced attempts
+(first wait at least 3 s) and a growing wait, and records the exact gaps.

@@ -4,7 +4,7 @@ Generated from `docs/progress/requirements.json` and `docs/progress/VERIFICATION
 
 Of 258 requirements: **126 verified**, **50 accepted** (working, with unit, build or browser evidence, not yet integration-verified), **28 implemented** (the code or document is in place; a review or a run is missing), **54 blocked** (cannot progress without something outside the project), 0 not started.
 
-Nothing here waits on work this environment can do, except the row marked **in CI now** (C-20.b). C-5.a and
+Nothing here waits on work this environment can do, except C-20.b's open timing question. C-5.a and
 C-18.a need a voice, which the emulator cannot give; the Galaxy Watch test (step 8) covers the fall countdown.
 
 ## Implemented: built, waiting for a review or a run (28)
@@ -48,7 +48,7 @@ C-18.a need a voice, which the emulator cannot give; the Galaxy Watch test (step
 |---|---|---|
 | C-5.a | A negative, a doubt or trouble never ends the watch fall countdown as OK (A4b) | a synthetic fall's countdown answered with a doubt: the alert must stay open |
 | C-18.a | Watch text-to-speech: time limit, volume restored, one at a time (D2) | watch text-to-speech runs on the emulator; checking the time limit and the restored volume needs a journey step |
-| C-20.b | Outbox events are on disk before sending, keep their key and back off on failure | **in CI now** (pull request 136): one Help, three 503s; the first wait was 3.8 to 4.2 s against the outbox's 5 s; the run records the emulator's clock against the host's |
+| C-20.b | Outbox events are on disk before sending, keep their key and back off on failure | shown on the emulator: one key on every attempt, waits that grow (first 3.8 to 4.3 s, then 10 to 21 s); open: why the first wait is about 1 s under the nominal 5 s with the clock steady |
 
 ### a physical watch or phone (7)
 
