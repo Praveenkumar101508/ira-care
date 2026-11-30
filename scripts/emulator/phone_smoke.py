@@ -87,6 +87,33 @@ def foreign_anr(nodes: list[dict]) -> str | None:
     return None
 
 
+#: Seconds between the lines of the paced Talk reply (scripts/demo/api.py, /_demo/pace).
+PACE_GAP_S = 6.0
+
+
+def ira_ids(nodes: list[dict]) -> list[str]:
+    """The Talk screen's IRA sentences on screen (testID talk-ira-<n>), in order."""
+    ids = [x.get("resource-id", "").split("/")[-1] for x in nodes]
+    return sorted((i for i in ids if i.startswith("talk-ira-")), key=lambda i: int(i.rsplit("-", 1)[1]))
+
+
+def streaming_problems(seen: list[dict], lines: list[dict]) -> list[str]:
+    """C-12.a: the first sentence was on screen before the server sent the reply's last line, with
+    fewer sentences than the reply has; and in the end every sentence was shown. `seen` holds each
+    screen reading's time and IRA sentences; `lines` the server's send time per line (the last line
+    is the reply's end, {"done": true}, not a sentence)."""
+    if len(lines) < 3:
+        return [f"the server sent {len(lines)} line(s); the check needs at least two sentences and the end"]
+    sentences, last_at = len(lines) - 1, lines[-1]["at"]
+    early = [x for x in seen if x["ira"] and x["at"] < last_at and len(x["ira"]) < sentences]
+    problems = []
+    if not early:
+        problems.append("no screen showed part of the reply before the server had sent all of it")
+    if not seen or len(seen[-1]["ira"]) < sentences:
+        problems.append(f"the screen ended with {len(seen[-1]['ira']) if seen else 0} of {sentences} sentences")
+    return problems
+
+
 class PhoneSmoke:
     def __init__(self, a):
         self.a = a
@@ -454,11 +481,31 @@ class PhoneSmoke:
             self.tap_id("home-talk", nodes)
             nodes = self.wait_for(lambda n: find_id(n, "talk-input") is not None, a.ui_timeout)
             self.type_into("talk-input", "Hello IRA, I had my breakfast")
+            # C-12.a: the demo server sends this reply one line every PACE_GAP_S seconds, as a slow
+            # model would; the app's native client (expo/fetch) must show each sentence as it comes.
+            paced = self.pace_next_talk()
             self.tap_id("talk-send")
-            nodes = self.wait_for(lambda n: any(x.get("resource-id", "").split("/")[-1].startswith("talk-ira-") for x in n),
-                                  max(a.ui_timeout, 60))
+            seen: list[dict] = []
+            deadline = time.time() + max(a.ui_timeout, 90)
+            while time.time() < deadline:
+                at = time.time()
+                ids = ira_ids(self.dump())
+                seen.append({"at": at, "ira": ids})
+                if ids and paced is not None and len(seen) > 1 and seen[-2]["ira"] == ids and self.pace_done():
+                    break
+                if ids and paced is None:
+                    break
+                time.sleep(1)
+            nodes = parse_nodes(self.last_xml)
             replies = [x.get("text", "") for x in nodes if x.get("resource-id", "").split("/")[-1].startswith("talk-ira-")]
             self.step("wearer_talked_to_ira", bool(replies), t0, reply=replies[:1], screenshot=self.shot("talk"))
+            if paced is not None:
+                t0 = time.time()
+                lines = self.api("GET", "/_demo/pace").get("lines") or []
+                problems = streaming_problems(seen, lines)
+                self.step("talk_shown_as_it_streams", not problems, t0, problems=problems, gap_s=PACE_GAP_S,
+                          lines_sent=len(lines), sent_at=[round(x["at"], 1) for x in lines],
+                          screens=[{"at": round(x["at"], 1), "sentences": len(x["ira"])} for x in seen][:40])
             self.sign_out_app()
 
         # 9. The carer signs in: the carer's home, none of the family experience.
@@ -468,6 +515,20 @@ class PhoneSmoke:
             problems = carer_home_problems(nodes)
             self.step("carer_home_isolated", not problems, t0, missing=problems, screenshot=self.shot("carer_home"))
             self.sign_out_app()
+
+    def pace_next_talk(self) -> dict | None:
+        """Asks the demo server to space the next Talk reply's lines; None when it has no switch
+        (a server started without IRA_DEMO_FAULTS=1)."""
+        try:
+            return self.api("POST", "/_demo/pace", {"suffix": "/talk", "gap_s": PACE_GAP_S, "count": 1})
+        except Exception as exc:  # noqa: BLE001
+            print(json.dumps({"note": "no pace switch on the server", "error": str(exc)[:200]}), flush=True)
+            return None
+
+    def pace_done(self) -> bool:
+        lines = self.api("GET", "/_demo/pace").get("lines") or []
+        return bool(lines) and (self.api("GET", "/_demo/pace").get("pace") or {}).get("remaining") == 0 and \
+            time.time() - lines[-1]["at"] > PACE_GAP_S + 1
 
     def api_only(self) -> int:
         """No device: the server side of every step, to prove the calls and the seed."""

@@ -31,6 +31,7 @@ import care.ira.watch.sensors.FallInjection
 import care.ira.watch.sensors.FallSettings
 import care.ira.watch.sensors.ReadingKinds
 import care.ira.watch.ui.MainActivity
+import care.ira.watch.voice.HeardInjection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -72,6 +73,9 @@ class CareForegroundService : LifecycleService() {
         // A synthetic fall (FallInjection; fed only by the debug build's synthetic-fall receiver)
         // goes down the same path as a detector's event from here on.
         lifecycleScope.launch(Dispatchers.IO) { FallInjection.events.collect { onSuspectedFall(it) } }
+        // Words "heard" during a countdown (HeardInjection; fed only by the debug build's spoken-answer
+        // receiver) go where the recogniser's result goes in listenDuringFall.
+        lifecycleScope.launch(Dispatchers.IO) { HeardInjection.events.collect { heardDuringFall(it) } }
         deps.activity?.let { monitor ->
             lifecycleScope.launch(Dispatchers.Default) { watchActivity(monitor) }
         }
@@ -387,9 +391,13 @@ class CareForegroundService : LifecycleService() {
     private fun listenDuringFall() {
         if (listening?.isActive == true) return
         listening = lifecycleScope.launch(Dispatchers.IO) {
-            val heard = deps.listener.listen(FALL_LISTEN_MS)
-            if (fallCountdown.state is FallCountdown.State.Counting) performFall(fallCountdown.heard(heard))
+            heardDuringFall(deps.listener.listen(FALL_LISTEN_MS))
         }
+    }
+
+    /** What was heard during a fall countdown, from the recogniser (or, in a debug build, injected). */
+    private suspend fun heardDuringFall(heard: String?) {
+        if (fallCountdown.state is FallCountdown.State.Counting) performFall(fallCountdown.heard(heard))
     }
 
     private fun startListening() {

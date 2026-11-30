@@ -71,7 +71,9 @@ GROUPS = ("medication", "checkin", "fall", "help_during_fall", "offline", "reboo
 #: Groups that run only when named: "readings" needs a build with IRA_WATCH_SIMULATED_SENSORS=1 (E3.b);
 #: "activity" needs the watch to report itself worn (the simulated build does) and fetches UCI HAR;
 #: "second_wearer" needs readings on the watch to have something to keep apart (C-21.a).
-OPT_IN_GROUPS = ("readings", "activity", "second_wearer", "activity_hours")
+#: "fall_doubt" (C-5.a, C-18.a) runs in the shorter simulated-sensor job: the full journey is near its hour.
+#: "aosp_platform" needs the aosp flavour on a plain Android image (D1b, E2.j).
+OPT_IN_GROUPS = ("readings", "activity", "second_wearer", "activity_hours", "fall_doubt", "aosp_platform")
 #: The carer in the visit group (a fictional first name).
 VISIT_CARER = "Uday"
 
@@ -326,6 +328,96 @@ def service_running(dumpsys_output: str, package: str) -> bool:
 #: The debug build's receiver that closes the open activity estimate now (debug/ActivityHourReceiver.kt).
 ACTIVITY_HOUR_RECEIVER = "care.ira.watch.debug.ActivityHourReceiver"
 ACTIVITY_HOUR_ACTION = "care.ira.watch.debug.CLOSE_ACTIVITY_HOUR"
+#: Google's own services: none may be on the plain-Android (AOSP) image the aosp flavour runs on.
+GOOGLE_SERVICE_PACKAGES = ("com.google.android.gms", "com.google.android.gsf", "com.android.vending",
+                           "com.google.android.wearable.app", "com.google.android.wearable.healthservices")
+MAIN_ACTIVITY = "care.ira.watch.ui.MainActivity"
+
+
+def google_services_on(packages_listing: str) -> list[str]:
+    """Google service packages in `pm list packages` output."""
+    have = {ln.strip().removeprefix("package:") for ln in packages_listing.splitlines() if ln.strip()}
+    return sorted(p for p in GOOGLE_SERVICE_PACKAGES if p in have)
+
+
+def keyguard_showing(window_dump: str) -> bool | None:
+    """Whether the lock screen is up, from `dumpsys window` (KeyguardController's mKeyguardShowing)."""
+    m = re.search(r"mKeyguardShowing=(true|false)", window_dump)
+    return None if m is None else m.group(1) == "true"
+
+
+#: The debug build's spoken answer (watch/app/src/debug/.../SpokenAnswerReceiver.kt): words the
+#: countdown "hears" in place of the speech recogniser, which the emulator does not have.
+SPOKEN_RECEIVER = "care.ira.watch.debug.SpokenAnswerReceiver"
+SPOKEN_ACTION = "care.ira.watch.debug.SPOKEN_ANSWER"
+#: C-5.a: a negative, a doubt and trouble, each of which must leave the countdown running.
+NOT_OK_ANSWERS = ("no", "I don't know", "I'm okay but I feel dizzy")
+#: How long after an answer the countdown is checked to be still running.
+ANSWER_SETTLE_S = 6
+#: Margin over EngineSpeaker.limitFor for an utterance's end line to be logged (main-thread hop).
+SPEECH_SLACK_MS = 2_000
+
+
+def spoken_broadcast(package: str, text: str) -> list[str]:
+    """The adb shell arguments that hand words to the countdown in the debug build. The text is
+    quoted for the device shell (adb joins the arguments into one command line)."""
+    quoted = "'" + text.replace("'", "'\\''") + "'"
+    return ["shell", "am", "broadcast", "-n", f"{package}/{SPOKEN_RECEIVER}", "-a", SPOKEN_ACTION, "--es", "text", quoted]
+
+
+_SPEECH = re.compile(r"^\s*(\d+(?:\.\d+)?)\s.*?IraSpeech\s*:\s*(.*)$")
+
+
+def speech_events(logcat: str, since_s: float = 0.0) -> list[dict]:
+    """The watch's IraSpeech lines (Speaker.kt) from `logcat -v epoch`, at or after `since_s`."""
+    out = []
+    for line in logcat.splitlines():
+        m = _SPEECH.match(line)
+        if not m or float(m.group(1)) < since_s:
+            continue
+        t, msg = float(m.group(1)), m.group(2).strip()
+        kv = dict(re.findall(r"(\w+)=(\S+)", msg))
+        out.append({"t": t, "what": msg.split()[0] if msg else "", **kv})
+    return out
+
+
+def speech_problems(events: list[dict]) -> list[str]:
+    """C-18.a from the watch's own lines: the engine was ready; every sentence ended (done, stopped
+    or an error) within its time limit; one sentence at a time; and every volume raised for a
+    louder sentence was put back to what it was."""
+    problems = []
+    if not any(e["what"] == "ready" for e in events):
+        problems.append("the text-to-speech engine never reported ready")
+    starts = [e for e in events if e["what"] == "start" and e.get("accepted") == "true"]
+    if not starts:
+        problems.append("no sentence was accepted by the engine")
+    ends = {e.get("id"): e for e in events if e["what"] == "end"}
+    stops = [e for e in events if e["what"] == "stop"]
+    previous_end = None
+    for i, st in enumerate(starts):
+        limit_s = int(st.get("limit_ms", "0")) / 1000.0
+        end = ends.get(st.get("id"))
+        # A stop belongs to the sentence in flight: after its start, before the next one's.
+        upto = starts[i + 1]["t"] if i + 1 < len(starts) else float("inf")
+        stop = next((x for x in stops if st["t"] <= x["t"] < upto), None)
+        finished = min([x["t"] for x in (end, stop) if x is not None], default=None)
+        if finished is None:
+            problems.append(f"sentence {st.get('id')} never ended")
+            continue
+        if finished - st["t"] > limit_s + SPEECH_SLACK_MS / 1000.0:
+            problems.append(f"sentence {st.get('id')} ran {finished - st['t']:.1f} s, over its {limit_s:.1f} s limit")
+        if previous_end is not None and st["t"] < previous_end:
+            problems.append(f"sentence {st.get('id')} started before the one before it ended")
+        previous_end = finished
+    vols = [e for e in events if e["what"] == "volume"]
+    if not vols:
+        problems.append("no louder sentence changed the volume")
+    for raised, restored in zip(vols[0::2], vols[1::2]):
+        if restored.get("to") != raised.get("from"):
+            problems.append(f"volume raised from {raised.get('from')} but put back to {restored.get('to')}")
+    if len(vols) % 2:
+        problems.append("a raised volume was never put back")
+    return problems
 
 
 def activity_hour_broadcast(package: str) -> list[str]:
@@ -1555,6 +1647,103 @@ class Smoke:
         t0 = time.time()
         closed = self.resolve(alert["id"])
         self.step("help_during_fall_resolved", closed.get("status") == "resolved", t0, status=closed.get("status"))
+
+    def journey_fall_doubt(self) -> None:
+        """C-5.a: a fall countdown answered by voice with a negative, a doubt and trouble never ends as
+        OK; it runs on to the alert. The words reach the countdown where the recogniser's result does
+        (the debug build's spoken-answer receiver: the emulator has no recogniser). Then the control:
+        a plain "I'm OK" by voice does end a countdown, so the answers above were heard, not dropped.
+        C-18.a from the same run: the countdown's spoken question, louder, within its time limit,
+        one sentence at a time, the volume put back (the watch's own IraSpeech lines)."""
+        if self.a.api_only:
+            print(json.dumps({"skipped": "fall_doubt", "why": "needs the emulator (adb)"}), flush=True)
+            return
+        w, pkg = self.wrist, self.a.package
+        since = float(self.adb("shell", "date", "+%s", timeout=30, check=False).strip() or 0)
+        t0 = time.time()
+        alert, snap = self.inject_and_wait_countdown("fall_doubt")
+        if not self.step("fall_doubt_countdown_shown", snap["countdown_shown"] and alert is not None and alert.get("status") == "asking", t0, **snap):
+            return
+        for i, words in enumerate(NOT_OK_ANSWERS, 1):
+            t0 = time.time()
+            out = self.adb(*spoken_broadcast(pkg, words), timeout=60, check=False)
+            time.sleep(ANSWER_SETTLE_S)
+            row = self.alert(alert["id"])
+            still = w.wait_text(FALL_LINE, 5)
+            snap = w.snapshot(f"fall_doubt_answer_{i}")
+            self.step(f"fall_doubt_answer_{i}_not_ok", "Broadcast completed" in out and still is not None and row.get("status") == "asking", t0,
+                      heard=words, alert=self.brief(row), countdown_still_shown=still is not None, **snap)
+        t0 = time.time()
+        received = w.wait_text(HELP_RECEIVED, self.countdown_s + 120)
+        final = self.wait_until(lambda: (lambda a: a if a.get("status") in ("open", "escalating", "acknowledged") else None)(self.alert(alert["id"])), 60)
+        snap = w.snapshot("fall_doubt_alert")
+        self.step("fall_doubt_alert_after_countdown", received is not None and final is not None
+                  and ((final or {}).get("details") or {}).get("outcome") == "no_answer", t0, alert=self.brief(final), **snap)
+        self.resolve(alert["id"])
+        t0 = time.time()
+        alert2, snap = self.inject_and_wait_countdown("fall_voice_ok")
+        out = self.adb(*spoken_broadcast(pkg, "I'm OK"), timeout=60, check=False) if alert2 else ""
+        ended = self.wait_until(lambda: (lambda a: a if a.get("status") not in ("asking", "open", "escalating") else None)(self.alert(alert2["id"])), 60) if alert2 else None
+        gone = self.wait_until(lambda: not any(FALL_LINE in t for t in w.visible()) or None, 30, every=3)
+        snap2 = w.snapshot("fall_voice_ok")
+        self.step("fall_voice_ok_control", alert2 is not None and "Broadcast completed" in out and ended is not None and bool(gone), t0,
+                  heard="I'm OK", alert=self.brief(ended or (self.alert(alert2["id"]) if alert2 else None)), **snap2)
+        if alert2 and not ended:
+            self.resolve(alert2["id"])
+        t0 = time.time()
+        log = self.adb("logcat", "-d", "-v", "epoch", "-s", "IraSpeech:I", timeout=120, check=False)
+        events = speech_events(log, since)
+        problems = speech_problems(events)
+        (self.out / "speech_log.txt").write_text(log[-100_000:])
+        self.step("watch_speech_time_limit_volume_one_at_a_time", not problems, t0, problems=problems,
+                  engine=next((e.get("engine") for e in events if e["what"] == "ready"), None),
+                  sentences=sum(1 for e in events if e["what"] == "start"),
+                  ends=sorted({e.get("how") for e in events if e["what"] == "end"} - {None}),
+                  volume_changes=[(e.get("from"), e.get("to")) for e in events if e["what"] == "volume"][:12])
+
+    def journey_aosp_platform(self) -> None:
+        """D1b.a, D1b.b, E2.j: the aosp flavour on a plain Android image with no Google service on it.
+        The core journey above (pairing, permissions, Help, the alert on the server) ran on this image;
+        here: no Google service package is installed; the app is the HOME activity, and the home key
+        brings it back; and with the lock screen up it shows over it (showWhenLocked)."""
+        if self.a.api_only:
+            print(json.dumps({"skipped": "aosp_platform", "why": "needs the emulator (adb)"}), flush=True)
+            return
+        pkg = self.a.package
+        t0 = time.time()
+        listing = self.adb("shell", "pm", "list", "packages", timeout=120, check=False)
+        google = google_services_on(listing)
+        build = {k: self.adb("shell", "getprop", k, timeout=30, check=False).strip()
+                 for k in ("ro.product.name", "ro.build.flavor", "ro.build.version.sdk", "ro.build.characteristics")}
+        info = self.adb("shell", "dumpsys", "package", pkg, timeout=120, check=False)
+        self.step("aosp_no_google_services", not google and len(listing.splitlines()) > 20, t0, google_packages=google,
+                  packages_on_image=len(listing.splitlines()), image=build,
+                  app_version=next((ln.strip() for ln in info.splitlines() if "versionName=" in ln), None))
+        t0 = time.time()
+        resolved = self.adb("shell", "cmd", "package", "query-activities", "--brief", "-a", "android.intent.action.MAIN",
+                            "-c", "android.intent.category.HOME", timeout=60, check=False)
+        offered = f"{pkg}/{MAIN_ACTIVITY}" in resolved
+        set_out = self.adb("shell", "cmd", "package", "set-home-activity", f"{pkg}/{MAIN_ACTIVITY}", timeout=60, check=False)
+        self.adb("shell", "input", "keyevent", "KEYCODE_HOME", timeout=30, check=False)
+        time.sleep(4)
+        home = self.wait_until(lambda: self.app_in_front() or None, 30, every=3)
+        snap = self.wrist.snapshot("aosp_home")
+        self.step("aosp_app_is_home", offered and bool(home), t0, home_candidates=[ln.strip() for ln in resolved.splitlines() if "/" in ln][:6],
+                  set_home=set_out.strip()[:120], in_front_after_home_key=bool(home), **snap)
+        t0 = time.time()
+        self.adb("shell", "locksettings", "set-disabled", "false", timeout=30, check=False)
+        self.adb("shell", "input", "keyevent", "KEYCODE_SLEEP", timeout=30, check=False)
+        time.sleep(4)
+        self.adb("shell", "input", "keyevent", "KEYCODE_WAKEUP", timeout=30, check=False)
+        time.sleep(4)
+        window = self.adb("shell", "dumpsys", "window", timeout=60, check=False)
+        locked = keyguard_showing(window)
+        over = self.app_in_front()
+        snap = self.wrist.snapshot("aosp_over_lock_screen")
+        self.step("aosp_shown_over_lock_screen", locked is True and over, t0, keyguard_showing=locked, app_in_front=over,
+                  focus=[ln.strip() for ln in window.splitlines() if "mCurrentFocus" in ln][:2], **snap)
+        self.adb("shell", "locksettings", "set-disabled", "true", timeout=30, check=False)
+        self.adb("shell", "wm", "dismiss-keyguard", timeout=30, check=False)
 
     def queue_help_offline(self, prefix: str) -> set | None:
         """Connectivity off, Help pressed: queued on the wrist, nothing on the server. The alert ids before, or None."""

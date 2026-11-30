@@ -172,3 +172,35 @@ def test_an_empty_screen_reading_is_tried_again_and_never_stale(monkeypatch, tmp
     # negative control: three empty readings give an empty screen, not an old one
     answers = iter(["", "", ""])
     assert s.dump() == []
+
+
+# --------------------------------------------------------------------------- C-12.a, the paced reply
+
+def _phone():
+    import importlib.util as iu
+    spec = iu.spec_from_file_location("phone_smoke_pace", ROOT / "scripts" / "emulator" / "phone_smoke.py")
+    mod = iu.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_streaming_is_shown_only_when_part_of_the_reply_came_first():
+    p = _phone()
+    lines = [{"at": 10.0}, {"at": 16.0}, {"at": 22.0}, {"at": 28.0}]   # three sentences, then the end
+    part_first = [{"at": 12.0, "ira": ["talk-ira-1"]}, {"at": 30.0, "ira": ["talk-ira-1", "talk-ira-2", "talk-ira-3"]}]
+    assert p.streaming_problems(part_first, lines) == []
+    # Negative controls: a client that waits for the end shows everything at once, after the last line.
+    all_at_end = [{"at": 12.0, "ira": []}, {"at": 29.0, "ira": ["talk-ira-1", "talk-ira-2", "talk-ira-3"]}]
+    assert any("before the server had sent all" in x for x in p.streaming_problems(all_at_end, lines))
+    lost = [{"at": 12.0, "ira": ["talk-ira-1"]}, {"at": 30.0, "ira": ["talk-ira-1"]}]
+    assert any("ended with 1 of 3" in x for x in p.streaming_problems(lost, lines))
+    assert p.streaming_problems([], [{"at": 1.0}]) != []
+    assert p.ira_ids([{"resource-id": "care.ira.family:id/talk-ira-10"}, {"resource-id": "talk-ira-2"},
+                      {"resource-id": "talk-you-0"}]) == ["talk-ira-2", "talk-ira-10"]
+
+
+def test_the_phone_workflow_turns_the_demo_switch_on():
+    wf = (ROOT / ".github" / "workflows" / "phone-emulator.yml").read_text(encoding="utf-8")
+    assert "IRA_DEMO_FAULTS=1 IRA_CARE_DEMO_PORT=8000" in wf
+    text = (ROOT / "scripts" / "emulator" / "phone_smoke.py").read_text(encoding="utf-8")
+    assert '"talk_shown_as_it_streams"' in text and '"/_demo/pace"' in text

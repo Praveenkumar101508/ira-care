@@ -71,10 +71,14 @@ def install_fault_switch(app: FastAPI) -> None:
     from fastapi import Request
     from fastapi.responses import JSONResponse
 
-    state: dict = {"rules": [], "hits": []}
+    state: dict = {"rules": [], "hits": [], "pace": None, "paced": []}
 
     @app.middleware("http")
     async def _faults(request: Request, call_next):
+        pace = state.get("pace")
+        if pace and pace["remaining"] > 0 and request.method == "POST" and request.url.path.endswith(pace["suffix"]):
+            pace["remaining"] -= 1
+            return await _paced(await call_next(request), pace["gap_s"])
         for rule in state["rules"]:
             if rule["remaining"] > 0 and request.method == rule["method"] and request.url.path == rule["path"]:
                 rule["remaining"] -= 1
@@ -97,6 +101,49 @@ def install_fault_switch(app: FastAPI) -> None:
     @app.get("/_demo/faults")
     async def fault_hits():
         return {"rules": state["rules"], "hits": state["hits"]}
+
+    async def _paced(response, gap_s: float):
+        """The handler's streamed reply, passed on one line at a time with `gap_s` between lines,
+        each line's send time kept: a slow model's reply, for the phone's streaming check (C-12.a)."""
+        import asyncio
+        from starlette.responses import StreamingResponse
+
+        sent = state["paced"]
+        sent.clear()
+
+        async def lines():
+            buf = b""
+            async for chunk in response.body_iterator:
+                buf += chunk if isinstance(chunk, bytes) else chunk.encode()
+                while b"\n" in buf:
+                    line, buf = buf.split(b"\n", 1)
+                    if sent:
+                        await asyncio.sleep(gap_s)
+                    sent.append({"at": _time.time(), "bytes": len(line) + 1})
+                    yield line + b"\n"
+            if buf:
+                if sent:
+                    await asyncio.sleep(gap_s)
+                sent.append({"at": _time.time(), "bytes": len(buf)})
+                yield buf
+
+        headers = {k: v for k, v in response.headers.items() if k.lower() != "content-length"}
+        return StreamingResponse(lines(), status_code=response.status_code, headers=headers)
+
+    @app.post("/_demo/pace")
+    async def set_pace(body: dict):
+        """The next `count` POSTs to a path ending in `suffix` (e.g. "/talk") are streamed slowly."""
+        gap = float(body.get("gap_s", 4))
+        if not 0 < gap <= 15:
+            return JSONResponse({"detail": "gap_s must be over 0 and at most 15"}, status_code=422)
+        state["pace"] = {"suffix": str(body.get("suffix", "/talk")), "gap_s": gap,
+                         "remaining": max(0, min(int(body.get("count", 1)), 5))}
+        state["paced"] = []
+        return {"pace": state["pace"]}
+
+    @app.get("/_demo/pace")
+    async def paced_lines():
+        return {"pace": state.get("pace"), "lines": state.get("paced", [])}
 
 
 def create_demo_app() -> FastAPI:
