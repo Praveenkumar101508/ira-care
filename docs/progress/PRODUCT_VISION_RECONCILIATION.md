@@ -55,3 +55,44 @@ administrators (E2.p), the deployment administration screen (D3.l), the fall con
 (G2.j). Nothing else in the specification was found implemented but untracked, or tracked but
 unimplemented; the items that remain are the ones the register already marks blocked (devices,
 the AOSP host, datasets, reviewers, accounts, money).
+
+## Round 12: the owner's nineteen areas, one by one (30 November 2026)
+
+The round 12 directive listed nineteen areas of the original vision. Each row says what exists, how
+it is proved, and what is missing.
+
+- **Kept** means the code does it and an integration test (database, browser, emulator or model
+  evaluation) shows it.
+- **Partial** means part of it is kept and the rest is named.
+- **Not on this hardware** means the current watch or phones cannot do it.
+- **Missing** means not built.
+
+Nothing here changes the register's denominator. New scope is listed at the end, outside it.
+
+| Area | State | Evidence | What is missing |
+|---|---|---|---|
+| Proactive conversations | Kept | Randomised check-ins and the morning check (`care/checkin_cycle.py`); real-model replies behind the guard; the emulator journeys | On one 4-core CPU, more than about two people talking at the same moment sends replies to the template line (`docs/ai/conversation/ROUND12_LOAD.md`). That needs capacity, not code. |
+| Emergency detection | Partial | The Help button, the fall countdown, the ask-first chain and the keyword red-flag rules are kept and tested | In conversation, only the keyword rules flag an emergency by default. They caught 2 of 30 on frozen set J. The model judge (D-117) caught 30 of 30 and waits on the clinical safety officer and on capacity. |
+| Personalised memory | Kept | Consent, correction, deletion and retention (`care/personal.py`, F6 database tests) | None in scope. |
+| Medication and meal reminders | Kept | Two-step dose confirmation from an unambiguous "yes" (`read_dose_answer`; emulator `medication_taken_two_step`) | None in scope. |
+| Food-intake verification | Partial, by design | What the person reports at a check-in (`food_intake: available`) | Verification beyond the person's word. The watch has no camera, and IRA CARE does not use cameras in the home (`camera: not_available`). |
+| Fall and activity detection | Partial | Fall pipeline v3 on UMAFall (200 of 208 falls); activity estimate under consent (F7) | Clapping raises 37 of 42 alarms on UMAFall; a v4 candidate needs a new held-out set (D-113, D-115). Falls on a physical watch: F4.g. |
+| Heart-rate monitoring | Partial | Readings checked as they arrive, against the person's range (`care/continuous.py`) | Accuracy on older adults against ECG (F3.e). The learned selector needs raw PPG, which current Wear OS watches do not give apps (F3.d). |
+| Rest and sleep estimation | Not on this hardware, and not claimed | `sleep: not_available`; a bedtime routine can be a reminder | A validated sleep measure (D4.b). |
+| Location and SOS | Kept | SOS tiers, location with the alert, "away from home" (`care/sos.py`, `care/location.py`; the presenter-guide run) | None in scope. |
+| Hearing and visual accessibility | Partial | Large targets, labels, text size, contrast, less motion (emulator accessibility checks on eleven screens); louder spoken prompts | Speech output on a watch with an engine (C-18.a, pull request 152); screen readers on real devices (C-23.e). There are no captions of IRA's speech on the watch face. |
+| Distress recognition and gentle redirection | Kept, with open questions | A repeated worry is redirected to a named person (`worry_repeated`, `redirect_reply`); the distress turns in the evaluation sets | Some distress turns are labelled ordinary although they are arguably warning signs (`ROUND12_EMERGENCY.md`). A clinical decision. |
+| Caregiver notifications | Partial | Escalation tiers, acknowledgement and arrival; push to the family app on the emulator | Real text messages and calls need a provider and keys (G3.e); a monitoring centre needs a contract (G3.f). |
+| Android and iOS applications | Kept on emulators | The authenticated journeys on the Android emulator and the iOS simulator | Physical phones and store listings (D2.i, D2.j, D2.k). |
+| Appearance and wallpaper | Kept | Light, dark and high-contrast appearance, kept across a restart (iOS `appearance_kept_across_restart`; `mobile/src/appearance/`) | None in scope. |
+| Live patient dashboard | Kept | Refresh every 30 s that says when it last updated (C-10.a, C-10.d browser) | None in scope. |
+| Care plans and reports | Kept | Plans, daily reports without diagnosis words (D3 database tests; the presenter-guide run) | None in scope. |
+| Offline operation | Kept | The watch outbox: Help queued offline and sent exactly once; storage faults (C-19.c, C-20.b, emulator) | None in scope. |
+| LTE and Wi-Fi connectivity | Partial | Wi-Fi and phone-tethered connectivity through Wear OS | LTE needs the IRA watch's eSIM and supplier provisioning (E4.j). There is no LTE-specific code to write before the hardware. |
+| Custom IRA CARE OS | Partial | The AOSP product layer is host-checked; the boot animation is shown on an emulator (E2.f) | The image has never been built or booted. That needs an AOSP build host (E2.h onwards). |
+
+**New scope found by this audit, kept outside the register** (proposals, not requirements):
+
+1. **Captions of IRA's speech on the watch face**, for people with hearing loss.
+2. **A capacity plan for the model judge.** It needs its own process or hardware before it can be
+   switched on (D-117).
