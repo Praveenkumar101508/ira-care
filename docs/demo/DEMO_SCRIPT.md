@@ -26,8 +26,9 @@ Which of those uses is allowed, and on what conditions, is decided in
 
 ### What the machine needs
 
-Checked against the repository on 25 November 2026; the stack itself was not started for this
-check.
+Checked against the repository on 25 November 2026. On 30 November 2026 the whole guide was
+followed in a browser against this stack (`e2e/presenter_guide.demo.ts`, J.c; results in
+`docs/evidence/demo/PRESENTER_GUIDE_RUN.md`).
 
 - **PostgreSQL 16** on port 5432 with a database `ira_test`, the roles from
   `supracloud-jarvis/postgres/provisioning/001_database_roles.sql`, and the passwords the
@@ -181,7 +182,10 @@ range), with no diagnosis words anywhere. The weekly family report is shorter an
 
 - The presenter page says "offline": the API is not running or CORS refused the origin; check
   `./scripts/demo/up.sh` is still running.
-- A question does not arrive: it is quiet hours for the person (22:00 to 07:00 by default);
-  use **Ask IRA to check in now**, or change the quiet hours on the **Visits and medication** tab.
+- A question does not arrive: it is quiet hours for the person (22:00 to 07:00 by default). During
+  quiet hours **Ask IRA to check in now** is refused, and the family app says so ("It is quiet hours
+  for this person (22:00 to 07:00)..."): the person's own setting wins. To demonstrate at night,
+  change the quiet hours first (dashboard, person, **Visits and medication**; or the person's
+  settings), then ask again.
 - The model is slow or absent: the templates are asked instead and the timeline shows no
   "composed" mark. The demo API runs with `IRA_CARE_MODEL=fake` unless told otherwise.

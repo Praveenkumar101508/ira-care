@@ -1923,7 +1923,7 @@
    "title": "Five-layer architecture (app, launcher, system image, firmware, production OS) written down with what exists",
    "area": "os",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "accepted",
    "evidence": [
     {
      "kind": "docs_only",
@@ -1936,6 +1936,10 @@
     {
      "kind": "docs_only",
      "ref": "docs/os/HOST_CHECKS.md"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "supracloud-jarvis/ira/tests/readiness/test_os_architecture_truth.py::test_every_path_named_as_existing_exists"
     }
    ]
   },
@@ -4501,11 +4505,19 @@
    "title": "Presenter guide",
    "area": "software",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "verified",
    "evidence": [
     {
      "kind": "docs_only",
      "ref": "docs/demo/DEMO_SCRIPT.md"
+    },
+    {
+     "kind": "browser",
+     "ref": "e2e/presenter_guide.demo.ts"
+    },
+    {
+     "kind": "docs_only",
+     "ref": "docs/evidence/demo/PRESENTER_GUIDE_RUN.md"
     }
    ]
   },

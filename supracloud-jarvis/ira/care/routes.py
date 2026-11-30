@@ -804,7 +804,12 @@ async def device_checkin_missed(checkin_id: uuid.UUID, d: tuple[Principal, dict]
 async def ask_now(person_id: uuid.UUID, body: schemas.AskNow, p: Principal = Depends(require_workspace_principal)):
     """A family member or carer asks IRA to check in straight away."""
     ensure_can_act(p)
-    row = await checkin_cycle.ask_now(p, person_id, kind=body.kind, custom_text=body.text)
+    try:
+        row = await checkin_cycle.ask_now(p, person_id, kind=body.kind, custom_text=body.text)
+    except checkin_cycle.QuietHours as exc:
+        from core.runtime.errors import QUIET_HOURS, IRAError
+        raise IRAError(QUIET_HOURS, safe_details={"quiet_start": exc.quiet_start.strftime("%H:%M"),
+                                                  "quiet_end": exc.quiet_end.strftime("%H:%M")}) from exc
     if row is None:
         raise _not_found("Person not found.")
     return row

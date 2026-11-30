@@ -2,3 +2,5 @@ node_modules/
 results.json
 test-results/
 
+presenter-guide-results.json
+presenter-guide-evidence/
