@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
-RECORD = ROOT / "docs" / "evidence" / "datasets" / "umafall_v8_provenance.json"
+RECORD = ROOT / "docs" / "evidence" / "dataset_provenance" / "umafall_v8_provenance.json"
 
 
 def record_problems(rec: dict) -> list[str]:

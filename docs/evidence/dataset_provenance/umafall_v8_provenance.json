@@ -1,0 +1,20 @@
+{
+ "source": "https://api.figshare.com/v2/articles/4214283/versions/8",
+ "read_at": "2026-11-30T01:38:49Z",
+ "run": "https://github.com/Praveenkumar101508/ira-care/actions/runs/46336093371/job/141576650430",
+ "commit": "e39b286bf830916c408d2f53ab37a2ed8365230f",
+ "title": "UMAFall: Fall Detection Dataset (Universidad de Malaga)",
+ "doi": "10.6084/m9.figshare.4214283.v8",
+ "version": 8,
+ "published": "2025-12-01T18:32:29Z",
+ "licence": "CC BY 4.0",
+ "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+ "files": [
+  {"name": "videos_ADL.zip", "bytes": 67303921, "sha256": "ddbc9144b41ac57a9673dbd8d0f453e60a91166d209a530cf38151e45cf27a79", "md5": "2fa62988eacd2158a77928ce52b0b37f", "md5_matches": true},
+  {"name": "videos_FALL.zip", "bytes": 18229181, "sha256": "4bb362ccb531f97e65c386aabecd4d0f02c2ff3374c1fbc1c702e93e369d07f3", "md5": "e65f458aacfdbd864d62fa8d43dcc969", "md5_matches": true},
+  {"name": "UMAFall_Dataset.zip", "bytes": 78563663, "sha256": "99b9705f8776165372521969576418cd62b7488ee8c82611b2f27d19a9175929", "md5": "5ea9f4cb6277272d2f5f3f94e8ed456f", "md5_matches": true},
+  {"name": "UMAFall_Dataset_corrected_version.zip", "bytes": 78490435, "sha256": "927be970946c7ab2cd203ca0ab466dc3f513d7000ae774bad8116904c570bcbc", "md5": "40055f4b09a29c35a8c8705b1a92c6b8", "md5_matches": true}
+ ],
+ "verdict": {"licence_ok": true, "files_ok": true, "passed": true},
+ "data_kept": false
+}

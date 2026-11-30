@@ -2718,7 +2718,7 @@
     },
     {
      "kind": "docs_only",
-     "ref": "docs/evidence/datasets/umafall_v8_provenance.json"
+     "ref": "docs/evidence/dataset_provenance/umafall_v8_provenance.json"
     }
    ]
   },
