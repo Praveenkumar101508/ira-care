@@ -688,3 +688,14 @@ def test_the_watch_can_see_speech_engines_and_recognisers_on_android_11_and_late
     actions = {act.get(a + "name") for q in root.iter("queries") for i in q.iter("intent") for act in i.iter("action")}
     # Without these, TextToSpeech and SpeechRecognizer cannot bind to an engine outside the system image.
     assert {"android.intent.action.TTS_SERVICE", "android.speech.RecognitionService"} <= actions
+
+
+def test_a_not_ok_answer_may_leave_the_countdown_asking_or_run_out_but_never_end_it_as_ok(smoke):
+    f = smoke.not_ended_as_ok
+    assert f({"status": "asking"}, True)
+    assert f({"status": "open", "details": {"outcome": "no_answer"}}, False)   # ran out into the alert: safe
+    # Negative controls: ended as OK, resolved, an alert with another outcome, or asking with no countdown shown.
+    assert not f({"status": "resolved", "details": {"outcome": "ok"}}, False)
+    assert not f({"status": "open", "details": {"outcome": "ok"}}, False)
+    assert not f({"status": "cancelled"}, False)
+    assert not f({"status": "asking"}, False)
