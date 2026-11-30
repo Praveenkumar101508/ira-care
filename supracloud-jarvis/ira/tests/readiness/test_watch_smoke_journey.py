@@ -576,3 +576,15 @@ def test_unsealed_lines_must_be_minimised_urgent_events(smoke):
     assert smoke.plain_line_problems([undegraded]) == ["an unsealed help line not marked degraded"]
     assert smoke.plain_line_problems(["p1:{not json"]) == ["an unsealed line that is not an event"]
     assert smoke.position_strings((51.5072, -0.1276)) == ["51.507", "-0.127"]
+
+
+def test_an_unpair_that_went_home_is_confirmed_once_more_and_recorded(smoke):
+    text = SCRIPT.read_text(encoding="utf-8")
+    body = text[text.index("    def journey_unpair(self)"):text.index("old_token_refused")]
+    # At most one more confirmation, only when the face went home without the server being asked,
+    # with the watch's own log kept, and the count in the step: a retry is never hidden.
+    assert body.count("self.confirm_unpair()") == 2
+    assert 'attempts[0]["face_went_home"] = True' in body and 'attempts[0]["watch_log"] = self.watch_log()' in body
+    assert "unpair_confirmations=len(attempts), attempts=attempts" in body
+    # The pass condition is unchanged: the pairing screen, the server's revoked row and the circle's notice.
+    assert "pairing is not None and row is not None and notice is not None" in body

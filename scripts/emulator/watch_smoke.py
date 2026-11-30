@@ -2086,6 +2086,25 @@ class Smoke:
         self.step("crash_queue_sent_after", bool(drained) and len(after - before) >= on_disk, t0,
                   queued=on_disk, new_readings_on_server=len(after - before))
 
+    def confirm_unpair(self) -> tuple[str | None, dict]:
+        """On the unpair warning: bring its bottom into view and tap Unpair by its own description
+        (runs 46335670286 and 46341229896 tapped "Unpair" and landed on Keep paired). Returns the
+        label tapped and where the buttons were just before the tap."""
+        w = self.wrist
+        placed: dict = {}
+        if hasattr(w, "scroll_to_text"):
+            w.s.adb("shell", "input", "swipe", "227", "380", "227", "140", "300", check=False)
+            time.sleep(1.5)
+            placed = {n.get("content-desc") or n.get("text"): n.get("bounds")
+                      for n in w.s.dump() if any(k in (n.get("content-desc") or n.get("text") or "") for k in ("Unpair", "Keep paired"))}
+        return w.tap("Unpair. IRA stops", "Unpair"), placed
+
+    def watch_log(self, lines: int = 600, keep: int = 40) -> list[str]:
+        """The watch app's and the activity manager's recent log lines (what moved the screen)."""
+        out = self.adb("logcat", "-d", "-t", str(lines), timeout=60, check=False)
+        words = ("care.ira", "MainActivity", "ActivityTaskManager", "IraOutbox", "Unpair", "AndroidRuntime")
+        return [ln.strip()[:240] for ln in out.splitlines() if any(k in ln for k in words)][-keep:]
+
     def journey_unpair(self) -> None:
         """Unpairing from the wrist, with its warning; the server's row; a dead token; pairing again."""
         w, pid = self.wrist, self.person["id"]
@@ -2105,24 +2124,26 @@ class Smoke:
         if not self.step("unpair_warning_shown", warning is not None and keep is not None, t0, **snap):
             return
         t0 = time.time()
-        if hasattr(w, "scroll_to_text"):
-            # Bring the bottom of the (scrolling) warning into view, then tap the Unpair button by its
-            # own description: runs 46335670286 and 46341229896 tapped "Unpair" and landed on Keep
-            # paired (the face went home, the watch never asked the server).
-            w.s.adb("shell", "input", "swipe", "227", "380", "227", "140", "300", check=False)
-            time.sleep(1.5)
-            placed = {n.get("content-desc") or n.get("text"): n.get("bounds")
-                      for n in w.s.dump() if any(k in (n.get("content-desc") or n.get("text") or "") for k in ("Unpair", "Keep paired"))}
-        else:
-            placed = {}
-        tapped = w.tap("Unpair. IRA stops", "Unpair")
-        pairing = w.wait_text(PAIR_TITLE, self.a.ui_timeout) if tapped else None
+        tapped, placed = self.confirm_unpair()
+        pairing = w.wait_text(PAIR_TITLE, min(self.a.ui_timeout, 90)) if tapped else None
+        attempts = [{"tapped": tapped, "buttons_placed": placed}]
+        if pairing is None and hasattr(w, "scroll_to_text") and w.s.wait_for_app_screen(5, max_relaunch=0, desc_prefix=HELP_DESC) is not None:
+            # The face went home and the watch never asked the server (job 141799041522, and runs
+            # 46335670286 and 46341229896 before the unpair screen could scroll). Record what the watch
+            # logged, then open Unpair and confirm once more: the retry is in the step, never hidden.
+            attempts[0]["face_went_home"] = True
+            attempts[0]["watch_log"] = self.watch_log()
+            again = w.scroll_to_text(*UNPAIR_BUTTON)
+            if again is not None and w.tap("Unpair watch…", "Unpair this watch") and w.wait_text(UNPAIR_WARNING, self.a.ui_timeout):
+                tapped, placed = self.confirm_unpair()
+                attempts.append({"tapped": tapped, "buttons_placed": placed})
+                pairing = w.wait_text(PAIR_TITLE, self.a.ui_timeout) if tapped else None
         row = self.wait_until(lambda: next((d for d in self.devices() if str(d["id"]) == str(self.device["id"]) and d.get("status") == "revoked"), None), 60)
         notice = next((a for a in self.person_alerts() if a.get("kind") == "watch_unpaired"), None)
         snap = w.snapshot("unpaired")
         self.step("unpaired_on_server", pairing is not None and row is not None and notice is not None, t0,
                   device_status=(row or {}).get("status"), notice_alert=self.brief(notice) if notice else None,
-                  tapped=tapped, buttons_placed=placed, **snap)
+                  tapped=tapped, unpair_confirmations=len(attempts), attempts=attempts, **snap)
         # The dead token, proved with a scratch device of this journey's own: paired by code, unpaired, refused.
         t0 = time.time()
         scratch = self.api("POST", f"/api/v1/care/people/{pid}/devices", {"platform": "wearos"}, self.h)
