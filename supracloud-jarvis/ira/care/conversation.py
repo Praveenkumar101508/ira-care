@@ -1153,6 +1153,12 @@ async def talk(text: str, ctx: TalkContext, *, recent: Sequence[tuple[str, str]]
             if on_sentence:
                 on_sentence(fallback)
             return Turn([fallback], source="template", acknowledgement=ack)
+        # Stopped part-way (a sentence refused by the guard, or the model failed): what was said stays,
+        # and the reply ends with the safe line rather than nothing. With the real model a worry was
+        # once answered with "Good morning, Ada." alone (held-out set F, 30 November 2026).
+        spoken.append(fallback)
+        if on_sentence:
+            on_sentence(fallback)
     return Turn(spoken, source=model.name, acknowledgement=ack)
 
 
