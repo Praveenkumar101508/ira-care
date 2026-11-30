@@ -365,6 +365,40 @@ still unexplained. What is shown: one Help keeps its key on every attempt and th
 stays **accepted** until the first wait is explained; the step now checks one key, spaced attempts
 (first wait at least 3 s) and a growing wait, and records the exact gaps.
 
+## C-20.b verified: the short first wait found and fixed (30 November 2026)
+
+**Cause.** Instrumented run 46335670286 logged each outbox attempt and every device POST. The Help
+was sent without a position, which arrived about 4 s later and was queued. A newly queued event is
+due at once and takes the queue with it, so the backing-off Help went again **993 ms before its due
+time** (`attempts=1 dueInMs=993 queue=help:1,help_location:0`). The same run showed the third
+attempt **9.7 s late**: nothing woke the outbox when a back-off ended, so it waited for the sync loop.
+It was a product defect, not a measurement one; the emulator's clock was steady throughout.
+
+**Fix** (`Outbox.kt`, `CareForegroundService.kt`, #138):
+
+- An event that only adds to one already waiting (`help_location`) now waits out the queue's
+  back-off. Every other new event, a new Help above all, is still due at once (D-092).
+- The service drains the outbox when the next back-off ends (`scheduleRetry`), capped at the
+  longest back-off, so a clock change cannot hold a Help.
+- Unit tests in `OutboxTest.kt` cover the waiting position, with a new Help still going at once as
+  the negative control.
+
+**Verified on the emulator** (job 141639882076, `server_errors_backed_off`, one Help refused with 503
+three times):
+
+| | Before (four runs) | After |
+|---|---|---|
+| First wait | 3.8 to 4.3 s | **5.0 s** |
+| Second wait | 10.4 to 20.9 s | **10.0 s** |
+| Third wait | n/a | **20.0 s** |
+| Watch's own log: each retry against its due time | 993 ms early; 9.7 s late | **4 to 5 ms after** |
+
+All three refused attempts used one idempotency key (`1068b14f`), and exactly one alert opened, with
+its position. The late position was queued during the back-off, waited, and went right after the
+Help succeeded. The emulator's clock was steady (−0.136 s before and after). The step now checks
+the policy itself: the first wait at least 5 s, the second 10 to 16 s, and no attempt the watch
+logged before its due time.
+
 ## The fall countdown by voice, the aosp flavour without Google, the phone's streaming (30 November 2026)
 
 Run 46353406605, commit `eff85b6`, 30 November 2026 (the native checks on pull request 137). Every job

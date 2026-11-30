@@ -71,10 +71,15 @@ def install_fault_switch(app: FastAPI) -> None:
     from fastapi import Request
     from fastapi.responses import JSONResponse
 
-    state: dict = {"rules": [], "hits": [], "pace": None, "paced": []}
+    state: dict = {"rules": [], "hits": [], "seen": [], "pace": None, "paced": []}
 
     @app.middleware("http")
     async def _faults(request: Request, call_next):
+        # While a rule is set, every urgent device POST is noted too (refused or not), so the journey can
+        # see what else the watch sent between two refused attempts (C-20.b). Path, key, size: no body.
+        if state["rules"] and request.method == "POST" and request.url.path.startswith("/api/v1/care/devices/me/"):
+            state["seen"].append({"path": request.url.path, "at": _time.time(), "key": request.headers.get("X-Idempotency-Key"),
+                                  "bytes": int(request.headers.get("content-length") or 0)})
         pace = state.get("pace")
         if pace and pace["remaining"] > 0 and request.method == "POST" and request.url.path.endswith(pace["suffix"]):
             pace["remaining"] -= 1
@@ -96,11 +101,12 @@ def install_fault_switch(app: FastAPI) -> None:
         state["rules"] = [{"method": str(body.get("method", "POST")).upper(), "path": str(body["path"]),
                            "status": status, "remaining": max(0, min(int(body.get("count", 1)), 20))}]
         state["hits"] = []
+        state["seen"] = []
         return {"rules": state["rules"]}
 
     @app.get("/_demo/faults")
     async def fault_hits():
-        return {"rules": state["rules"], "hits": state["hits"]}
+        return {"rules": state["rules"], "hits": state["hits"], "seen": state["seen"][-50:]}
 
     async def _paced(response, gap_s: float):
         """The handler's streamed reply, passed on one line at a time with `gap_s` between lines,

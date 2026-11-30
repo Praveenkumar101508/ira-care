@@ -43,6 +43,9 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 
 enum class SyncResult { Done, NothingToSend, Offline, Unauthorised }
 
+/** Logcat tag for the outbox's attempts (the emulator journey reads it, C-20.b). */
+internal const val OUTBOX_TAG = "IraOutbox"
+
 /**
  * Drains the outbox first (Help, falls, answers: each with its idempotency key,
  * removed only once the server has answered), then the reading queue into
@@ -76,7 +79,17 @@ class Syncer(private val deps: CareDependencies) {
     @Synchronized
     /** One pass over the outbox, one at a time (OutboxDrain). */
     fun drainOutbox(): Boolean = care.ira.watch.outbox.OutboxDrain.pass(deps.outbox, object : care.ira.watch.outbox.OutboxDrain.Handler {
-        override fun send(event: care.ira.watch.outbox.UrgentEvent) = deps.api.sendUrgent(event.path, event.body, event.idempotencyKey)
+        override fun send(event: care.ira.watch.outbox.UrgentEvent): ApiOutcome<String> {
+            // C-20.b: which event went, which attempt, and how far from its own due time. No body, no
+            // person: the kind, the key's first 8 characters and the queue's kinds only.
+            val now = deps.clock.nowMillis()
+            runCatching {
+                android.util.Log.i(OUTBOX_TAG, "send kind=${event.kind} key=${event.idempotencyKey.take(8)} attempts=${event.attempts} " +
+                    "dueInMs=${if (event.nextAttemptAt == 0L) 0 else event.nextAttemptAt - now} " +
+                    "queue=${deps.outbox.pending().joinToString(",") { it.kind + ":" + it.attempts }}")
+            }
+            return deps.api.sendUrgent(event.path, event.body, event.idempotencyKey)
+        }
         override fun delivered(event: care.ira.watch.outbox.UrgentEvent, body: String) = deps.onUrgentDelivered(event, body)
         override fun refused(event: care.ira.watch.outbox.UrgentEvent, status: Int) = deps.onUrgentRefused(event, status)
         override fun waiting(event: care.ira.watch.outbox.UrgentEvent) = deps.onUrgentWaiting(event)

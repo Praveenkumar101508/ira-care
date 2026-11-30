@@ -2,14 +2,14 @@
 
 Generated from `docs/progress/requirements.json` and `docs/progress/VERIFICATION_MATRIX.md`.
 
-Of 258 requirements: **131 verified**, **48 accepted** (working, with unit, build or browser evidence, not yet integration-verified), **26 implemented** (the code or document is in place; a review or a run is missing), **53 blocked** (cannot progress without something outside the project), 0 not started.
+Of 258 requirements: **133 verified**, **48 accepted** (working, with unit, build or browser evidence, not yet integration-verified), **24 implemented** (the code or document is in place; a review or a run is missing), **53 blocked** (cannot progress without something outside the project), 0 not started.
 
-Nothing here waits on work this environment can do, except C-20.b's open timing question and C-19.c
+Nothing here waits on work this environment can do, except C-19.c
 (a sealing fault forced in a debug build). C-5.a, C-12.a, D1b.a, D1b.b and E2.j were verified on
 30 November (run 46353406605). C-18.a cannot be checked on the Wear OS emulator, which has no speech
 engine.
 
-## Implemented: built, waiting for a review or a run (26)
+## Implemented: built, waiting for a review or a run (24)
 
 | ID | Area | Requirement | Missing |
 |---|---|---|---|
@@ -35,19 +35,16 @@ engine.
 | H1–H4.c | hardware | Sensor evaluation plan (bench method, reference instruments, pass criteria) | prototype hardware and reference instruments for the bench evaluation |
 | H1–H4.e | hardware | ODM specification | an ODM to receive and quote the specification |
 | H1–H4.f | hardware | EVT / DVT / PVT roadmap with exit criteria | an ODM and a board to run EVT against the roadmap |
-| E1.a | os | Five-layer architecture (app, launcher, system image, firmware, production OS) written down with what exists | an AOSP build host (about 400 GB disk, 64 GB RAM) to build and boot the layers the architecture describes |
 | E2.f | os | Boot animation frames produced and shown at boot | an AOSP build host to build the image and show the boot animation at boot |
 | G1.c | software | GPU profile (compose) for the local model chain | a machine with an NVIDIA GPU to start the GPU compose profile |
-| J.c | software | Presenter guide | the owner's sign-off of the presenter guide (J.c) |
 
 ## Accepted: working, verification waits on (48)
 
-### watch emulator journey on CI (2)
+### watch emulator journey on CI (1)
 
 | ID | Requirement | Route |
 |---|---|---|
 | C-18.a | Watch text-to-speech: time limit, volume restored, one at a time (D2) | the Wear OS emulator image has no text-to-speech engine (`not ready status=-1`, runs 46335730946, 46344718743 and 46353406605; recorded as not checked): a watch with an engine |
-| C-20.b | Outbox events are on disk before sending, keep their key and back off on failure | shown on the emulator: one key on every attempt, waits that grow (first 3.8 to 4.3 s, then 10 to 21 s); open: why the first wait is about 1 s under the nominal 5 s with the clock steady |
 
 ### a physical watch or phone (6)
 
@@ -88,13 +85,14 @@ engine.
 | G2.h | Encrypted off-site backups with a restore drill | an off-site bucket |
 | G4.c | Operations runbooks (incident, restore, key rotation) | the provider-key rotations and the compose wrappers |
 
-### accepted on main, 30 November (3)
+### accepted on main, 30 November (4)
 
 | ID | Requirement | Evidence |
 |---|---|---|
 | F1.g | UMAFall terms reconciled (CC BY 4.0 against a CC BY-NC record) | the dataset provenance workflow: UMAFall version 8 downloaded, CC BY 4.0, every checksum matched (`docs/evidence/dataset_provenance/umafall_v8_provenance.json`) |
 | F8.c | Recognition accuracy measured on a public older-adult speech set with a usable licence | older-adult word error rate on Common Voice 17.0 (`docs/ai/speech/RESULTS.md`) |
 | G4.a | Single-machine deployment guide with backups and updates | the deployment-guide workflow run (`docs/evidence/ops/DEPLOY_GUIDE_RUN_2026-11-30.md`) |
+| E1.a | Five-layer architecture (app, launcher, system image, firmware, production OS) written down with what exists | accepted with the presenter-guide run (pull request 140) |
 
 ### a reviewer (1)
 
