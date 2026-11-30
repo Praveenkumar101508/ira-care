@@ -1649,12 +1649,17 @@ class Smoke:
         self.step("server_errors_help_kept_and_sent_once",
                   tapped is not None and len(hits) == 3 and len(arrived) == 1 and arrived[0].get("kind") == "help_requested", t0,
                   refused_with_503=len(hits), alerts_opened=len(arrived), alert=self.brief(arrived[0]) if arrived else None, **snap)
-        # The outbox backs off (Outbox.failed: nominally 5 s, then 10 s): one Help keeps its key on every
-        # attempt, the attempts are spaced, and each wait is longer than the last. The exact first wait is
-        # recorded: over four runs it was 3.8 to 4.3 s against the nominal 5 s, with the emulator's clock
-        # steady and one key, which is not yet explained (C-20.b stays accepted until it is).
+        # The outbox backs off (Outbox.failed: 5 s, then 10 s), and the drain is woken when each wait ends
+        # (CareForegroundService.scheduleRetry). C-20.b's short first wait (3.8 to 4.3 s over four runs) was a
+        # late position queued during the back-off that sent the Help again early (run 46335670286:
+        # "attempts=1 dueInMs=993 queue=help:1,help_location:0"); a position now waits out the back-off.
+        # So: one key, the first wait at least the nominal 5 s (0.2 s for the two clocks), the second at
+        # least 10 s and not held for the sync loop (under 16 s; it was 17.9 to 20.9 s), and no attempt the
+        # watch made before its due time.
+        early = [ln for ln in outbox_log if re.search(r"attempts=[1-9]\d* dueInMs=([1-9]\d{2,})", ln)]
         located = self.alert(arrived[0]["id"]) if arrived else {}
-        self.step("server_errors_backed_off", len(gaps) == 2 and len(set(keys)) == 1 and gaps[0] >= 3.0 and gaps[1] > gaps[0], t0,
+        self.step("server_errors_backed_off", len(gaps) == 2 and len(set(keys)) == 1 and gaps[0] >= 4.8 and 9.8 <= gaps[1] < 16.0
+                  and not early, t0, attempts_sent_early=early,
                   gaps_s=gaps, idempotency_keys=keys, alert_has_position=located.get("location_latitude") is not None,
                   emulator_clock_offset_s={"before": offset_before, "after": offset_after},
                   device_posts_seen=seen, watch_outbox_attempts=outbox_log)
