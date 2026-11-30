@@ -348,6 +348,10 @@ def keyguard_showing(window_dump: str) -> bool | None:
     return None if m is None else m.group(1).lower() == "true"
 
 
+#: Rounds of the walking recording (32 s each at 25 Hz) played before the activity line is looked for.
+ACTIVITY_LINE_ROUNDS = 6
+
+
 #: The debug build's spoken answer (watch/app/src/debug/.../SpokenAnswerReceiver.kt): words the
 #: countdown "hears" in place of the speech recogniser, which the emulator does not have.
 SPOKEN_RECEIVER = "care.ira.watch.debug.SpokenAnswerReceiver"
@@ -1195,6 +1199,9 @@ class Smoke:
                 return self.finish()
 
         self.adb("logcat", "-c", check=False)
+        # A larger log buffer, so the journey's later checks still find the app's early lines (the speech
+        # engine starts at the first sentence, near the start; run 46335730946 found none an hour later).
+        self.adb("logcat", "-G", "16M", check=False)
         t0 = time.time()
         out = self.adb("shell", "am", "start", "-W", "-n", f"{pkg}/care.ira.watch.ui.MainActivity", timeout=300)
         total = re.search(r"TotalTime: (\d+)", out)
@@ -1694,10 +1701,14 @@ class Smoke:
             self.resolve(alert2["id"])
         t0 = time.time()
         log = self.adb("logcat", "-d", "-v", "epoch", "-s", "IraSpeech:I", timeout=120, check=False)
-        events = speech_events(log, since)
+        # The engine starts once, at the app's first sentence (before this group); the sentences are this group's.
+        everything = speech_events(log)
+        events = [e for e in everything if e["what"] in ("ready", "not") or e["t"] >= since]
         problems = speech_problems(events)
         (self.out / "speech_log.txt").write_text(log[-100_000:])
         self.step("watch_speech_time_limit_volume_one_at_a_time", not problems, t0, problems=problems,
+                  speech_lines_in_run=len(everything), engine_state=[e.get("what") + " " + e.get("status", e.get("engine", ""))
+                                                                    for e in everything if e["what"] in ("ready", "not")][:3],
                   engine=next((e.get("engine") for e in events if e["what"] == "ready"), None),
                   sentences=sum(1 for e in events if e["what"] == "start"),
                   ends=sorted({e.get("how") for e in events if e["what"] == "end"} - {None}),
@@ -2011,7 +2022,10 @@ class Smoke:
                          samples=len(walk), console=console is not None, line_before_replay=before, error=why):
             return
         t0 = time.time()
-        replay = self.replay_walking(console, walk, rounds=3)
+        # Six rounds (192 s): the line needs 60 s of windows read as walking, and on a loaded runner some
+        # 10 s windows come out unavailable (run 46335730946: 96 s of replay gave no line; the later
+        # activity_hours replay counted 2 unavailable minutes to 1 active).
+        replay = self.replay_walking(console, walk, rounds=ACTIVITY_LINE_ROUNDS)
         shown = w.wait_text("On the move today", 60)
         snap = w.snapshot("activity_line")
         self.step("activity_estimate_shown", shown is not None, t0, **replay, line=(shown or {}).get("text"), **snap)
