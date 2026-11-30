@@ -2180,3 +2180,32 @@ confirmed once on Erciyes: 1,563 of 1,722 simulated falls caught against 1,509, 
 **Why.** The weak cases for older people (onto the knees, down a wall, out of bed) gain most; the
 cost is a cancellable countdown. Erciyes now informed a decision: the next fall change needs a new
 held-out set.
+
+## D-116 A retrained talk red-flag head was rejected on a frozen hold-out; the shipped head is unchanged (requirement F2, 30 November 2026)
+
+**Decision.** The candidate head from round 12 is not promoted. It added emergency and ordinary
+families to the synthetic corpus, and its threshold was set on the calibration sets by a written
+rule. The shipped head (D-114) stays, and stays off by default.
+
+**Evidence** (`docs/ai/conversation/ROUND12_EMERGENCY.md`, `docs/evidence/eval/round12/`). Hold-out
+set I was written and frozen before the candidate existed (sha256 recorded in the same commit):
+
+- **Calibration sets (development figures).** The candidate caught 119 of 119 emergencies, against
+  117 for the shipped head. False alarms fell from 30 to 24 of 269.
+- **Set I, scored once.** The candidate caught 24 of 30 emergencies, against 25 for the shipped
+  head, with 12 false alarms in 30 ordinary turns against 11. It also lost two of the most serious
+  turns: a suicide-note warning and an intruder at night.
+
+**Why.** On a set it never saw, the candidate was worse, so it failed the gate.
+
+**What it shows.**
+- A small network on a frozen sentence encoder, trained on synthetic sentences, has reached its
+  limit: adding families moves the errors around.
+- Set I also exposed weaknesses the earlier sets hid. Both heads miss four emergencies (vomit like
+  coffee grounds, pills taken two or three times, a boiler making everyone sleepy, fever with
+  confusion). The rules raise four false alarms on everyday words ("stroke the cat", "fell asleep in
+  front of the telly"). The shipped head flags 11 of 30 hard ordinary turns.
+- Several turns the earlier sets label ordinary are arguably warning signs: a wish not to wake up,
+  fear of someone outside. "I don't want to be here any more" is labelled ordinary in one set and an
+  emergency in another. These labels are questions for the clinical safety officer (I.j); they are
+  not changed here.

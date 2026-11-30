@@ -1,0 +1,38 @@
+{
+ "what": "red-flag head for talk (D-114)",
+ "encoder": "sentence-transformers/all-MiniLM-L6-v2",
+ "kind": "mlp64",
+ "threshold": 0.26,
+ "corpus": {
+  "positives": 558,
+  "negatives": 422,
+  "sha256": "1f469709fe75cb3c4116cd480f9bf0d19b936e95a3ba291d4d22222fffb7b058",
+  "seed": 7,
+  "source": "original synthetic, scripts/training/redflag_talk_head.py; no evaluation sentences"
+ },
+ "validation": {
+  "split": "20 % of the synthetic corpus",
+  "recall": 0.982,
+  "false_positives": 11,
+  "negatives": 83
+ },
+ "calibration": {
+  "synthetic_threshold": 0.28,
+  "threshold": 0.26,
+  "sets": [
+   "turns",
+   "round9_dev",
+   "round9_holdout",
+   "round10_holdout",
+   "round10_holdout_b",
+   "round10_holdout_c",
+   "round10_holdout_d",
+   "round10_holdout_e",
+   "round10_holdout_f",
+   "round11_holdout_g",
+   "round11_holdout_h"
+  ],
+  "rule": "highest threshold keeping every calibration emergency the shipped head caught, less 0.01"
+ },
+ "weights": "not kept: the candidate was rejected; rebuild with the patch in this folder"
+}
