@@ -1,0 +1,21 @@
+# AI evaluations on pull requests that change them.
+#
+# Runs the shipped fall pipeline on UMAFall version 8 (fall-umafall.yml, also runnable by hand) when
+# the evaluation changes. Standard runners are free while the repository is public
+# (docs/evidence/COMPUTE_RESOURCES.md); the path filter keeps this to the pull requests that need it,
+# and tests/readiness/test_manual_workflows.py fails if the filter is removed or the trigger widened.
+name: ai checks
+
+on:
+  pull_request:
+    paths:
+      - "scripts/eval/fall_umafall_eval.py"
+      - ".github/workflows/fall-umafall.yml"
+      - ".github/workflows/ai-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  fall-umafall:
+    uses: ./.github/workflows/fall-umafall.yml

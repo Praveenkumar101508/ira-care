@@ -1,0 +1,67 @@
+# The shipped fall pipeline on UMAFall version 8 (CC BY 4.0): an evaluation set no IRA CARE model,
+# threshold or decision has been tuned on (scripts/eval/fall_umafall_eval.py).
+#
+# Runs by hand (workflow_dispatch) or when ai-checks.yml calls it (workflow_call) on a pull request
+# that changes the evaluation; tests/readiness/test_manual_workflows.py fails if any other trigger is
+# added. figshare refuses automated clients on the development machine, so the data is fetched here,
+# on a standard runner: the corrected archive is downloaded, checked against the SHA-256 recorded in
+# docs/evidence/dataset_provenance/, unpacked into the runner's temporary folder, evaluated and
+# deleted. Only the results file is uploaded; no data is kept or committed.
+name: fall evaluation on UMAFall (manual)
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  umafall:
+    name: Shipped fall pipeline on UMAFall v8
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Install the evaluation's libraries
+        run: pip install "numpy==1.26.4" "ai-edge-litert==2.4.1"
+      - name: Download the corrected archive and check it against the recorded checksum
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, sys, urllib.request
+          sys.path.insert(0, "scripts/legal")
+          import dataset_provenance as dp
+          rec = dp.summarise(dp.get_json(f"{dp.API}/articles/4214283/versions/8"))
+          want = "UMAFall_Dataset_corrected_version.zip"
+          f = next(x for x in rec["files"] if x["name"] == want)
+          # Recorded by the provenance run of 30 November 2026 (docs/evidence/dataset_provenance/).
+          sha_expected = "927be970946c7ab2cd203ca0ab466dc3f513d7000ae774bad8116904c570bcbc"
+          out = os.path.join(os.environ["RUNNER_TEMP"], want)
+          req = urllib.request.Request(f["download_url"], headers={"User-Agent": dp.UA})
+          sha = hashlib.sha256()
+          with urllib.request.urlopen(req, timeout=600) as r, open(out, "wb") as o:
+              while chunk := r.read(1 << 20):
+                  sha.update(chunk); o.write(chunk)
+          print("sha256", sha.hexdigest(), "expected", sha_expected)
+          assert sha.hexdigest() == sha_expected, "the archive is not the one recorded"
+          PY
+          mkdir -p "$RUNNER_TEMP/umafall"
+          unzip -q "$RUNNER_TEMP/UMAFall_Dataset_corrected_version.zip" -d "$RUNNER_TEMP/umafall"
+          rm "$RUNNER_TEMP/UMAFall_Dataset_corrected_version.zip"
+          find "$RUNNER_TEMP/umafall" -name '*.csv' | wc -l
+      - name: Evaluate the shipped pipeline
+        run: python3 scripts/eval/fall_umafall_eval.py --data-dir "$RUNNER_TEMP/umafall" --out umafall_eval.json
+      - name: Delete the data
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/umafall"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: umafall-eval
+          path: umafall_eval.json
+          if-no-files-found: warn
+          retention-days: 90
