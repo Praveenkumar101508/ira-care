@@ -17,9 +17,9 @@ as measured, and no threshold or model is changed on it in the same change.
 
 Files: one CSV per trial, `UMAFall_Subject_NN_{ADL|Fall}_<activity>_<trial>_<date>.csv`, lines starting
 with `%` are a header; data lines are `TimeStamp; Sample No; X; Y; Z; Sensor Type; Sensor ID`, sensor
-type 0 the accelerometer (in g). Which sensor id is the wrist is read from each file's header (a
-`WRIST` entry); if a header names none, the dataset's documented id 3 is used and the file is listed
-under `wrist_id_assumed`.
+type 0 the accelerometer (in g). Which sensor id is the wrist is read from each file's header (its
+`MAC; Sensor_ID; Position; Model` rows); a file whose header names no WRIST sensor is not guessed at:
+it is skipped and counted under `no_wrist_sensor_files`.
 
 What runs, unchanged: the shipped pipeline (`fall_synthetic_eval.run_pipeline`: the rule detector and
 `RecoveringFallDetector` with the shipped `fall_model.tflite` through LiteRT). Scored per recording: a
@@ -51,18 +51,24 @@ import fall_confirmation as fc  # noqa: E402
 from fall_synthetic_eval import load_shipped_litert, run_pipeline  # noqa: E402
 
 LICENCE = "CC BY 4.0 (figshare doi:10.6084/m9.figshare.4214283.v8)"
-DOCUMENTED_WRIST_ID = 3
 NAME = re.compile(r"Subject_(\d+)_(ADL|Fall)_(.+?)_(\d+)_\d{4}-\d{2}-\d{2}", re.I)
 
 
 def wrist_id(header: list[str]) -> int | None:
-    """The sensor id the header gives for WRIST, if it names one."""
+    """The sensor id the header gives for WRIST. The published header lists the sensors as
+    `%<MAC address>; <Sensor_ID>; <Position>; <Device model>` rows."""
     for line in header:
-        if "wrist" not in line.lower():
-            continue
-        m = re.search(r"(\d+)\s*[:=\-]?\s*[^;,\n]*wrist", line, re.I) or re.search(r"wrist[^0-9]{0,20}(\d+)", line, re.I)
-        if m:
-            return int(m.group(1))
+        cells = [c.strip() for c in line.lstrip("%").split(";")]
+        if len(cells) >= 3 and cells[2].upper() == "WRIST" and cells[1].isdigit():
+            return int(cells[1])
+    return None
+
+
+def header_field(header: list[str], name: str) -> str | None:
+    for line in header:
+        body = line.lstrip("%").strip()
+        if body.lower().startswith(name.lower() + ":"):
+            return body.split(":", 1)[1].strip()
     return None
 
 
@@ -85,7 +91,8 @@ def read_trial(path: Path) -> tuple[np.ndarray | None, int, bool, list[str]]:
             continue
     wid = wrist_id(header)
     assumed = wid is None
-    wid = DOCUMENTED_WRIST_ID if wid is None else wid
+    if wid is None:
+        return None, -1, True, header
     acc = np.asarray([(t, x, y, z) for t, x, y, z, typ, sid in rows if typ == 0 and sid == wid], dtype=np.float64)
     if len(acc) < 20:
         return None, wid, assumed, header
@@ -136,7 +143,9 @@ def main(argv=None) -> int:
         xyz, src_hz = to_watch(acc)
         rates[src_hz] += 1
         raised = run_pipeline(xyz, spec, infer)
-        recs.append({"subject": int(m.group(1)), "fall": m.group(2).lower() == "fall", "activity": m.group(3),
+        age = header_field(header, "Age")
+        recs.append({"subject": int(m.group(1)), "age": int(age) if age and age.isdigit() else None,
+                     "fall": m.group(2).lower() == "fall", "activity": m.group(3),
                      "trial": int(m.group(4)), "seconds": round(len(xyz) / fc.HZ, 1),
                      "peak_g": round(float(np.max(np.linalg.norm(xyz, axis=1))), 2), "raised": len(raised)})
 
@@ -153,11 +162,18 @@ def main(argv=None) -> int:
     by_subject = collections.defaultdict(list)
     for r in falls:
         by_subject[r["subject"]].append(r)
-    summary = {"csv_files": len(files), "fall_recordings": len(falls), "falls_caught": sum(1 for r in falls if r["raised"] > 0),
+    def by_age(xs, older: bool):
+        sel = [r for r in xs if r["age"] is not None and (r["age"] >= 60) == older]
+        return {"recordings": len(sel), "raised": sum(1 for r in sel if r["raised"] > 0), "rate": rate(sel)}
+
+    summary = {"csv_files": len(files),
+               "by_age": {"60_and_over": {"falls": by_age(falls, True), "adls": by_age(adls, True)},
+                          "under_60": {"falls": by_age(falls, False), "adls": by_age(adls, False)}}, "fall_recordings": len(falls), "falls_caught": sum(1 for r in falls if r["raised"] > 0),
                "sensitivity": rate(falls), "adl_recordings": len(adls),
                "adl_recordings_with_an_alarm": sum(1 for r in adls if r["raised"] > 0), "adl_alarm_rate": rate(adls),
                "adl_hours": round(sum(r["seconds"] for r in adls) / 3600, 3), "subjects": len({r["subject"] for r in recs}),
-               "wrist_sensor_ids_used": dict(ids_used), "wrist_id_assumed_files": len(assumed),
+               "wrist_sensor_ids_used": dict(ids_used), "no_wrist_sensor_files": len(assumed),
+               "subject_ages": sorted({(r["subject"], r["age"]) for r in recs}),
                "source_rates_hz": dict(rates), "unreadable_recordings": unreadable}
     out = {"what": "the shipped fall pipeline, unchanged, on UMAFall version 8 (corrected), wrist accelerometer",
            "independence": "UMAFall has not informed any IRA CARE model, threshold or decision; this is its first use",
