@@ -198,8 +198,11 @@ class MainActivity : ComponentActivity() {
                     enabled = !busy,
                     onClick = {
                         busy = true
+                        // What happened, never who: the emulator journey reads these when unpairing stalls.
+                        android.util.Log.i("IraUnpair", "confirmed")
                         scope.launch {
                             val result = withContext(Dispatchers.IO) { deps.unpairWatch() }
+                            android.util.Log.i("IraUnpair", "result=${result::class.simpleName}")
                             busy = false
                             if (result is Unpairing.Result.NotNow) message = result.reason
                         }

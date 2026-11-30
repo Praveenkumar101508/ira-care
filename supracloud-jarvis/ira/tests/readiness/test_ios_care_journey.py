@@ -161,3 +161,35 @@ def test_a_sign_in_that_never_takes_still_fails(j):
     stuck = _sign_in_screen("•" * 20)
     jr = _sign_in_journey(j, [stuck])
     assert jr.sign_in(LOGIN, "family") is False and jr.steps_seen[-1] == ("family_signed_in", False)
+
+
+def _tapper(j, screens, monkeypatch):
+    """A journey object with the simulator replaced: each tap moves to the next screen in `screens`."""
+    obj = object.__new__(j.Journey)
+    state = {"screen": [], "taps": 0}
+
+    def run(steps):
+        state["screen"] = screens[min(state["taps"], len(screens) - 1)]
+        state["taps"] += 1
+        return True
+    obj.run = run
+    obj.nodes = lambda: state["screen"]
+    monkeypatch.setattr(j.time, "sleep", lambda s: None)
+    return obj, state
+
+
+def test_a_tab_tap_the_app_ignored_is_tapped_again_and_recorded(j, monkeypatch):
+    status = [{"resource-id": "tab-plan"}]
+    plan = [{"resource-id": "medication-card"}]
+    obj, state = _tapper(j, [status, plan], monkeypatch)
+    nodes, taps = obj.tap_until("tab-plan", lambda n: j.find_id(n, "medication-card") is not None, 3.0)
+    assert j.find_id(nodes, "medication-card") is not None
+    assert taps == [{"flow_ok": True, "shown": False}, {"flow_ok": True, "shown": True}] and state["taps"] == 2
+
+
+def test_negative_control_a_screen_that_never_comes_still_fails_after_three_taps(j, monkeypatch):
+    obj, state = _tapper(j, [[{"resource-id": "tab-plan"}]], monkeypatch)
+    nodes, taps = obj.tap_until("tab-plan", lambda n: j.find_id(n, "medication-card") is not None, 0.3)
+    assert j.find_id(nodes, "medication-card") is None and len(taps) <= obj.TAB_TAPS and not any(t["shown"] for t in taps)
+    # plan_problems still reports the missing card: the step fails as it did before.
+    assert j.plan_problems(nodes, [{"name": "the morning tablets", "dose": "one", "times": ["08:00"]}], None)

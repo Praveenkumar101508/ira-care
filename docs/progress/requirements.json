@@ -180,7 +180,7 @@
    "title": "A negative, a doubt or trouble never ends the watch fall countdown as OK (A4b)",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
@@ -189,6 +189,10 @@
     {
      "kind": "build",
      "ref": ".github/workflows/test.yml"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
     }
    ]
   },
@@ -498,7 +502,7 @@
    "title": "Phone Talk client reads the NDJSON stream incrementally (expo/fetch)",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
@@ -507,6 +511,10 @@
     {
      "kind": "unit_test",
      "ref": "#56"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/PHONE_EMULATOR_SMOKE.md"
     }
    ]
   },
@@ -1368,7 +1376,7 @@
    "title": "AOSP flavour builds and unit-tests with no Google service dependency",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "build",
@@ -1381,6 +1389,10 @@
     {
      "kind": "build",
      "ref": "docs/evidence/builds/android.json"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
     }
    ]
   },
@@ -1390,11 +1402,15 @@
    "title": "Platform layer behind interfaces (one app for Wear OS and AOSP)",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
      "ref": "watch/app/src/test/java/care/ira/watch/platform/PlatformLayerTest.kt"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
     }
    ]
   },
@@ -2152,7 +2168,7 @@
    "title": "Launcher: watch app is the HOME activity in the aosp flavour, with lock-screen attributes",
    "area": "os",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
@@ -2161,6 +2177,10 @@
     {
      "kind": "unit_test",
      "ref": "#60"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
     }
    ]
   },

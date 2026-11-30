@@ -398,3 +398,67 @@ its position. The late position was queued during the back-off, waited, and went
 Help succeeded. The emulator's clock was steady (−0.136 s before and after). The step now checks
 the policy itself: the first wait at least 5 s, the second 10 to 16 s, and no attempt the watch
 logged before its due time.
+
+## The fall countdown by voice, the aosp flavour without Google, the phone's streaming (30 November 2026)
+
+Run 46353406605, commit `eff85b6`, 30 November 2026 (the native checks on pull request 137). Every job
+passed: the Wear OS journey (64 steps), the simulated-sensor journey (33 steps), the aosp journey
+(18 steps) and the phone journey (19 steps).
+
+**C-5.a: a negative, a doubt or trouble never ends the countdown as OK** (group `fall_doubt`, the
+simulated-sensor job, job 141631850328). A synthetic fall starts the countdown (alert `asking`).
+The words are handed to the countdown where the recogniser's result goes. The debug build's
+`SpokenAnswerReceiver` and `HeardInjection` do this, because the emulator has no recogniser.
+
+| Heard | Countdown | Alert |
+|---|---|---|
+| "no" | still shown, 18 s left | `asking` |
+| "I don't know" | still shown | `asking` |
+| "I'm okay but I feel dizzy" | still shown | `asking` |
+| (no answer: the countdown ran out) | "Help request received." | `open`, outcome `no_answer` |
+| control, a second fall: "I'm OK" | gone | `resolved`, outcome `answered_ok` |
+
+The control shows the words reached the countdown, so the three answers above were heard and not
+read as OK. In an earlier run of the same group (run 46335730946) the three answers passed in the
+same way.
+
+**C-18.a is not checked here.** The Wear OS emulator image has no text-to-speech engine. The watch's
+own line reads `not ready status=-1`, and nothing was spoken in runs 46335730946, 46344718743 or
+46353406605. The journey records this as `not_checked`; it is not a pass. The countdown ran on
+without speech, as it must. C-18.a stays accepted, for a watch with an engine.
+
+**D1b.a, D1b.b, E2.j: the aosp flavour on plain Android with no Google service** (job 141631850251).
+The image is `sdk_phone64_x86_64-userdebug`, API 34, with 172 packages. It has none of
+`com.google.android.gms`, `com.google.android.gsf`, `com.android.vending` or the Wear apps. The same
+core journey as on Wear OS passed: pairing with a code, permissions, Help, and the alert on the
+server (`help_requested`, `open`). Then:
+
+- `aosp_app_is_home`: `care.ira.watch.debug/care.ira.watch.ui.MainActivity` is one of the HOME
+  candidates, `set-home-activity` answers `Success`, and the home key brings the app to the front.
+- `aosp_shown_over_lock_screen`: the swipe lock screen was turned on and the screen put to sleep and
+  woken. `isKeyguardShowing=true` and `mKeyguardOccluded=true`, with focus on the app's
+  MainActivity (`showWhenLocked`).
+
+The server lists the device as platform `wearos`. That is the default value the coordinator's
+pairing request carries, not something the watch reports.
+
+**C-12.a: the phone app reads Talk as a stream** (job 141631850144, the Android phone emulator, the
+debug build's native client `expo/fetch`). The demo server's test-only pace switch (`IRA_DEMO_FAULTS=1`,
+`/_demo/pace`) sent the reply's four lines 6 s apart. The screen readings:
+
+- 1 sentence at +0 s;
+- 2 sentences at +6.7 s;
+- 3 sentences at +12.9 s;
+- the end line was sent at +18 s.
+
+So each sentence showed before the reply had finished. The same held in run 46335730946.
+
+Also in this run:
+
+- **F7.d:** the activity line came back ("On the move today: about 1 min") after 192 s of the
+  recorded walk. 96 s was too little on a loaded runner (run 46335730946).
+- **Unpair:** an unpair stalled once (run 46348073563: the warning stayed, and the server saw
+  nothing). It passed here, and the app's own lines read `confirmed`, then `result=Unpaired`. Pull
+  request 144 found the cause: on a warning that runs off the screen, the tap meant for Unpair landed
+  on Keep paired. The screen now scrolls and the journey taps Unpair by its description. The app's
+  lines stay in the step.
