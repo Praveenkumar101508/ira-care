@@ -64,4 +64,47 @@ class OutboxTest {
         assertTrue(a.idempotencyKey != b.idempotencyKey)
         assertEquals(2, box.pending().size)
     }
+
+    @Test
+    fun `a late position queued during a Help's back-off waits it out and does not send the Help early`() {
+        // C-20.b (Wear emulator, run 46335670286): a 503, then the late position queued 4 s later sent the
+        // Help again 993 ms before its back-off ended.
+        val box = Outbox(tmp(), clock)
+        val help = box.enqueue(Outbox.KIND_HELP, "/help", "{}")
+        box.failed(help.idempotencyKey, "server answered 503")
+        clock.advance(4_000)
+        val position = box.enqueue(Outbox.KIND_HELP_LOCATION, "/help/location", """{"lat":1}""")
+        assertTrue("nothing goes before the Help's back-off ends", box.due().isEmpty())
+        assertEquals(clock.now + 1_000, box.nextAttemptAt())
+        clock.advance(1_000)
+        assertEquals(listOf(help.idempotencyKey, position.idempotencyKey), box.due().map { it.idempotencyKey })
+    }
+
+    @Test
+    fun `a new Help is still due at once and takes a backing-off queue with it`() {
+        // Negative control for the rule above: a new emergency never waits behind an older back-off (D-092).
+        val box = Outbox(tmp(), clock)
+        val first = box.enqueue(Outbox.KIND_FALL_STARTED, "/fall", "{}")
+        box.failed(first.idempotencyKey, "server answered 503")
+        clock.advance(1_000)
+        val help = box.enqueue(Outbox.KIND_HELP, "/help", "{}")
+        assertEquals(listOf(first.idempotencyKey, help.idempotencyKey), box.due().map { it.idempotencyKey })
+    }
+
+    @Test
+    fun `a late position with nothing backing off is due at once`() {
+        val box = Outbox(tmp(), clock)
+        box.enqueue(Outbox.KIND_HELP_LOCATION, "/help/location", "{}")
+        assertEquals(1, box.due().size)
+        assertEquals(0L, box.nextAttemptAt())
+    }
+
+    @Test
+    fun `the next attempt time is the earliest wait in the queue, and none when it is empty`() {
+        val box = Outbox(tmp(), clock)
+        assertEquals(null, box.nextAttemptAt())
+        val e = box.enqueue(Outbox.KIND_HELP, "/help", "{}")
+        box.failed(e.idempotencyKey, "x")
+        assertEquals(clock.now + 5_000, box.nextAttemptAt())
+    }
 }

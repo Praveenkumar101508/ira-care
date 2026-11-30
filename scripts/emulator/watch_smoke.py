@@ -1661,6 +1661,7 @@ class Smoke:
             self.adb("emu", "geo", "fix", str(GPS_FIX[1]), str(GPS_FIX[0]), timeout=60, check=False)
             time.sleep(2)
         offset_before = self.emulator_clock_offset()
+        self.adb("logcat", "-c", check=False)
         t0 = time.time()
         before = self.alert_ids()
         tapped = w.tap("Help")
@@ -1675,18 +1676,33 @@ class Smoke:
         # Which Help each refused attempt carried: one key means one request backing off; a new key
         # means a second Help was queued (it goes at once and takes the first with it, by design).
         keys = [str(h.get("key") or "")[:8] for h in hit_rows]
+        # Every device POST the server saw while the rule was set, as seconds after the first refusal,
+        # and the watch's own record of each attempt (Syncer: kind, attempt, ms to its due time): what
+        # else went in the pass that carried the early second attempt, if anything did.
+        first = hits[0] if hits else t0
+        seen = [{"t": round(r["at"] - first, 2), "path": r["path"].rsplit("/devices/me/", 1)[-1],
+                 "key": str(r.get("key") or "")[:8], "bytes": r.get("bytes")} for r in (faults or {}).get("seen", [])]
+        outbox_log = [ln.strip() for ln in
+                      self.adb("logcat", "-d", "-s", "IraOutbox:I", "-v", "time", timeout=60, check=False).splitlines()
+                      if "send kind=" in ln][-20:]
         snap = w.snapshot("server_errors_sent")
         self.step("server_errors_help_kept_and_sent_once",
                   tapped is not None and len(hits) == 3 and len(arrived) == 1 and arrived[0].get("kind") == "help_requested", t0,
                   refused_with_503=len(hits), alerts_opened=len(arrived), alert=self.brief(arrived[0]) if arrived else None, **snap)
-        # The outbox backs off (Outbox.failed: nominally 5 s, then 10 s): one Help keeps its key on every
-        # attempt, the attempts are spaced, and each wait is longer than the last. The exact first wait is
-        # recorded: over four runs it was 3.8 to 4.3 s against the nominal 5 s, with the emulator's clock
-        # steady and one key, which is not yet explained (C-20.b stays accepted until it is).
+        # The outbox backs off (Outbox.failed: 5 s, then 10 s), and the drain is woken when each wait ends
+        # (CareForegroundService.scheduleRetry). C-20.b's short first wait (3.8 to 4.3 s over four runs) was a
+        # late position queued during the back-off that sent the Help again early (run 46335670286:
+        # "attempts=1 dueInMs=993 queue=help:1,help_location:0"); a position now waits out the back-off.
+        # So: one key, the first wait at least the nominal 5 s (0.2 s for the two clocks), the second at
+        # least 10 s and not held for the sync loop (under 16 s; it was 17.9 to 20.9 s), and no attempt the
+        # watch made before its due time.
+        early = [ln for ln in outbox_log if re.search(r"attempts=[1-9]\d* dueInMs=([1-9]\d{2,})", ln)]
         located = self.alert(arrived[0]["id"]) if arrived else {}
-        self.step("server_errors_backed_off", len(gaps) == 2 and len(set(keys)) == 1 and gaps[0] >= 3.0 and gaps[1] > gaps[0], t0,
+        self.step("server_errors_backed_off", len(gaps) == 2 and len(set(keys)) == 1 and gaps[0] >= 4.8 and 9.8 <= gaps[1] < 16.0
+                  and not early, t0, attempts_sent_early=early,
                   gaps_s=gaps, idempotency_keys=keys, alert_has_position=located.get("location_latitude") is not None,
-                  emulator_clock_offset_s={"before": offset_before, "after": offset_after})
+                  emulator_clock_offset_s={"before": offset_before, "after": offset_after},
+                  device_posts_seen=seen, watch_outbox_attempts=outbox_log)
         for al in arrived:
             self.resolve(al["id"])
 

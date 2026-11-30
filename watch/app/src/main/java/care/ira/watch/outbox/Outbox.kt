@@ -60,8 +60,16 @@ class Outbox(
      */
     @Synchronized
     fun enqueue(kind: String, path: String, body: String, idempotencyKey: String = UUID.randomUUID().toString()): UrgentEvent {
-        readAll().firstOrNull { it.idempotencyKey == idempotencyKey }?.let { return it }
-        val event = UrgentEvent(idempotencyKey, kind, path, body, createdAt = clock.nowMillis())
+        val waiting = readAll()
+        waiting.firstOrNull { it.idempotencyKey == idempotencyKey }?.let { return it }
+        val now = clock.nowMillis()
+        // An event that only adds to one already waiting (a late position for a Help) cannot reach the
+        // server before it anyway: it waits out the queue's back-off rather than bringing the backing-off
+        // Help forward (C-20.b: a position queued 4 s after a 503 sent the Help again 1 s early). Every
+        // other new event is due at once and takes the queue with it (a new Help never waits, D-092).
+        val queueWait = waiting.maxOfOrNull { it.nextAttemptAt }?.takeIf { it > now && it - now <= maxBackoffMs }
+        val nextAttemptAt = if (kind in FOLLOWS_QUEUE && queueWait != null) queueWait else 0L
+        val event = UrgentEvent(idempotencyKey, kind, path, body, createdAt = now, nextAttemptAt = nextAttemptAt)
         line(event)?.let { AtomicFiles.appendLine(fileFor(), it) }
         return event
     }
@@ -81,7 +89,7 @@ class Outbox(
         degradedWrites++
         // A late position is nothing but where the person is: with the key unusable it is not written
         // at all, never in plain text. The Help it follows still goes, and the alert says the location
-        // is unknown (C-19.c; the emulator's storage-fault journey found it written in clear).
+        // is unknown (C-19.c: it had been written in clear, its position at the top of its body).
         if (event.kind in NEVER_UNSEALED) return null
         return LineCodec.PLAIN + json.encodeToString(minimised(event))
     }
@@ -101,6 +109,14 @@ class Outbox(
         return if (all.any { it.nextAttemptAt <= now || it.nextAttemptAt - now > maxBackoffMs }) all else emptyList()
     }
 
+    /**
+     * When the queue next falls due (wall clock, ms), or null when it is empty: the service wakes the
+     * drain then, so a retry goes when its back-off ends, not at the next sync (C-20.b: a third attempt
+     * went 9.7 s late, waiting for the sync loop).
+     */
+    @Synchronized
+    fun nextAttemptAt(): Long? = readAll().minOfOrNull { it.nextAttemptAt }
+
     /** The server answered (success or a definite refusal): forget the event. */
     @Synchronized
     fun complete(idempotencyKey: String) {
@@ -110,7 +126,7 @@ class Outbox(
     /**
      * The attempt failed for a reason worth retrying: back off. The events behind it wait as long
      * (they are sent after it, in order); an event queued later is due at once and brings the
-     * whole queue with it.
+     * whole queue with it, unless it only adds to one waiting ([FOLLOWS_QUEUE]).
      */
     @Synchronized
     fun failed(idempotencyKey: String, reason: String) {
@@ -167,6 +183,9 @@ class Outbox(
         const val KIND_FALL_OK = "fall_ok"
         const val KIND_ANSWER = "checkin_answer"
         const val KIND_MISSED = "checkin_missed"
+
+        /** Kinds that only add to an event already waiting: queued behind a back-off, they wait it out. */
+        val FOLLOWS_QUEUE = setOf(KIND_HELP_LOCATION)
     }
 }
 
