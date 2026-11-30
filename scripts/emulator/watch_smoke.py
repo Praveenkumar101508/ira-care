@@ -1621,6 +1621,7 @@ class Smoke:
             self.adb("emu", "geo", "fix", str(GPS_FIX[1]), str(GPS_FIX[0]), timeout=60, check=False)
             time.sleep(2)
         offset_before = self.emulator_clock_offset()
+        self.adb("logcat", "-c", check=False)
         t0 = time.time()
         before = self.alert_ids()
         tapped = w.tap("Help")
@@ -1635,6 +1636,15 @@ class Smoke:
         # Which Help each refused attempt carried: one key means one request backing off; a new key
         # means a second Help was queued (it goes at once and takes the first with it, by design).
         keys = [str(h.get("key") or "")[:8] for h in hit_rows]
+        # Every device POST the server saw while the rule was set, as seconds after the first refusal,
+        # and the watch's own record of each attempt (Syncer: kind, attempt, ms to its due time): what
+        # else went in the pass that carried the early second attempt, if anything did.
+        first = hits[0] if hits else t0
+        seen = [{"t": round(r["at"] - first, 2), "path": r["path"].rsplit("/devices/me/", 1)[-1],
+                 "key": str(r.get("key") or "")[:8], "bytes": r.get("bytes")} for r in (faults or {}).get("seen", [])]
+        outbox_log = [ln.strip() for ln in
+                      self.adb("logcat", "-d", "-s", "IraOutbox:I", "-v", "time", timeout=60, check=False).splitlines()
+                      if "send kind=" in ln][-20:]
         snap = w.snapshot("server_errors_sent")
         self.step("server_errors_help_kept_and_sent_once",
                   tapped is not None and len(hits) == 3 and len(arrived) == 1 and arrived[0].get("kind") == "help_requested", t0,
@@ -1646,7 +1656,8 @@ class Smoke:
         located = self.alert(arrived[0]["id"]) if arrived else {}
         self.step("server_errors_backed_off", len(gaps) == 2 and len(set(keys)) == 1 and gaps[0] >= 3.0 and gaps[1] > gaps[0], t0,
                   gaps_s=gaps, idempotency_keys=keys, alert_has_position=located.get("location_latitude") is not None,
-                  emulator_clock_offset_s={"before": offset_before, "after": offset_after})
+                  emulator_clock_offset_s={"before": offset_before, "after": offset_after},
+                  device_posts_seen=seen, watch_outbox_attempts=outbox_log)
         for al in arrived:
             self.resolve(al["id"])
 
