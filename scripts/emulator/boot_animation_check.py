@@ -66,18 +66,28 @@ def wait_booted(limit_s: int = 600) -> float:
     raise RuntimeError("the emulator did not finish booting")
 
 
+def adb_all(*args: str, timeout: int = 180) -> str:
+    """stdout and stderr together: recent adb writes remount's messages to stderr."""
+    r = subprocess.run(["adb", *args], capture_output=True, timeout=timeout)
+    return (r.stdout + r.stderr).decode(errors="replace")
+
+
+def system_writable() -> bool:
+    out = adb_all("shell", "touch /system/media/.ira_probe && rm /system/media/.ira_probe && echo writable", timeout=30)
+    return "writable" in out
+
+
 def root_and_remount(log: list[str]) -> None:
-    adb("root", check=False); time.sleep(3); adb("wait-for-device")
-    out = adb("remount", timeout=180, check=False)
-    log.append(out.strip()[-300:])
-    if "reboot" in out.lower():
-        # Verity was on: remount disabled it, and it takes effect after a reboot.
+    """Root, then remount /system writable; if verity still blocks it, disable verity, reboot and try again."""
+    for attempt in range(3):
+        log.append(adb_all("root", timeout=60).strip()[-200:]); time.sleep(3); adb("wait-for-device")
+        log.append(adb_all("remount").strip()[-300:])
+        if system_writable():
+            return
+        log.append(adb_all("shell", "avbctl", "disable-verification", timeout=60).strip()[-200:])
+        log.append(adb_all("disable-verity", timeout=60).strip()[-200:])
         adb("reboot", check=False); time.sleep(10); wait_booted()
-        adb("root", check=False); time.sleep(3); adb("wait-for-device")
-        out = adb("remount", timeout=180, check=False)
-        log.append(out.strip()[-300:])
-    if "remount succeeded" not in out.lower() and "remounted" not in out.lower():
-        raise RuntimeError(f"the system partition could not be remounted: {out[-300:]}")
+    raise RuntimeError("the system partition could not be made writable")
 
 
 def frames(zip_path: Path):
