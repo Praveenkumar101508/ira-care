@@ -1,0 +1,22 @@
+# OS checks on pull requests that change the OS sources.
+#
+# Shows IRA CARE OS's boot animation on an Android emulator (boot-animation.yml, also runnable by
+# hand). The repository is public, so standard runners are free (docs/evidence/COMPUTE_RESOURCES.md);
+# the path filter keeps this job to the pull requests that need it, and
+# tests/readiness/test_manual_workflows.py fails if the filter is removed or the trigger widened.
+name: os checks
+
+on:
+  pull_request:
+    paths:
+      - "os/**"
+      - "scripts/emulator/boot_animation_check.py"
+      - ".github/workflows/boot-animation.yml"
+      - ".github/workflows/os-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  boot-animation:
+    uses: ./.github/workflows/boot-animation.yml
