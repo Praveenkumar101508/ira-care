@@ -193,3 +193,13 @@ def test_negative_control_a_screen_that_never_comes_still_fails_after_three_taps
     assert j.find_id(nodes, "medication-card") is None and len(taps) <= obj.TAB_TAPS and not any(t["shown"] for t in taps)
     # plan_problems still reports the missing card: the step fails as it did before.
     assert j.plan_problems(nodes, [{"name": "the morning tablets", "dose": "one", "times": ["08:00"]}], None)
+
+
+def test_the_acknowledgement_tap_is_retried_only_while_the_button_is_there_and_counted():
+    text = (ROOT / "scripts/simulator/ios_care_journey.py").read_text(encoding="utf-8")
+    body = text[text.index("ack_taps = 0"):text.index('self.step("acknowledged_in_app"')]
+    assert "for _ in range(3):" in body
+    assert 'if ack_taps and find_id(self.nodes(), "home-on-my-way") is None:' in body
+    # Passing still needs the server to say the alert is acknowledged; the taps are in the step.
+    tail = text[text.index('self.step("acknowledged_in_app"'):][:300]
+    assert 'acknowledged.get("status") == "acknowledged"' in tail and "taps=ack_taps" in tail

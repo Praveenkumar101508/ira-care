@@ -555,6 +555,42 @@ def test_the_activity_hour_broadcast_names_the_debug_receiver(smoke):
     assert f'const val ACTION = "{smoke.ACTIVITY_HOUR_ACTION}"' in receiver
 
 
+def test_the_storage_fault_broadcast_names_the_debug_receiver(smoke):
+    args = smoke.storage_fault_broadcast("care.ira.watch.debug", True)
+    assert args == ["shell", "am", "broadcast", "-n", "care.ira.watch.debug/care.ira.watch.debug.StorageFaultReceiver",
+                    "-a", "care.ira.watch.debug.STORAGE_FAULT", "--ez", "on", "true"]
+    assert smoke.storage_fault_broadcast("p", False)[-1] == "false"
+    receiver = (ROOT / "watch/app/src/debug/java/care/ira/watch/debug/StorageFaultReceiver.kt").read_text(encoding="utf-8")
+    assert f'const val ACTION = "{smoke.STORAGE_FAULT_ACTION}"' in receiver
+    outbox = (ROOT / "watch/app/src/main/java/care/ira/watch/outbox/Outbox.kt").read_text(encoding="utf-8")
+    assert 'val SENSITIVE_FIELDS = setOf(' + ", ".join(f'"{k}"' for k in smoke.SENSITIVE_KEYS) + ")" in outbox
+
+
+def test_unsealed_lines_must_be_minimised_urgent_events(smoke):
+    import json as _json
+    ok = "p1:" + _json.dumps({"kind": "help", "degraded": True, "body": _json.dumps({"source": "button"})})
+    assert smoke.plain_line_problems([ok, "s1:abc"]) == []
+    # Negative controls: a position kept in clear, a line not marked degraded, a line that is not an event.
+    leak = "p1:" + _json.dumps({"kind": "help_location", "degraded": True, "body": _json.dumps({"latitude": 51.5, "longitude": -0.12})})
+    assert smoke.plain_line_problems([leak]) == ["an unsealed help_location line keeps latitude, longitude"]
+    undegraded = "p1:" + _json.dumps({"kind": "help", "body": "{}"})
+    assert smoke.plain_line_problems([undegraded]) == ["an unsealed help line not marked degraded"]
+    assert smoke.plain_line_problems(["p1:{not json"]) == ["an unsealed line that is not an event"]
+    assert smoke.position_strings((51.5072, -0.1276)) == ["51.507", "-0.127"]
+
+
+def test_an_unpair_that_went_home_is_confirmed_once_more_and_recorded(smoke):
+    text = SCRIPT.read_text(encoding="utf-8")
+    body = text[text.index("    def journey_unpair(self)"):text.index("old_token_refused")]
+    # At most one more confirmation, only when the face went home without the server being asked,
+    # with the watch's own log kept, and the count in the step: a retry is never hidden.
+    assert body.count("self.confirm_unpair()") == 2
+    assert 'attempts[0]["face_went_home"] = True' in body and 'attempts[0]["watch_log"] = self.watch_log()' in body
+    assert "unpair_confirmations=len(attempts), attempts=attempts" in body
+    # The pass condition is unchanged: the pairing screen, the server's revoked row and the circle's notice.
+    assert "pairing is not None and row is not None and notice is not None" in body
+
+
 # --------------------------------------------------------------------------- fall_doubt, speech, aosp
 
 SPEECH_OK = """1764500000.100  1234  1234 I IraSpeech: ready engine=com.google.android.tts

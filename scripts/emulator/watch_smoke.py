@@ -67,7 +67,12 @@ PERMISSIONS = ("android.permission.BODY_SENSORS", "android.permission.ACTIVITY_R
 #: (watch/.../ui/MainActivity.kt).
 UNPAIR_BUTTON = ("Unpair watch", "Unpair this watch")
 GROUPS = ("medication", "checkin", "fall", "help_during_fall", "offline", "reboot", "server_errors", "permission", "visit", "storage",
-          "crash", "unpair", "accessibility")
+          "storage_fault", "crash", "unpair", "accessibility")
+#: The debug build's storage-fault switch (src/debug StorageFaultReceiver, C-19.c).
+STORAGE_FAULT_RECEIVER = "care.ira.watch.debug.StorageFaultReceiver"
+STORAGE_FAULT_ACTION = "care.ira.watch.debug.STORAGE_FAULT"
+#: Body fields that say where the person is or what they said (watch Outbox.SENSITIVE_FIELDS).
+SENSITIVE_KEYS = ("location", "note", "text", "latitude", "longitude", "accuracy_m")
 #: Groups that run only when named: "readings" needs a build with IRA_WATCH_SIMULATED_SENSORS=1 (E3.b);
 #: "activity" needs the watch to report itself worn (the simulated build does) and fetches UCI HAR;
 #: "second_wearer" needs readings on the watch to have something to keep apart (C-21.a).
@@ -439,6 +444,41 @@ def fall_broadcast(package: str, peak_g: float, still_seconds: int, impact_at_ms
     """The adb shell arguments that inject a synthetic fall into the debug build."""
     return ["shell", "am", "broadcast", "-n", f"{package}/{FALL_RECEIVER}", "-a", FALL_ACTION,
             "--ef", "peak_g", str(peak_g), "--ei", "still_seconds", str(still_seconds), "--el", "impact_at", str(impact_at_ms)]
+
+
+def storage_fault_broadcast(package: str, on: bool) -> list[str]:
+    """The adb shell arguments that turn the debug build's storage fault on or off."""
+    return ["shell", "am", "broadcast", "-n", f"{package}/{STORAGE_FAULT_RECEIVER}", "-a", STORAGE_FAULT_ACTION,
+            "--ez", "on", "true" if on else "false"]
+
+
+def position_strings(fix: tuple[float, float]) -> list[str]:
+    """The fix's latitude and longitude cut to three decimals, as they would appear in any stored copy."""
+    return [f"{v:.4f}"[:-1] for v in fix]
+
+
+def plain_line_problems(lines: list[str]) -> list[str]:
+    """What is wrong with the unsealed (`p1:`) lines of a store, for a watch whose key failed: every
+    unsealed line must be a minimised urgent event (degraded, no sensitive field in its body)."""
+    problems = []
+    for line in lines:
+        if not line.startswith("p1:"):
+            continue
+        try:
+            event = json.loads(line[3:])
+        except ValueError:
+            problems.append("an unsealed line that is not an event")
+            continue
+        if not event.get("degraded"):
+            problems.append(f"an unsealed {event.get('kind')} line not marked degraded")
+        try:
+            body = json.loads(event.get("body") or "{}")
+        except ValueError:
+            body = {}
+        leaked = sorted(k for k in SENSITIVE_KEYS if k in body)
+        if leaked:
+            problems.append(f"an unsealed {event.get('kind')} line keeps {', '.join(leaked)}")
+    return problems
 
 
 def sos_alerts(alerts: list[dict], person_id: str) -> list[dict]:
@@ -2012,6 +2052,45 @@ class Smoke:
             return
         self.check_storage("storage_sealed_on_disk")
 
+    def journey_storage_fault(self) -> None:
+        """C-19.c: the storage key made unusable (the debug build's switch, StorageFaultReceiver), then a
+        Help pressed offline. Nothing sensitive is written in plain text: the Help is on disk minimised
+        (no position, no words), a late position is not written at all, readings stay in memory. The Help
+        still reaches the server exactly once when the connection returns (after the key works again)."""
+        if self.a.api_only:
+            print(json.dumps({"skipped": "storage_fault", "why": "needs the emulator (adb) and the debug build"}), flush=True)
+            return
+        pkg, w = self.a.package, self.wrist
+        t0 = time.time()
+        out = self.adb(*storage_fault_broadcast(pkg, True), timeout=60, check=False)
+        if not self.step("storage_fault_on", "Broadcast completed" in out, t0, output=out.strip()[-200:]):
+            return
+        try:
+            for _ in range(2):   # a position for the Help to leave out, and a late one to refuse
+                self.adb("emu", "geo", "fix", str(GPS_FIX[1]), str(GPS_FIX[0]), timeout=60, check=False)
+                time.sleep(2)
+            before = self.queue_help_offline("storage_fault_")
+            if before is None:
+                return
+            time.sleep(20)   # room for a late position and a few readings to be (not) written
+            t0 = time.time()
+            listing = self.adb("shell", "run-as", pkg, "ls", "files", timeout=60, check=False)
+            stores = {f: [l for l in self.adb("shell", "run-as", pkg, "cat", f"files/{f}", timeout=60, check=False).splitlines() if l.strip()]
+                      for f in listing.split() if f.endswith(".jsonl")}
+            outbox = [l for f, ls in stores.items() if f.startswith("outbox-") for l in ls]
+            readings = [l for f, ls in stores.items() if f.startswith("readings-") for l in ls]
+            plain_help = [json.loads(l[3:]) for l in outbox if l.startswith("p1:") and '"kind":"help"' in l]
+            problems = plain_line_problems(outbox)
+            problems += ["a reading written unsealed" for l in readings if not l.startswith("s1:")][:1]
+            if any(p in l for p in position_strings(GPS_FIX) for ls in stores.values() for l in ls if not l.startswith("s1:")):
+                problems.append("the position appears in plain text")
+            self.step("storage_fault_nothing_sensitive_in_clear", len(plain_help) == 1 and not problems, t0,
+                      unsealed_help_events=len(plain_help), problems=problems,
+                      stores={f: {"lines": len(ls), "unsealed": sum(1 for l in ls if not l.startswith("s1:"))} for f, ls in stores.items()})
+        finally:
+            self.adb(*storage_fault_broadcast(pkg, False), timeout=60, check=False)
+        self.delivered_once("storage_fault_", before)
+
     def journey_readings(self) -> None:
         """D1.c and E3.b: the watch's heart-rate and on-wrist readings are batched and reach the server,
         and in a simulated-sensor build every one says so in its unit ("bpm simulated")."""
@@ -2224,6 +2303,25 @@ class Smoke:
         self.step("crash_queue_sent_after", bool(drained) and len(after - before) >= on_disk, t0,
                   queued=on_disk, new_readings_on_server=len(after - before))
 
+    def confirm_unpair(self) -> tuple[str | None, dict]:
+        """On the unpair warning: bring its bottom into view and tap Unpair by its own description
+        (runs 46335670286 and 46341229896 tapped "Unpair" and landed on Keep paired). Returns the
+        label tapped and where the buttons were just before the tap."""
+        w = self.wrist
+        placed: dict = {}
+        if hasattr(w, "scroll_to_text"):
+            w.s.adb("shell", "input", "swipe", "227", "380", "227", "140", "300", check=False)
+            time.sleep(1.5)
+            placed = {n.get("content-desc") or n.get("text"): n.get("bounds")
+                      for n in w.s.dump() if any(k in (n.get("content-desc") or n.get("text") or "") for k in ("Unpair", "Keep paired"))}
+        return w.tap("Unpair. IRA stops", "Unpair"), placed
+
+    def watch_log(self, lines: int = 600, keep: int = 40) -> list[str]:
+        """The watch app's and the activity manager's recent log lines (what moved the screen)."""
+        out = self.adb("logcat", "-d", "-t", str(lines), timeout=60, check=False)
+        words = ("care.ira", "MainActivity", "ActivityTaskManager", "IraOutbox", "IraUnpair", "Unpair", "AndroidRuntime")
+        return [ln.strip()[:240] for ln in out.splitlines() if any(k in ln for k in words)][-keep:]
+
     def journey_unpair(self) -> None:
         """Unpairing from the wrist, with its warning; the server's row; a dead token; pairing again."""
         w, pid = self.wrist, self.person["id"]
@@ -2243,18 +2341,20 @@ class Smoke:
         if not self.step("unpair_warning_shown", warning is not None and keep is not None, t0, **snap):
             return
         t0 = time.time()
-        if hasattr(w, "scroll_to_text"):
-            # Bring the bottom of the (scrolling) warning into view, then tap the Unpair button by its
-            # own description: runs 46335670286 and 46341229896 tapped "Unpair" and landed on Keep
-            # paired (the face went home, the watch never asked the server).
-            w.s.adb("shell", "input", "swipe", "227", "380", "227", "140", "300", check=False)
-            time.sleep(1.5)
-            placed = {n.get("content-desc") or n.get("text"): n.get("bounds")
-                      for n in w.s.dump() if any(k in (n.get("content-desc") or n.get("text") or "") for k in ("Unpair", "Keep paired"))}
-        else:
-            placed = {}
-        tapped = w.tap("Unpair. IRA stops", "Unpair")
-        pairing = w.wait_text(PAIR_TITLE, self.a.ui_timeout) if tapped else None
+        tapped, placed = self.confirm_unpair()
+        pairing = w.wait_text(PAIR_TITLE, min(self.a.ui_timeout, 90)) if tapped else None
+        attempts = [{"tapped": tapped, "buttons_placed": placed}]
+        if pairing is None and hasattr(w, "scroll_to_text") and w.s.wait_for_app_screen(5, max_relaunch=0, desc_prefix=HELP_DESC) is not None:
+            # The face went home and the watch never asked the server (job 141799041522, and runs
+            # 46335670286 and 46341229896 before the unpair screen could scroll). Record what the watch
+            # logged, then open Unpair and confirm once more: the retry is in the step, never hidden.
+            attempts[0]["face_went_home"] = True
+            attempts[0]["watch_log"] = self.watch_log()
+            again = w.scroll_to_text(*UNPAIR_BUTTON)
+            if again is not None and w.tap("Unpair watch…", "Unpair this watch") and w.wait_text(UNPAIR_WARNING, self.a.ui_timeout):
+                tapped, placed = self.confirm_unpair()
+                attempts.append({"tapped": tapped, "buttons_placed": placed})
+                pairing = w.wait_text(PAIR_TITLE, self.a.ui_timeout) if tapped else None
         row = self.wait_until(lambda: next((d for d in self.devices() if str(d["id"]) == str(self.device["id"]) and d.get("status") == "revoked"), None), 60)
         notice = next((a for a in self.person_alerts() if a.get("kind") == "watch_unpaired"), None)
         snap = w.snapshot("unpaired")
@@ -2264,7 +2364,7 @@ class Smoke:
             self.adb("logcat", "-d", "-s", "IraUnpair:I", timeout=60, check=False).splitlines() if "IraUnpair" in ln][-6:]
         self.step("unpaired_on_server", pairing is not None and row is not None and notice is not None, t0,
                   device_status=(row or {}).get("status"), notice_alert=self.brief(notice) if notice else None,
-                  tapped=tapped, buttons_placed=placed, app_unpair_lines=app_lines, **snap)
+                  tapped=tapped, unpair_confirmations=len(attempts), attempts=attempts, app_unpair_lines=app_lines, **snap)
         # The dead token, proved with a scratch device of this journey's own: paired by code, unpaired, refused.
         t0 = time.time()
         scratch = self.api("POST", f"/api/v1/care/people/{pid}/devices", {"platform": "wearos"}, self.h)

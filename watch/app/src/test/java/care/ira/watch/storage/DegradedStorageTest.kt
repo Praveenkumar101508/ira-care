@@ -76,16 +76,86 @@ class DegradedStorageTest {
         file.writeText(LineCodec.PLAIN + """{"idempotencyKey":"old","kind":"help","path":"/p","body":"{}","createdAt":1}""" + "\n")
         assertEquals("old", Outbox(file, clock, sealer = BrokenKeystore).due().single().idempotencyKey)
     }
+
+    private class SwitchableSealer : Sealer {
+        private val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        private val real = AesGcmSealer { key }
+        var broken = false
+        override fun seal(plain: ByteArray): ByteArray = if (broken) throw IllegalStateException("keystore unavailable") else real.seal(plain)
+        override fun open(sealed: ByteArray): ByteArray = real.open(sealed)
+    }
+
+    private val positionBody = """{"latitude":51.5012,"longitude":-0.1245,"accuracy_m":12.0,"recorded_at":"2026-11-30T05:00:00Z"}"""
+
+    @Test
+    fun `a late position is never written in clear when nothing can be sealed, and the Help still is, minimised`() {
+        val file = File(dir(), "outbox")
+        val outbox = Outbox(file, clock, sealer = BrokenKeystore)
+        outbox.enqueue(Outbox.KIND_HELP, "/api/v1/care/devices/me/help", helpBody, "key-help")
+        outbox.enqueue(Outbox.KIND_HELP_LOCATION, "/api/v1/care/devices/me/help/location", positionBody, "key-pos")
+        val onDisk = file.readText()
+        assertFalse("coordinates on disk", onDisk.contains("51.50") || onDisk.contains("-0.12") || onDisk.contains("latitude"))
+        assertEquals(listOf("help"), outbox.pending().map { it.kind })
+        assertEquals(2, outbox.degradedWrites)
+    }
+
+    @Test
+    fun `a sealed position is not rewritten in clear when the key breaks later`() {
+        val file = File(dir(), "outbox")
+        val sealer = SwitchableSealer()
+        val outbox = Outbox(file, clock, sealer = sealer)
+        val help = outbox.enqueue(Outbox.KIND_HELP, "/api/v1/care/devices/me/help", helpBody, "key-help")
+        outbox.enqueue(Outbox.KIND_HELP_LOCATION, "/api/v1/care/devices/me/help/location", positionBody, "key-pos")
+        assertEquals(2, outbox.pending().size)
+        sealer.broken = true
+        outbox.failed(help.idempotencyKey, "server answered 503")   // rewrites the whole file
+        val onDisk = file.readText()
+        assertFalse("coordinates on disk", onDisk.contains("51.50") || onDisk.contains("latitude"))
+        assertFalse("words on disk", onDisk.contains("garden"))
+        assertEquals(listOf("help"), outbox.pending().map { it.kind })
+    }
+
+    @Test
+    fun `negative control - with a working key the late position is kept, sealed`() {
+        val file = File(dir(), "outbox")
+        val outbox = Outbox(file, clock, sealer = SwitchableSealer())
+        outbox.enqueue(Outbox.KIND_HELP_LOCATION, "/api/v1/care/devices/me/help/location", positionBody, "key-pos")
+        assertFalse(file.readText().contains("latitude"))
+        assertEquals(positionBody, outbox.pending().single().body)
+        assertEquals(0, outbox.degradedWrites)
+    }
+
+    @Test
+    fun `the minimised form drops coordinates wherever they sit in the body`() {
+        val e = care.ira.watch.outbox.UrgentEvent("k", Outbox.KIND_HELP, "/p", positionBody, createdAt = 1L)
+        val m = Outbox.minimised(e)
+        assertFalse(m.body.contains("latitude") || m.body.contains("51.50"))
+        assertTrue(m.degraded)
+    }
 }
 
 class StorageWiringTest {
     @Test
     fun `the app always stores pairing, readings and urgent events through the Keystore sealer`() {
         val deps = File("src/main/java/care/ira/watch/service/CareDependencies.kt").readText()
-        assertTrue(deps.contains("private val sealer = KeystoreKey.sealer()"))
+        assertTrue(deps.contains("private val sealer = care.ira.watch.storage.StorageFaults.wrap(KeystoreKey.sealer())"))
         for (store in listOf("PairingStore(context, sealer)", "OfflineQueue({ readingFiles.current() }, sealer = sealer)",
                              "Outbox({ outboxFiles.current() }, clock, sealer = sealer)")) {
             assertTrue("$store wired with the sealer", deps.contains(store))
         }
     }
 }
+
+class StorageFaultReleaseTest {
+    @Test
+    fun `the release build's StorageFaults hands the Keystore sealer back unchanged and has no switch`() {
+        val release = File("src/release/java/care/ira/watch/storage/StorageFaults.kt").readText()
+        assertTrue(release.contains("fun wrap(sealer: Sealer): Sealer = sealer"))
+        assertFalse(release.contains("failSealing"))
+        assertFalse(release.contains("throw"))
+        assertFalse(File("src/main/java/care/ira/watch/storage/StorageFaults.kt").exists())
+        assertFalse(File("src/release/java/care/ira/watch/debug/StorageFaultReceiver.kt").exists())
+        assertFalse(File("src/main/AndroidManifest.xml").readText().contains("StorageFaultReceiver"))
+    }
+}
+

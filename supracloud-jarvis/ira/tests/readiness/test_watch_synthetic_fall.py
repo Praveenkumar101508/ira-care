@@ -33,9 +33,9 @@ def synthetic_fall_references(src: Path) -> list[str]:
 
 def test_debug_source_set_declares_the_receiver_and_main_only_the_boot_receiver():
     debug = (APP / "debug" / "AndroidManifest.xml").read_text(encoding="utf-8")
-    assert receivers(debug) == ["care.ira.watch.debug.SyntheticFallReceiver", "care.ira.watch.debug.ActivityHourReceiver",
-                              "care.ira.watch.debug.SpokenAnswerReceiver"]
-    assert "care.ira.watch.debug.SPOKEN_ANSWER" in debug
+    assert receivers(debug) == ["care.ira.watch.debug.SyntheticFallReceiver", "care.ira.watch.debug.StorageFaultReceiver",
+                                "care.ira.watch.debug.ActivityHourReceiver", "care.ira.watch.debug.SpokenAnswerReceiver"]
+    assert "care.ira.watch.debug.SPOKEN_ANSWER" in debug and "care.ira.watch.debug.STORAGE_FAULT" in debug
     assert "care.ira.watch.debug.SYNTHETIC_FALL" in debug
     assert (APP / "debug" / "java" / "care" / "ira" / "watch" / "debug" / "SyntheticFallReceiver.kt").exists()
     assert receivers((APP / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")) == [".service.BootReceiver"]
@@ -88,6 +88,41 @@ def test_the_activity_hour_receiver_is_debug_only_and_uses_the_consent_rule():
     assert "closeOpenNow(System.currentTimeMillis())" in receiver
     sharing = (APP / "main/java/care/ira/watch/activity/ActivitySharing.kt").read_text(encoding="utf-8")
     assert "private fun closed(p: ActivityPeriod) { if (sharing) queue.append(p) else discarded++ }" in sharing
+
+
+STORAGE_MARKERS = ("StorageFaultReceiver", "STORAGE_FAULT", "failSealing")
+
+
+def storage_fault_references(src: Path) -> list[str]:
+    """Files outside src/debug and src/test that carry the storage-fault switch (C-19.c)."""
+    out = []
+    for source_set in sorted(p for p in src.iterdir() if p.is_dir() and p.name not in ("debug", "test")):
+        for f in sorted(p for p in source_set.rglob("*") if p.is_file()):
+            if any(m in f.read_text(encoding="utf-8", errors="replace") for m in STORAGE_MARKERS):
+                out.append(str(f.relative_to(src)))
+    return out
+
+
+def test_the_storage_fault_switch_is_debug_only_and_the_release_copy_is_inert():
+    assert storage_fault_references(APP) == []
+    release = (APP / "release/java/care/ira/watch/storage/StorageFaults.kt").read_text(encoding="utf-8")
+    assert "fun wrap(sealer: Sealer): Sealer = sealer" in release
+    debug = (APP / "debug/java/care/ira/watch/storage/StorageFaults.kt").read_text(encoding="utf-8")
+    assert "@Volatile var failSealing" in debug and "KeyStoreException" in debug
+    # Reading what was sealed before still works under the fault: only sealing fails.
+    assert "override fun open(sealed: ByteArray): ByteArray = sealer.open(sealed)" in debug
+    assert not (APP / "main/java/care/ira/watch/storage/StorageFaults.kt").exists()
+    deps = (APP / "main/java/care/ira/watch/service/CareDependencies.kt").read_text(encoding="utf-8")
+    assert "StorageFaults.wrap(KeystoreKey.sealer())" in deps
+
+
+def test_negative_control_a_storage_switch_outside_debug_is_caught(tmp_path):
+    (tmp_path / "debug").mkdir()
+    (tmp_path / "debug" / "S.kt").write_text("@Volatile var failSealing = false")
+    assert storage_fault_references(tmp_path) == []
+    (tmp_path / "release").mkdir()
+    (tmp_path / "release" / "S.kt").write_text("@Volatile var failSealing = false")
+    assert storage_fault_references(tmp_path) == ["release/S.kt"]
 
 
 def test_the_spoken_answer_receiver_feeds_the_countdown_path_and_nothing_in_main_feeds_it():

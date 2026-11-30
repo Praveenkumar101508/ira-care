@@ -16,6 +16,13 @@
             </intent-filter>
         </receiver>
         <receiver
+            android:name="care.ira.watch.debug.StorageFaultReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="care.ira.watch.debug.STORAGE_FAULT" />
+            </intent-filter>
+        </receiver>
+        <receiver
             android:name="care.ira.watch.debug.ActivityHourReceiver"
             android:exported="true">
             <intent-filter>
