@@ -91,7 +91,9 @@ export function PersonScreen({ client, person, canManage, onBack, onTalk, onPair
               </Card>
             ) : null}
             {personPhone ? <BigButton label={`Call ${name}`} onPress={() => Linking.openURL(telLink(personPhone))} /> : null}
-            <BigButton label="Ask IRA to check in now" color={colors.notice} onPress={async () => { await client.askNow(person.id); await load(); }} />
+            <BigButton label="Ask IRA to check in now" color={colors.notice} testID="ask-now" onPress={async () => {
+              try { setError(''); await client.askNow(person.id); await load(); } catch (e) { setError(e instanceof Error ? e.message : 'IRA could not ask now.'); }
+            }} />
             {onTalk ? <BigButton label="Talk to IRA (on this phone)" color={colors.ok} testID="open-talk" onPress={onTalk} /> : null}
             {canManage && onPair ? <BigButton label="Pair a watch (step by step)" color={colors.muted} testID="open-pair" onPress={onPair} /> : null}
             {canManage && !onPair ? (

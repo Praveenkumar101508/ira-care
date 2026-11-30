@@ -629,7 +629,7 @@ async def list_alerts(principal: Principal, *, person_id: Optional[uuid.UUID], o
             """
             SELECT * FROM care_alerts
              WHERE ($1::uuid IS NULL OR person_id = $1)
-               AND (NOT $2 OR status IN ('open', 'escalating'))
+               AND (NOT $2 OR status IN ('open', 'escalating', 'acknowledged'))
                AND ($4::uuid[] IS NULL OR person_id = ANY($4::uuid[]))
              ORDER BY opened_at DESC LIMIT $3
             """, person_id, open_only, limit, list(only_people) if only_people is not None else None)]

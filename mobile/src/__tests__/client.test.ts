@@ -106,3 +106,12 @@ test('a streamed talk reply is read line by line: sentences, then the action', (
   expect(r.needsHelp).toBe(false);
   expect(parseTalk('garbage\n{"done": true, "action": {"kind": "safety_check"}, "needs_help": true}').needsHelp).toBe(true);
 });
+
+test('asking now inside quiet hours says so, with the hours, instead of failing silently', async () => {
+  const { f } = fakeFetch(() => ({ status: 409, body: { error_code: 'quiet_hours', message: "It is the person's quiet hours; IRA will not ask until they end.",
+    safe_details: { quiet_start: '22:00', quiet_end: '07:00' }, retryable: false } }));
+  await expect(new CareClient(session, f).askNow('p1')).rejects.toThrow('It is quiet hours for this person (22:00 to 07:00). IRA will not ask until they end.');
+  // Negative control: another conflict keeps the server's own message.
+  const other = fakeFetch(() => ({ status: 409, body: { error_code: 'conflict', message: 'Something else.' } }));
+  await expect(new CareClient(session, other.f).askNow('p1')).rejects.toThrow('Something else.');
+});
