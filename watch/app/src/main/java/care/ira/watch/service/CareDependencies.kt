@@ -212,9 +212,13 @@ class CareDependencies private constructor(context: Context) {
         }
     }
 
-    /** The server could not be reached; the outbox will retry. */
+    /** Set by the service: drain the outbox again at this wall-clock time (when the back-off ends). */
+    var onRetryAt: (atMillis: Long) -> Unit = {}
+
+    /** The server could not be reached; the outbox will retry, when its back-off ends. */
     fun onUrgentWaiting(event: UrgentEvent) {
         status.value = status.value.copy(urgentPending = outbox.size())
+        outbox.nextAttemptAt()?.let { onRetryAt(it) }
         if (event.kind == Outbox.KIND_HELP || event.kind == Outbox.KIND_FALL_STARTED) {
             status.value = status.value.copy(sos = SosState.WaitingForConnection)
         }
