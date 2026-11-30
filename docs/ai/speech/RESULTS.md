@@ -90,3 +90,46 @@ python3 scripts/eval/speech_wer.py transcribe OUT/manifest.jsonl --out results.j
 
 `test_clean_0000.parquet` is `all/test.clean/0000.parquet` from the Hugging Face dataset
 `openslr/librispeech_asr` (CC BY 4.0). Data and model weights stay outside the repository.
+
+## Result: older adults, Common Voice 17.0 English (F8.c), 30 November 2026
+
+The run follows `OLDER_ADULT_EVAL_PLAN.md`: the same recogniser and settings as above, with
+`--by-age`. The results are in `results_common_voice.json` (every clip's sentence and transcript,
+with no audio and no speaker ids); the selection is in `common_voice_selection.json`.
+
+| Group | Speakers | Clips | Words | **WER** |
+|---|---|---|---|---|
+| **60 and over** | 492 | 1,384 | 13,412 | **6.93 %** |
+| Under 60 | 219 | 598 | 5,721 | 9.28 % |
+| 60 to 69 | 352 | 1,017 | 9,904 | 7.46 % |
+| 70 to 79 | 124 | 319 | 3,077 | 5.20 % |
+| 80 and over | 16 | 48 | 431 | 7.19 %: **too few speakers to compare** (the plan's floor is 20) |
+| Overall | 711 | 1,982 | 19,133 | 7.64 % |
+
+Median 2.6 s per clip on the 4-CPU development container; peak memory 1.36 GiB.
+
+**The gap, stated as it is.** On this read speech, the older speakers' word error rate is lower than
+the younger comparison group's (6.9 % against 9.3 %), not higher. This set cannot say why. The two
+groups differ in more than age: accent mix, microphones and sentence sets also differ. The figure
+is no evidence that the recogniser serves older people as well as anyone else in conversation.
+
+**Access, and how this differs from the plan.**
+
+- **Source.** Common Voice is released under CC0 1.0. Mozilla distributes it through the Mozilla Data
+  Collective, whose download needs an account and acceptance of its terms; that decision is the
+  owner's and was not taken. The clips were read instead from an ungated mirror of the same
+  release on Hugging Face (`fixie-ai/common_voice_17_0`, revision `34f78a4`), by
+  `scripts/eval/common_voice_manifest.py`. Mozilla's condition that nobody tries to identify the
+  speakers is kept: no speaker id or audio is kept in the repository, and the clips were deleted
+  from the machine after the run.
+- **Volume.** The plan selected from the whole validated split. Transcribing that (about 20,000
+  clips) would take about 11 hours on this CPU, so the selection was made from the first 4 of the
+  split's 138 shards (52,156 validated clips). This was fixed before any clip was transcribed. Within
+  those shards the plan's rules apply unchanged: every speaker in their sixties or older, at most
+  10 clips each, and a seeded under-60 comparison set. The under-60 set has 219 speakers, not 492:
+  candidates were kept at 1 in 40 while streaming, to bound disk use.
+
+**What it does not say.** Common Voice is read speech on the speaker's own microphone. Ages are
+self-reported. It is not conversation, not speech at a wrist, and not speech from people with the
+conditions IRA CARE's users may have. F8.d (consented recordings of older people) and F8.e
+(listening sessions) remain the measure of that.
