@@ -2079,7 +2079,7 @@
    "title": "Boot animation frames produced and shown at boot",
    "area": "os",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "accepted",
    "evidence": [
     {
      "kind": "unit_test",
@@ -2092,6 +2092,14 @@
     {
      "kind": "unit_test",
      "ref": "supracloud-jarvis/ira/tests/readiness/test_os_product_layer.py::test_the_boot_animation_is_deterministic"
+    },
+    {
+     "kind": "emulator",
+     "ref": "scripts/emulator/boot_animation_check.py"
+    },
+    {
+     "kind": "docs_only",
+     "ref": "docs/evidence/os/BOOT_ANIMATION_EMULATOR_RUN.md"
     }
    ]
   },
