@@ -27,7 +27,7 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 # soak.yml: 355, just under the 6-hour job limit of a standard runner (5.5-hour soak).
 # watch-device-test.yml: 340, up to 5 hours of service for the stand-in watch plus start-up, under 6 hours.
 MANUAL = {"emulator.yml": 60, "ios-simulator.yml": 150, "phone-emulator.yml": 60, "soak.yml": 355, "deploy-guide.yml": 60,
-          "dataset-provenance.yml": 30, "watch-device-test.yml": 340}
+          "dataset-provenance.yml": 30, "watch-device-test.yml": 340, "fall-umafall.yml": 40}
 PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
 
 
@@ -222,6 +222,40 @@ def test_negative_control_deployment_checks_widened_is_refused(mutate):
     doc = copy.deepcopy(_load("deployment-checks.yml"))
     mutate(doc.get("on", doc.get(True)))
     assert deployment_checks_problems(doc) != []
+
+
+AI_PATHS = {"scripts/eval/fall_umafall_eval.py", ".github/workflows/fall-umafall.yml", ".github/workflows/ai-checks.yml"}
+
+
+def ai_checks_problems(doc: dict) -> list[str]:
+    """ai-checks.yml: on pull requests only, path-filtered to the evaluation, calling exactly the
+    UMAFall fall evaluation."""
+    problems = []
+    on = doc.get("on", doc.get(True)) or {}
+    if set(on) != {"pull_request"}:
+        problems.append(f"ai-checks must run on pull_request only, found {sorted(on)}")
+    paths = set(((on.get("pull_request") or {}) if isinstance(on, dict) else {}).get("paths") or [])
+    if not paths or not paths <= AI_PATHS:
+        problems.append(f"ai-checks needs a path filter limited to the evaluation, found {sorted(paths)}")
+    called = {job.get("uses") for job in (doc.get("jobs") or {}).values()}
+    if called != {"./.github/workflows/fall-umafall.yml"}:
+        problems.append(f"ai-checks must call exactly the UMAFall evaluation, found {sorted(map(str, called))}")
+    return problems
+
+
+def test_ai_checks_runs_only_for_evaluation_changes():
+    assert ai_checks_problems(_load("ai-checks.yml")) == []
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda on: on["pull_request"].pop("paths"),
+    lambda on: on["pull_request"]["paths"].append("**"),
+    lambda on: on.update({"schedule": [{"cron": "0 3 * * *"}]}),
+])
+def test_negative_control_ai_checks_widened_is_refused(mutate):
+    doc = copy.deepcopy(_load("ai-checks.yml"))
+    mutate(doc.get("on", doc.get(True)))
+    assert ai_checks_problems(doc) != []
 
 
 def _smoke_module():

@@ -1,0 +1,37 @@
+{
+ "what": "the shipped fall pipeline, unchanged, on UMAFall version 8 (corrected), wrist accelerometer",
+ "independence": "UMAFall has not informed any IRA CARE model, threshold or decision; this is its first use",
+ "run": "https://github.com/Praveenkumar101508/ira-care/actions/runs/46353914556/job/141633453094",
+ "archive_sha256": "927be970946c7ab2cd203ca0ab466dc3f513d7000ae774bad8116904c570bcbc",
+ "licence": "CC BY 4.0 (figshare doi:10.6084/m9.figshare.4214283.v8)",
+ "summary": {
+  "csv_files": 746, "subjects": 19, "wrist_sensor_ids_used": {"3": 746}, "no_wrist_sensor_files": 0,
+  "fall_recordings": 208, "falls_caught": 200, "sensitivity": 0.9615,
+  "adl_recordings": 538, "adl_recordings_with_an_alarm": 52, "adl_alarm_rate": 0.0967, "adl_hours": 2.214,
+  "by_age": {"60_and_over": {"falls": {"recordings": 0, "raised": 0, "rate": null}, "adls": {"recordings": 37, "raised": 7, "rate": 0.1892}},
+             "under_60": {"falls": {"recordings": 208, "raised": 200, "rate": 0.9615}, "adls": {"recordings": 501, "raised": 45, "rate": 0.0898}}},
+  "subject_ages": [[1, 67], [2, 22], [3, 68], [4, 27], [5, 23], [5, 24], [6, 24], [6, 25], [7, 28], [8, 22], [9, 55], [10, 19], [11, 26], [12, 51], [13, 14], [14, 22], [15, 26], [16, 21], [17, 27], [18, 24], [19, 23], [19, 24]],
+  "source_rates_hz": "mostly 20.4 (486 files); 19.6 to 33.3 overall, resampled to 50 Hz"
+ },
+ "per_activity": [
+  {"activity": "Aplausing", "fall": false, "recordings": 42, "raised": 37},
+  {"activity": "Bending", "fall": false, "recordings": 59, "raised": 2},
+  {"activity": "GoDownstairs", "fall": false, "recordings": 20, "raised": 0},
+  {"activity": "GoUpstairs", "fall": false, "recordings": 20, "raised": 1},
+  {"activity": "HandsUp", "fall": false, "recordings": 43, "raised": 3},
+  {"activity": "Hopping", "fall": false, "recordings": 53, "raised": 0},
+  {"activity": "Jogging", "fall": false, "recordings": 28, "raised": 1},
+  {"activity": "LyingDown_OnABed", "fall": false, "recordings": 57, "raised": 7},
+  {"activity": "MakingACall", "fall": false, "recordings": 46, "raised": 0},
+  {"activity": "OpeningDoor", "fall": false, "recordings": 43, "raised": 0},
+  {"activity": "Sitting_GettingUpOnAChair", "fall": false, "recordings": 64, "raised": 1},
+  {"activity": "Walking", "fall": false, "recordings": 63, "raised": 0},
+  {"activity": "backwardFall", "fall": true, "recordings": 73, "raised": 70},
+  {"activity": "forwardFall", "fall": true, "recordings": 71, "raised": 70},
+  {"activity": "lateralFall", "fall": true, "recordings": 64, "raised": 60}
+ ],
+ "limits": ["simulated falls by young volunteers onto a mattress, not real falls of older people",
+            "the two volunteers aged 60 and over performed daily activities only, no falls",
+            "a research sensor (SensorTag) on the wrist with its own axes, not the IRA watch",
+            "about 20 Hz resampled to 50 Hz by linear interpolation: content above 10 Hz is not restored"]
+}
