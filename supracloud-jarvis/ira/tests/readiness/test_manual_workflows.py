@@ -27,7 +27,7 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 # soak.yml: 355, just under the 6-hour job limit of a standard runner (5.5-hour soak).
 # watch-device-test.yml: 340, up to 5 hours of service for the stand-in watch plus start-up, under 6 hours.
 MANUAL = {"emulator.yml": 60, "ios-simulator.yml": 150, "phone-emulator.yml": 60, "soak.yml": 355, "deploy-guide.yml": 60,
-          "dataset-provenance.yml": 30, "watch-device-test.yml": 340}
+          "dataset-provenance.yml": 30, "watch-device-test.yml": 340, "boot-animation.yml": 45}
 PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
 
 
@@ -185,6 +185,41 @@ def test_negative_control_native_checks_widened_is_refused(mutate):
     doc = copy.deepcopy(_load("native-checks.yml"))
     mutate(doc.get("on", doc.get(True)))
     assert native_checks_problems(doc) != []
+
+
+OS_PATHS = {"os/**", "scripts/emulator/boot_animation_check.py", ".github/workflows/boot-animation.yml",
+            ".github/workflows/os-checks.yml"}
+
+
+def os_checks_problems(doc: dict) -> list[str]:
+    """os-checks.yml: on pull requests only, path-filtered to the OS sources, calling exactly the
+    boot animation workflow (E2.f)."""
+    problems = []
+    on = doc.get("on", doc.get(True)) or {}
+    if set(on) != {"pull_request"}:
+        problems.append(f"os-checks must run on pull_request only, found {sorted(on)}")
+    paths = set(((on.get("pull_request") or {}) if isinstance(on, dict) else {}).get("paths") or [])
+    if not paths or not paths <= OS_PATHS:
+        problems.append(f"os-checks needs a path filter limited to the OS sources, found {sorted(paths)}")
+    called = {job.get("uses") for job in (doc.get("jobs") or {}).values()}
+    if called != {"./.github/workflows/boot-animation.yml"}:
+        problems.append(f"os-checks must call exactly the boot animation workflow, found {sorted(map(str, called))}")
+    return problems
+
+
+def test_os_checks_runs_only_for_os_changes():
+    assert os_checks_problems(_load("os-checks.yml")) == []
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda on: on["pull_request"].pop("paths"),
+    lambda on: on["pull_request"]["paths"].append("**"),
+    lambda on: on.update({"push": {"branches": ["main"]}}),
+])
+def test_negative_control_os_checks_widened_is_refused(mutate):
+    doc = copy.deepcopy(_load("os-checks.yml"))
+    mutate(doc.get("on", doc.get(True)))
+    assert os_checks_problems(doc) != []
 
 
 def _smoke_module():
