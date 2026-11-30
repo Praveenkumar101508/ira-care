@@ -66,6 +66,8 @@ class CareForegroundService : LifecycleService() {
         deps = CareDependencies.get(this)
         controller = CheckinController(deps.clock)
         fallCountdown = FallCountdown(deps.clock)
+        // A failed send wakes the drain when its back-off ends (C-20.b), one wait at a time.
+        deps.onRetryAt = { at -> scheduleRetry(at) }
         startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH)
         lifecycleScope.launch(Dispatchers.IO) { collectReadings() }
         lifecycleScope.launch(Dispatchers.IO) { watchForFalls() }
@@ -429,6 +431,20 @@ class CareForegroundService : LifecycleService() {
         super.onDestroy()
     }
 
+    private var retry: Job? = null
+
+    /** Drain the outbox at `atMillis` (wall clock); a later failure schedules the next one. A wait longer
+     *  than the longest back-off (the clock was moved) is cut to it, so Help is never held by a clock change. */
+    private fun scheduleRetry(atMillis: Long) {
+        retry?.cancel()
+        val waitMs = (atMillis - deps.clock.nowMillis()).coerceIn(0L, RETRY_WAIT_CAP_MS)
+        retry = lifecycleScope.launch(Dispatchers.IO) {
+            delay(waitMs)
+            deps.sync.drainOutbox()
+            deps.status.value = deps.status.value.copy(urgentPending = deps.outbox.size())
+        }
+    }
+
     private var thankYou: Job? = null
     private var lateFix: Job? = null
 
@@ -468,6 +484,8 @@ class CareForegroundService : LifecycleService() {
         const val EXTRA_CHOICE = "choice"
         const val POLL_MS = 60_000L
         const val TICK_MS = 5_000L
+        /** The outbox's longest back-off (Outbox.maxBackoffMs). */
+        const val RETRY_WAIT_CAP_MS = 5 * 60_000L
         const val FALL_LISTEN_MS = 4_000L
         const val LISTEN_MS = 20_000L
 
