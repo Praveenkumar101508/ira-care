@@ -13,15 +13,16 @@ from the CI run or evaluation file named beside it. Nothing is rounded up.
 
 ## Measures: start of round against now
 
-The start is `main` at `ff6b587` (after pull request 136). "Now" is `main` at `35dc927` (after pull
-requests 138 to 145). Pull request 146 is not in "now": when it merges, C-19.c moves to verified
-(software verification 129 / 210).
+The start is `main` at `ff6b587` (after pull request 136). "Now" is `main` at `f8c3c8b`: pull
+requests 138 to 145 from this round, and pull request 137, merged at 11:33 by a separate session on
+the same repository (C-5.a, C-12.a, D1b.a, D1b.b and E2.j verified on the emulator). Pull request 146
+is not in "now": when it merges, C-19.c moves to verified (software verification 134 / 210).
 
 | Measure | Start | Now |
 | --- | --- | --- |
 | Hardware-independent software implementation | 179 / 195, 91.8 % | 180 / 195, 92.3 % |
 | Hardware-independent software acceptance | 174 / 195, 89.2 % | 179 / 195, 91.8 % |
-| Software verification (integration evidence) | 126 / 210, 60.0 % | 128 / 210, 61.0 % |
+| Software verification (integration evidence) | 126 / 210, 60.0 % | 133 / 210, 63.3 % (128 from this round's pull requests, 5 from pull request 137) |
 | AI development (accepted) | 41 / 48, 85.4 % | 42 / 48, 87.5 % |
 | OS development (accepted, hardware-independent) | 17 / 29, 58.6 % | 19 / 29, 65.5 % |
 | Hardware integration | 0 / 14 | 0 / 14 |
@@ -62,7 +63,7 @@ Every intermittent CI failure seen this round was traced to a cause before a re-
 | The 24-hour soak (G2.e) | a free runner stops a job at 6 hours | GitHub's documented job limit; the 5.5-hour run is a manual workflow |
 | Manual workflows | GitHub refuses to start a workflow from this integration | `workflow_dispatch` answered 403 "Resource not accessible by integration"; the checks now run on pull requests instead (pull request 139) |
 | Physical-device items (about 12) | no watch or phone here | `docs/evidence/device/GALAXY_WATCH4_TEST.md` is ready for a stand-in watch |
-| C-5.a, C-18.a (voice on the watch) | the emulator has no speech recogniser | open pull request 137, branch `praveen/vigilant-tesla-bhe022`: injected words go along the recogniser's path. **It is not from this session**, so it was neither changed nor merged here. |
+| C-18.a (watch speech out) | the Wear OS emulator image has no text-to-speech engine (`not ready status=-1`); the journey records it as not checked | pull request 137 (a separate session, merged) verified C-5.a with injected spoken answers on the recogniser's path; C-18.a needs a watch with a speech engine |
 
 ## C. AI, honestly
 
@@ -115,9 +116,7 @@ All in `docs/progress/RESOURCE_REQUESTS.md`, with who to ask and what each unblo
    evidence is in section C. This officer also signs off the safety case (I.j).
 2. **Common Voice:** optional. Accepting the Mozilla Data Collective's terms would let F8.c be
    re-run on Mozilla's own copy of the release, rather than the CC0 mirror.
-3. **Pull request 137** (not from this session): review it and merge it if it is wanted. If pull
-   request 146 merges first, 137 needs one conflict resolved in the debug receiver list.
-4. **Unchanged from before:**
+3. **Unchanged from before:**
    - a Linux server for the 24-hour soak;
    - an AOSP build host;
    - a watch and phone;

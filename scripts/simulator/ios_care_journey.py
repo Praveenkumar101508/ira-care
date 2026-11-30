@@ -208,6 +208,26 @@ class Journey:
             nodes = self.nodes()
         return nodes
 
+    #: How many times a tab is tapped when the screen it opens has not appeared.
+    TAB_TAPS = 3
+
+    def tap_until(self, rid: str, shown, seconds: float) -> tuple[list[dict], list[dict]]:
+        """Taps `rid` until `shown(nodes)`, at most TAB_TAPS times within `seconds`; each tap recorded.
+        Run 46364490066: Maestro reported the Plan tab tapped, but the app stayed on Status for 145 s
+        (the simulator was loaded: the screen before took 95 s). A tap the app never acted on is tapped
+        again; what the screen must then show is checked as before."""
+        deadline = time.time() + seconds
+        taps: list[dict] = []
+        nodes: list[dict] = []
+        for k in range(self.TAB_TAPS):
+            ok = self.run([{"tap": rid}])
+            left = deadline - time.time()
+            nodes = self.wait_for(shown, max(0.0, left / (self.TAB_TAPS - k)))
+            taps.append({"flow_ok": ok, "shown": bool(shown(nodes))})
+            if shown(nodes) or time.time() >= deadline:
+                break
+        return nodes, taps
+
     def shot(self, name: str) -> str:
         path = self.out / f"{len(self.steps):02d}_{name}.png"
         subprocess.run(["xcrun", "simctl", "io", self.a.udid, "screenshot", str(path)], capture_output=True, timeout=60)
@@ -368,10 +388,9 @@ class Journey:
             plan = srv.api("GET", srv.person_path("plan"), None, srv.h_coord) or None
         except RuntimeError:
             plan = None
-        self.run([{"tap": "tab-plan"}])
-        nodes = self.wait_for(lambda n: find_id(n, "medication-card") is not None, a.ui_timeout)
+        nodes, taps = self.tap_until("tab-plan", lambda n: find_id(n, "medication-card") is not None, a.ui_timeout)
         problems = plan_problems(nodes, meds, plan)
-        self.step("plan_shown", not problems, t0, missing=problems, screenshot=self.shot("plan"))
+        self.step("plan_shown", not problems, t0, missing=problems, tab_taps=taps, screenshot=self.shot("plan"))
 
         # 4. The watch presses Help; the family member acknowledges it in the app.
         t0 = time.time()

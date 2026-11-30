@@ -8,10 +8,10 @@ inventing a test.
 
 | Route | Requirements |
 |---|---|
-| watch emulator journey on CI | 3 |
+| watch emulator journey on CI | 1 |
 | a model evaluation, here | 1 |
 | a physical watch or phone | 6 |
-| the AOSP build host (Cuttlefish) | 18 |
+| the AOSP build host (Cuttlefish) | 15 |
 | a staging server | 5 |
 | a reviewer | 1 |
 | not an integration target | 20 |
@@ -19,18 +19,14 @@ inventing a test.
 | Requirement | Title | Evidence now | Route to verification | How |
 |---|---|---|---|---|
 | C-10.a | Person record refreshes every 30 s and says when it last updated (B1) | unit_test | not an integration target | its browser verification is its own row, C-10.d (verified); counting the same run twice would inflate the measure |
-| C-12.a | Phone Talk client reads the NDJSON stream incrementally (expo/fetch) | unit_test | a physical watch or phone | expo/fetch streaming is the native client; the web build uses the browser's fetch, so a browser run would not exercise it |
 | C-13.a | Phone speaks IRA's answer (speech out) | unit_test | a physical watch or phone | text-to-speech on a phone |
 | C-13.b | Phone listens for one utterance and keeps no recording (speech in) | unit_test | a physical watch or phone | a microphone on a phone |
 | C-15.a | Push token is unregistered on sign-out, and being offline does not block sign-out | unit_test | a physical watch or phone | push tokens need Firebase or APNs on a device; the web build has no push |
 | C-17.a | Watch speech recognition: one listener at a time, destroyed on every path, crash recovery (D1) | build, unit_test | a physical watch or phone | the emulator has no speech recogniser to drive |
-| C-18.a | Watch text-to-speech: time limit, volume restored, one at a time (D2) | build, unit_test | watch emulator journey on CI | watch text-to-speech runs on the emulator; checking the time limit and the restored volume needs a journey step |
+| C-18.a | Watch text-to-speech: time limit, volume restored, one at a time (D2) | build, unit_test | a physical watch or phone | the Wear OS emulator image has no text-to-speech engine (`not ready status=-1`, runs 46335730946, 46344718743 and 46353406605; the journey records it as not checked): a watch with a speech engine |
 | C-19.c | Watch storage never falls back to plain text for sensitive data when sealing fails; Help is still queued, minimised (D9) | unit_test | watch emulator journey on CI | a storage-key failure on the emulator: the debug build's storage-fault switch and the storage_fault journey (pull request 146) |
 | C-22.c | System-wide security review of the integrated stack (threat model, secrets, dependencies, transport) | browser, docs_only, unit_test | a reviewer | a system-wide security review: an independent reviewer (C-22.d is the penetration test) |
-| C-5.a | A negative, a doubt or trouble never ends the watch fall countdown as OK (A4b) | build, unit_test | watch emulator journey on CI | a synthetic fall's countdown answered with a doubt: the alert must stay open |
 | D1.a | Watch check-ins by voice and touch | build, unit_test | a physical watch or phone | touch is shown on the emulator; voice needs a microphone |
-| D1b.a | AOSP flavour builds and unit-tests with no Google service dependency | build | the AOSP build host (Cuttlefish) | the AOSP flavour on Cuttlefish |
-| D1b.b | Platform layer behind interfaces (one app for Wear OS and AOSP) | unit_test | the AOSP build host (Cuttlefish) | the AOSP flavour on Cuttlefish |
 | D2.f | Phone app typecheck and tests in CI | build | not an integration target | a CI build-and-test job: its evidence is the job |
 | D3.j | Dashboard typecheck, tests and production build in CI | build | not an integration target | a CI build-and-test job: its evidence is the job |
 | D4.a | One capability list held by backend, watch and dashboard | unit_test | not an integration target | one list in three code bases: a consistency check, already a unit test |
@@ -42,7 +38,6 @@ inventing a test.
 | E2.e | Boot animation specification | config_check, docs_only, unit_test | the AOSP build host (Cuttlefish) |  |
 | E2.f | Boot animation frames produced and shown at boot | config_check, docs_only, emulator, unit_test | the AOSP build host (Cuttlefish) | shown by Android's own boot animation player on an emulator (docs/evidence/os/BOOT_ANIMATION_EMULATOR_RUN.md); at the boot of the IRA image itself, E2.i |
 | E2.g | Cuttlefish build script refuses on low resources and never downloads without the opt-in | config_check, unit_test | the AOSP build host (Cuttlefish) | the resource refusal itself is host-checked |
-| E2.j | Launcher: watch app is the HOME activity in the aosp flavour, with lock-screen attributes | unit_test | the AOSP build host (Cuttlefish) |  |
 | E2.k | Launcher: stock AOSP launcher removed from the image (overrides) | config_check, docs_only, unit_test | the AOSP build host (Cuttlefish) |  |
 | E2.m | Device-owner policy app: developer options and factory reset behind an administrator | db_test, docs_only, unit_test | the AOSP build host (Cuttlefish) | the server half has database tests; the device-owner half needs the image |
 | E2.o | Deployment-administrator instructions: an authority no care role implies, signed single-use instructions from a closed list, revocation and audit, verified and applied by the watch's policy | db_test, docs_only, unit_test | the AOSP build host (Cuttlefish) | the server half has database tests; the watch collecting an instruction needs the image or a device |

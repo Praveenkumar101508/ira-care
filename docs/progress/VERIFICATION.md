@@ -361,3 +361,18 @@ Software verification: 118 to 126 of 210.
 | F7.d Activity inference integrated in the watch app | a recording of a person walking played into the Wear emulator's accelerometer and gyroscope: the face shows the watch's own estimate, "On the move today: about 1 min" (jobs 141276206457, 141282673826) |
 | F7.f Hourly activity summaries sent only under consent | consent off: the period closed and nothing reached the server; consent on: the period arrived, marked simulated (job 141282673826) |
 | C-20.a Offline queue survives a crash | the app killed three times with the watch offline: no line lost (3, 23, 45, 64), every line whole and sealed; all 65 reached the server afterwards (job 141294434030) |
+
+
+## 30 November 2026: the fall countdown by voice, the aosp flavour without Google, the phone's streaming
+
+Software verification: 126 to 131 of 210. All from run 46353406605, commit `eff85b6`
+(`docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md`, `docs/evidence/emulator/PHONE_EMULATOR_SMOKE.md`).
+
+| Item | Evidence |
+|---|---|
+| C-5.a A negative, a doubt or trouble never ends the fall countdown as OK | a synthetic fall on the Wear emulator answered "no", "I don't know" and "I'm okay but I feel dizzy" (the debug build hands the words over where the recogniser's result goes): the countdown runs on, the alert opens with outcome `no_answer`; the control, "I'm OK", ends a second countdown (`answered_ok`) |
+| C-12.a Phone Talk client reads the stream incrementally | the native app (expo/fetch) on the Android phone emulator, the demo server's reply paced 6 s a line: 1, 2, then 3 sentences on screen before the end line was sent |
+| D1b.a AOSP flavour with no Google service dependency | the aosp flavour on `sdk_phone64_x86_64` API 34, with none of Google's service packages: pairing, Help and the alert on the server |
+| D1b.b One app for Wear OS and AOSP | the same core journey passing on the Wear OS image (wearos flavour) and on plain Android (aosp flavour) in the same run |
+| E2.j The watch app is HOME in the aosp flavour, over the lock screen | a HOME candidate, set as home, brought back by the home key; with the lock screen up (`isKeyguardShowing=true`), the app occludes it (`mKeyguardOccluded=true`) |
+| C-18.a Watch text-to-speech | **not verified**: the Wear OS emulator image has no speech engine (`not ready status=-1`); recorded as not checked, stays accepted for a watch with an engine |

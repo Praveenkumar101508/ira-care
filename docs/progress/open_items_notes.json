@@ -27,8 +27,8 @@
   "route": "the emulator has no speech recogniser to drive"
  },
  "C-18.a": {
-  "route_group": "watch emulator journey on CI",
-  "route": "watch text-to-speech runs on the emulator; checking the time limit and the restored volume needs a journey step"
+  "route_group": "a physical watch or phone",
+  "route": "the Wear OS emulator image has no text-to-speech engine (`not ready status=-1`, runs 46335730946, 46344718743 and 46353406605; the journey records it as not checked): a watch with a speech engine"
  },
  "C-19.c": {
   "route_group": "watch emulator journey on CI",

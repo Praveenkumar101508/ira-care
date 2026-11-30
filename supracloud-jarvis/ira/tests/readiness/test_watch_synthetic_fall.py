@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[4]
 APP = ROOT / "watch" / "app" / "src"
 A = "{http://schemas.android.com/apk/res/android}"
-MARKERS = ("SyntheticFallReceiver", "SYNTHETIC_FALL")
+MARKERS = ("SyntheticFallReceiver", "SYNTHETIC_FALL", "SpokenAnswerReceiver", "SPOKEN_ANSWER")
 
 
 def receivers(manifest_xml: str) -> list[str]:
@@ -33,7 +33,9 @@ def synthetic_fall_references(src: Path) -> list[str]:
 
 def test_debug_source_set_declares_the_receiver_and_main_only_the_boot_receiver():
     debug = (APP / "debug" / "AndroidManifest.xml").read_text(encoding="utf-8")
-    assert receivers(debug) == ["care.ira.watch.debug.SyntheticFallReceiver", "care.ira.watch.debug.ActivityHourReceiver"]
+    assert receivers(debug) == ["care.ira.watch.debug.SyntheticFallReceiver", "care.ira.watch.debug.ActivityHourReceiver",
+                              "care.ira.watch.debug.SpokenAnswerReceiver"]
+    assert "care.ira.watch.debug.SPOKEN_ANSWER" in debug
     assert "care.ira.watch.debug.SYNTHETIC_FALL" in debug
     assert (APP / "debug" / "java" / "care" / "ira" / "watch" / "debug" / "SyntheticFallReceiver.kt").exists()
     assert receivers((APP / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")) == [".service.BootReceiver"]
@@ -86,3 +88,16 @@ def test_the_activity_hour_receiver_is_debug_only_and_uses_the_consent_rule():
     assert "closeOpenNow(System.currentTimeMillis())" in receiver
     sharing = (APP / "main/java/care/ira/watch/activity/ActivitySharing.kt").read_text(encoding="utf-8")
     assert "private fun closed(p: ActivityPeriod) { if (sharing) queue.append(p) else discarded++ }" in sharing
+
+
+def test_the_spoken_answer_receiver_feeds_the_countdown_path_and_nothing_in_main_feeds_it():
+    """C-5.a on the emulator: words "heard" in a countdown take the recogniser's own path."""
+    receiver = (APP / "debug/java/care/ira/watch/debug/SpokenAnswerReceiver.kt").read_text(encoding="utf-8")
+    assert "HeardInjection.inject(" in receiver
+    main = [p for p in (APP / "main").rglob("*.kt") if "HeardInjection.inject(" in p.read_text(encoding="utf-8")]
+    assert main == []
+    service = (APP / "main/java/care/ira/watch/service/CareForegroundService.kt").read_text(encoding="utf-8")
+    assert "HeardInjection.events.collect { heardDuringFall(it) }" in service
+    # The recogniser's result goes through the same method, so an injected answer proves that path.
+    assert "heardDuringFall(deps.listener.listen(FALL_LISTEN_MS))" in service
+    assert "if (fallCountdown.state is FallCountdown.State.Counting) performFall(fallCountdown.heard(heard))" in service

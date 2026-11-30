@@ -22,16 +22,15 @@ build container, or a remote server.
 
 1. **The clinical safety officer:** turn the semantic red-flag head on, or leave it off (D-114;
    `docs/ai/conversation/ROUND11_CONVERSATION.md`).
-2. **Pull request 137** (not from the round 11 session): review it and merge it if it is wanted.
-3. **Stand-in watch test (Galaxy Watch 4):**
+2. **Stand-in watch test (Galaxy Watch 4):**
    - Create the repository secret `IRA_WATCH_TEST_DASHBOARD_PASSWORD`.
    - Run "watch device test server (manual)" and follow `docs/evidence/device/GALAXY_WATCH4_TEST.md`.
    - Record the results as `device` evidence labelled "stand-in device: Samsung Galaxy Watch 4"
      (D1.j, C-5.b, C-17.b, C-21.d, and the watch part of C-23.e).
-4. **A Linux server for the 24-hour soak (G2.e).** Meanwhile, "wall-clock soak (manual)" gives
+3. **A Linux server for the 24-hour soak (G2.e).** Meanwhile, "wall-clock soak (manual)" gives
    5.5 hours on a free runner.
-5. **The AOSP build host** (E2.h onwards): 64 GB of memory, 400 GB of disk, x86-64 and KVM.
-6. **Datasets, devices, keys, accounts and reviewers:** `docs/progress/RESOURCE_REQUESTS.md`.
+4. **The AOSP build host** (E2.h onwards): 64 GB of memory, 400 GB of disk, x86-64 and KVM.
+5. **Datasets, devices, keys, accounts and reviewers:** `docs/progress/RESOURCE_REQUESTS.md`.
 
 To continue in a new session: read `STATUS.md`, this file, `docs/BUILD_RULES.md` and
 `docs/DECISIONS.md`, then carry on with the same rules.
