@@ -552,3 +552,27 @@ def test_the_activity_hour_broadcast_names_the_debug_receiver(smoke):
                     "-a", "care.ira.watch.debug.CLOSE_ACTIVITY_HOUR"]
     receiver = (ROOT / "watch/app/src/debug/java/care/ira/watch/debug/ActivityHourReceiver.kt").read_text(encoding="utf-8")
     assert f'const val ACTION = "{smoke.ACTIVITY_HOUR_ACTION}"' in receiver
+
+
+def test_the_storage_fault_broadcast_names_the_debug_receiver(smoke):
+    args = smoke.storage_fault_broadcast("care.ira.watch.debug", True)
+    assert args == ["shell", "am", "broadcast", "-n", "care.ira.watch.debug/care.ira.watch.debug.StorageFaultReceiver",
+                    "-a", "care.ira.watch.debug.STORAGE_FAULT", "--ez", "on", "true"]
+    assert smoke.storage_fault_broadcast("p", False)[-1] == "false"
+    receiver = (ROOT / "watch/app/src/debug/java/care/ira/watch/debug/StorageFaultReceiver.kt").read_text(encoding="utf-8")
+    assert f'const val ACTION = "{smoke.STORAGE_FAULT_ACTION}"' in receiver
+    outbox = (ROOT / "watch/app/src/main/java/care/ira/watch/outbox/Outbox.kt").read_text(encoding="utf-8")
+    assert 'val SENSITIVE_FIELDS = setOf(' + ", ".join(f'"{k}"' for k in smoke.SENSITIVE_KEYS) + ")" in outbox
+
+
+def test_unsealed_lines_must_be_minimised_urgent_events(smoke):
+    import json as _json
+    ok = "p1:" + _json.dumps({"kind": "help", "degraded": True, "body": _json.dumps({"source": "button"})})
+    assert smoke.plain_line_problems([ok, "s1:abc"]) == []
+    # Negative controls: a position kept in clear, a line not marked degraded, a line that is not an event.
+    leak = "p1:" + _json.dumps({"kind": "help_location", "degraded": True, "body": _json.dumps({"latitude": 51.5, "longitude": -0.12})})
+    assert smoke.plain_line_problems([leak]) == ["an unsealed help_location line keeps latitude, longitude"]
+    undegraded = "p1:" + _json.dumps({"kind": "help", "body": "{}"})
+    assert smoke.plain_line_problems([undegraded]) == ["an unsealed help line not marked degraded"]
+    assert smoke.plain_line_problems(["p1:{not json"]) == ["an unsealed line that is not an event"]
+    assert smoke.position_strings((51.5072, -0.1276)) == ["51.507", "-0.127"]

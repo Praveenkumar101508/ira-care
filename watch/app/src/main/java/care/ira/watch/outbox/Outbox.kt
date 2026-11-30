@@ -62,7 +62,7 @@ class Outbox(
     fun enqueue(kind: String, path: String, body: String, idempotencyKey: String = UUID.randomUUID().toString()): UrgentEvent {
         readAll().firstOrNull { it.idempotencyKey == idempotencyKey }?.let { return it }
         val event = UrgentEvent(idempotencyKey, kind, path, body, createdAt = clock.nowMillis())
-        AtomicFiles.appendLine(fileFor(), line(event))
+        line(event)?.let { AtomicFiles.appendLine(fileFor(), it) }
         return event
     }
 
@@ -76,9 +76,13 @@ class Outbox(
      * where the person is and what they said do not. The server still opens the SOS; it says the
      * location is unavailable, which the escalation already handles.
      */
-    private fun line(event: UrgentEvent): String {
+    private fun line(event: UrgentEvent): String? {
         LineCodec.sealOrNull(sealer, json.encodeToString(event))?.let { return it }
         degradedWrites++
+        // A late position is nothing but where the person is: with the key unusable it is not written
+        // at all, never in plain text. The Help it follows still goes, and the alert says the location
+        // is unknown (C-19.c; the emulator's storage-fault journey found it written in clear).
+        if (event.kind in NEVER_UNSEALED) return null
         return LineCodec.PLAIN + json.encodeToString(minimised(event))
     }
 
@@ -140,12 +144,15 @@ class Outbox(
     }
 
     private fun writeAll(events: List<UrgentEvent>) {
-        AtomicFiles.write(fileFor(), events.joinToString("") { line(it) + "\n" })
+        AtomicFiles.write(fileFor(), events.mapNotNull { line(it) }.joinToString("") { it + "\n" })
     }
 
     companion object {
         /** Fields that say where the person is or what they said: never written unsealed. */
-        val SENSITIVE_FIELDS = setOf("location", "note", "text")
+        val SENSITIVE_FIELDS = setOf("location", "note", "text", "latitude", "longitude", "accuracy_m")
+
+        /** Kinds that are only sensitive data: never written unsealed, not even minimised. */
+        val NEVER_UNSEALED = setOf(KIND_HELP_LOCATION)
 
         fun minimised(event: UrgentEvent): UrgentEvent {
             val body = runCatching { Json.parseToJsonElement(event.body).jsonObject }.getOrNull()

@@ -76,7 +76,9 @@ data class WatchStatus(
 class CareDependencies private constructor(context: Context) {
     val clock: Clock = Clock.SYSTEM
     /** Sealing for everything the watch keeps (Keystore key); see care/ira/watch/storage. */
-    private val sealer = KeystoreKey.sealer()
+    // StorageFaults: the Keystore's sealer unchanged in release builds; the debug build adds the
+    // emulator journey's storage-fault switch (src/debug, C-19.c).
+    private val sealer = care.ira.watch.storage.StorageFaults.wrap(KeystoreKey.sealer())
     val pairing = PairingStore(context, sealer)
     /** Each wearer's readings and urgent events in that wearer's own files: never sent in another's name. */
     private val readingFiles = WearerFiles(context.filesDir, "readings") { pairing.personId }
