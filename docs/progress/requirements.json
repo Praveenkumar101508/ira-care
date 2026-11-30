@@ -3667,9 +3667,17 @@
    "title": "Recognition accuracy measured on a public older-adult speech set with a usable licence",
    "area": "ai",
    "hardware_independent": true,
-   "state": "blocked_external",
-   "evidence": [],
-   "blocked_by": "a Mozilla Data Collective account whose terms the owner accepts (Common Voice 27.0 English is CC0 per Mozilla's catalogue); then a remote run of docs/ai/speech/OLDER_ADULT_EVAL_PLAN.md"
+   "state": "accepted",
+   "evidence": [
+    {
+     "kind": "model_eval",
+     "ref": "docs/ai/speech/results_common_voice.json"
+    },
+    {
+     "kind": "docs_only",
+     "ref": "docs/ai/speech/RESULTS.md"
+    }
+   ]
   },
   {
    "id": "F8.d",
