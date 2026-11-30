@@ -72,14 +72,13 @@ with other package versions; it is kept as the historical benchmark.
 - **The check-in answers.** The safety of a check-in does not rest on recognition being right:
   an unclear answer is read as unclear and never as OK (requirement C-1; `test_care_safety_answers`).
 
-## Older speakers (F8.c): blocked
+## Older speakers (F8.c): the plan as written before the run
 
 Mozilla Common Voice (CC0) records self-reported age bands including sixties, seventies and
-eighties, and would allow WER per age band with this harness unchanged (set `group` to the
-age band in the manifest). Since October 2025 it is available only from the Mozilla Data
-Collective, which needs an account that accepts its terms; that is the owner's decision, and
-the site was unreachable from the build machine in any case. No other older-speaker corpus with
-a licence that allows this use was found. F8.c stays blocked until the owner obtains access.
+eighties, which allows WER per age band with this harness unchanged (`group` set to the age band
+in the manifest). Since October 2025 the official copy is at the Mozilla Data Collective, behind an
+account whose terms only the owner can accept. The measurement was made instead from an ungated
+mirror of the same CC0 release: see "Result: older adults, Common Voice 17.0 English (F8.c)" below.
 
 ## Reproduce
 

@@ -1,27 +1,26 @@
 # IRA CARE: Status
 
-**What is built, how it is proved, and what is not** (updated 28 November 2026, round 10). Nothing
+**What is built, how it is proved, and what is not** (updated 30 November 2026, round 11). Nothing
 here is rounded up. The measures come from `scripts/completion_summary.py` over the requirements
-register (`docs/progress/requirements.json`); the round-by-round detail is in
-[docs/progress/STATUS.md](docs/progress/STATUS.md), the last full report in
-[docs/progress/ROUND10_REPORT.md](docs/progress/ROUND10_REPORT.md), and every decision in
-[docs/DECISIONS.md](docs/DECISIONS.md).
+register (`docs/progress/requirements.json`). Further detail:
 
-> **Mandatory fix done:** the iOS journey that pull request 132 was merged with failing passes 16 of 16
-> on pull request 133 (run 46106258647).
+- what each open item waits for: [docs/progress/OPEN_ITEMS.md](docs/progress/OPEN_ITEMS.md)
+  (generated from the register);
+- the round's report: [docs/progress/ROUND11_REPORT.md](docs/progress/ROUND11_REPORT.md);
+- every decision: [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## The measures
 
 | Measure | Now |
 | --- | --- |
-| Hardware-independent software implementation | 179 / 195, 91.8 % |
-| Hardware-independent software acceptance | 174 / 195, 89.2 % |
-| Software verification (integration evidence: database, browser, emulator, model evaluation, device) | 112 / 210, 53.3 % |
-| AI development (accepted) | 41 / 48, 85.4 % |
-| OS development (accepted, hardware-independent) | 17 / 29, 58.6 % |
+| Hardware-independent software implementation | MEASURE_IMPL |
+| Hardware-independent software acceptance | MEASURE_ACC |
+| Software verification (integration evidence: database, browser, emulator, model evaluation, device) | MEASURE_VER |
+| AI development (accepted) | MEASURE_AI |
+| OS development (accepted, hardware-independent) | MEASURE_OS |
 | Hardware integration | 0 / 14 |
-| External and commercial readiness | 2 / 34 |
-| Completed requirements (accepted or better) | 176 / 258 |
+| External and commercial readiness | MEASURE_EXT |
+| Completed requirements (accepted or better) | MEASURE_DONE |
 
 ## What runs, and where it was proved
 
@@ -35,11 +34,11 @@ register (`docs/progress/requirements.json`); the round-by-round detail is in
 | Carer dashboard | Runs in a browser | the deployment-administration journey, 4 of 4 in Chromium against a running server (`docs/evidence/browser/DEPLOYMENT_ADMIN_BROWSER.md`); demo pages refused in production, the monitoring-paused warning, wrist status never guessed, unavailable measurements refused, an expired sign-in renewed, an axe accessibility check of six pages and their contrast in light, dark and high-contrast appearances, the activity trend only under consent, 8 of 8, after fixing unnamed form controls and colour-only links the check found (`docs/evidence/browser/ROUND10_VERIFICATION_BROWSER.md`) |
 | Step-up authentication for deployment administrators | Built, verified | database and browser tests, including the two-person factory reset |
 | Server memory over time | 1-hour soak passes (1.996 % an hour against 5 %) | `docs/evidence/soak/WALLCLOCK_1H_ROUND9.md`; a 5.5-hour run is available on a free runner (`.github/workflows/soak.yml`) |
-| IRA conversation and safety rules | Built, measured | 162-turn set unchanged; round 10 hold-out 31 of 32 (`docs/ai/conversation/ROUND10_CONVERSATION.md`) |
-| Fall detection on the watch (low-impact setting, D-115) | Shipped model v3 (trained on BITS-2 and UCI HAR) | the optional confirmation stage **failed** its gate on recorded falls and stays off (D-110) |
+| IRA conversation and safety rules | Built, measured with the real model | real `gemma4:e4b`: 162-turn set 147 of 162, held-out G 30 of 40; in new words, rules alone catch 74 of 119 emergencies, rules plus the semantic head (off, a clinical safety officer's decision) 117 of 119 (`docs/ai/conversation/ROUND11_CONVERSATION.md`) |
+| Fall detection on the watch (low-impact setting, D-115) | Shipped model v3 (trained on BITS-2 and UCI HAR) | on UMAFall v8, a set nothing was tuned on: 200 of 208 falls, 52 of 538 daily trials alarmed, clapping 37 of 42 (`docs/ai/fall/UMAFALL_EVAL.md`); the optional confirmation stage **failed** its gate and stays off (D-110) |
 | Licence registers | Re-read at source | 45 sources agree, none differ (`docs/legal/LICENCE_SOURCE_CHECK.md`); non-commercial weights refused in the commercial edition (D-109) |
 | Operations runbooks | Drilled | the worker-stopped and key-rotation sections run against the production server and worker, 10 of 10, after making the deployment's backups private (`docs/evidence/ops/DRILLS_ROUND10.md`) |
-| IRA CARE OS (AOSP product layer) | Host-checked | 76 host tests; **the image has not been built or booted** |
+| IRA CARE OS (AOSP product layer) | Host-checked; boot animation shown on an emulator | 76 host tests; the boot animation drawn by Android's own player (`docs/evidence/os/BOOT_ANIMATION_EMULATOR_RUN.md`); **the IRA image has not been built or booted** |
 
 ## Not done, and why
 
@@ -53,8 +52,9 @@ What to ask for, from whom, for each item below: `docs/progress/RESOURCE_REQUEST
   and KVM.
 - **Physical devices:** a watch and a phone for about ten items (speech, Keystore, screen readers,
   battery).
-- **Datasets:** permission replies (KFall, SisFall, FallAllD, WEDA-FALL); a Mozilla Data Collective
-  account for Common Voice (the older-speaker speech test).
+- **Datasets:** permission replies (KFall, SisFall, FallAllD, WEDA-FALL). The older-speaker speech
+  test ran on a CC0 mirror of Common Voice 17.0 (6.93 % word error rate at 60 and over); a Mozilla
+  Data Collective account is optional now.
 - **Accounts and keys:** signing keys, Google Play and Apple developer accounts.
 - **Reviewers:** clinical safety, data protection and legal sign-off of the written documents.
 - **Money:** hosting, providers, a monitoring centre and hardware; nothing has been bought.

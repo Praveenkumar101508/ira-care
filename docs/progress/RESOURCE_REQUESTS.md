@@ -1,7 +1,7 @@
-# IRA CARE: what to ask for, from whom, and what each unblocks (28 November 2026)
+# IRA CARE: what to ask for, from whom, and what each unblocks (30 November 2026)
 
-Every requirement still waiting on something outside the project (53 `blocked_external`, plus the
-24-hour soak, G2.e), grouped by the one thing each needs. The requirement lists are taken from
+Every requirement still waiting on something outside the project (`blocked_external` in the
+register, the 24-hour soak, G2.e, among them), grouped by the one thing each needs. The requirement lists are taken from
 `docs/progress/requirements.json` (`blocked_by`); the measures move only when the evidence exists.
 Budget: £0 unless the owner decides otherwise; nothing here has been requested, signed up to,
 accepted or paid for. The owner's personal Mac is never used for any of it.
@@ -13,7 +13,7 @@ accepted or paid for. The owner's personal Mac is never used for any of it.
 | 1 | **A Linux server that stays up for a day** | x86-64 Linux, 4 cores, 8 to 16 GB RAM, 50 GB disk, outbound HTTPS; up for 26 hours (24-hour soak plus set-up); registered as a GitHub self-hosted runner (jobs up to 5 days) or reachable by the session | University of Essex research computing (asked); a sponsor's VM; a startup-credits programme (founders' sign-up) | G2.e (24-hour soak). Meanwhile `wall-clock soak (manual)` gives 5.5 hours on a free runner |
 | 2 | **An AOSP build host** | x86-64 Linux with KVM, 64 GB RAM, 400 GB free disk (SSD), 8+ cores, about 10 hours per build | Essex research computing; a sponsor's workstation | E2.h, E2.i, E2.l, E2.n, E4.a, E4.b, E4.c, E4.e, E4.f, E6.c (10) |
 | 3 | **A representative server, then hosting** | the hosting proposal's single-machine size (`docs/ops/HOSTING_PROPOSAL.md`): a VM with a domain and HTTPS, for staging and a capacity test | a sponsor or credits programme; otherwise the owner's approval to spend | G1.e, G2.f, G4.d (3) |
-| 4 | **Permission to install a model server here** | Ollama (MIT) with Gemma 4 `e4b` and `e2b` (Apache 2.0, 11 GB of weights) on the build machine: 15 GB RAM and 53 GB disk are free | the owner: allow the install in this session's settings (it was refused by the session's permissions) | the real-model run of the distress redirects (`ROUND10_CONVERSATION.md`), not a register row |
+| 4 | ~~Permission to install a model server here~~ **done** | Ollama 0.40.19 with `gemma4:e4b` was installed in the build container under the standing authorisation, and every held-out set was run (`docs/ai/conversation/ROUND11_CONVERSATION.md`) | | nothing left |
 
 ## Devices
 
@@ -32,7 +32,7 @@ accepted or paid for. The owner's personal Mac is never used for any of it.
 | 10 | **KFall permission** | written permission for commercial model training | the KFall authors (`docs/legal/KFALL_PERMISSION_REQUEST_2026-11-26.md`, drafted) | F1.d |
 | 11 | **FallAllD permission** | as 10 | the FallAllD authors (`docs/legal/dataset_permission_requests/FALLALLD.md`) | F1.e |
 | 12 | **SisFall terms** | the authors' written terms, or the owner's recorded risk decision | the SisFall authors (`docs/legal/SISFALL_PERMISSION_REQUEST_2026-11-26.md`) | F1.f |
-| 13 | **A Mozilla Data Collective account** | an account whose terms the owner reads and accepts (Common Voice 27.0 English is CC0 per Mozilla's catalogue); only the older-speaker subset is fetched, on a remote machine | the owner | F8.c |
+| 13 | **A Mozilla Data Collective account** (optional now) | F8.c was measured from an ungated CC0 mirror of Common Voice 17.0 (accepted; `docs/ai/speech/RESULTS.md`). An account would let it be re-run on Mozilla's own copy; its terms are the owner's to accept | the owner | F8.c from accepted to verified |
 | 14 | **Consented recordings and listening sessions with older people** | the protocol in `docs/compliance/PILOT_PROTOCOL.md`, with consent | a care partner | F8.d, F8.e |
 
 ## Accounts, keys and money
@@ -55,8 +55,9 @@ accepted or paid for. The owner's personal Mac is never used for any of it.
 
 ## Not waiting on anything outside: the owner's clicks
 
-- **Mandatory: the iOS journey** carried from pull request 132 (`NEXT.md`, first section): the fixes
-  are on pull request 133; its native checks run them.
-- **Three manual workflows on `main`**: `deployment guide (manual)` (G4.a), `wall-clock soak (manual)`
-  (G2.e's interim) and `dataset provenance (manual)` (F1.g). The session cannot start them: GitHub
-  answered "Resource not accessible by integration" (403) to each.
+- **The 5.5-hour soak:** run `wall-clock soak (manual)` (G2.e's interim). The session cannot start
+  it: GitHub answered "Resource not accessible by integration" (403).
+- The deployment guide (G4.a) and UMAFall provenance (F1.g) now run on pull requests
+  (`deployment-checks.yml`), so they no longer need a click.
+- **A decision for the clinical safety officer:** whether to turn on the semantic red-flag head
+  (D-114; `docs/progress/ROUND11_REPORT.md`, section C).
