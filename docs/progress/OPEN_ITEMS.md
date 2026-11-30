@@ -2,10 +2,12 @@
 
 Generated from `docs/progress/requirements.json` and `docs/progress/VERIFICATION_MATRIX.md`.
 
-Of 258 requirements: **126 verified**, **50 accepted** (working, with unit, build or browser evidence, not yet integration-verified), **28 implemented** (the code or document is in place; a review or a run is missing), **54 blocked** (cannot progress without something outside the project), 0 not started.
+Of 258 requirements: **131 verified**, **45 accepted** (working, with unit, build or browser evidence, not yet integration-verified), **28 implemented** (the code or document is in place; a review or a run is missing), **54 blocked** (cannot progress without something outside the project), 0 not started.
 
-Nothing here waits on work this environment can do, except C-20.b's open timing question. C-5.a and
-C-18.a need a voice, which the emulator cannot give; the Galaxy Watch test (step 8) covers the fall countdown.
+Nothing here waits on work this environment can do, except C-20.b's open timing question and C-19.c
+(a sealing fault forced in a debug build). C-5.a, C-12.a, D1b.a, D1b.b and E2.j were verified on
+30 November (run 46353406605). C-18.a cannot be checked on the Wear OS emulator, which has no speech
+engine.
 
 ## Implemented: built, waiting for a review or a run (28)
 
@@ -40,21 +42,19 @@ C-18.a need a voice, which the emulator cannot give; the Galaxy Watch test (step
 | G4.a | software | Single-machine deployment guide with backups and updates | the owner running the 'deployment guide (manual)' workflow on main |
 | J.c | software | Presenter guide | the owner's sign-off of the presenter guide (J.c) |
 
-## Accepted: working, verification waits on (50)
+## Accepted: working, verification waits on (45)
 
-### watch emulator journey on CI (3)
+### watch emulator journey on CI (2)
 
 | ID | Requirement | Route |
 |---|---|---|
-| C-5.a | A negative, a doubt or trouble never ends the watch fall countdown as OK (A4b) | a synthetic fall's countdown answered with a doubt: the alert must stay open |
-| C-18.a | Watch text-to-speech: time limit, volume restored, one at a time (D2) | watch text-to-speech runs on the emulator; checking the time limit and the restored volume needs a journey step |
+| C-18.a | Watch text-to-speech: time limit, volume restored, one at a time (D2) | the Wear OS emulator image has no text-to-speech engine (`not ready status=-1`, runs 46335730946, 46344718743 and 46353406605; recorded as not checked): a watch with an engine |
 | C-20.b | Outbox events are on disk before sending, keep their key and back off on failure | shown on the emulator: one key on every attempt, waits that grow (first 3.8 to 4.3 s, then 10 to 21 s); open: why the first wait is about 1 s under the nominal 5 s with the clock steady |
 
-### a physical watch or phone (7)
+### a physical watch or phone (6)
 
 | ID | Requirement | Route |
 |---|---|---|
-| C-12.a | Phone Talk client reads the NDJSON stream incrementally (expo/fetch) | expo/fetch streaming is the native client; the web build uses the browser's fetch, so a browser run would not exercise it |
 | C-13.a | Phone speaks IRA's answer (speech out) | text-to-speech on a phone |
 | C-13.b | Phone listens for one utterance and keeps no recording (speech in) | a microphone on a phone |
 | C-15.a | Push token is unregistered on sign-out, and being offline does not block sign-out | push tokens need Firebase or APNs on a device; the web build has no push |
@@ -62,19 +62,16 @@ C-18.a need a voice, which the emulator cannot give; the Galaxy Watch test (step
 | C-19.c | Watch storage never falls back to plain text for sensitive data when sealing fails; Help is still queued, minimised (D9) | a sealing failure needs a Keystore fault, which only a device's TEE or a test double gives |
 | D1.a | Watch check-ins by voice and touch | touch is shown on the emulator; voice needs a microphone |
 
-### the AOSP build host (Cuttlefish) (17)
+### the AOSP build host (Cuttlefish) (14)
 
 | ID | Requirement | Route |
 |---|---|---|
-| D1b.a | AOSP flavour builds and unit-tests with no Google service dependency | the AOSP flavour on Cuttlefish |
-| D1b.b | Platform layer behind interfaces (one app for Wear OS and AOSP) | the AOSP flavour on Cuttlefish |
 | E2.a | Cuttlefish product makefile and product registration |  |
 | E2.b | Privileged prebuilt watch app with a privapp allowlist that matches the manifest |  |
 | E2.c | First-boot permission grants (proposal) |  |
 | E2.d | Framework overlay |  |
 | E2.e | Boot animation specification |  |
 | E2.g | Cuttlefish build script refuses on low resources and never downloads without the opt-in | the resource refusal itself is host-checked |
-| E2.j | Launcher: watch app is the HOME activity in the aosp flavour, with lock-screen attributes |  |
 | E2.k | Launcher: stock AOSP launcher removed from the image (overrides) |  |
 | E2.m | Device-owner policy app: developer options and factory reset behind an administrator | the server half has database tests; the device-owner half needs the image |
 | E2.o | Deployment-administrator instructions: an authority no care role implies, signed single-use instructions from a closed list, revocation and audit, verified and applied by the watch's policy | the server half has database tests; the watch collecting an instruction needs the image or a device |
