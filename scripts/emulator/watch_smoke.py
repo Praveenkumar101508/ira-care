@@ -2232,7 +2232,12 @@ class Smoke:
         row = self.wait_until(lambda: next((d for d in self.devices() if str(d["id"]) == str(self.device["id"]) and d.get("status") == "revoked"), None), 60)
         notice = next((a for a in self.person_alerts() if a.get("kind") == "watch_unpaired"), None)
         snap = w.snapshot("unpaired")
-        self.step("unpaired_on_server", pairing is not None and row is not None and notice is not None, t0,
+        # Run 46348073563: the warning stayed after the tap and the server saw nothing; the app's own lines
+        # say whether the confirm reached it and what the server answered.
+        app_lines = [] if self.a.api_only else [
+            ln.split("IraUnpair", 1)[-1].strip(" :")[:80] for ln in
+            self.adb("logcat", "-d", "-s", "IraUnpair:I", timeout=60, check=False).splitlines() if "IraUnpair" in ln][-6:]
+        self.step("unpaired_on_server", pairing is not None and row is not None and notice is not None, t0, app_unpair_lines=app_lines,
                   device_status=(row or {}).get("status"), notice_alert=self.brief(notice) if notice else None, **snap)
         # The dead token, proved with a scratch device of this journey's own: paired by code, unpaired, refused.
         t0 = time.time()
