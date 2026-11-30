@@ -2233,3 +2233,14 @@ about 3.4 s per turn on a 4-core CPU.
 - The judge only adds flags.
 - It runs alongside the reply. A judge that has not answered in time counts as urgent.
 - Deployment waits for the clinical safety officer's review (I.j).
+
+**Added after the load measurement** (`docs/ai/conversation/ROUND12_LOAD.md`). On one 4-core CPU,
+8 people talking at once already sent 37.5 % of replies to the template line. A judge sharing that
+CPU would time out under load, and "count a late judge as urgent" would then flag most turns. So
+before it is switched on, the judge needs one of these:
+
+- its own capacity;
+- a timeout rule that asks the person first, rather than escalating;
+- priority over the reply.
+
+That choice belongs to the clinical safety officer, along with the recommendation.

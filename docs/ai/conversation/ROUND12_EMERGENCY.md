@@ -147,3 +147,7 @@ alarms are the keyword rules' own:
   answered within the turn's budget as urgent.
 - **Nothing is switched on here.** These are evaluation results on written sets, not clinical
   validation.
+- **Capacity before switching on.** On one shared 4-core CPU, a judge would itself time out under
+  load (`ROUND12_LOAD.md`), and "late counts as urgent" would then flag most turns. Before it is
+  switched on, it needs one of these: its own capacity, a timeout rule that asks the person first,
+  or priority over the reply.
