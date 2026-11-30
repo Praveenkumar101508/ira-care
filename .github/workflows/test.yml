@@ -427,6 +427,9 @@ jobs:
           docker run --rm --network none -e IRA_SECRET_KEY=ci-placeholder -e IRA_ADMIN_PASSWORD=ci-placeholder \
             -e POSTGRES_PASSWORD=ci-placeholder -e REDIS_PASSWORD=ci-placeholder \
             --entrypoint python ira-care/api:ci -c "import care.server, care.worker"
+      - name: The API image leaves out what it never imports (.dockerignore, scripts/security/api_image_reach.py)
+        run: |
+          docker run --rm --network none --entrypoint python ira-care/api:ci -c "import os, sys; gone = ['tests', 'docs', 'armory', 'channels', 'cognition', 'commands', 'editions', 'interview', 'research', 'skills', 'main.py', 'owner_profile.py', 'router.py']; left = [g for g in gone if os.path.exists('/app/' + g)]; sys.exit(f'still in the image: {left}' if left else 0)"
       - name: What the images contain, against the licence policy (docs/security/sbom/)
         run: |
           mkdir -p sbom-out
