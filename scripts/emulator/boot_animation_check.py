@@ -72,8 +72,13 @@ def adb_all(*args: str, timeout: int = 180) -> str:
     return (r.stdout + r.stderr).decode(errors="replace")
 
 
+PROBE_LOG: list[str] = []
+
+
 def system_writable() -> bool:
-    out = adb_all("shell", "touch /system/media/.ira_probe && rm /system/media/.ira_probe && echo writable", timeout=30)
+    # A plain AOSP image may have no /system/media yet: make it (the boot animation's own folder) first.
+    out = adb_all("shell", "mkdir -p /system/media && touch /system/media/.ira_probe && rm /system/media/.ira_probe && echo writable", timeout=30)
+    PROBE_LOG.append(out.strip()[-200:])
     return "writable" in out
 
 
@@ -87,7 +92,7 @@ def root_and_remount(log: list[str]) -> None:
         log.append(adb_all("shell", "avbctl", "disable-verification", timeout=60).strip()[-200:])
         log.append(adb_all("disable-verity", timeout=60).strip()[-200:])
         adb("reboot", check=False); time.sleep(10); wait_booted()
-    raise RuntimeError("the system partition could not be made writable")
+    raise RuntimeError(f"the system partition could not be made writable; probes: {PROBE_LOG}")
 
 
 def frames(zip_path: Path):
