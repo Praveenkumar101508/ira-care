@@ -15,7 +15,7 @@ register (`docs/progress/requirements.json`). Further detail:
 | --- | --- |
 | Hardware-independent software implementation | 180 / 195, 92.3 % |
 | Hardware-independent software acceptance | 179 / 195, 91.8 % |
-| Software verification (integration evidence: database, browser, emulator, model evaluation, device) | 133 / 210, 63.3 % |
+| Software verification (integration evidence: database, browser, emulator, model evaluation, device) | 134 / 210, 63.8 % |
 | AI development (accepted) | 42 / 48, 87.5 % |
 | OS development (accepted, hardware-independent) | 19 / 29, 65.5 % |
 | Hardware integration | 0 / 14 |

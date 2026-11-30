@@ -462,3 +462,28 @@ Also in this run:
   request 144 found the cause: on a warning that runs off the screen, the tap meant for Unpair landed
   on Keep paired. The screen now scrolls and the journey taps Unpair by its description. The app's
   lines stay in the step.
+
+## C-19.c verified: a storage-key failure on the emulator (30 November 2026)
+
+**The defect, found by reading the code before the run.** When the storage key could not be used,
+the outbox wrote urgent events minimised. A late Help position (`help_location`), however, keeps
+its position at the top of its body, outside the fields that were removed, so it would have been
+written to disk in plain text. Now it is never written unsealed: with the key unusable it is not
+written at all, and the alert says the location is unknown. `SENSITIVE_FIELDS` now also covers
+`latitude`, `longitude` and `accuracy_m` (pull request 146).
+
+**How the run breaks the key.** The debug build's storage-fault switch (`src/debug` StorageFaults
+and StorageFaultReceiver) makes sealing throw, as a broken Keystore's would. The release build's
+copy has no switch: `StorageFaultReleaseTest` and `test_watch_synthetic_fall.py` check this, each
+with a negative control.
+
+On the merged code, job 141862556975 (run 46422960058, `wear-emulator`) passed 68 of 68 steps. It
+needed no retry anywhere: the unpair step confirmed once. The earlier job 141684514093 gave the same
+result.
+
+| Step | Result |
+| --- | --- |
+| `storage_fault_on` | the broadcast reached StorageFaultReceiver |
+| `storage_fault_help_queued_offline` | offline; Help pressed; "Waiting for connection. Help request saved."; nothing reached the server |
+| `storage_fault_nothing_sensitive_in_clear` | every store was read with `run-as`. The outbox held one line, the Help, unsealed and minimised (`degraded`, no position, no words), and no late-position line. The readings file held no lines: readings are kept in memory. The position appeared in no unsealed line. |
+| `storage_fault_queue_delivered_once` | with the fault turned off and the connection restored, the Help arrived exactly once (`help_requested`, via button) |
