@@ -1,0 +1,19 @@
+# The API image (deploy/Dockerfile.api) copies supracloud-jarvis/ira. These entries are never imported
+# by what it runs (care.server, care.worker, scripts.migrate), by a static over-approximation:
+# scripts/security/api_image_reach.py, checked by test_api_image_scope.py. Tests, caches and the
+# inherited assistant's documents are not shipped either. Only paths under supracloud-jarvis/ira are
+# listed, so the dashboard and backup images, built from the same context, are unchanged.
+supracloud-jarvis/ira/tests
+supracloud-jarvis/ira/docs
+supracloud-jarvis/ira/**/__pycache__
+supracloud-jarvis/ira/armory
+supracloud-jarvis/ira/channels
+supracloud-jarvis/ira/cognition
+supracloud-jarvis/ira/commands
+supracloud-jarvis/ira/editions
+supracloud-jarvis/ira/interview
+supracloud-jarvis/ira/research
+supracloud-jarvis/ira/skills
+supracloud-jarvis/ira/main.py
+supracloud-jarvis/ira/owner_profile.py
+supracloud-jarvis/ira/router.py
