@@ -208,6 +208,25 @@ class Journey:
             nodes = self.nodes()
         return nodes
 
+    def tap_until(self, target: str, check, seconds: float, attempts: int = 3) -> tuple[list[dict], int]:
+        """Tap `target` until `check` holds on the screen, at most `attempts` taps within `seconds`.
+        A tab tap is idempotent, and on a slow runner one can be lost: the screen stayed on Status for
+        two minutes after one tap on Plan (job 141730044987). Returns the screen and the taps it took,
+        which the step records, so a retried tap is visible in the results, never hidden."""
+        per_try = seconds / attempts
+        nodes: list[dict] = []
+        taps = 0
+        for _ in range(attempts):
+            # Tap again only while the target is still there: a slow screen that did take the tap
+            # (the target gone, the next screen not yet drawn) is waited for, not tapped through.
+            if taps == 0 or find_id(nodes, target) is not None:
+                self.run([{"tap": target}])
+                taps += 1
+            nodes = self.wait_for(check, per_try)
+            if check(nodes):
+                break
+        return nodes, taps
+
     def shot(self, name: str) -> str:
         path = self.out / f"{len(self.steps):02d}_{name}.png"
         subprocess.run(["xcrun", "simctl", "io", self.a.udid, "screenshot", str(path)], capture_output=True, timeout=60)
@@ -355,10 +374,9 @@ class Journey:
         # 2. The person record: the name and every latest reading the API reports.
         t0 = time.time()
         status = srv.api("GET", srv.person_path("status"), None, srv.h_coord)
-        self.run([{"tap": "home-care"}])
-        nodes = self.wait_for(lambda n: find_id(n, "tab-plan") is not None, a.ui_timeout)
+        nodes, taps = self.tap_until("home-care", lambda n: find_id(n, "tab-plan") is not None, a.ui_timeout)
         problems = person_record_problems(nodes, name, status)
-        self.step("person_record_shown", not problems, t0, missing=problems, screenshot=self.shot("person_record"))
+        self.step("person_record_shown", not problems, t0, missing=problems, taps=taps, screenshot=self.shot("person_record"))
 
         # 3. Medication and the care plan.
         t0 = time.time()
@@ -368,10 +386,9 @@ class Journey:
             plan = srv.api("GET", srv.person_path("plan"), None, srv.h_coord) or None
         except RuntimeError:
             plan = None
-        self.run([{"tap": "tab-plan"}])
-        nodes = self.wait_for(lambda n: find_id(n, "medication-card") is not None, a.ui_timeout)
+        nodes, taps = self.tap_until("tab-plan", lambda n: find_id(n, "medication-card") is not None, a.ui_timeout)
         problems = plan_problems(nodes, meds, plan)
-        self.step("plan_shown", not problems, t0, missing=problems, screenshot=self.shot("plan"))
+        self.step("plan_shown", not problems, t0, missing=problems, taps=taps, screenshot=self.shot("plan"))
 
         # 4. The watch presses Help; the family member acknowledges it in the app.
         t0 = time.time()

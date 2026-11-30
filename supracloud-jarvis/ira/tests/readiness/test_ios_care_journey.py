@@ -161,3 +161,45 @@ def test_a_sign_in_that_never_takes_still_fails(j):
     stuck = _sign_in_screen("•" * 20)
     jr = _sign_in_journey(j, [stuck])
     assert jr.sign_in(LOGIN, "family") is False and jr.steps_seen[-1] == ("family_signed_in", False)
+
+
+def _journey_with_screens(j, screens_after_tap):
+    """A journey whose taps and screen reads are faked: the n-th tap shows screens_after_tap[n-1]."""
+    jr = object.__new__(j.Journey)
+    state = {"taps": 0, "screen": []}
+
+    def run(steps):
+        state["taps"] += 1
+        state["screen"] = screens_after_tap[min(state["taps"], len(screens_after_tap)) - 1]
+        return True
+
+    jr.run = run
+    jr.nodes = lambda: state["screen"]
+    jr.wait_for = lambda check, seconds: state["screen"]
+    return jr, state
+
+
+def test_a_lost_tab_tap_is_tapped_again_and_the_retry_is_counted(j):
+    from adbkit import find_id
+    status = [{"resource-id": "tab-plan"}]
+    plan = [{"resource-id": "tab-plan"}, {"resource-id": "medication-card"}]
+    jr, state = _journey_with_screens(j, [status, plan])
+    nodes, taps = jr.tap_until("tab-plan", lambda n: find_id(n, "medication-card") is not None, 120)
+    assert taps == 2 and state["taps"] == 2 and find_id(nodes, "medication-card") is not None
+    # The plan step records the taps it took, so a retry shows in the results.
+    assert "taps=taps" in (ROOT / "scripts/simulator/ios_care_journey.py").read_text(encoding="utf-8")
+
+
+def test_negative_control_a_tab_that_never_opens_still_fails(j):
+    from adbkit import find_id
+    jr, state = _journey_with_screens(j, [[{"resource-id": "tab-plan"}]])
+    nodes, taps = jr.tap_until("tab-plan", lambda n: find_id(n, "medication-card") is not None, 120, attempts=3)
+    assert taps == 3 and state["taps"] == 3 and find_id(nodes, "medication-card") is None
+
+
+def test_a_tap_that_was_taken_is_waited_for_not_repeated(j):
+    from adbkit import find_id
+    loading = [{"resource-id": "spinner"}]   # the target is gone: the tap was taken, the next screen is slow
+    jr, state = _journey_with_screens(j, [loading])
+    jr.tap_until("home-care", lambda n: find_id(n, "tab-plan") is not None, 120, attempts=3)
+    assert state["taps"] == 1
