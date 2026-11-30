@@ -211,6 +211,32 @@ def test_os_checks_runs_only_for_os_changes():
     assert os_checks_problems(_load("os-checks.yml")) == []
 
 
+DEPLOYMENT_PATHS = {"deploy/**", "docs/DEPLOY.md", "scripts/legal/dataset_provenance.py",
+                    ".github/workflows/deploy-guide.yml", ".github/workflows/dataset-provenance.yml",
+                    ".github/workflows/deployment-checks.yml"}
+DEPLOYMENT_WORKFLOWS = {"./.github/workflows/deploy-guide.yml", "./.github/workflows/dataset-provenance.yml"}
+
+
+def deployment_checks_problems(doc: dict) -> list[str]:
+    """deployment-checks.yml: on pull requests only, path-filtered to the deployment and the provenance
+    script, calling exactly the deployment guide and the dataset provenance workflows (G4.a, F1.g)."""
+    problems = []
+    on = doc.get("on", doc.get(True)) or {}
+    if set(on) != {"pull_request"}:
+        problems.append(f"deployment-checks must run on pull_request only, found {sorted(on)}")
+    paths = set(((on.get("pull_request") or {}) if isinstance(on, dict) else {}).get("paths") or [])
+    if not paths or not paths <= DEPLOYMENT_PATHS:
+        problems.append(f"deployment-checks needs a path filter limited to the deployment, found {sorted(paths)}")
+    called = {job.get("uses") for job in (doc.get("jobs") or {}).values()}
+    if called != DEPLOYMENT_WORKFLOWS:
+        problems.append(f"deployment-checks must call exactly the deployment workflows, found {sorted(map(str, called))}")
+    return problems
+
+
+def test_deployment_checks_runs_only_for_deployment_changes():
+    assert deployment_checks_problems(_load("deployment-checks.yml")) == []
+
+
 @pytest.mark.parametrize("mutate", [
     lambda on: on["pull_request"].pop("paths"),
     lambda on: on["pull_request"]["paths"].append("**"),
@@ -220,6 +246,17 @@ def test_negative_control_os_checks_widened_is_refused(mutate):
     doc = copy.deepcopy(_load("os-checks.yml"))
     mutate(doc.get("on", doc.get(True)))
     assert os_checks_problems(doc) != []
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda on: on["pull_request"].pop("paths"),
+    lambda on: on["pull_request"]["paths"].append("**"),
+    lambda on: on.update({"schedule": [{"cron": "0 3 * * *"}]}),
+])
+def test_negative_control_deployment_checks_widened_is_refused(mutate):
+    doc = copy.deepcopy(_load("deployment-checks.yml"))
+    mutate(doc.get("on", doc.get(True)))
+    assert deployment_checks_problems(doc) != []
 
 
 def _smoke_module():
