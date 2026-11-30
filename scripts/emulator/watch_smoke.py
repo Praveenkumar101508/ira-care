@@ -1818,7 +1818,10 @@ class Smoke:
                          samples=len(walk), console=console is not None, line_before_replay=before, error=why):
             return
         t0 = time.time()
-        replay = self.replay_walking(console, walk, rounds=3)
+        # Five rounds, about 160 s: the face shows the line once a whole minute of 10 s windows has been
+        # classified active. Three rounds (96 s) left four windows to spare, and runs 46335670286 and
+        # 46355932382 fell short when the classifier called a few edge windows uncertain or still.
+        replay = self.replay_walking(console, walk, rounds=5)
         shown = w.wait_text("On the move today", 60)
         snap = w.snapshot("activity_line")
         self.step("activity_estimate_shown", shown is not None, t0, **replay, line=(shown or {}).get("text"), **snap)
