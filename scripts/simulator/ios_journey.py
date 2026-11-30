@@ -149,6 +149,14 @@ def run(cmd: list[str], timeout: int = 300, check: bool = False) -> str:
     return r.stdout
 
 
+def quiet_run(cmd: list[str], timeout: int) -> bool:
+    """Run a recovery command: True when it finished in time with status 0, False otherwise; never raises."""
+    try:
+        return subprocess.run(cmd, capture_output=True, timeout=timeout).returncode == 0
+    except (subprocess.TimeoutExpired, OSError):
+        return False
+
+
 class Journey:
     def __init__(self, a):
         self.a = a
@@ -163,16 +171,31 @@ class Journey:
         return ok
 
     def launch(self, udid: str, bundle_id: str, tries: int = 2) -> subprocess.CompletedProcess:
-        """`simctl launch`, tried again once if the simulator does not answer in time (run 46049868520:
-        it hung for five minutes on a runner where four earlier runs launched in seconds)."""
+        """`simctl launch`, tried again if the simulator does not answer in time (run 46049868520: it
+        hung for five minutes on a runner where four earlier runs launched in seconds). Recovery never
+        raises: in job 141778117777 the `simctl terminate` after a hung launch hung too, and its
+        exception ended the journey with no step recorded. When stopping the app does not answer, the
+        simulator itself is restarted (the app stays installed) before the next try."""
         for attempt in range(1, tries + 1):
             try:
                 return subprocess.run(["xcrun", "simctl", "launch", udid, bundle_id], capture_output=True, text=True, timeout=300)
             except subprocess.TimeoutExpired:
-                print(json.dumps({"note": f"simctl launch did not answer in 300 s (attempt {attempt}); stopping the app and trying again"}),
-                      flush=True)
-                subprocess.run(["xcrun", "simctl", "terminate", udid, bundle_id], capture_output=True, timeout=120)
+                print(json.dumps({"note": f"simctl launch did not answer in 300 s (attempt {attempt})"}), flush=True)
+            if attempt < tries:
+                self.recover(udid, bundle_id)
         return subprocess.CompletedProcess(["xcrun", "simctl", "launch"], 1, "", f"simctl launch did not answer in {tries} attempts")
+
+    def recover(self, udid: str, bundle_id: str) -> str:
+        """Stop the app; if the simulator does not answer that, restart the simulator. Returns what was done."""
+        if quiet_run(["xcrun", "simctl", "terminate", udid, bundle_id], 120):
+            print(json.dumps({"note": "stopped the app; trying the launch again"}), flush=True)
+            return "terminated"
+        print(json.dumps({"note": "the simulator did not answer `terminate`: restarting it"}), flush=True)
+        quiet_run(["xcrun", "simctl", "shutdown", udid], 180)
+        quiet_run(["xcrun", "simctl", "boot", udid], 180)
+        booted = quiet_run(["xcrun", "simctl", "bootstatus", udid, "-b"], 600)
+        print(json.dumps({"note": f"simulator restarted: {'booted' if booted else 'boot not confirmed'}"}), flush=True)
+        return "restarted"
 
     def finish(self) -> int:
         ok = bool(self.steps) and all(s["ok"] for s in self.steps)

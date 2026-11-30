@@ -133,3 +133,42 @@ def test_a_launch_that_hangs_is_tried_again_and_then_reported_not_raised(journey
     monkeypatch.setattr(journey.subprocess, "run", always_hang)
     r = j.launch("UDID", "care.ira.family")
     assert r.returncode == 1 and journey.launch_pid(r.stdout, "care.ira.family") is None
+
+
+def _fake_simctl(monkeypatch, journey, hangs):
+    """subprocess.run replaced: a command whose simctl verb is in `hangs` times out, once per listed entry."""
+    calls = []
+    hangs = list(hangs)
+
+    def fake_run(cmd, *args, **kw):
+        calls.append(cmd[2])
+        if cmd[2] in hangs:
+            hangs.remove(cmd[2])
+            raise journey.subprocess.TimeoutExpired(cmd, kw.get("timeout", 0))
+        out = f"{cmd[-1]}: 4242\n" if cmd[2] == "launch" else ""
+        return journey.subprocess.CompletedProcess(cmd, 0, out, "")
+
+    monkeypatch.setattr(journey.subprocess, "run", fake_run)
+    return calls
+
+
+def test_a_hung_launch_whose_terminate_also_hangs_restarts_the_simulator_and_never_raises(journey, monkeypatch):
+    # Job 141778117777: launch hung 300 s, then terminate hung 120 s and its exception ended the journey.
+    calls = _fake_simctl(monkeypatch, journey, ["launch", "terminate"])
+    j = object.__new__(journey.Journey)
+    r = j.launch("UDID", "care.ira.family")
+    assert r.returncode == 0 and "4242" in r.stdout
+    assert calls == ["launch", "terminate", "shutdown", "boot", "bootstatus", "launch"]
+
+
+def test_a_hung_launch_with_a_responsive_simulator_only_stops_the_app(journey, monkeypatch):
+    calls = _fake_simctl(monkeypatch, journey, ["launch"])
+    r = object.__new__(journey.Journey).launch("UDID", "care.ira.family")
+    assert r.returncode == 0 and calls == ["launch", "terminate", "launch"]
+
+
+def test_negative_control_a_launch_that_never_answers_is_a_failed_step_not_a_crash(journey, monkeypatch):
+    calls = _fake_simctl(monkeypatch, journey, ["launch", "terminate", "launch"])
+    r = object.__new__(journey.Journey).launch("UDID", "care.ira.family")
+    assert r.returncode == 1 and "did not answer in 2 attempts" in r.stderr
+    assert calls.count("launch") == 2
