@@ -7,11 +7,13 @@
 # /health and /health/jobs through Caddy, take an encrypted backup and restore it into a scratch
 # database, then update (rebuild and restart) and check again. IRA_CARE_DOMAIN=localhost, so
 # Caddy serves its own local certificate. Fictional nothing: no people are created; providers log.
-# Runs only by hand: tests/readiness/test_manual_workflows.py fails if any other trigger is added.
+# Runs by hand, or when deployment-checks.yml calls it for a pull request that changes the deployment
+# (a path filter); tests/readiness/test_manual_workflows.py fails if any other trigger is added.
 name: deployment guide (manual)
 
 on:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read

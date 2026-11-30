@@ -248,3 +248,19 @@ def test_models_under_the_gemma_terms_of_use_are_refused_by_name(monkeypatch):
     monkeypatch.setenv("IRA_CARE_MODEL_PRIMARY", "gemma4:e2b")
     monkeypatch.setenv("IRA_CARE_MODEL_SECONDARY", "qwen3:14b")
     assert [m.name for m in conv.configured_model().models] == ["gemma4:e2b", "qwen3:14b"]
+
+
+def test_a_reply_stopped_part_way_by_the_guard_ends_with_the_safe_line_not_a_bare_greeting():
+    ctx = conv.TalkContext(name="Tess", carer_name="Sam", contacts=[])
+    model = conv.FakeModel(reply="Good morning, Tess. You should take an extra tablet for the worry.")
+    heard: list[str] = []
+    turn = run(conv.talk("I'm anxious about the winter coming", ctx, model=model, on_sentence=heard.append))
+    fallback = conv.FALLBACK_LINE.format(name="Tess", carer="Sam")
+    assert turn.sentences == ["Good morning, Tess.", fallback]
+    assert not any("tablet" in s for s in heard), "the refused sentence is never spoken"
+    assert heard[-1] == fallback
+    # Negative control: a reply the guard accepts is spoken as the model wrote it, with no line added.
+    ok = run(conv.talk("I'm anxious about the winter coming", ctx,
+                       model=conv.FakeModel(reply="That's understandable, Tess. Shall I ask Sam to ring you?")))
+    assert ok.sentences == ["That's understandable, Tess.", "Shall I ask Sam to ring you?"]
+

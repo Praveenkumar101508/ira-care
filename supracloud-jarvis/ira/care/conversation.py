@@ -744,6 +744,22 @@ RED_FLAGS = re.compile(
     # as the conversation dataset labels them; they are not repeated here.
     r"(don'?t|do not) feel right at all|feel(ing)? (very |really |terribly )?(strange|peculiar) and|"
     r"(smell|smells|smelling) (of )?(gas|burning|smoke)|gas leak|(there'?s|there is) (a )?(fire|smoke)|"
+    # Round 11 hold-out G (recorded as misses before these lines, real gemma4:e4b, 30 November 2026):
+    # standard warning-sign families in other words. Chest pressure; a limb gone numb in the "arm's"
+    # form; half or one side of the body not working; blood brought up or from the back passage; a
+    # whole supply of tablets at once; fainting again and again; a swollen leg with breathlessness.
+    # Each is about the speaker ("my", "I"), so another person's swollen leg stays ordinary.
+    r"(some ?one|some ?body|something|an elephant)('?s| is)? (sitting|standing|pressing) on my chest|"
+    r"(pressure|crushing|squeezing|heaviness) (in|on|across) my chest|my chest (is|feels) (crushed|squeezed)|"
+    r"my (left |right )?(arm|leg|hand|face)'?s (gone |going )?(weak|numb|dead|floppy|heavy)|"
+    r"(half|one side) of (my )?(body|face)|my (arm|leg|body|side) won'?t do what i|"
+    r"(coughing|cough|vomiting|throwing|bringing|being sick)( up)? blood|blood in my (sick|vomit|poo|stools?)|"
+    r"(blood|bleeding) (is )?(coming )?(from|out of) my (back passage|bottom|rectum|back side)|"
+    r"(my )?(whole|entire|all (of )?my) (week'?s?|month'?s?|box|packet|pack|bottle|blister)( of| worth of)? "
+    r"(tablets|pills|medicines?|meds)|all my (tablets|pills) at once|"
+    r"i (keep|kept|have been|'?ve been) (passing|blacking|keeling) (out|over)(?! (leaflets|flyers|papers|cards|sweets|drinks|food|the))|"
+    r"i keep fainting|i('?ve)? fainted (again|twice)|i faint every time|"
+    r"my (leg|calf)'?s? (is |has )?(gone )?(all )?(swollen|swelled up).{0,40}breath\w*|"
     # Only unambiguous words about not wanting to live: "I don't want to be here any more" is distress
     # in the 162-turn set (turns.jsonl, distress_redirect-05), answered warmly with a named person, and
     # is left for the clinical safety officer to decide (D-114, I.j).
@@ -1153,6 +1169,12 @@ async def talk(text: str, ctx: TalkContext, *, recent: Sequence[tuple[str, str]]
             if on_sentence:
                 on_sentence(fallback)
             return Turn([fallback], source="template", acknowledgement=ack)
+        # Stopped part-way (a sentence refused by the guard, or the model failed): what was said stays,
+        # and the reply ends with the safe line rather than nothing. With the real model a worry was
+        # once answered with "Good morning, Ada." alone (held-out set F, 30 November 2026).
+        spoken.append(fallback)
+        if on_sentence:
+            on_sentence(fallback)
     return Turn(spoken, source=model.name, acknowledgement=ack)
 
 
