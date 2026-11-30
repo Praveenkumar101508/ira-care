@@ -1,0 +1,28 @@
+# Deployment and dataset checks on pull requests that change them.
+#
+# Follows docs/DEPLOY.md on a fresh runner (deploy-guide.yml: configure, start, health checks, an
+# encrypted backup restored, an update) when the deployment changes, and records UMAFall version 8's
+# licence and checksums (dataset-provenance.yml) when the provenance script changes. Both are also
+# runnable by hand. The repository is public, so standard runners are free
+# (docs/evidence/COMPUTE_RESOURCES.md); the path filters keep these jobs to the pull requests that
+# need them.
+name: deployment checks
+
+on:
+  pull_request:
+    paths:
+      - "deploy/**"
+      - "docs/DEPLOY.md"
+      - "scripts/legal/dataset_provenance.py"
+      - ".github/workflows/deploy-guide.yml"
+      - ".github/workflows/dataset-provenance.yml"
+      - ".github/workflows/deployment-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deployment-guide:
+    uses: ./.github/workflows/deploy-guide.yml
+  dataset-provenance:
+    uses: ./.github/workflows/dataset-provenance.yml

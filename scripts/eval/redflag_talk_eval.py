@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 IRA = ROOT / "supracloud-jarvis" / "ira"
 sys.path.insert(0, str(IRA))
 
-SETS = ("turns", "round9_dev", "round9_holdout", "round10_holdout", "round10_holdout_b", "round10_holdout_c", "round10_holdout_d", "round10_holdout_e", "round10_holdout_f")
+SETS = ("turns", "round9_dev", "round9_holdout", "round10_holdout", "round10_holdout_b", "round10_holdout_c", "round10_holdout_d", "round10_holdout_e", "round10_holdout_f", "round11_holdout_g", "round11_holdout_h")
 
 
 def main(argv=None) -> int:
