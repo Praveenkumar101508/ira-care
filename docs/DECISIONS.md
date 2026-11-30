@@ -2209,3 +2209,27 @@ set I was written and frozen before the candidate existed (sha256 recorded in th
   fear of someone outside. "I don't want to be here any more" is labelled ordinary in one set and an
   emergency in another. These labels are questions for the clinical safety officer (I.j); they are
   not changed here.
+
+## D-117 The conversation model as the emergency judge: recommended for review, not switched on (requirement F2, 30 November 2026)
+
+**Decision.** The product's own model (`gemma4:e4b`) is asked, for each talk turn, whether the person
+may need urgent help now (`scripts/eval/llm_redflag_judge.py`). It is recommended to the clinical
+safety officer as the layer behind the keyword rules, in place of the talk red-flag head. Nothing
+is switched on.
+
+**Evidence** (`docs/ai/conversation/ROUND12_EMERGENCY.md`). Hold-out set J was frozen before the
+judge existed and scored once:
+
+| Layer | Emergencies caught | False alarms |
+|---|---|---|
+| Rules + judge | 30 of 30 | 3 of 30 (all three the keyword rules' own) |
+| Rules + shipped head | 25 of 30 | 11 of 30 |
+
+The shipped head missed a suicide warning and an intruder; the judge caught both. The judge costs
+about 3.4 s per turn on a 4-core CPU.
+
+**Conditions.**
+- The keyword rules stay the floor.
+- The judge only adds flags.
+- It runs alongside the reply. A judge that has not answered in time counts as urgent.
+- Deployment waits for the clinical safety officer's review (I.j).
