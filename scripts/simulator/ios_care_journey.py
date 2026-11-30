@@ -208,22 +208,23 @@ class Journey:
             nodes = self.nodes()
         return nodes
 
-    def tap_until(self, target: str, check, seconds: float, attempts: int = 3) -> tuple[list[dict], int]:
-        """Tap `target` until `check` holds on the screen, at most `attempts` taps within `seconds`.
-        A tab tap is idempotent, and on a slow runner one can be lost: the screen stayed on Status for
-        two minutes after one tap on Plan (job 141730044987). Returns the screen and the taps it took,
-        which the step records, so a retried tap is visible in the results, never hidden."""
-        per_try = seconds / attempts
+    #: How many times a tab is tapped when the screen it opens has not appeared.
+    TAB_TAPS = 3
+
+    def tap_until(self, rid: str, shown, seconds: float) -> tuple[list[dict], list[dict]]:
+        """Taps `rid` until `shown(nodes)`, at most TAB_TAPS times within `seconds`; each tap recorded.
+        Run 46364490066: Maestro reported the Plan tab tapped, but the app stayed on Status for 145 s
+        (the simulator was loaded: the screen before took 95 s). A tap the app never acted on is tapped
+        again; what the screen must then show is checked as before."""
+        deadline = time.time() + seconds
+        taps: list[dict] = []
         nodes: list[dict] = []
-        taps = 0
-        for _ in range(attempts):
-            # Tap again only while the target is still there: a slow screen that did take the tap
-            # (the target gone, the next screen not yet drawn) is waited for, not tapped through.
-            if taps == 0 or find_id(nodes, target) is not None:
-                self.run([{"tap": target}])
-                taps += 1
-            nodes = self.wait_for(check, per_try)
-            if check(nodes):
+        for k in range(self.TAB_TAPS):
+            ok = self.run([{"tap": rid}])
+            left = deadline - time.time()
+            nodes = self.wait_for(shown, max(0.0, left / (self.TAB_TAPS - k)))
+            taps.append({"flow_ok": ok, "shown": bool(shown(nodes))})
+            if shown(nodes) or time.time() >= deadline:
                 break
         return nodes, taps
 
@@ -388,7 +389,7 @@ class Journey:
             plan = None
         nodes, taps = self.tap_until("tab-plan", lambda n: find_id(n, "medication-card") is not None, a.ui_timeout)
         problems = plan_problems(nodes, meds, plan)
-        self.step("plan_shown", not problems, t0, missing=problems, taps=taps, screenshot=self.shot("plan"))
+        self.step("plan_shown", not problems, t0, missing=problems, tab_taps=taps, screenshot=self.shot("plan"))
 
         # 4. The watch presses Help; the family member acknowledges it in the app.
         t0 = time.time()

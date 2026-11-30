@@ -4,7 +4,8 @@
      such file and keep Android's default, which refuses cleartext traffic.
      Also debug only: SyntheticFallReceiver, a synthetic suspected fall for the emulator journey
      (`am broadcast`), exported so the shell can reach it; and ActivityHourReceiver, which closes the
-     open activity estimate now for the emulator journey. No release build carries either. -->
+     open activity estimate now for the emulator journey; and SpokenAnswerReceiver, words "heard"
+     during a fall countdown, as the emulator has no speech recogniser. No release build carries any. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:networkSecurityConfig="@xml/network_security_config">
         <receiver
@@ -26,6 +27,13 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="care.ira.watch.debug.CLOSE_ACTIVITY_HOUR" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name="care.ira.watch.debug.SpokenAnswerReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="care.ira.watch.debug.SPOKEN_ANSWER" />
             </intent-filter>
         </receiver>
     </application>

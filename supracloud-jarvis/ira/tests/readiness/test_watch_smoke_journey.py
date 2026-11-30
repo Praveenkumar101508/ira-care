@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -514,7 +515,7 @@ def test_native_checks_run_a_second_wear_job_with_simulated_sensors(smoke):
     wf = ROOT / ".github" / "workflows"
     nc = yaml.safe_load((wf / "native-checks.yml").read_text(encoding="utf-8"))
     sim = nc["jobs"]["wear-emulator-simulated"]["with"]
-    assert sim["simulated_sensors"] is True and sim["steps"] == "readings,activity,second_wearer,activity_hours"
+    assert sim["simulated_sensors"] is True and sim["steps"] == "readings,activity,second_wearer,activity_hours,fall_doubt"
     em = (wf / "emulator.yml").read_text(encoding="utf-8")
     assert "IRA_WATCH_SIMULATED_SENSORS: ${{ inputs.simulated_sensors && '1' || '0' }}" in em
     # The two calls must not cancel each other, nor overwrite each other's results.
@@ -588,3 +589,79 @@ def test_an_unpair_that_went_home_is_confirmed_once_more_and_recorded(smoke):
     assert "unpair_confirmations=len(attempts), attempts=attempts" in body
     # The pass condition is unchanged: the pairing screen, the server's revoked row and the circle's notice.
     assert "pairing is not None and row is not None and notice is not None" in body
+
+
+# --------------------------------------------------------------------------- fall_doubt, speech, aosp
+
+SPEECH_OK = """1764500000.100  1234  1234 I IraSpeech: ready engine=com.google.android.tts
+1764500001.000  1234  1234 I IraSpeech: volume from=5 to=15
+1764500001.100  1234  1234 I IraSpeech: start id=a chars=60 limit_ms=8400 volume=1.0 accepted=true
+1764500005.100  1234  1234 I IraSpeech: end id=a how=done
+1764500005.200  1234  1234 I IraSpeech: volume from=15 to=5
+1764500006.000  1234  1234 I IraSpeech: start id=b chars=20 limit_ms=4800 volume=0.8 accepted=true
+1764500010.800  1234  1234 I IraSpeech: stop
+1764500010.900  1234  1234 I IraSpeech: end id=b how=stopped"""
+
+
+def test_speech_lines_pass_when_every_rule_holds(smoke):
+    events = smoke.speech_events(SPEECH_OK)
+    assert [e["what"] for e in events] == ["ready", "volume", "start", "end", "volume", "start", "stop", "end"]
+    assert smoke.speech_problems(events) == []
+    # Lines before the group started are not counted.
+    assert smoke.speech_events(SPEECH_OK, since_s=1764500006.0)[0]["what"] == "start"
+
+
+def test_negative_controls_each_speech_rule_is_caught(smoke):
+    def problems(text):
+        return smoke.speech_problems(smoke.speech_events(text))
+    assert any("never reported ready" in p for p in problems(SPEECH_OK.replace("ready engine", "not ready status=-1 x")))
+    assert any("over its" in p for p in problems(SPEECH_OK.replace("1764500005.100  1234  1234 I IraSpeech: end", "1764500013.100  1234  1234 I IraSpeech: end")))
+    assert any("put back to 9" in p for p in problems(SPEECH_OK.replace("from=15 to=5", "from=15 to=9")))
+    assert any("never put back" in p for p in problems("\n".join(l for l in SPEECH_OK.splitlines() if "from=15" not in l)))
+    assert any("never ended" in p for p in problems("\n".join(l for l in SPEECH_OK.splitlines() if "id=a how" not in l)))
+    overlap = SPEECH_OK.replace("1764500006.000  1234  1234 I IraSpeech: start id=b", "1764500003.000  1234  1234 I IraSpeech: start id=b")
+    assert any("started before" in p for p in problems(overlap))
+    assert any("no sentence" in p for p in problems(SPEECH_OK.replace("accepted=true", "accepted=false")))
+
+
+def test_the_spoken_answer_is_one_shell_word_and_the_not_ok_answers_are_never_ok(smoke):
+    args = smoke.spoken_broadcast("care.ira.watch.debug", "I don't know")
+    assert args[-2:] == ["text", "'I don'\\''t know'"]
+    assert args[args.index("-n") + 1] == "care.ira.watch.debug/care.ira.watch.debug.SpokenAnswerReceiver"
+    # The watch's rule (FallCountdown.readSpoken): each of these is a negative, a doubt or trouble.
+    kt = (ROOT / "watch/app/src/main/java/care/ira/watch/checkin/FallCountdown.kt").read_text(encoding="utf-8")
+    not_reassuring = re.search(r'NOT_REASSURING = Regex\("""(.+?)"""\)', kt).group(1)
+    for words in smoke.NOT_OK_ANSWERS:
+        norm = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9' ]+", " ", words.lower().replace("don't", "do not")).replace("'", "")).strip()
+        assert re.search(not_reassuring, norm), words
+    assert "fall_doubt" in smoke.OPT_IN_GROUPS and "aosp_platform" in smoke.OPT_IN_GROUPS
+
+
+def test_aosp_checks_find_google_services_and_the_lock_screen(smoke):
+    assert smoke.google_services_on("package:com.android.settings\npackage:care.ira.watch.debug\n") == []
+    assert smoke.google_services_on("package:com.google.android.gms\npackage:com.android.vending\n") == ["com.android.vending", "com.google.android.gms"]
+    assert smoke.keyguard_showing("  KeyguardController:\n    mKeyguardShowing=true mAodShowing=false") is True
+    assert smoke.keyguard_showing("mKeyguardShowing=false") is False
+    assert smoke.keyguard_showing("nothing") is None
+    # Android 13 and later: per display, in `dumpsys activity activities`.
+    assert smoke.keyguard_showing("  KeyguardController:\n    Display#0 keyguardShowing=true occluded=true") is True
+    assert smoke.keyguard_showing("KeyguardShowing=false") is False
+    import yaml
+    nc = yaml.safe_load((ROOT / ".github/workflows/native-checks.yml").read_text(encoding="utf-8"))
+    aosp = nc["jobs"]["aosp-emulator"]["with"]
+    assert aosp["flavour"] == "aosp" and aosp["steps"] == "aosp_platform"
+    em = (ROOT / ".github/workflows/emulator.yml").read_text(encoding="utf-8")
+    assert "inputs.flavour == 'aosp' && 'default' || 'android-wear'" in em
+    assert "inputs.flavour == 'aosp' && 'assembleAospDebug' || 'assembleWearosDebug'" in em
+
+
+def test_an_image_without_a_speech_engine_is_recorded_not_passed(smoke):
+    absent = smoke.speech_events("100.0 1 1 I IraSpeech: not ready status=-1")
+    assert smoke.speech_engine_absent(absent)
+    # Not a pass: the same lines fail the speech rules, and the journey records them as not checked.
+    assert any("never reported ready" in p for p in smoke.speech_problems(absent))
+    assert not smoke.speech_engine_absent(smoke.speech_events(SPEECH_OK))
+    # A started engine that then failed is a failure, not an absent engine.
+    assert not smoke.speech_engine_absent(smoke.speech_events(
+        "100.0 1 1 I IraSpeech: not ready status=-1\n200.0 1 1 I IraSpeech: start id=a chars=3 limit_ms=3270 volume=1.0 accepted=true"))
+    assert '"not_checked": "watch_speech_time_limit_volume_one_at_a_time"' in SCRIPT.read_text(encoding="utf-8")

@@ -163,46 +163,36 @@ def test_a_sign_in_that_never_takes_still_fails(j):
     assert jr.sign_in(LOGIN, "family") is False and jr.steps_seen[-1] == ("family_signed_in", False)
 
 
-def _journey_with_screens(j, screens_after_tap):
-    """A journey whose taps and screen reads are faked: the n-th tap shows screens_after_tap[n-1]."""
-    jr = object.__new__(j.Journey)
-    state = {"taps": 0, "screen": []}
+def _tapper(j, screens, monkeypatch):
+    """A journey object with the simulator replaced: each tap moves to the next screen in `screens`."""
+    obj = object.__new__(j.Journey)
+    state = {"screen": [], "taps": 0}
 
     def run(steps):
+        state["screen"] = screens[min(state["taps"], len(screens) - 1)]
         state["taps"] += 1
-        state["screen"] = screens_after_tap[min(state["taps"], len(screens_after_tap)) - 1]
         return True
+    obj.run = run
+    obj.nodes = lambda: state["screen"]
+    monkeypatch.setattr(j.time, "sleep", lambda s: None)
+    return obj, state
 
-    jr.run = run
-    jr.nodes = lambda: state["screen"]
-    jr.wait_for = lambda check, seconds: state["screen"]
-    return jr, state
 
-
-def test_a_lost_tab_tap_is_tapped_again_and_the_retry_is_counted(j):
-    from adbkit import find_id
+def test_a_tab_tap_the_app_ignored_is_tapped_again_and_recorded(j, monkeypatch):
     status = [{"resource-id": "tab-plan"}]
-    plan = [{"resource-id": "tab-plan"}, {"resource-id": "medication-card"}]
-    jr, state = _journey_with_screens(j, [status, plan])
-    nodes, taps = jr.tap_until("tab-plan", lambda n: find_id(n, "medication-card") is not None, 120)
-    assert taps == 2 and state["taps"] == 2 and find_id(nodes, "medication-card") is not None
-    # The plan step records the taps it took, so a retry shows in the results.
-    assert "taps=taps" in (ROOT / "scripts/simulator/ios_care_journey.py").read_text(encoding="utf-8")
+    plan = [{"resource-id": "medication-card"}]
+    obj, state = _tapper(j, [status, plan], monkeypatch)
+    nodes, taps = obj.tap_until("tab-plan", lambda n: j.find_id(n, "medication-card") is not None, 3.0)
+    assert j.find_id(nodes, "medication-card") is not None
+    assert taps == [{"flow_ok": True, "shown": False}, {"flow_ok": True, "shown": True}] and state["taps"] == 2
 
 
-def test_negative_control_a_tab_that_never_opens_still_fails(j):
-    from adbkit import find_id
-    jr, state = _journey_with_screens(j, [[{"resource-id": "tab-plan"}]])
-    nodes, taps = jr.tap_until("tab-plan", lambda n: find_id(n, "medication-card") is not None, 120, attempts=3)
-    assert taps == 3 and state["taps"] == 3 and find_id(nodes, "medication-card") is None
-
-
-def test_a_tap_that_was_taken_is_waited_for_not_repeated(j):
-    from adbkit import find_id
-    loading = [{"resource-id": "spinner"}]   # the target is gone: the tap was taken, the next screen is slow
-    jr, state = _journey_with_screens(j, [loading])
-    jr.tap_until("home-care", lambda n: find_id(n, "tab-plan") is not None, 120, attempts=3)
-    assert state["taps"] == 1
+def test_negative_control_a_screen_that_never_comes_still_fails_after_three_taps(j, monkeypatch):
+    obj, state = _tapper(j, [[{"resource-id": "tab-plan"}]], monkeypatch)
+    nodes, taps = obj.tap_until("tab-plan", lambda n: j.find_id(n, "medication-card") is not None, 0.3)
+    assert j.find_id(nodes, "medication-card") is None and len(taps) <= obj.TAB_TAPS and not any(t["shown"] for t in taps)
+    # plan_problems still reports the missing card: the step fails as it did before.
+    assert j.plan_problems(nodes, [{"name": "the morning tablets", "dose": "one", "times": ["08:00"]}], None)
 
 
 def test_the_acknowledgement_tap_is_retried_only_while_the_button_is_there_and_counted():

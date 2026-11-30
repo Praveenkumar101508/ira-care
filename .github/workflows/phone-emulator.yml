@@ -121,7 +121,8 @@ jobs:
           python -m scripts.migrate apply --dsn postgresql://ira_migrator:ira_migrator@127.0.0.1:5432/ira_test
           cd "$GITHUB_WORKSPACE"
           python scripts/demo/seed_demo.py --out "$RUNNER_TEMP/seed.json" > /dev/null
-          IRA_CARE_DEMO_PORT=8000 nohup python scripts/demo/api.py > "$RUNNER_TEMP/api.log" 2>&1 &
+          # IRA_DEMO_FAULTS=1: the demo server's test-only switches; the journey paces one Talk reply (C-12.a).
+          IRA_DEMO_FAULTS=1 IRA_CARE_DEMO_PORT=8000 nohup python scripts/demo/api.py > "$RUNNER_TEMP/api.log" 2>&1 &
           for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:8000/health && exit 0; sleep 2; done
           cat "$RUNNER_TEMP/api.log"; exit 1
 

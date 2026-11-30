@@ -170,3 +170,23 @@ is not a physical phone (D2.i stays blocked on a device) and not the release bui
 it shows the wearer's Talk card (`carer_home_isolated`, `adbkit.WEARER_ONLY_IDS`). The wearer's own
 account was offered Talk and got IRA's reply ("IRA: I'm listening, Ada.").
 
+
+## Talk shown as it streams, in the native app (C-12.a, 30 November 2026)
+
+Run 46353406605, job 141631850144, commit `eff85b6`. This is the debug build on the API 34 phone
+emulator; its Talk client is `expo/fetch`, the native one that the web build does not use.
+
+The demo server runs with `IRA_DEMO_FAULTS=1`. Its test-only pace switch (`POST /_demo/pace`, in
+`scripts/demo/api.py`) sent the next Talk reply's lines 6 s apart, as a slow model would, and kept
+each line's send time. The journey read the screen about every 3 s:
+
+| | +0 s | +3.9 s | +6.7 s | +9.8 s | +12.9 s | +18 s |
+|---|---|---|---|---|---|---|
+| Server sent | line 1 | | line 2 | | line 3 | end line |
+| Screen showed | 1 sentence | 1 | 2 | 2 | 3 | 3 |
+
+So each sentence was on screen before the reply ended (`talk_shown_as_it_streams`).
+`phone_smoke.streaming_problems` fails when part of the reply does not show before the last line is
+sent (a client that waits for the end), and when a sentence is missing at the end. Both are checked
+by negative-control tests in `tests/readiness/test_phone_journey_helpers.py`. Run 46335730946 gave
+the same result.
