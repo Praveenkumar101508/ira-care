@@ -679,3 +679,12 @@ def test_an_open_tts_engine_is_found_and_only_installed_for_the_speech_group(smo
     for f in (ROOT / "watch").rglob("*"):
         if f.is_file() and f.suffix in (".kt", ".xml", ".kts", ".gradle"):
             assert "reecedunn" not in f.read_text(encoding="utf-8", errors="ignore"), f
+
+
+def test_the_watch_can_see_speech_engines_and_recognisers_on_android_11_and_later():
+    import xml.etree.ElementTree as ET
+    a = "{http://schemas.android.com/apk/res/android}"
+    root = ET.parse(ROOT / "watch/app/src/main/AndroidManifest.xml").getroot()
+    actions = {act.get(a + "name") for q in root.iter("queries") for i in q.iter("intent") for act in i.iter("action")}
+    # Without these, TextToSpeech and SpeechRecognizer cannot bind to an engine outside the system image.
+    assert {"android.intent.action.TTS_SERVICE", "android.speech.RecognitionService"} <= actions

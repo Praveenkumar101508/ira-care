@@ -193,7 +193,14 @@ class Journey:
         return r.returncode == 0
 
     def nodes(self) -> list[dict]:
-        r = self.maestro("hierarchy", timeout=120)
+        # A screen read that does not answer is an empty screen, so the waits around it try again
+        # rather than the journey ending (job 142046909049: `maestro hierarchy` hung for 120 s on a
+        # slow runner after 20 passed steps, and its exception ended the run with no step recorded).
+        try:
+            r = self.maestro("hierarchy", timeout=120)
+        except subprocess.TimeoutExpired:
+            print(json.dumps({"note": "maestro hierarchy did not answer in 120 s; read again"}), flush=True)
+            return []
         try:
             start = r.stdout.index("{")
             return nodes_from_hierarchy(json.loads(r.stdout[start:]))
