@@ -665,3 +665,37 @@ def test_an_image_without_a_speech_engine_is_recorded_not_passed(smoke):
     assert not smoke.speech_engine_absent(smoke.speech_events(
         "100.0 1 1 I IraSpeech: not ready status=-1\n200.0 1 1 I IraSpeech: start id=a chars=3 limit_ms=3270 volume=1.0 accepted=true"))
     assert '"not_checked": "watch_speech_time_limit_volume_one_at_a_time"' in SCRIPT.read_text(encoding="utf-8")
+
+
+def test_an_open_tts_engine_is_found_and_only_installed_for_the_speech_group(smoke):
+    assert smoke.tts_package("package:com.android.settings\npackage:com.reecedunn.espeak\n") == "com.reecedunn.espeak"
+    assert smoke.tts_package("package:com.android.settings\n") is None   # negative control: none installed
+    em = (ROOT / ".github/workflows/emulator.yml").read_text(encoding="utf-8")
+    step = em[em.index("Fetch an open text-to-speech engine"):em.index("Boot the Wear OS emulator")]
+    # Test only, for the speech group, never for the aosp image, and checked against F-Droid's published sha256.
+    assert "contains(inputs.steps, 'fall_doubt') && inputs.flavour != 'aosp'" in step
+    assert 'sha256sum -c' in step and 'index-v2.json' in step
+    # The engine is never part of the app: no source set names it.
+    for f in (ROOT / "watch").rglob("*"):
+        if f.is_file() and f.suffix in (".kt", ".xml", ".kts", ".gradle"):
+            assert "reecedunn" not in f.read_text(encoding="utf-8", errors="ignore"), f
+
+
+def test_the_watch_can_see_speech_engines_and_recognisers_on_android_11_and_later():
+    import xml.etree.ElementTree as ET
+    a = "{http://schemas.android.com/apk/res/android}"
+    root = ET.parse(ROOT / "watch/app/src/main/AndroidManifest.xml").getroot()
+    actions = {act.get(a + "name") for q in root.iter("queries") for i in q.iter("intent") for act in i.iter("action")}
+    # Without these, TextToSpeech and SpeechRecognizer cannot bind to an engine outside the system image.
+    assert {"android.intent.action.TTS_SERVICE", "android.speech.RecognitionService"} <= actions
+
+
+def test_a_not_ok_answer_may_leave_the_countdown_asking_or_run_out_but_never_end_it_as_ok(smoke):
+    f = smoke.not_ended_as_ok
+    assert f({"status": "asking"}, True)
+    assert f({"status": "open", "details": {"outcome": "no_answer"}}, False)   # ran out into the alert: safe
+    # Negative controls: ended as OK, resolved, an alert with another outcome, or asking with no countdown shown.
+    assert not f({"status": "resolved", "details": {"outcome": "ok"}}, False)
+    assert not f({"status": "open", "details": {"outcome": "ok"}}, False)
+    assert not f({"status": "cancelled"}, False)
+    assert not f({"status": "asking"}, False)

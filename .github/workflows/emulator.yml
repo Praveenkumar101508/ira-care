@@ -176,6 +176,25 @@ jobs:
 
       # aosp: the plain Android image ("default": AOSP, no Google service at all) in a phone frame, as
       # there is no Wear image without Google's services; the aosp flavour is the one meant for it.
+      - name: Fetch an open text-to-speech engine for the emulator (test only, C-18.a)
+        # The Wear OS emulator image has no text-to-speech engine. eSpeak NG (GPL-3.0, F-Droid) is
+        # installed on the emulator only, never shipped. Integrity: the APK's sha256 must match the one
+        # F-Droid's own index publishes for that version; the version and sha256 are logged.
+        if: ${{ contains(inputs.steps, 'fall_doubt') && inputs.flavour != 'aosp' }}
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/fdroid-index.json" https://f-droid.org/repo/index-v2.json
+          python3 - "$RUNNER_TEMP/fdroid-index.json" > "$RUNNER_TEMP/tts.txt" <<'PY'
+          import json, sys
+          idx = json.load(open(sys.argv[1]))
+          versions = idx["packages"]["com.reecedunn.espeak"]["versions"].values()
+          ok = [v for v in versions if not v["manifest"].get("nativecode") or "x86_64" in v["manifest"]["nativecode"]]
+          best = max(ok, key=lambda v: v["manifest"]["versionCode"])
+          print(best["file"]["name"].lstrip("/"), best["file"]["sha256"], best["manifest"]["versionCode"])
+          PY
+          read -r name sum code < "$RUNNER_TEMP/tts.txt"
+          echo "eSpeak NG from F-Droid: $name, versionCode $code, sha256 $sum"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/tts.apk" "https://f-droid.org/repo/$name"
+          echo "$sum  $RUNNER_TEMP/tts.apk" | sha256sum -c
       - name: Boot the Wear OS emulator and run the smoke journey
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -187,7 +206,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: python3 scripts/emulator/watch_smoke.py --apk watch/app/build/outputs/apk/${{ inputs.flavour || 'wearos' }}/debug/app-${{ inputs.flavour || 'wearos' }}-debug.apk --out build/emulator-smoke ${{ inputs.journey == 'care-journey' && format('--api http://127.0.0.1:8000 --credentials {0}/seed.json --steps "{1}"', runner.temp, inputs.steps) || '' }} && if [ "${{ inputs.instrumented }}" = "true" ] && [ -d watch/app/src/androidTest ]; then (cd watch && ./gradlew --no-daemon --console=plain connectedWearosDebugAndroidTest); fi
+          script: python3 scripts/emulator/watch_smoke.py --apk watch/app/build/outputs/apk/${{ inputs.flavour || 'wearos' }}/debug/app-${{ inputs.flavour || 'wearos' }}-debug.apk --out build/emulator-smoke ${{ contains(inputs.steps, 'fall_doubt') && inputs.flavour != 'aosp' && format('--tts-apk {0}/tts.apk', runner.temp) || '' }} ${{ inputs.journey == 'care-journey' && format('--api http://127.0.0.1:8000 --credentials {0}/seed.json --steps "{1}"', runner.temp, inputs.steps) || '' }} && if [ "${{ inputs.instrumented }}" = "true" ] && [ -d watch/app/src/androidTest ]; then (cd watch && ./gradlew --no-daemon --console=plain connectedWearosDebugAndroidTest); fi
 
       - name: Show the end of the demo API log (on failure)
         if: failure() && inputs.journey == 'care-journey'

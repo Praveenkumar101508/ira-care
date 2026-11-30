@@ -203,3 +203,12 @@ def test_the_acknowledgement_tap_is_retried_only_while_the_button_is_there_and_c
     # Passing still needs the server to say the alert is acknowledged; the taps are in the step.
     tail = text[text.index('self.step("acknowledged_in_app"'):][:300]
     assert 'acknowledged.get("status") == "acknowledged"' in tail and "taps=ack_taps" in tail
+
+
+def test_a_screen_read_that_hangs_is_an_empty_screen_not_a_crash(j, monkeypatch):
+    obj = object.__new__(j.Journey)
+
+    def hang(*args, **kw):
+        raise j.subprocess.TimeoutExpired(["maestro", "hierarchy"], 120)
+    obj.maestro = hang
+    assert obj.nodes() == []
