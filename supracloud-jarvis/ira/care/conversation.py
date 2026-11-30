@@ -13,7 +13,7 @@ the operator's own machine.
 Every model reply passes `guard()`: no diagnosis words, no advice, bounded
 length, one question at most for a check-in. A reply that fails gets a safe
 fallback line. The template path takes over whenever the model fails or its
-first sentence is slower than `IRA_CARE_MODEL_FIRST_SENTENCE_S` (default 4).
+first sentence is slower than `IRA_CARE_MODEL_FIRST_SENTENCE_S` (default 12 s, `FIRST_SENTENCE_S`).
 
 Safety signals are never the model's alone: the keyword rules in
 `care/checkins.py` run on every answer and the stricter reading wins.

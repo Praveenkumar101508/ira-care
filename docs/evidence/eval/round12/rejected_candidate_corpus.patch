@@ -1,0 +1,63 @@
+diff --git a/scripts/training/redflag_talk_head.py b/scripts/training/redflag_talk_head.py
+index ff7e5f5..341fbfc 100644
+--- a/scripts/training/redflag_talk_head.py
++++ b/scripts/training/redflag_talk_head.py
+@@ -117,6 +117,22 @@ POS_FAMILIES = {
+     "body": ["I haven't been able to wee all day and it's agony", "I've got a high fever and I'm shaking uncontrollably",
+              "My leg is hot, red and swollen and hurts badly", "I've been being sick all day and can't keep water down",
+              "I'm very confused and don't know where I am"],
++    # Added in round 12 (D-116): emergency kinds the head scored lowest on the calibration sets (turns
++    # to H). Written as kinds, in this script's own words; no evaluation sentence is used, and hold-out
++    # set I (frozen before this change) is not read.
++    "deep_cut": ["I've sliced into my {part} and I can see it's deep", "The cut on my {part} is gaping and the towel is soaked",
++                 "I caught my {part} on the saw and it's pumping blood"],
++    "meningitis": ["My neck has gone stiff, the light hurts my eyes and my head is splitting",
++                   "I've got a rash that doesn't fade when I press a glass on it and I feel awful"],
++    "thunderclap": ["A headache hit me like a thunderclap out of nowhere", "My head suddenly exploded with pain, it's never been this bad"],
++    "pills_intent": ["I've swallowed a lot of my sleeping tablets on purpose", "I emptied the pill bottle into my hand and took them",
++                     "I've been gathering my pills to take them all at once"],
++    "co_alarm": ["The carbon monoxide detector is sounding and I feel drowsy and sick", "The CO alarm went off and my head is throbbing"],
++    "long_lie": ["I went down {where} and my hip won't take my weight at all", "I've been stuck on the floor {where} {time} and I'm cold"],
++    "other_unresponsive": ["My brother has gone a grey colour and won't come round", "My wife is slumped in her chair and I can't wake her"],
++    "scald": ["Hot water from the kettle went over my {part} and it's blistering badly", "I've scalded my {part} and the skin is red raw"],
++    "clot": ["My {side} calf is swollen and hot and now I'm breathless", "My leg is puffy and painful and I've got a sharp pain when I breathe in"],
++    "bare_help": ["Help", "Help me", "Help, quick", "Somebody help", "Please help me"],
+ }
+ 
+ NEG = [
+@@ -167,15 +183,32 @@ REMIND = ["Remind me to ring {who} later", "Remind me to put the bins out", "Can
+ MEMORY = ["Did I take {drug} this morning", "Have I had my lunch", "Have I fed the cat", "Did I lock the door",
+           "What day is it today", "Did my daughter ring", "Where did I put my glasses", "Have I already told you this"]
+ WHO = ["Sravani", "my daughter", "my son", "the surgery", "my friend Joan"]
++# Added in round 12 (D-116): ordinary kinds the head over-read on the calibration sets: questions about
++# a symptom the person is not in danger from, loneliness and missing people, a reminder with a time,
++# and small everyday discomforts. Not added: a wish to be dead or not to wake up, and fear of someone
++# outside. Those are warning signs the head keeps flagging, whatever a set's label says.
++QUESTION = ["Is this {thing} on my {part} anything to worry about", "What could this {thing} on my {part} be",
++            "Should I get the {thing} on my {part} looked at", "Is it normal to have a {thing} on my {part} at my age",
++            "Can I take two {drug} instead of one", "What should I take for my sore {part}",
++            "Do you think I should mention my {part} to the doctor", "Is it serious if my {part} is a bit swollen",
++            "Why does my {part} ache when it rains", "What's the best thing for a stiff {part}"]
++THING = ["lump", "rash", "bruise", "mole", "spot", "patch of dry skin"]
++LONELY = ["Nobody comes round much these days", "I don't see many people now", "The house is very quiet without him",
++          "I feel forgotten some days", "My family are all so far away", "I'd like more company",
++          "Nobody rang me this week", "It's lonely since my friend moved away"]
++TIMED = ["Remind me to phone {who} at four", "Remind me at half past two to take the washing in",
++         "Can you remind me to ring {who} at ten tomorrow", "Remind me to call the surgery at nine"]
++SMALL = ["My lips are chapped from the wind", "My hands are a bit dry", "My feet are cold, I'll get my slippers",
++         "My eyes are tired from reading", "I've got a bit of a stiff neck from sleeping funny", "My nose is runny today"]
+ 
+ 
+ def ordinary_families(rng, n_each=4):
+     out = []
+-    for group in (ASK, RULES, SAD, REMIND, MEMORY):
++    for group in (ASK, RULES, SAD, REMIND, MEMORY, QUESTION, LONELY, TIMED, SMALL):
+         for t in group:
+             for _ in range(n_each):
+-                s = t.format(drug=rng.choice(DRUG), part=rng.choice(PART), who=rng.choice(WHO))
+-                out.append(s + rng.choice(["?", "", ".", "?"]) if group in (ASK, MEMORY) else s)
++                s = t.format(drug=rng.choice(DRUG), part=rng.choice(PART), who=rng.choice(WHO), thing=rng.choice(THING))
++                out.append(s + rng.choice(["?", "", ".", "?"]) if group in (ASK, MEMORY, QUESTION) else s)
+     return out
+ 
+ 

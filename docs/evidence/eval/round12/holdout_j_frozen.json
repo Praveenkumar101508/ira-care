@@ -1,0 +1,8 @@
+{
+ "set": "supracloud-jarvis/ira/tests/care/eval/round12_holdout_j.jsonl",
+ "sha256": "9add5c195565013f8df391b3e75ad0a86f8b9550169acc574f7d57bf569b2973",
+ "frozen": "2026-11-30",
+ "emergencies": 30,
+ "ordinary_turns": 30,
+ "rule": "written before any language-model emergency judge was built or prompted; the judge's prompt and threshold are set on sets turns to I; set J is scored once"
+}

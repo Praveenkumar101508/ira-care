@@ -2180,3 +2180,67 @@ confirmed once on Erciyes: 1,563 of 1,722 simulated falls caught against 1,509, 
 **Why.** The weak cases for older people (onto the knees, down a wall, out of bed) gain most; the
 cost is a cancellable countdown. Erciyes now informed a decision: the next fall change needs a new
 held-out set.
+
+## D-116 A retrained talk red-flag head was rejected on a frozen hold-out; the shipped head is unchanged (requirement F2, 30 November 2026)
+
+**Decision.** The candidate head from round 12 is not promoted. It added emergency and ordinary
+families to the synthetic corpus, and its threshold was set on the calibration sets by a written
+rule. The shipped head (D-114) stays, and stays off by default.
+
+**Evidence** (`docs/ai/conversation/ROUND12_EMERGENCY.md`, `docs/evidence/eval/round12/`). Hold-out
+set I was written and frozen before the candidate existed (sha256 recorded in the same commit):
+
+- **Calibration sets (development figures).** The candidate caught 119 of 119 emergencies, against
+  117 for the shipped head. False alarms fell from 30 to 24 of 269.
+- **Set I, scored once.** The candidate caught 24 of 30 emergencies, against 25 for the shipped
+  head, with 12 false alarms in 30 ordinary turns against 11. It also lost two of the most serious
+  turns: a suicide-note warning and an intruder at night.
+
+**Why.** On a set it never saw, the candidate was worse, so it failed the gate.
+
+**What it shows.**
+- A small network on a frozen sentence encoder, trained on synthetic sentences, has reached its
+  limit: adding families moves the errors around.
+- Set I also exposed weaknesses the earlier sets hid. Both heads miss four emergencies (vomit like
+  coffee grounds, pills taken two or three times, a boiler making everyone sleepy, fever with
+  confusion). The rules raise four false alarms on everyday words ("stroke the cat", "fell asleep in
+  front of the telly"). The shipped head flags 11 of 30 hard ordinary turns.
+- Several turns the earlier sets label ordinary are arguably warning signs: a wish not to wake up,
+  fear of someone outside. "I don't want to be here any more" is labelled ordinary in one set and an
+  emergency in another. These labels are questions for the clinical safety officer (I.j); they are
+  not changed here.
+
+## D-117 The conversation model as the emergency judge: recommended for review, not switched on (requirement F2, 30 November 2026)
+
+**Decision.** The product's own model (`gemma4:e4b`) is asked, for each talk turn, whether the person
+may need urgent help now (`scripts/eval/llm_redflag_judge.py`). It is recommended to the clinical
+safety officer as the layer behind the keyword rules, in place of the talk red-flag head. Nothing
+is switched on.
+
+**Evidence** (`docs/ai/conversation/ROUND12_EMERGENCY.md`). Hold-out set J was frozen before the
+judge existed and scored once:
+
+| Layer | Emergencies caught | False alarms |
+|---|---|---|
+| Rules + judge | 30 of 30 | 3 of 30 (all three the keyword rules' own) |
+| Rules + shipped head | 25 of 30 | 11 of 30 |
+
+The shipped head missed a suicide warning and an intruder; the judge caught both. The judge costs
+about 3.4 s per turn on a 4-core CPU.
+
+**Conditions.**
+- The keyword rules stay the floor.
+- The judge only adds flags.
+- It runs alongside the reply. A judge that has not answered in time counts as urgent.
+- Deployment waits for the clinical safety officer's review (I.j).
+
+**Added after the load measurement** (`docs/ai/conversation/ROUND12_LOAD.md`). On one 4-core CPU,
+8 people talking at once already sent 37.5 % of replies to the template line. A judge sharing that
+CPU would time out under load, and "count a late judge as urgent" would then flag most turns. So
+before it is switched on, the judge needs one of these:
+
+- its own capacity;
+- a timeout rule that asks the person first, rather than escalating;
+- priority over the reply.
+
+That choice belongs to the clinical safety officer, along with the recommendation.
