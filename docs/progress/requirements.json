@@ -736,7 +736,7 @@
    "title": "Watch text-to-speech: time limit, volume restored, one at a time (D2)",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
@@ -745,8 +745,17 @@
     {
      "kind": "build",
      "ref": ".github/workflows/test.yml"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "supracloud-jarvis/ira/tests/readiness/test_watch_smoke_journey.py::test_the_watch_can_see_speech_engines_and_recognisers_on_android_11_and_later"
     }
-   ]
+   ],
+   "note": "Verified on the emulator with eSpeak NG (job 142131168788): engine ready; six sentences, each within its time limit, one at a time; volume raised and put back each time. Every sentence was finished by the app's stop, none by the engine's own end, and sound at a speaker is not observable on an emulator; both remain for a physical watch (C-17.b, C-23.e)."
   },
   {
    "id": "C-19.a",

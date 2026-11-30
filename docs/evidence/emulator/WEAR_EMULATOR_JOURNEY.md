@@ -487,3 +487,35 @@ result.
 | `storage_fault_help_queued_offline` | offline; Help pressed; "Waiting for connection. Help request saved."; nothing reached the server |
 | `storage_fault_nothing_sensitive_in_clear` | every store was read with `run-as`. The outbox held one line, the Help, unsealed and minimised (`degraded`, no position, no words), and no late-position line. The readings file held no lines: readings are kept in memory. The position appeared in no unsealed line. |
 | `storage_fault_queue_delivered_once` | with the fault turned off and the connection restored, the Help arrived exactly once (`help_requested`, via button) |
+
+## C-18.a verified: the watch's speech on an open engine (30 November 2026)
+
+**A product defect found on the way.** The Wear OS emulator image has no text-to-speech engine, so
+eSpeak NG was installed on the emulator for testing, from F-Droid: versionCode 22, sha256
+`0a7822fec54d7f7ae759ffedc9afeaa77f809587b171fb2101998787821ec790`, matching F-Droid's index. It was
+made the default engine, but the watch app still reported "not ready" (status -1). The app targets
+SDK 35 and declared no `<queries>` for `TTS_SERVICE` or `RecognitionService`. Android 11+ package
+visibility then hides any engine or recogniser outside the system image: on the emulator, and on a
+real watch with a downloaded engine or on the aosp flavour. Both queries are now in the main
+manifest, and a readiness test keeps them there (pull request 152).
+
+**The run.** Job 142131168788 (`wear-emulator-simulated`, run on pull request 152's merged head)
+passed 35 of 35 steps, including the fall-doubt group and the speech check. The speech check comes
+from the app's own `IraSpeech` lines:
+
+| Check | Result |
+| --- | --- |
+| Engine | `ready com.reecedunn.espeak` |
+| Sentences accepted by the engine | 6 |
+| Each finished within its time limit | yes: no problem found |
+| One sentence at a time | yes: none started before the one before it ended |
+| Volume raised for a louder sentence and put back | 5 raises from 11 to 15, each put back to 11 |
+
+**What it does not show.**
+- Every sentence was finished by the app's own `stop`, within its limit. None reported `end`
+  (done) from the engine, so a sentence completing naturally is not shown.
+- Sound reaching a speaker is not observable on an emulator.
+
+On a physical watch, both are part of C-17.b and C-23.e. Also from this run: with speech on, the
+third "not OK" answer landed after the countdown ran out into the alert (outcome `no_answer`). That
+is as safe as a countdown still asking: C-5.a forbids only ending it as OK.
