@@ -203,3 +203,13 @@ def test_a_tap_that_was_taken_is_waited_for_not_repeated(j):
     jr, state = _journey_with_screens(j, [loading])
     jr.tap_until("home-care", lambda n: find_id(n, "tab-plan") is not None, 120, attempts=3)
     assert state["taps"] == 1
+
+
+def test_the_acknowledgement_tap_is_retried_only_while_the_button_is_there_and_counted():
+    text = (ROOT / "scripts/simulator/ios_care_journey.py").read_text(encoding="utf-8")
+    body = text[text.index("ack_taps = 0"):text.index('self.step("acknowledged_in_app"')]
+    assert "for _ in range(3):" in body
+    assert 'if ack_taps and find_id(self.nodes(), "home-on-my-way") is None:' in body
+    # Passing still needs the server to say the alert is acknowledged; the taps are in the step.
+    tail = text[text.index('self.step("acknowledged_in_app"'):][:300]
+    assert 'acknowledged.get("status") == "acknowledged"' in tail and "taps=ack_taps" in tail

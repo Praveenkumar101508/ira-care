@@ -395,22 +395,32 @@ class Journey:
         for stale in srv.open_help_alerts():
             srv.resolve(stale["id"])
         srv.watch_help()
-        self.run([{"tap": "tab-home"}])
-        nodes = self.wait_for(lambda n: find_id(n, "urgent-banner") is not None, max(a.ui_timeout, 90))
+        nodes, _ = self.tap_until("tab-home", lambda n: find_id(n, "urgent-banner") is not None, max(a.ui_timeout, 90))
         alerts = srv.open_help_alerts()
         self.step("help_alert_shown", find_id(nodes, "urgent-banner") is not None and len(alerts) == 1, t0,
                   screenshot=self.shot("help_banner"), open_help_alerts=len(alerts))
         t0 = time.time()
         acknowledged = None
-        if alerts and self.run([{"tap": "home-on-my-way"}]):
-            deadline = time.time() + a.ui_timeout
-            while time.time() < deadline:
-                acknowledged = srv.api("GET", f"/api/v1/care/alerts/{alerts[0]['id']}", None, srv.h_coord)
-                if acknowledged.get("status") == "acknowledged":
+        ack_taps = 0
+        if alerts:
+            # Up to three taps, each only while "I'm on my way" is still on screen, each followed by the
+            # server's word: one tap was lost on a slow runner (job 141799041733, sign-in alone 974 s).
+            for _ in range(3):
+                if ack_taps and find_id(self.nodes(), "home-on-my-way") is None:
                     break
-                time.sleep(3)
+                if not self.run([{"tap": "home-on-my-way"}]):
+                    break
+                ack_taps += 1
+                deadline = time.time() + a.ui_timeout / 3
+                while time.time() < deadline:
+                    acknowledged = srv.api("GET", f"/api/v1/care/alerts/{alerts[0]['id']}", None, srv.h_coord)
+                    if acknowledged.get("status") == "acknowledged":
+                        break
+                    time.sleep(3)
+                if acknowledged and acknowledged.get("status") == "acknowledged":
+                    break
         self.step("acknowledged_in_app", bool(acknowledged) and acknowledged.get("status") == "acknowledged", t0,
-                  screenshot=self.shot("acknowledged"))
+                  taps=ack_taps, screenshot=self.shot("acknowledged"))
         for al in srv.open_help_alerts():
             srv.resolve(al["id"])
 
