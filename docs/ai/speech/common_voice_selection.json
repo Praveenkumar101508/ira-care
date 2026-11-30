@@ -1,0 +1,15 @@
+{
+ "mirror": "fixie-ai/common_voice_17_0",
+ "revision": "34f78a43893414e7b6e271ba94c1d5e05f18b239",
+ "split": "validated",
+ "seed": "f8c-2026-11-30",
+ "per_speaker": 10,
+ "shards_read": 4,
+ "rows": 52156,
+ "older_rows": 2875,
+ "younger_rows": 31028,
+ "unknown_age_rows": 18253,
+ "older_speakers": 492,
+ "younger_speakers": 219,
+ "clips": 1982
+}
