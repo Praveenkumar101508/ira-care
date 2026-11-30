@@ -392,6 +392,16 @@ def speech_events(logcat: str, since_s: float = 0.0) -> list[dict]:
     return out
 
 
+#: Open text-to-speech engines the journey may install on an image without one (test only, never shipped).
+TTS_ENGINES = ("com.reecedunn.espeak", "com.github.olga_yakovleva.rhvoice.android")
+
+
+def tts_package(pm_list: str) -> str | None:
+    """The first known open TTS engine in `pm list packages` output, or None."""
+    installed = {l.strip().removeprefix("package:") for l in pm_list.splitlines()}
+    return next((p for p in TTS_ENGINES if p in installed), None)
+
+
 def speech_engine_absent(events: list[dict]) -> bool:
     """The engine reported it could not start and nothing was ever spoken: the image has no engine."""
     return any(e["what"] == "not" for e in events) and not any(e["what"] in ("ready", "start") for e in events)
@@ -1233,6 +1243,18 @@ class Smoke:
         host_up, waited = self.wait_for_host() if a.api else (None, 0.0)
         self.step("prepare_device", True, t0, host_reachable=host_up, host_network_wait_s=waited)
 
+        if a.tts_apk:
+            # Test only: an open text-to-speech engine for an image that has none (C-18.a; the Wear OS
+            # emulator image carries none, runs 46335730946 and 46344718743). Installed and made the
+            # default before the app starts its speech, so the app's own lines say what it did with it.
+            t0 = time.time()
+            r = subprocess.run([a.adb, "-s", a.serial, "install", "-r", a.tts_apk], capture_output=True, text=True, timeout=900)
+            engine = tts_package(self.adb("shell", "pm", "list", "packages", check=False))
+            if engine:
+                self.adb("shell", "settings", "put", "secure", "tts_default_synth", engine, check=False)
+            chosen = self.adb("shell", "settings", "get", "secure", "tts_default_synth", check=False).strip()
+            self.step("tts_engine_installed", r.returncode == 0 and engine is not None and chosen == engine, t0,
+                      engine=engine, default_engine=chosen, output=(r.stdout + r.stderr).strip()[-200:])
         t0 = time.time()
         if a.skip_install:
             listed = self.adb("shell", "pm", "path", pkg, check=False)
@@ -2486,6 +2508,7 @@ def main(argv=None) -> int:
     ap.add_argument("--serial", default="emulator-5554")
     ap.add_argument("--package", default="care.ira.watch.debug")
     ap.add_argument("--skip-install", action="store_true", help="the APK is already installed (a re-run)")
+    ap.add_argument("--tts-apk", default=None, help="test only: an open text-to-speech engine APK to install first (C-18.a)")
     ap.add_argument("--ui-timeout", type=float, default=300.0)
     ap.add_argument("--api", default=None, help="the backend on host port 8000, e.g. http://127.0.0.1:8000")
     ap.add_argument("--credentials", default=None, help="seed-format JSON (scripts/demo/seed_demo.py --out)")

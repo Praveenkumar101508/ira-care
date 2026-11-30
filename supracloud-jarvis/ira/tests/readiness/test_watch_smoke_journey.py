@@ -665,3 +665,17 @@ def test_an_image_without_a_speech_engine_is_recorded_not_passed(smoke):
     assert not smoke.speech_engine_absent(smoke.speech_events(
         "100.0 1 1 I IraSpeech: not ready status=-1\n200.0 1 1 I IraSpeech: start id=a chars=3 limit_ms=3270 volume=1.0 accepted=true"))
     assert '"not_checked": "watch_speech_time_limit_volume_one_at_a_time"' in SCRIPT.read_text(encoding="utf-8")
+
+
+def test_an_open_tts_engine_is_found_and_only_installed_for_the_speech_group(smoke):
+    assert smoke.tts_package("package:com.android.settings\npackage:com.reecedunn.espeak\n") == "com.reecedunn.espeak"
+    assert smoke.tts_package("package:com.android.settings\n") is None   # negative control: none installed
+    em = (ROOT / ".github/workflows/emulator.yml").read_text(encoding="utf-8")
+    step = em[em.index("Fetch an open text-to-speech engine"):em.index("Boot the Wear OS emulator")]
+    # Test only, for the speech group, never for the aosp image, and checked against F-Droid's published sha256.
+    assert "contains(inputs.steps, 'fall_doubt') && inputs.flavour != 'aosp'" in step
+    assert 'sha256sum -c' in step and 'index-v2.json' in step
+    # The engine is never part of the app: no source set names it.
+    for f in (ROOT / "watch").rglob("*"):
+        if f.is_file() and f.suffix in (".kt", ".xml", ".kts", ".gradle"):
+            assert "reecedunn" not in f.read_text(encoding="utf-8", errors="ignore"), f
