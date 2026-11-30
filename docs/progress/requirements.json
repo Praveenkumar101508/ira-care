@@ -2702,7 +2702,7 @@
    "title": "UMAFall terms reconciled (CC BY 4.0 against a CC BY-NC record)",
    "area": "external",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "accepted",
    "evidence": [
     {
      "kind": "docs_only",
@@ -2711,6 +2711,14 @@
     {
      "kind": "docs_only",
      "ref": "docs/legal/LICENCE_SOURCE_CHECK.md"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "supracloud-jarvis/ira/tests/readiness/test_dataset_provenance_record.py::test_umafall_v8_record_states_cc_by_and_every_checksum_matched"
+    },
+    {
+     "kind": "docs_only",
+     "ref": "docs/evidence/datasets/umafall_v8_provenance.json"
     }
    ]
   },
@@ -4073,11 +4081,15 @@
    "title": "Single-machine deployment guide with backups and updates",
    "area": "software",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "accepted",
    "evidence": [
     {
      "kind": "docs_only",
      "ref": "docs/DEPLOY.md"
+    },
+    {
+     "kind": "build",
+     "ref": "docs/evidence/ops/DEPLOY_GUIDE_RUN_2026-11-30.md"
     }
    ]
   },
