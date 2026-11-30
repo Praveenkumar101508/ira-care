@@ -11,6 +11,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -172,8 +174,10 @@ class MainActivity : ComponentActivity() {
         var message by remember { mutableStateOf("") }
         var busy by remember { mutableStateOf(false) }
         val check = Unpairing.check(status.urgentPending, status.sos, status.fallCountdown)
+        // Scrolls: on a small round face the warning (longer when readings are waiting) can push the
+        // Unpair button to the very edge, where a tap meant for it is lost or lands on Keep paired.
         Column(
-            modifier = Modifier.fillMaxSize().padding(12.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 28.dp),
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val text = when (check) {
