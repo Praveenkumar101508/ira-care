@@ -1,0 +1,295 @@
+{
+ "C-10.a": {
+  "route_group": "not an integration target",
+  "route": "its browser verification is its own row, C-10.d (verified); counting the same run twice would inflate the measure"
+ },
+ "C-12.a": {
+  "route_group": "a physical watch or phone",
+  "route": "expo/fetch streaming is the native client; the web build uses the browser's fetch, so a browser run would not exercise it"
+ },
+ "C-13.a": {
+  "route_group": "a physical watch or phone",
+  "route": "text-to-speech on a phone"
+ },
+ "C-13.b": {
+  "route_group": "a physical watch or phone",
+  "route": "a microphone on a phone"
+ },
+ "C-13.d": {
+  "missing": "a data protection officer's review of the updated DPIA (speech recognisers)"
+ },
+ "C-15.a": {
+  "route_group": "a physical watch or phone",
+  "route": "push tokens need Firebase or APNs on a device; the web build has no push"
+ },
+ "C-17.a": {
+  "route_group": "a physical watch or phone",
+  "route": "the emulator has no speech recogniser to drive"
+ },
+ "C-18.a": {
+  "route_group": "a physical watch or phone",
+  "route": "the Wear OS emulator image has no text-to-speech engine (`not ready status=-1`, runs 46335730946, 46344718743 and 46353406605; the journey records it as not checked): a watch with a speech engine"
+ },
+ "C-19.c": {
+  "route_group": "watch emulator journey on CI",
+  "route": "a storage-key failure on the emulator: the debug build's storage-fault switch and the storage_fault journey (pull request 146)"
+ },
+ "C-20.b": {
+  "route_group": "watch emulator journey on CI",
+  "route": "shown on the emulator: one key on every attempt, waits of 5.0, 10.0 and 20.0 s (pull request 138)"
+ },
+ "C-22.c": {
+  "route_group": "a reviewer",
+  "route": "a system-wide security review: an independent reviewer (C-22.d is the penetration test)"
+ },
+ "C-5.a": {
+  "route_group": "watch emulator journey on CI",
+  "route": "a synthetic fall's countdown answered with a doubt: the alert must stay open"
+ },
+ "D1.a": {
+  "route_group": "a physical watch or phone",
+  "route": "touch is shown on the emulator; voice needs a microphone"
+ },
+ "D1b.a": {
+  "route_group": "the AOSP build host (Cuttlefish)",
+  "route": "the AOSP flavour on Cuttlefish"
+ },
+ "D1b.b": {
+  "route_group": "the AOSP build host (Cuttlefish)",
+  "route": "the AOSP flavour on Cuttlefish"
+ },
+ "D2.f": {
+  "route_group": "not an integration target",
+  "route": "a CI build-and-test job: its evidence is the job"
+ },
+ "D3.j": {
+  "route_group": "not an integration target",
+  "route": "a CI build-and-test job: its evidence is the job"
+ },
+ "D4.a": {
+  "route_group": "not an integration target",
+  "route": "one list in three code bases: a consistency check, already a unit test"
+ },
+ "E1.a": {
+  "route_group": "not an integration target",
+  "route": "a document of the five layers; booting them is its own rows (E2.i, E2.l)"
+ },
+ "E2.a": {
+  "route_group": "the AOSP build host (Cuttlefish)",
+  "route": ""
+ },
+ "E2.b": {
+  "route_group": "the AOSP build host (Cuttlefish)",
+  "route": ""
+ },
+ "E2.c": {
+  "route_group": "the AOSP build host (Cuttlefish)",
+  "route": ""
+ },
+ "E2.d": {
+  "route_group": "the AOSP build host (Cuttlefish)",
+  "route": ""
+ },
+ "E2.e": {
+  "route_group": "the AOSP build host (Cuttlefish)",
+  "route": ""
+ },
+ "E2.f": {
+  "missing": "the boot animation shown by Android's player on an emulator (pull request 141)",
+  "route_group": "the AOSP build host (Cuttlefish)",
+  "route": "shown by Android's own boot animation player on an emulator (docs/evidence/os/BOOT_ANIMATION_EMULATOR_RUN.md); at the boot of the IRA image itself, E2.i"
+ },
+ "E2.g": {
+  "route_group": "the AOSP build host (Cuttlefish)",
+  "route": "the resource refusal itself is host-checked"
+ },
+ "E2.j": {
+  "route_group": "the AOSP build host (Cuttlefish)",
+  "route": ""
+ },
+ "E2.k": {
+  "route_group": "the AOSP build host (Cuttlefish)",
+  "route": ""
+ },
+ "E2.m": {
+  "route_group": "the AOSP build host (Cuttlefish)",
+  "route": "the server half has database tests; the device-owner half needs the image"
+ },
+ "E2.o": {
+  "route_group": "the AOSP build host (Cuttlefish)",
+  "route": "the server half has database tests; the watch collecting an instruction needs the image or a device"
+ },
+ "E3.a": {
+  "route_group": "the AOSP build host (Cuttlefish)",
+  "route": ""
+ },
+ "E3.c": {
+  "route_group": "the AOSP build host (Cuttlefish)",
+  "route": ""
+ },
+ "E3.d": {
+  "route_group": "the AOSP build host (Cuttlefish)",
+  "route": ""
+ },
+ "E3.e": {
+  "route_group": "the AOSP build host (Cuttlefish)",
+  "route": ""
+ },
+ "E6.a": {
+  "route_group": "the AOSP build host (Cuttlefish)",
+  "route": "build instructions are proved by running them"
+ },
+ "E6.b": {
+  "missing": "Qualcomm supplier access (NDA) to confirm the 14 supplier components"
+ },
+ "F1.a": {
+  "missing": "a person reading the SisFall laboratory page (down on 27 and 29 November); the other 50 sources agree or are recorded (owner's browser check, 29 November 2026)"
+ },
+ "F1.b": {
+  "route_group": "not an integration target",
+  "route": "a licence register: re-read at source (LICENCE_SOURCE_CHECK.md)"
+ },
+ "F1.c": {
+  "missing": "the owner sending the drafted permission requests to the KFall, FallAllD, SisFall and UMAFall authors"
+ },
+ "F1.g": {
+  "route_group": "not an integration target",
+  "route": "a dataset licence decision; UMAFall version 8's provenance and checksum are checked on CI (docs/evidence/dataset_provenance/)"
+ },
+ "F2.d": {
+  "route_group": "not an integration target",
+  "route": "a dataset: its checks are its tests"
+ },
+ "F3.c": {
+  "route_group": "not an integration target",
+  "route": "a model card: its numbers are model evaluations already cited"
+ },
+ "F4.d": {
+  "route_group": "not an integration target",
+  "route": "an exclusion from builds: checked in every build"
+ },
+ "F4.i": {
+  "route_group": "not an integration target",
+  "route": "switched off after failing its gate twice (D-110, D-113): nothing to verify in the product"
+ },
+ "F7.a": {
+  "route_group": "not an integration target",
+  "route": "a dataset choice"
+ },
+ "F7.e": {
+  "route_group": "not an integration target",
+  "route": "a model card"
+ },
+ "F8.a": {
+  "route_group": "not an integration target",
+  "route": "a licence review"
+ },
+ "F8.c": {
+  "route_group": "a model evaluation, here",
+  "route": "measured (6.93 % at 60 and over, 492 speakers); kept at accepted because the clips came from a community mirror of Common Voice 17.0, not Mozilla's own distribution; conversation at a wrist is F8.d"
+ },
+ "G1.b": {
+  "route_group": "not an integration target",
+  "route": "image builds in CI; running them is the deployment-guide workflow (G4.a)"
+ },
+ "G1.c": {
+  "missing": "a machine with an NVIDIA GPU and a Docker daemon (Kaggle and Colab offer GPUs without a Docker daemon; GPU runners are paid)"
+ },
+ "G1.d": {
+  "route_group": "a staging server",
+  "route": "HTTPS through Caddy with a real certificate needs a domain; the deployment-guide workflow runs it on localhost"
+ },
+ "G2.g": {
+  "route_group": "a staging server",
+  "route": "drills on staging"
+ },
+ "G2.h": {
+  "route_group": "a staging server",
+  "route": "an off-site bucket"
+ },
+ "G4.a": {
+  "route_group": "a staging server",
+  "route": "followed on CI end to end (docs/evidence/ops/DEPLOY_GUIDE_RUN_2026-11-30.md); the same guide on a rented server with a domain is G1.e"
+ },
+ "G4.b": {
+  "missing": "the owner's hosting and spending decision"
+ },
+ "G4.c": {
+  "route_group": "a staging server",
+  "route": "the provider-key rotations and the compose wrappers"
+ },
+ "H1–H4.a": {
+  "missing": "an ODM or hardware engineer reviewing the blueprint against a real design"
+ },
+ "H1–H4.b": {
+  "missing": "supplier quotes and samples for the candidate components"
+ },
+ "H1–H4.c": {
+  "missing": "prototype hardware and reference instruments for the bench evaluation"
+ },
+ "H1–H4.d": {
+  "missing": "Qualcomm engagement (the owner contacting Qualcomm)"
+ },
+ "H1–H4.e": {
+  "missing": "an ODM to receive and quote the specification"
+ },
+ "H1–H4.f": {
+  "missing": "an ODM and a board to run EVT against the roadmap"
+ },
+ "H1–H4.g": {
+  "missing": "a certification body or test lab (UKCA, RED, SAR, IP68, PSTI)"
+ },
+ "I.a": {
+  "missing": "a clinical safety officer's and an MHRA adviser's review of the intended purpose"
+ },
+ "I.b": {
+  "missing": "a clinical safety officer's and legal review of the claims register"
+ },
+ "I.c": {
+  "missing": "a qualified clinical safety officer's review and sign-off of the safety case and hazard log (DCB0129)"
+ },
+ "I.d": {
+  "missing": "a data protection officer's review of the DPIA"
+ },
+ "I.e": {
+  "missing": "a clinical safety officer's review of the pilot protocol, and a pilot site"
+ },
+ "I.f": {
+  "missing": "an NHS reviewer for the DTAC answers"
+ },
+ "I.g": {
+  "missing": "a clinical safety officer's and the owner's adoption of the incident and complaints process"
+ },
+ "I.h": {
+  "missing": "legal review of the privacy policy and terms of use"
+ },
+ "J.c": {
+  "missing": "the owner's sign-off of the presenter guide (J.c)"
+ },
+ "K.a": {
+  "route_group": "not an integration target",
+  "route": "a CI suite"
+ },
+ "K.c": {
+  "route_group": "not an integration target",
+  "route": "CI builds"
+ },
+ "K.d": {
+  "route_group": "not an integration target",
+  "route": "a licence check"
+ },
+ "K.e": {
+  "route_group": "not an integration target",
+  "route": "a CI scan"
+ },
+ "L.a": {
+  "missing": "the reviewers above (clinical safety, data protection, legal) before the evidence pack can be final"
+ },
+ "L.b": {
+  "missing": "the owner's GO / NO-GO decision, after the reviews"
+ },
+ "L.c": {
+  "route_group": "not an integration target",
+  "route": "a generated index"
+ }
+}
