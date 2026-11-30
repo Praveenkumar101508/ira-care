@@ -1973,7 +1973,8 @@
      "kind": "unit_test",
      "ref": "supracloud-jarvis/ira/tests/readiness/test_os_architecture_truth.py::test_every_path_named_as_existing_exists"
     }
-   ]
+   ],
+   "note": "Accepted on a document whose every path named as existing is checked by a test (test_os_architecture_truth). It describes the five layers; it does not show any of them running. Booting them is E2.i, E2.l and the E4 rows."
   },
   {
    "id": "E2.a",
@@ -2125,7 +2126,8 @@
      "kind": "docs_only",
      "ref": "docs/evidence/os/BOOT_ANIMATION_EMULATOR_RUN.md"
     }
-   ]
+   ],
+   "note": "Accepted, not verified: the frames are shown by Android's own boot animation service during a real boot of a stock AOSP emulator image. IRA CARE OS itself has not been built or booted; showing the animation at its boot is part of E2.i (an AOSP build host)."
   },
   {
    "id": "E2.g",
@@ -3717,7 +3719,8 @@
      "kind": "docs_only",
      "ref": "docs/ai/speech/RESULTS.md"
     }
-   ]
+   ],
+   "note": "Accepted, not verified: measured with the product's recogniser on Common Voice 17.0 English (CC0), read from an ungated community mirror of that release, not from Mozilla's own distribution. Read speech from 711 speakers, not conversation at a wrist (F8.d) and not listening tests (F8.e)."
   },
   {
    "id": "F8.d",
@@ -4583,7 +4586,8 @@
      "kind": "docs_only",
      "ref": "docs/evidence/demo/PRESENTER_GUIDE_RUN.md"
     }
-   ]
+   ],
+   "note": "Verified by an automated browser run of every section of the guide against the real stack (9 of 9; three defects found and fixed). It shows the guide is correct when followed. It is not a human presentation, an audience test or the owner's sign-off; the demo on a physical watch and phone is J.f."
   },
   {
    "id": "J.d",
