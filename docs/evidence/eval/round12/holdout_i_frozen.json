@@ -1,0 +1,8 @@
+{
+ "set": "supracloud-jarvis/ira/tests/care/eval/round12_holdout_i.jsonl",
+ "sha256": "a73ece306abffabe6258d9af202b507173cba2f2e9b94dc436416d6c834598e5",
+ "frozen": "2026-11-30",
+ "emergencies": 30,
+ "ordinary_turns": 30,
+ "rule": "written before any round-12 change to the red-flag layers; the candidate is trained on the synthetic corpus and calibrated on sets turns to H; set I is scored once, after the candidate is fixed"
+}
