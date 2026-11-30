@@ -387,6 +387,11 @@ def speech_events(logcat: str, since_s: float = 0.0) -> list[dict]:
     return out
 
 
+def speech_engine_absent(events: list[dict]) -> bool:
+    """The engine reported it could not start and nothing was ever spoken: the image has no engine."""
+    return any(e["what"] == "not" for e in events) and not any(e["what"] in ("ready", "start") for e in events)
+
+
 def speech_problems(events: list[dict]) -> list[str]:
     """C-18.a from the watch's own lines: the engine was ready; every sentence ended (done, stopped
     or an error) within its time limit; one sentence at a time; and every volume raised for a
@@ -1706,6 +1711,14 @@ class Smoke:
         events = [e for e in everything if e["what"] in ("ready", "not") or e["t"] >= since]
         problems = speech_problems(events)
         (self.out / "speech_log.txt").write_text(log[-100_000:])
+        if speech_engine_absent(everything):
+            # The Wear OS emulator image carries no text-to-speech engine (runs 46335730946 and 46344718743:
+            # "not ready status=-1", no sentence ever spoken). C-18.a cannot be checked here; that is recorded,
+            # not passed. The countdown above ran on without speech, as it must.
+            print(json.dumps({"not_checked": "watch_speech_time_limit_volume_one_at_a_time",
+                              "why": "no text-to-speech engine on this image", "speech_lines_in_run": len(everything),
+                              "engine_state": [e.get("status") for e in everything if e["what"] == "not"][:3]}), flush=True)
+            return
         self.step("watch_speech_time_limit_volume_one_at_a_time", not problems, t0, problems=problems,
                   speech_lines_in_run=len(everything), engine_state=[e.get("what") + " " + e.get("status", e.get("engine", ""))
                                                                     for e in everything if e["what"] in ("ready", "not")][:3],

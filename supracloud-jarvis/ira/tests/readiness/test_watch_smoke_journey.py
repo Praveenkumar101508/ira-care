@@ -617,3 +617,15 @@ def test_aosp_checks_find_google_services_and_the_lock_screen(smoke):
     em = (ROOT / ".github/workflows/emulator.yml").read_text(encoding="utf-8")
     assert "inputs.flavour == 'aosp' && 'default' || 'android-wear'" in em
     assert "inputs.flavour == 'aosp' && 'assembleAospDebug' || 'assembleWearosDebug'" in em
+
+
+def test_an_image_without_a_speech_engine_is_recorded_not_passed(smoke):
+    absent = smoke.speech_events("100.0 1 1 I IraSpeech: not ready status=-1")
+    assert smoke.speech_engine_absent(absent)
+    # Not a pass: the same lines fail the speech rules, and the journey records them as not checked.
+    assert any("never reported ready" in p for p in smoke.speech_problems(absent))
+    assert not smoke.speech_engine_absent(smoke.speech_events(SPEECH_OK))
+    # A started engine that then failed is a failure, not an absent engine.
+    assert not smoke.speech_engine_absent(smoke.speech_events(
+        "100.0 1 1 I IraSpeech: not ready status=-1\n200.0 1 1 I IraSpeech: start id=a chars=3 limit_ms=3270 volume=1.0 accepted=true"))
+    assert '"not_checked": "watch_speech_time_limit_volume_one_at_a_time"' in SCRIPT.read_text(encoding="utf-8")

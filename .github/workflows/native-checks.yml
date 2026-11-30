@@ -36,8 +36,9 @@ jobs:
   # a recording of a person walking replayed into the sensors, the watch's activity estimate shown
   # (F7.d); the watch passed to a second wearer, the first wearer's data kept apart (C-21.a); the
   # activity estimate summarised and sent only under the activity-sharing consent (F7.f); a fall
-  # countdown answered by voice with "no", a doubt and trouble, which never end it (C-5.a), and the
-  # watch's speech checked from its own lines (C-18.a).
+  # countdown answered by voice with "no", a doubt and trouble, which never end it (C-5.a). The watch's
+  # speech (C-18.a) is checked from its own lines where the image has an engine; the Wear OS emulator
+  # image has none, and the journey records that as not checked.
   wear-emulator-simulated:
     uses: ./.github/workflows/emulator.yml
     with:
