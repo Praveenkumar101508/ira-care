@@ -8,6 +8,8 @@ each send time is kept; other routes and a second reply are untouched.
 from __future__ import annotations
 
 import importlib.util
+import os
+import sys
 import time
 from pathlib import Path
 
@@ -18,11 +20,23 @@ from starlette.responses import StreamingResponse
 ROOT = Path(__file__).resolve().parents[4]
 
 
-def _demo():
-    spec = importlib.util.spec_from_file_location("demo_api_for_pace", ROOT / "scripts" / "demo" / "api.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+def _fault_switch():
+    """install_fault_switch from the demo script. Importing the script fills os.environ (edition,
+    database, placeholder keys) and sys.path for the demo process; all of that is put back at once,
+    so no other test sees it (73 backend tests failed in CI when it leaked)."""
+    env, path, modules = dict(os.environ), list(sys.path), set(sys.modules)
+    try:
+        spec = importlib.util.spec_from_file_location("demo_api_for_pace", ROOT / "scripts" / "demo" / "api.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.install_fault_switch
+    finally:
+        os.environ.clear()
+        os.environ.update(env)
+        sys.path[:] = path
+        for name in set(sys.modules) - modules:
+            if name == "demo" or name.startswith("demo."):
+                del sys.modules[name]
 
 
 def _app() -> FastAPI:
@@ -35,7 +49,7 @@ def _app() -> FastAPI:
             yield b'{"done": true}\n'
         return StreamingResponse(body(), media_type="application/x-ndjson")
 
-    _demo().install_fault_switch(app)
+    _fault_switch()(app)
     return app
 
 
@@ -61,3 +75,9 @@ def test_the_gap_is_bounded():
     c = TestClient(_app())
     assert c.post("/_demo/pace", json={"gap_s": 0}).status_code == 422
     assert c.post("/_demo/pace", json={"gap_s": 60}).status_code == 422
+
+
+def test_loading_the_switch_leaves_the_environment_as_it_was():
+    before, path = dict(os.environ), list(sys.path)
+    _fault_switch()
+    assert dict(os.environ) == before and sys.path == path
