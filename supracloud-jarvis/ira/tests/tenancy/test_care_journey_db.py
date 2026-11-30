@@ -408,6 +408,12 @@ async def _steps_4_to_22(client, watch, net, fam, pid, h, device, jp, daughter, 
     assert r.status_code == 200, r.text
     wrist = (await watch.get(f"{C}/devices/me/sos", headers=h)).json()
     assert (wrist["state"], wrist["responder_name"]) == ("on_the_way", "Daughter Dee"), f"step 17: the wrist names who is coming: {wrist}"
+    # Acknowledged is not resolved: the alert stays in every "open" list until an outcome is recorded
+    # (the dashboard's home counts it as acknowledged; it used to drop out of open_only altogether).
+    client.act_as(fam, "founder", "workspace_admin")
+    still_open = await _alerts(client, pid, open_only=True)
+    assert [(x["id"], x["status"]) for x in still_open] == [(fall["id"], "acknowledged")], \
+        f"step 17: an acknowledged alert is still open until resolved: {still_open}"
     async def fall_attempts() -> int:
         async with workspace_connection(jp) as conn:
             return await conn.fetchval("SELECT count(*) FROM care_alert_attempts WHERE alert_id = $1", uuid.UUID(fall["id"]))

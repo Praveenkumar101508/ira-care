@@ -83,3 +83,13 @@ test('closing an alert needs an outcome and a line for the record; the follow-up
   render(<AlertCard alert={{ ...alert, id: 'a5', status: 'resolved', details: {}, outcome: 'all_well' }} personName="P" busy={false} onAcknowledge={() => {}} onResolve={resolve} />);
   expect(screen.getByText('Outcome: All well')).toBeInTheDocument();
 });
+
+test('a resolved alert says how it ended, including one the person closed from the watch', () => {
+  const closed: Alert = { ...alert, kind: 'suspected_fall', status: 'resolved', resolved_at: new Date().toISOString(), outcome: '' as const,
+    resolution: 'The person answered the fall check: OK.', details: {} };
+  render(<AlertCard alert={closed} personName="P" busy={false} onAcknowledge={() => {}} onResolve={() => {}} />);
+  expect(screen.getByTestId('resolution').textContent).toBe('The person answered the fall check: OK.');
+  // Negative control: an open alert shows no resolution line, even if one were present.
+  render(<AlertCard alert={{ ...closed, status: 'open' as const, resolved_at: null }} personName="P" busy={false} onAcknowledge={() => {}} onResolve={() => {}} />);
+  expect(screen.getAllByTestId('resolution')).toHaveLength(1);
+});

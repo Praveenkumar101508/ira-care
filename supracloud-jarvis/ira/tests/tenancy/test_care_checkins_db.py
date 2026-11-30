@@ -293,3 +293,38 @@ async def test_the_question_is_prepared_a_few_minutes_early_and_asked_in_those_w
     client.act_as(fam, "admin", "workspace_admin")
     r = await client.get(f"{C}/people/{person['id']}/medication-events")
     assert [e["status"] for e in r.json()["events"]] == ["taken"]
+
+
+async def test_ask_now_inside_quiet_hours_is_refused_and_says_why(client, families, pool):
+    # "Ask IRA to check in now" inside the person's quiet hours used to answer 201 and queue a question
+    # the cycle then marked skipped_quiet: the asker was told nothing and nothing was asked.
+    fam = families["a"]
+    person = await _setup(client, fam)
+    s = (await client.get(f"{C}/people/{person['id']}/settings")).json()
+    body = {k: v for k, v in s.items() if k not in ("person_id", "tenant_id", "workspace_id", "set_by", "updated_at")}
+    client.act_as(fam, "admin", "workspace_admin")
+    # Quiet all day except a minute (a window that always contains the real clock's now).
+    import datetime as _dt
+    now_utc = _dt.datetime.now(_dt.timezone.utc)
+    tz = (await pool.fetchval("SELECT timezone FROM care_people WHERE id = $1", uuid.UUID(person["id"]))) or "UTC"
+    from zoneinfo import ZoneInfo
+    local = now_utc.astimezone(ZoneInfo(tz))
+    start = (local + _dt.timedelta(minutes=2)).strftime("%H:%M")
+    end = (local + _dt.timedelta(minutes=1)).strftime("%H:%M")
+    body.update(quiet_start=start, quiet_end=end)
+    assert (await client.put(f"{C}/people/{person['id']}/settings", json=body)).status_code == 200
+    client.act_as(fam, "member", "member")
+    before = await pool.fetchval("SELECT count(*) FROM care_checkins WHERE person_id = $1", uuid.UUID(person["id"]))
+    r = await client.post(f"{C}/people/{person['id']}/checkins/ask-now", json={"kind": "wellbeing"})
+    assert r.status_code == 409, r.text
+    body_r = r.json()
+    assert body_r["error_code"] == "quiet_hours"
+    assert body_r["safe_details"] == {"quiet_start": start, "quiet_end": end}
+    after = await pool.fetchval("SELECT count(*) FROM care_checkins WHERE person_id = $1", uuid.UUID(person["id"]))
+    assert after == before, "a refused ask-now must not leave a question behind"
+    # Negative control: quiet hours off, the same request is accepted.
+    client.act_as(fam, "admin", "workspace_admin")
+    body.update(quiet_start="00:00", quiet_end="00:00")
+    assert (await client.put(f"{C}/people/{person['id']}/settings", json=body)).status_code == 200
+    client.act_as(fam, "member", "member")
+    assert (await client.post(f"{C}/people/{person['id']}/checkins/ask-now", json={"kind": "wellbeing"})).status_code == 201

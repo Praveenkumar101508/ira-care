@@ -58,6 +58,7 @@ export function AlertCard({ alert, personName, person, onAcknowledge, onArrived,
         {arrived && alert.status !== 'resolved' ? <span className="muted">Arrived · the watch has been told</span> : null}
         {alert.status !== 'resolved' && !closing ? <button className="grey" disabled={busy} onClick={() => setClosing(true)}>Record the outcome</button> : null}
         {alert.status === 'resolved' && alert.outcome ? <span className="muted">Outcome: {OUTCOME_WORDS[alert.outcome]}</span> : null}
+        {alert.status === 'resolved' && alert.resolution ? <span className="muted" data-testid="resolution">{alert.resolution}</span> : null}
         {followUpDue ? <span className="muted" data-testid="follow-up">{alert.follow_up_asked_at ? 'Responder asked; the alert is raised again if nobody arrives' : `Arrival or outcome expected by ${followUpDue.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}{alert.re_escalations ? ` · raised again ${alert.re_escalations}×` : ''}</span> : null}
       </div>
       {closing ? (

@@ -29,6 +29,8 @@ export interface Alert {
   location_latitude?: number | null; location_longitude?: number | null; location_accuracy_m?: number | null;
   location_at?: string | null; at_home?: boolean | null;
   follow_up_due_at?: string | null; follow_up_asked_at?: string | null; re_escalations?: number; outcome?: AlertOutcome | '';
+  /** How it ended, in words: written by whoever closed it, or by the server ("The person answered the fall check: OK."). */
+  resolution?: string | null;
 }
 export interface Attempt { id: string; tier: number; channel: string; outcome: string; detail: string; attempted_at: string; delivery?: string; delivered_at?: string | null }
 export interface Acknowledgement { id: string; kind: string; note: string; acknowledged_at: string }

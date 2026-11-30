@@ -345,7 +345,11 @@ export class CareClient {
 
 async function readDetail(response: Response): Promise<string> {
   try {
-    const data = (await response.json()) as { detail?: unknown; message?: unknown };
+    const data = (await response.json()) as { detail?: unknown; message?: unknown; error_code?: unknown; safe_details?: Record<string, unknown> };
+    if (data.error_code === 'quiet_hours' && data.safe_details) {
+      // "Ask IRA to check in now" inside the person's quiet hours: nothing is asked, and the app says so.
+      return `It is quiet hours for this person (${String(data.safe_details.quiet_start)} to ${String(data.safe_details.quiet_end)}). IRA will not ask until they end.`;
+    }
     const detail = data.detail ?? data.message;
     return typeof detail === 'string' ? detail : `The server answered ${response.status}.`;
   } catch {
