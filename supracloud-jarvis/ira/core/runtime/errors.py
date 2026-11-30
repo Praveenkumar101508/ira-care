@@ -67,6 +67,8 @@ PERMISSION_DENIED = ErrorCode("permission_denied", 403, "This action is not perm
 STEP_UP_REQUIRED = ErrorCode("step_up_required", 403, "This action requires re-authentication.")
 NOT_FOUND = ErrorCode("not_found", 404, "The requested resource does not exist.")
 CONFLICT = ErrorCode("conflict", 409, "The request conflicts with the current state.")
+QUIET_HOURS = ErrorCode(
+    "quiet_hours", 409, "It is the person's quiet hours; IRA will not ask until they end.")
 PAYLOAD_TOO_LARGE = ErrorCode("payload_too_large", 413, "The request body is too large.")
 RATE_LIMITED = ErrorCode("rate_limited", 429, "Too many requests. Slow down.", retryable=True)
 QUOTA_EXCEEDED = ErrorCode("quota_exceeded", 429, "The usage quota for this plan is exhausted.")

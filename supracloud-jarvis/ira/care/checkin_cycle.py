@@ -642,13 +642,30 @@ async def mark_missed(principal: Principal, device: dict, checkin_id: uuid.UUID,
     return _public_checkin(dict(row)) if row else None
 
 
+class QuietHours(Exception):
+    """The person's quiet hours: IRA does not ask now, and says so rather than queueing a question
+    the cycle would skip (it was recorded as `skipped_quiet` and the family app said nothing)."""
+
+    def __init__(self, quiet_start: dt.time, quiet_end: dt.time):
+        self.quiet_start, self.quiet_end = quiet_start, quiet_end
+        super().__init__(f"It is quiet hours ({quiet_start:%H:%M} to {quiet_end:%H:%M}); IRA will not ask until they end.")
+
+
 async def ask_now(principal: Principal, person_id: uuid.UUID, *, kind: str = "wellbeing",
                   custom_text: str = "", now: Optional[dt.datetime] = None) -> Optional[dict]:
-    """A family member or carer asks for a check-in straight away."""
+    """A family member or carer asks for a check-in straight away. Inside the person's quiet hours it
+    is refused (QuietHours): the person's own setting wins, and the asker is told, not shown a
+    question that will never be asked."""
     now = now or _now()
     async with workspace_connection(principal) as conn:
-        if not await conn.fetchval("SELECT 1 FROM care_people WHERE id = $1", person_id):
+        person = await conn.fetchrow("SELECT id, timezone FROM care_people WHERE id = $1", person_id)
+        if person is None:
             return None
+        settings = await conn.fetchrow(
+            "SELECT quiet_start, quiet_end FROM care_safety_settings WHERE person_id = $1", person_id)
+        if settings is not None and rules.in_quiet_hours(
+                rules.local_now(now, person["timezone"]).time(), settings["quiet_start"], settings["quiet_end"]):
+            raise QuietHours(settings["quiet_start"], settings["quiet_end"])
         await conn.execute(
             "UPDATE care_checkins SET status = 'cancelled' WHERE person_id = $1 AND status = 'scheduled'",
             person_id)
