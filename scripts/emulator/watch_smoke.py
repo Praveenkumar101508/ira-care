@@ -341,9 +341,11 @@ def google_services_on(packages_listing: str) -> list[str]:
 
 
 def keyguard_showing(window_dump: str) -> bool | None:
-    """Whether the lock screen is up, from `dumpsys window` (KeyguardController's mKeyguardShowing)."""
-    m = re.search(r"mKeyguardShowing=(true|false)", window_dump)
-    return None if m is None else m.group(1) == "true"
+    """Whether the lock screen is up, from `dumpsys window` or `dumpsys activity activities`: older
+    releases print mKeyguardShowing, Android 13 and later a per-display keyguardShowing (run
+    46334367889 found neither spelling in `dumpsys window` alone on API 34)."""
+    m = re.search(r"(?i)\bm?keyguard_?showing[=:]\s*(true|false)", window_dump)
+    return None if m is None else m.group(1).lower() == "true"
 
 
 #: The debug build's spoken answer (watch/app/src/debug/.../SpokenAnswerReceiver.kt): words the
@@ -1737,10 +1739,12 @@ class Smoke:
         self.adb("shell", "input", "keyevent", "KEYCODE_WAKEUP", timeout=30, check=False)
         time.sleep(4)
         window = self.adb("shell", "dumpsys", "window", timeout=60, check=False)
-        locked = keyguard_showing(window)
+        activities = self.adb("shell", "dumpsys", "activity", "activities", timeout=60, check=False)
+        locked = keyguard_showing(window + "\n" + activities)
         over = self.app_in_front()
         snap = self.wrist.snapshot("aosp_over_lock_screen")
         self.step("aosp_shown_over_lock_screen", locked is True and over, t0, keyguard_showing=locked, app_in_front=over,
+                  keyguard_lines=[ln.strip()[:160] for ln in (window + "\n" + activities).splitlines() if "eyguard" in ln][:8],
                   focus=[ln.strip() for ln in window.splitlines() if "mCurrentFocus" in ln][:2], **snap)
         self.adb("shell", "locksettings", "set-disabled", "true", timeout=30, check=False)
         self.adb("shell", "wm", "dismiss-keyguard", timeout=30, check=False)

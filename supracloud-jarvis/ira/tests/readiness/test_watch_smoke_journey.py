@@ -607,6 +607,9 @@ def test_aosp_checks_find_google_services_and_the_lock_screen(smoke):
     assert smoke.keyguard_showing("  KeyguardController:\n    mKeyguardShowing=true mAodShowing=false") is True
     assert smoke.keyguard_showing("mKeyguardShowing=false") is False
     assert smoke.keyguard_showing("nothing") is None
+    # Android 13 and later: per display, in `dumpsys activity activities`.
+    assert smoke.keyguard_showing("  KeyguardController:\n    Display#0 keyguardShowing=true occluded=true") is True
+    assert smoke.keyguard_showing("KeyguardShowing=false") is False
     import yaml
     nc = yaml.safe_load((ROOT / ".github/workflows/native-checks.yml").read_text(encoding="utf-8"))
     aosp = nc["jobs"]["aosp-emulator"]["with"]
