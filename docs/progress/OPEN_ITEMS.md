@@ -2,14 +2,14 @@
 
 Generated from `docs/progress/requirements.json` and `docs/progress/VERIFICATION_MATRIX.md`.
 
-Of 258 requirements: **131 verified**, **45 accepted** (working, with unit, build or browser evidence, not yet integration-verified), **28 implemented** (the code or document is in place; a review or a run is missing), **54 blocked** (cannot progress without something outside the project), 0 not started.
+Of 258 requirements: **131 verified**, **48 accepted** (working, with unit, build or browser evidence, not yet integration-verified), **26 implemented** (the code or document is in place; a review or a run is missing), **53 blocked** (cannot progress without something outside the project), 0 not started.
 
 Nothing here waits on work this environment can do, except C-20.b's open timing question and C-19.c
 (a sealing fault forced in a debug build). C-5.a, C-12.a, D1b.a, D1b.b and E2.j were verified on
 30 November (run 46353406605). C-18.a cannot be checked on the Wear OS emulator, which has no speech
 engine.
 
-## Implemented: built, waiting for a review or a run (28)
+## Implemented: built, waiting for a review or a run (26)
 
 | ID | Area | Requirement | Missing |
 |---|---|---|---|
@@ -17,7 +17,6 @@ engine.
 | E6.b | external | Qualcomm dependency register (14 supplier components) | Qualcomm supplier access (NDA) to confirm the 14 supplier components |
 | F1.a | external | Dataset licence register re-verified row by row against the original source | a person reading the SisFall laboratory page (down on 27 and 29 November); the other 50 sources agree or are recorded (owner's browser check, 29 November 2026) |
 | F1.c | external | Permission requests drafted for KFall, FallAllD, SisFall and UMAFall | the owner sending the drafted permission requests to the KFall, FallAllD, SisFall and UMAFall authors |
-| F1.g | external | UMAFall terms reconciled (CC BY 4.0 against a CC BY-NC record) | the 'dataset provenance (manual)' workflow on main: UMAFall version 8 downloaded with its checksum recorded (every figshare version reads CC BY 4.0; the non-commercial record no longer exists) |
 | G4.b | external | Hosting proposal and cost model | the owner's hosting and spending decision |
 | H1–H4.d | external | Qualcomm engagement document | Qualcomm engagement (the owner contacting Qualcomm) |
 | H1–H4.g | external | Certification roadmap (UKCA, RED, battery, SAR, IP68, PSTI) | a certification body or test lab (UKCA, RED, SAR, IP68, PSTI) |
@@ -39,10 +38,9 @@ engine.
 | E1.a | os | Five-layer architecture (app, launcher, system image, firmware, production OS) written down with what exists | an AOSP build host (about 400 GB disk, 64 GB RAM) to build and boot the layers the architecture describes |
 | E2.f | os | Boot animation frames produced and shown at boot | an AOSP build host to build the image and show the boot animation at boot |
 | G1.c | software | GPU profile (compose) for the local model chain | a machine with an NVIDIA GPU to start the GPU compose profile |
-| G4.a | software | Single-machine deployment guide with backups and updates | the owner running the 'deployment guide (manual)' workflow on main |
 | J.c | software | Presenter guide | the owner's sign-off of the presenter guide (J.c) |
 
-## Accepted: working, verification waits on (45)
+## Accepted: working, verification waits on (48)
 
 ### watch emulator journey on CI (2)
 
@@ -90,6 +88,14 @@ engine.
 | G2.h | Encrypted off-site backups with a restore drill | an off-site bucket |
 | G4.c | Operations runbooks (incident, restore, key rotation) | the provider-key rotations and the compose wrappers |
 
+### accepted on main, 30 November (3)
+
+| ID | Requirement | Evidence |
+|---|---|---|
+| F1.g | UMAFall terms reconciled (CC BY 4.0 against a CC BY-NC record) | the dataset provenance workflow: UMAFall version 8 downloaded, CC BY 4.0, every checksum matched (`docs/evidence/dataset_provenance/umafall_v8_provenance.json`) |
+| F8.c | Recognition accuracy measured on a public older-adult speech set with a usable licence | older-adult word error rate on Common Voice 17.0 (`docs/ai/speech/RESULTS.md`) |
+| G4.a | Single-machine deployment guide with backups and updates | the deployment-guide workflow run (`docs/evidence/ops/DEPLOY_GUIDE_RUN_2026-11-30.md`) |
+
 ### a reviewer (1)
 
 | ID | Requirement | Route |
@@ -121,7 +127,7 @@ complete as accepted: a document, a CI run or a model card, with no end-to-end t
 | K.e | Secret scan in CI | a CI scan |
 | L.c | Final evidence pack index generated from requirements.json | a generated index |
 
-## Blocked: cannot progress without (54)
+## Blocked: cannot progress without (53)
 
 | ID | Area | Requirement | Waits for |
 |---|---|---|---|
@@ -129,7 +135,6 @@ complete as accepted: a document, a CI run or a model card, with no end-to-end t
 | F3.e | ai | Heart-rate accuracy on the IRA watch and on older adults against an ECG reference | recordings from the IRA watch with an ECG reference |
 | F4.g | ai | Fall detection on the IRA watch with simulated falls | a physical watch |
 | F7.k | ai | Battery cost of activity estimation measured on the IRA watch | a physical watch |
-| F8.c | ai | Recognition accuracy measured on a public older-adult speech set with a usable licence | a Mozilla Data Collective account whose terms the owner accepts (Common Voice 27.0 English is CC0 per Mozilla's catalogue); then a remote run of docs/ai/speech/OLDER_ADULT_EVAL_PLAN.md |
 | F8.d | ai | Recognition accuracy on consented recordings of older people | consented recordings |
 | F8.e | ai | Synthesis intelligibility checked with older listeners | consented listening sessions |
 | C-22.d | external | Independent penetration test by a qualified tester | a contracted, qualified tester and the owner's approval to spend |

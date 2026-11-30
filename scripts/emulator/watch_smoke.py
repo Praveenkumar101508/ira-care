@@ -2227,18 +2227,28 @@ class Smoke:
         if not self.step("unpair_warning_shown", warning is not None and keep is not None, t0, **snap):
             return
         t0 = time.time()
-        tapped = w.tap("Unpair")
+        if hasattr(w, "scroll_to_text"):
+            # Bring the bottom of the (scrolling) warning into view, then tap the Unpair button by its
+            # own description: runs 46335670286 and 46341229896 tapped "Unpair" and landed on Keep
+            # paired (the face went home, the watch never asked the server).
+            w.s.adb("shell", "input", "swipe", "227", "380", "227", "140", "300", check=False)
+            time.sleep(1.5)
+            placed = {n.get("content-desc") or n.get("text"): n.get("bounds")
+                      for n in w.s.dump() if any(k in (n.get("content-desc") or n.get("text") or "") for k in ("Unpair", "Keep paired"))}
+        else:
+            placed = {}
+        tapped = w.tap("Unpair. IRA stops", "Unpair")
         pairing = w.wait_text(PAIR_TITLE, self.a.ui_timeout) if tapped else None
         row = self.wait_until(lambda: next((d for d in self.devices() if str(d["id"]) == str(self.device["id"]) and d.get("status") == "revoked"), None), 60)
         notice = next((a for a in self.person_alerts() if a.get("kind") == "watch_unpaired"), None)
         snap = w.snapshot("unpaired")
-        # Run 46348073563: the warning stayed after the tap and the server saw nothing; the app's own lines
-        # say whether the confirm reached it and what the server answered.
+        # The app's own lines say whether the confirm reached it and what the server answered.
         app_lines = [] if self.a.api_only else [
             ln.split("IraUnpair", 1)[-1].strip(" :")[:80] for ln in
             self.adb("logcat", "-d", "-s", "IraUnpair:I", timeout=60, check=False).splitlines() if "IraUnpair" in ln][-6:]
-        self.step("unpaired_on_server", pairing is not None and row is not None and notice is not None, t0, app_unpair_lines=app_lines,
-                  device_status=(row or {}).get("status"), notice_alert=self.brief(notice) if notice else None, **snap)
+        self.step("unpaired_on_server", pairing is not None and row is not None and notice is not None, t0,
+                  device_status=(row or {}).get("status"), notice_alert=self.brief(notice) if notice else None,
+                  tapped=tapped, buttons_placed=placed, app_unpair_lines=app_lines, **snap)
         # The dead token, proved with a scratch device of this journey's own: paired by code, unpaired, refused.
         t0 = time.time()
         scratch = self.api("POST", f"/api/v1/care/people/{pid}/devices", {"platform": "wearos"}, self.h)

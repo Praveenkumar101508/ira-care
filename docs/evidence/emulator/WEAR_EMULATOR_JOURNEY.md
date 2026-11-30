@@ -423,6 +423,8 @@ Also in this run:
 
 - **F7.d:** the activity line came back ("On the move today: about 1 min") after 192 s of the
   recorded walk. 96 s was too little on a loaded runner (run 46335730946).
-- **Unpair:** an unpair that stalled once (run 46348073563: the warning stayed, the server saw
-  nothing; cause not found) passed here. The app's own lines read `confirmed`, then `result=Unpaired`.
-  Those lines are now kept in the step, so a repeat shows where it stops.
+- **Unpair:** an unpair stalled once (run 46348073563: the warning stayed, and the server saw
+  nothing). It passed here, and the app's own lines read `confirmed`, then `result=Unpaired`. Pull
+  request 144 found the cause: on a warning that runs off the screen, the tap meant for Unpair landed
+  on Keep paired. The screen now scrolls and the journey taps Unpair by its description. The app's
+  lines stay in the step.
