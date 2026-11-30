@@ -13,20 +13,21 @@ from the CI run or evaluation file named beside it. Nothing is rounded up.
 
 ## Measures: start of round against now
 
-The start is `main` at `ff6b587` (after pull request 136). "Now" is `main` after the pull requests
-in section A.
+The start is `main` at `ff6b587` (after pull request 136). "Now" is `main` at `35dc927` (after pull
+requests 138 to 145). Pull request 146 is not in "now": when it merges, C-19.c moves to verified
+(software verification 129 / 210).
 
 | Measure | Start | Now |
 | --- | --- | --- |
-| Hardware-independent software implementation | 179 / 195, 91.8 % | MEASURE_IMPL |
-| Hardware-independent software acceptance | 174 / 195, 89.2 % | MEASURE_ACC |
-| Software verification (integration evidence) | 126 / 210, 60.0 % | MEASURE_VER |
-| AI development (accepted) | 41 / 48, 85.4 % | MEASURE_AI |
-| OS development (accepted, hardware-independent) | 17 / 29, 58.6 % | MEASURE_OS |
+| Hardware-independent software implementation | 179 / 195, 91.8 % | 180 / 195, 92.3 % |
+| Hardware-independent software acceptance | 174 / 195, 89.2 % | 179 / 195, 91.8 % |
+| Software verification (integration evidence) | 126 / 210, 60.0 % | 128 / 210, 61.0 % |
+| AI development (accepted) | 41 / 48, 85.4 % | 42 / 48, 87.5 % |
+| OS development (accepted, hardware-independent) | 17 / 29, 58.6 % | 19 / 29, 65.5 % |
 | Hardware integration | 0 / 14 | 0 / 14 |
-| External and commercial readiness | 2 / 34, 5.9 % | MEASURE_EXT |
-| Completed (accepted or better) | 176 / 258 | MEASURE_DONE |
-| Blocked by something outside the project | 54 | MEASURE_BLOCKED |
+| External and commercial readiness | 2 / 34, 5.9 % | 3 / 34, 8.8 % |
+| Completed (accepted or better) | 176 / 258 | 182 / 258 |
+| Blocked by something outside the project | 54 | 53 |
 
 ## A. What was done, and the proof
 
@@ -40,7 +41,7 @@ in section A.
 | 143 | AI (conversation) | The real `gemma4:e4b` model, run on every held-out set for the first time (see C). **Defect fixed:** a reply stopped part-way by the guard ended without the safe line. New red-flag phrase families, each with negative controls. |
 | 144 | C-21 (watch) | **Defect fixed:** on a small round screen, the watch's unpair screen did not scroll, so Unpair could be out of reach. |
 | 145 | F8.c, accepted | Older-adult speech recognition on Common Voice 17.0 (CC0), 711 speakers. Word error rate: **6.93 %** at 60 and over (492 speakers), **9.28 %** under 60 (219). The 80-and-over group (16 speakers) is too small to compare (`docs/ai/speech/RESULTS.md`). |
-| 146 | C-19.c, STATE_C19C | **Defect fixed (security):** when the storage key failed, a late Help position would have been written to disk in plain text. It is now never written unsealed. Shown on the emulator with a debug-only storage-fault switch; JVM and readiness tests prove the release build has no switch. |
+| 146 (open, CI running) | C-19.c, verified once it merges | **Defect fixed (security):** when the storage key failed, a late Help position would have been written to disk in plain text. It is now never written unsealed: with the key unusable it is not written at all. On the emulator (job 141684514093, 68 of 68 steps) a debug-only storage-fault switch broke the key: the outbox held only the minimised Help, the readings file held nothing, the position appeared in no unsealed line, and the Help arrived exactly once. JVM and readiness tests prove the release build has no switch. Its first iOS run failed one step, `plan_shown`: the screen stayed on Status for two minutes after one tap on Plan, on a runner where sign-in alone took 356 s. The app code is unchanged and passed on 138 and 141. The cause was a single unconfirmed tap in the journey; it now taps again only while the target is still on screen, and records the taps it took. |
 | 147 | documents | This report. `OPEN_ITEMS.md` and `VERIFICATION_MATRIX.md` are now generated from the register (`scripts/open_items.py`), and a readiness test fails if they drift. STATUS, NEXT and RESOURCE_REQUESTS are brought up to date. |
 
 Every intermittent CI failure seen this round was traced to a cause before a re-run was trusted:
@@ -98,7 +99,7 @@ On every set, no medication answer was recorded as a confirmed dose.
 
 ## D. Security
 
-- **C-19.c (pull request 146).** A position is never written in clear when the storage key fails.
+- **C-19.c (pull request 146, CI running at the time of writing).** A position is never written in clear when the storage key fails.
 - **Release builds.** Test-only hooks are in `src/debug` only: SyntheticFallReceiver,
   ActivityHourReceiver and StorageFaultReceiver. The `src/release` copies are inert. Readiness and
   JVM tests, each with a negative control, fail if a hook reaches `main` or `release`.

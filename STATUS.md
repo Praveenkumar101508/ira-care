@@ -13,21 +13,21 @@ register (`docs/progress/requirements.json`). Further detail:
 
 | Measure | Now |
 | --- | --- |
-| Hardware-independent software implementation | MEASURE_IMPL |
-| Hardware-independent software acceptance | MEASURE_ACC |
-| Software verification (integration evidence: database, browser, emulator, model evaluation, device) | MEASURE_VER |
-| AI development (accepted) | MEASURE_AI |
-| OS development (accepted, hardware-independent) | MEASURE_OS |
+| Hardware-independent software implementation | 180 / 195, 92.3 % |
+| Hardware-independent software acceptance | 179 / 195, 91.8 % |
+| Software verification (integration evidence: database, browser, emulator, model evaluation, device) | 128 / 210, 61.0 % |
+| AI development (accepted) | 42 / 48, 87.5 % |
+| OS development (accepted, hardware-independent) | 19 / 29, 65.5 % |
 | Hardware integration | 0 / 14 |
-| External and commercial readiness | MEASURE_EXT |
-| Completed requirements (accepted or better) | MEASURE_DONE |
+| External and commercial readiness | 3 / 34, 8.8 % |
+| Completed requirements (accepted or better) | 182 / 258 |
 
 ## What runs, and where it was proved
 
 | Part | State | Proof |
 | --- | --- | --- |
 | Care backend (people, circle, check-ins, alerts and SOS tiers, medication, reports, consent, retention, audit) | Built, tested | about 5,800 unit and 4,500 database tests against a real PostgreSQL with forced row-level security |
-| Wear OS watch app | Runs on the emulator | the 49-step care journey passed on GitHub's runner (run 45999809729): medication, check-in, fall countdown, Help, offline queue, reboot, permissions, unpair and pair again, accessibility |
+| Wear OS watch app | Runs on the emulator | the care journey on GitHub's runner: medication, check-in, fall countdown, Help, offline queue, reboot, permissions, storage, server errors with retries at 5.0, 10.0 and 20.0 s (C-20.b, pull request 138), crash, unpair and pair again, accessibility (`docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md`) |
 | Family phone app, Android | Runs on the emulator | the authenticated journey, 18 of 18 (run 45990580023; again on run 46100618011 with the Talk-only-for-the-wearer checks) |
 | Family phone app, in a browser | Runs (its web build) | the stale-wrist rule (after a fix), reminders, visits, appearance across devices and an expired sign-in renewed, 5 of 5 (`docs/evidence/browser/ROUND10_PHONE_WEB.md`) |
 | Family phone app, iOS | Runs in the simulator | the authenticated journey, 16 of 16 (run 46106258647): sign-in, record, plan, Help acknowledged, appearance across a restart, offline and recovery, secure sign-out, the wearer's Talk, the carer's home (`docs/evidence/builds/IOS_SIMULATOR.md`) |

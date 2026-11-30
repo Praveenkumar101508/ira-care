@@ -8,10 +8,10 @@ inventing a test.
 
 | Route | Requirements |
 |---|---|
-| watch emulator journey on CI | 4 |
+| watch emulator journey on CI | 3 |
 | a model evaluation, here | 1 |
 | a physical watch or phone | 6 |
-| the AOSP build host (Cuttlefish) | 17 |
+| the AOSP build host (Cuttlefish) | 18 |
 | a staging server | 5 |
 | a reviewer | 1 |
 | not an integration target | 20 |
@@ -26,7 +26,6 @@ inventing a test.
 | C-17.a | Watch speech recognition: one listener at a time, destroyed on every path, crash recovery (D1) | build, unit_test | a physical watch or phone | the emulator has no speech recogniser to drive |
 | C-18.a | Watch text-to-speech: time limit, volume restored, one at a time (D2) | build, unit_test | watch emulator journey on CI | watch text-to-speech runs on the emulator; checking the time limit and the restored volume needs a journey step |
 | C-19.c | Watch storage never falls back to plain text for sensitive data when sealing fails; Help is still queued, minimised (D9) | unit_test | watch emulator journey on CI | a storage-key failure on the emulator: the debug build's storage-fault switch and the storage_fault journey (pull request 146) |
-| C-20.b | Outbox events are on disk before sending, keep their key and back off on failure | unit_test | watch emulator journey on CI | shown on the emulator: one key on every attempt, waits of 5.0, 10.0 and 20.0 s (pull request 138) |
 | C-22.c | System-wide security review of the integrated stack (threat model, secrets, dependencies, transport) | browser, docs_only, unit_test | a reviewer | a system-wide security review: an independent reviewer (C-22.d is the penetration test) |
 | C-5.a | A negative, a doubt or trouble never ends the watch fall countdown as OK (A4b) | build, unit_test | watch emulator journey on CI | a synthetic fall's countdown answered with a doubt: the alert must stay open |
 | D1.a | Watch check-ins by voice and touch | build, unit_test | a physical watch or phone | touch is shown on the emulator; voice needs a microphone |
@@ -41,6 +40,7 @@ inventing a test.
 | E2.c | First-boot permission grants (proposal) | config_check, unit_test | the AOSP build host (Cuttlefish) |  |
 | E2.d | Framework overlay | config_check, unit_test | the AOSP build host (Cuttlefish) |  |
 | E2.e | Boot animation specification | config_check, docs_only, unit_test | the AOSP build host (Cuttlefish) |  |
+| E2.f | Boot animation frames produced and shown at boot | config_check, docs_only, emulator, unit_test | the AOSP build host (Cuttlefish) | shown by Android's own boot animation player on an emulator (docs/evidence/os/BOOT_ANIMATION_EMULATOR_RUN.md); at the boot of the IRA image itself, E2.i |
 | E2.g | Cuttlefish build script refuses on low resources and never downloads without the opt-in | config_check, unit_test | the AOSP build host (Cuttlefish) | the resource refusal itself is host-checked |
 | E2.j | Launcher: watch app is the HOME activity in the aosp flavour, with lock-screen attributes | unit_test | the AOSP build host (Cuttlefish) |  |
 | E2.k | Launcher: stock AOSP launcher removed from the image (overrides) | config_check, docs_only, unit_test | the AOSP build host (Cuttlefish) |  |
