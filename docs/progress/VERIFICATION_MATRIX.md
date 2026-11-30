@@ -8,7 +8,6 @@ inventing a test.
 
 | Route | Requirements |
 |---|---|
-| watch emulator journey on CI | 1 |
 | a model evaluation, here | 1 |
 | a physical watch or phone | 6 |
 | the AOSP build host (Cuttlefish) | 15 |
@@ -24,7 +23,6 @@ inventing a test.
 | C-15.a | Push token is unregistered on sign-out, and being offline does not block sign-out | unit_test | a physical watch or phone | push tokens need Firebase or APNs on a device; the web build has no push |
 | C-17.a | Watch speech recognition: one listener at a time, destroyed on every path, crash recovery (D1) | build, unit_test | a physical watch or phone | the emulator has no speech recogniser to drive |
 | C-18.a | Watch text-to-speech: time limit, volume restored, one at a time (D2) | build, unit_test | a physical watch or phone | the Wear OS emulator image has no text-to-speech engine (`not ready status=-1`, runs 46335730946, 46344718743 and 46353406605; the journey records it as not checked): a watch with a speech engine |
-| C-19.c | Watch storage never falls back to plain text for sensitive data when sealing fails; Help is still queued, minimised (D9) | unit_test | watch emulator journey on CI | a storage-key failure on the emulator: the debug build's storage-fault switch and the storage_fault journey (pull request 146) |
 | C-22.c | System-wide security review of the integrated stack (threat model, secrets, dependencies, transport) | browser, docs_only, unit_test | a reviewer | a system-wide security review: an independent reviewer (C-22.d is the penetration test) |
 | D1.a | Watch check-ins by voice and touch | build, unit_test | a physical watch or phone | touch is shown on the emulator; voice needs a microphone |
 | D2.f | Phone app typecheck and tests in CI | build | not an integration target | a CI build-and-test job: its evidence is the job |

@@ -13,16 +13,15 @@ from the CI run or evaluation file named beside it. Nothing is rounded up.
 
 ## Measures: start of round against now
 
-The start is `main` at `ff6b587` (after pull request 136). "Now" is `main` at `f8c3c8b`: pull
-requests 138 to 145 from this round, and pull request 137, merged at 11:33 by a separate session on
-the same repository (C-5.a, C-12.a, D1b.a, D1b.b and E2.j verified on the emulator). Pull request 146
-is not in "now": when it merges, C-19.c moves to verified (software verification 134 / 210).
+The start is `main` at `ff6b587` (after pull request 136). "Now" is `main` after pull requests 138 to
+147 from this round, and pull request 137, which a separate session on the same repository merged at
+11:33 (it verified C-5.a, C-12.a, D1b.a, D1b.b and E2.j on the emulator).
 
 | Measure | Start | Now |
 | --- | --- | --- |
 | Hardware-independent software implementation | 179 / 195, 91.8 % | 180 / 195, 92.3 % |
 | Hardware-independent software acceptance | 174 / 195, 89.2 % | 179 / 195, 91.8 % |
-| Software verification (integration evidence) | 126 / 210, 60.0 % | 133 / 210, 63.3 % (128 from this round's pull requests, 5 from pull request 137) |
+| Software verification (integration evidence) | 126 / 210, 60.0 % | 134 / 210, 63.8 % (129 from this round's pull requests, 5 from pull request 137) |
 | AI development (accepted) | 41 / 48, 85.4 % | 42 / 48, 87.5 % |
 | OS development (accepted, hardware-independent) | 17 / 29, 58.6 % | 19 / 29, 65.5 % |
 | Hardware integration | 0 / 14 | 0 / 14 |
@@ -42,7 +41,7 @@ is not in "now": when it merges, C-19.c moves to verified (software verification
 | 143 | AI (conversation) | The real `gemma4:e4b` model, run on every held-out set for the first time (see C). **Defect fixed:** a reply stopped part-way by the guard ended without the safe line. New red-flag phrase families, each with negative controls. |
 | 144 | C-21 (watch) | **Defect fixed:** on a small round screen, the watch's unpair screen did not scroll, so Unpair could be out of reach. |
 | 145 | F8.c, accepted | Older-adult speech recognition on Common Voice 17.0 (CC0), 711 speakers. Word error rate: **6.93 %** at 60 and over (492 speakers), **9.28 %** under 60 (219). The 80-and-over group (16 speakers) is too small to compare (`docs/ai/speech/RESULTS.md`). |
-| 146 (open, CI running) | C-19.c, verified once it merges | **Defect fixed (security):** when the storage key failed, a late Help position would have been written to disk in plain text. It is now never written unsealed: with the key unusable it is not written at all. On the emulator (job 141684514093, 68 of 68 steps) a debug-only storage-fault switch broke the key: the outbox held only the minimised Help, the readings file held nothing, the position appeared in no unsealed line, and the Help arrived exactly once. JVM and readiness tests prove the release build has no switch. Its first iOS run failed one step, `plan_shown`: the screen stayed on Status for two minutes after one tap on Plan, on a runner where sign-in alone took 356 s. The app code is unchanged and passed on 138 and 141. The cause was a single unconfirmed tap in the journey; it now taps again only while the target is still on screen, and records the taps it took. |
+| 146 | C-19.c, verified | **Defect fixed (security):** when the storage key failed, a late Help position would have been written to disk in plain text. It is now never written unsealed: with the key unusable it is not written at all. On the emulator a debug-only storage-fault switch broke the key (job 141862556975, 68 of 68 steps, on the merged code): the outbox held only the minimised Help, the readings file held nothing, the position appeared in no unsealed line, and the Help arrived exactly once. JVM and readiness tests prove the release build has no switch. On the way, three journey weaknesses were found on slow runners and fixed: a lost iOS tab tap, a lost "I'm on my way" tap, and a hung `simctl launch` whose recovery crashed. Each retry is bounded, happens only while its target is still on screen, and is recorded in the step. The unpair step also records the watch's log, and confirms once more if the face goes home without the server being asked. On the merging run no retry fired. |
 | 147 | documents | This report. `OPEN_ITEMS.md` and `VERIFICATION_MATRIX.md` are now generated from the register (`scripts/open_items.py`), and a readiness test fails if they drift. STATUS, NEXT and RESOURCE_REQUESTS are brought up to date. |
 
 Every intermittent CI failure seen this round was traced to a cause before a re-run was trusted:
@@ -100,7 +99,7 @@ On every set, no medication answer was recorded as a confirmed dose.
 
 ## D. Security
 
-- **C-19.c (pull request 146, CI running at the time of writing).** A position is never written in clear when the storage key fails.
+- **C-19.c (pull request 146).** A position is never written in clear when the storage key fails.
 - **Release builds.** Test-only hooks are in `src/debug` only: SyntheticFallReceiver,
   ActivityHourReceiver and StorageFaultReceiver. The `src/release` copies are inert. Readiness and
   JVM tests, each with a negative control, fail if a hook reaches `main` or `release`.

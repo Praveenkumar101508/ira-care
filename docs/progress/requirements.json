@@ -786,7 +786,7 @@
    "title": "Watch storage never falls back to plain text for sensitive data when sealing fails; Help is still queued, minimised (D9)",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
@@ -795,6 +795,14 @@
     {
      "kind": "unit_test",
      "ref": "#68"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WEAR_EMULATOR_JOURNEY.md"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "supracloud-jarvis/ira/tests/readiness/test_watch_synthetic_fall.py"
     }
    ]
   },
