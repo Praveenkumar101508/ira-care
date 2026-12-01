@@ -2134,6 +2134,20 @@ class Smoke:
         # Run 46596797358: the screen opened but the model was not registered in time; a fixed 5 s wait raced the
         # app's preference write. Wait until Sayboard's own preferences (JetPref, written asynchronously to its
         # jetpref_datastore folder) name the model (adbd is root here).
+        # Runs 46654249810 and 46672241443: registration failed with the model in place and owned by the app, while
+        # other runs with the same placement registered it. Files written by root into the shared-storage backing path
+        # are not always visible to the app through the storage layer at once, so the model is also put in the app's
+        # private files folder (no storage layer in between), owned by the app and labelled for it.
+        uid_now = str(self.adb("shell", "stat", "-c", "%u", f"/data/data/{rec_pkg}", check=False)).strip()
+        private = f"/data/data/{rec_pkg}/files/models"
+        self.adb("shell", "rm", "-rf", f"/data/local/tmp/{name}", check=False)
+        self.adb("push", str(tops[0]), "/data/local/tmp/", timeout=600, check=False)
+        self.adb("shell", "mkdir", "-p", private, check=False)
+        self.adb("shell", "cp", "-R", f"/data/local/tmp/{name}", private + "/", timeout=600, check=False)
+        self.adb("shell", "chown", "-R", f"{uid_now}:{uid_now}", f"/data/data/{rec_pkg}/files", check=False)
+        self.adb("shell", "restorecon", "-R", f"/data/data/{rec_pkg}/files", check=False)
+        tries.append({"how": "also in the app's private files folder", "listing": str(self.adb(
+            "shell", "ls", f"{private}/{name}", check=False)).split()[:8]})
         # Run 46654249810: the first try did not register the model and the next two found the screen still running,
         # so `am start` only brought it to the front and nothing was reloaded. Each try is now a cold start.
         registered, reg = False, ""
@@ -2158,7 +2172,9 @@ class Smoke:
                 "log": [l.strip()[:200] for l in str(self.adb("logcat", "-d", "-v", "brief", timeout=60, check=False)).splitlines()
                         if "ayboard" in l or "ModelsSettings" in l or "Vosk" in l][-15:],
                 "data": str(self.adb("shell", "ls", "-laR", f"/data/data/{rec_pkg}/", check=False)).strip().splitlines()[:30],
-                "model_dir": str(self.adb("shell", "ls", "-laZ", f"{RECOGNISER_MODEL_DIR}/{name}", check=False)).strip().splitlines()[:8]}})
+                "model_dir": str(self.adb("shell", "ls", "-laZ", f"{RECOGNISER_MODEL_DIR}/{name}", check=False)).strip().splitlines()[:8],
+                # What the app's own user sees through the storage layer (not root's view of the backing files).
+                "as_the_app": str(self.adb("shell", "su", uid_now, "ls", RECOGNISER_MODEL_DIR, check=False)).strip()[:300]}})
         self.wrist.home(60)
         final_owner = str(self.adb("shell", "stat", "-c", "%U", f"{RECOGNISER_MODEL_DIR}/{name}", check=False)).strip()
         return {"placed": ("am" in listing or "conf" in listing) and final_owner.startswith("u0_a"), "owner": final_owner,
