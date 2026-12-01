@@ -576,6 +576,9 @@ class PhoneSmoke:
         return out if ok else {}
 
     def place_model(self) -> dict:
+        """Unpacks the Vosk model and puts it where the recogniser reads models. A plain push into another app's
+        external folder can be refused under Android 11+ storage rules; then, on the emulator only, adbd runs as
+        root, the files go into the storage's backing path and are handed to the recogniser's own user id."""
         if not self.a.recogniser_model:
             return {"model_ok": False, "why": "no --recogniser-model"}
         import tempfile
@@ -584,13 +587,31 @@ class PhoneSmoke:
         with zipfile.ZipFile(self.a.recogniser_model) as z:
             z.extractall(tmp)
         tops = [p for p in tmp.iterdir() if p.is_dir()]
+        if len(tops) != 1:
+            return {"model_ok": False, "why": f"expected one model folder, found {[p.name for p in tops]}"}
+        name = tops[0].name
         self.adb("shell", "monkey", "-p", RECOGNISER[0], "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
         time.sleep(5)
-        self.adb("shell", "mkdir", "-p", RECOGNISER_MODEL_DIR)
-        self.adb("push", str(tops[0]), RECOGNISER_MODEL_DIR + "/", timeout=600)
-        listing = self.adb("shell", "ls", f"{RECOGNISER_MODEL_DIR}/{tops[0].name}").split()
+        tries = []
+        mk = self.adb("shell", "mkdir", "-p", RECOGNISER_MODEL_DIR)
+        push = self.adb("push", str(tops[0]), RECOGNISER_MODEL_DIR + "/", timeout=600)
+        listing = self.adb("shell", "ls", f"{RECOGNISER_MODEL_DIR}/{name}").split()
+        tries.append({"how": "push", "mkdir": mk.strip()[-160:], "push": push.strip()[-160:], "listing": listing[:8]})
+        if not ("am" in listing or "conf" in listing):
+            backing = RECOGNISER_MODEL_DIR.replace("/sdcard/", "/data/media/0/")
+            root = self.adb("root", timeout=60).strip()
+            self.adb("wait-for-device", timeout=120)
+            time.sleep(3)
+            uid = self.adb("shell", "stat", "-c", "%u", f"/data/data/{RECOGNISER[0]}").strip()
+            mk = self.adb("shell", "mkdir", "-p", backing)
+            push = self.adb("push", str(tops[0]), backing + "/", timeout=600)
+            own = self.adb("shell", "chown", "-R", f"{uid}:1078", backing.rsplit("/files/", 1)[0])
+            self.adb("shell", "chmod", "-R", "u+rwX,g+rwX", backing)
+            listing = self.adb("shell", "ls", f"{backing}/{name}").split()
+            tries.append({"how": "root, backing path", "adbd": root[-80:], "uid": uid, "mkdir": mk.strip()[-160:],
+                          "push": push.strip()[-160:], "chown": own.strip()[-160:], "listing": listing[:8]})
         self.adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
-        return {"model_ok": "am" in listing or "conf" in listing, "model": tops[0].name, "listing": listing[:8]}
+        return {"model_ok": "am" in listing or "conf" in listing, "model": name, "tries": tries}
 
     def check_voice(self, voice: dict) -> None:
         """C-13.a: the reply just shown was read aloud by the phone's speech engine (its own player in the
