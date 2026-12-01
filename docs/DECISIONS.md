@@ -2244,3 +2244,78 @@ before it is switched on, the judge needs one of these:
 - priority over the reply.
 
 That choice belongs to the clinical safety officer, along with the recommendation.
+
+## D-118 The emergency judge is built into talk(), off by default (requirement F2, 1 December 2026)
+
+**Decision.** `care/emergency_judge.py` makes the D-117 judge a product capability behind
+`IRA_CARE_EMERGENCY_JUDGE`. The modes are `off` (the default), `shadow` (records only) and `on`.
+Its prompt is the one measured on set J; the evaluation script imports it, so they cannot drift
+apart.
+
+**Guarantees**, each with a test (`tests/care/test_care_emergency_judge.py`):
+
+- **Rules first.** A keyword-rule red flag returns before the judge is called.
+- **Never delays the reply.** It runs alongside the reply and waits only for what is left of its own
+  budget.
+- **Adds, never removes.** It only adds the ask-first red flag, and only in `on`.
+- **Failure changes nothing.** A strict JSON answer is required; a timeout, an unreadable answer, a
+  failing model or a full queue changes nothing.
+- **Bounded.** At most `IRA_CARE_JUDGE_MAX_CONCURRENT` judgements run and
+  `IRA_CARE_JUDGE_MAX_WAITING` wait; beyond that a judgement is shed.
+- **Private.** Outcomes and latencies are counted and logged, never the person's words.
+- **Cancelled with the turn.** A cancelled turn cancels its judgement.
+
+**Why a late judge counts as "no answer".** On one shared 4-core CPU the judge times out under load,
+and treating every timeout as urgent would raise most turns. The keyword rules stay the floor.
+
+**Not decided here.** Switching it on is the clinical safety officer's decision (I.j), with its own
+capacity in place.
+
+## D-119 Fall v4 rejected on the IPqM-Fall hold-out; the shipped fall pipeline is unchanged (requirement F4, 1 December 2026)
+
+**Context.** v4 is a learned gate behind the shipped detector, meant to drop raises whose wrist kept
+moving. It was trained on UMAFall, where in leave-one-subject-out cross-validation it lost no fall and
+cut daily-activity alarms from 52 to 31. IPqM-Fall (Zenodo 20431609, CC BY 4.0) was the hold-out,
+with its protocol and the gate each committed before the run.
+
+**Result.** Run once: v4 caught 1014 of 1131 wrist fall recordings against the shipped pipeline's
+1023, losing 9; daily-activity false alarms 21 against 25. The gate requires no lost fall.
+
+**Decision.** v4 is rejected and ships nowhere. The shipped pipeline is unchanged. IPqM-Fall is now
+used; a further candidate needs a further independent set. Evidence: `docs/ai/fall/V4_IPQM_RESULT.md`,
+`docs/ai/fall/ipqm_eval.json`.
+
+## D-120 The care service stops reaching the inherited assistant (requirement G1.f, 1 December 2026)
+
+**Context.** Round 12 left the inherited assistant's code out of the API image only where no import
+could reach it. It was still reachable through three places:
+
+- the care worker and the API (with `IRA_CARE_JOBS_IN_API`) built the inherited scheduler, whose
+  module imports briefings, scans, calendar sync, an architect agent and memory retention;
+- `care.accessnotes` imported a submodule of `core.connectors`, whose package start-up loaded the
+  Gmail, Calendar and Drive connectors, the OAuth flow and the gateway, and through them governance,
+  actions, agents and the model router;
+- the sign-in route imported the Trust Console's routes for one Redis key.
+
+`care/conversation.py` also kept `LayerModel`, which nothing constructed.
+
+**Decision.**
+
+- `care/scheduler.py` runs the care jobs only, on the triggers the inherited scheduler gave them.
+  `IRA_WORKER_JOBS` still chooses among them, and an inherited job id is refused at start-up.
+- `core/connectors` loads its exports on first use (PEP 562). `scripts/security/api_image_reach.py`
+  counts a lazy export's submodule wherever the name is imported, so the image check stays an
+  over-approximation.
+- The sign-in key moved to `core/identity/last_login.py`.
+- `LayerModel` was removed.
+
+**Result.**
+
+- Modules the API image can import, by the static check: 227 → 134.
+- `actions`, `agents`, `coding`, `cortex_bridge`, `reasoning`, `subagents`, `tasks`, `trust`, `voice`
+  and `worker` are left out of the image. CI checks that, and builds the care scheduler with every
+  care job inside the image.
+- At run time, building the worker's scheduler loaded 16 inherited modules before and none now.
+- Still reached: `memory/namespaces.py`, 94 lines of constants that the delegated-account check
+  refuses as names.
+- The inherited code is not deleted: the private edition's own entry points still use it.

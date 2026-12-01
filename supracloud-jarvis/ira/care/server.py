@@ -46,7 +46,7 @@ async def lifespan(app: FastAPI):
     asyncio.get_running_loop().create_task(warm_configured_model())
     scheduler = None
     if jobs_in_api():
-        from worker.scheduler import build_scheduler
+        from care.scheduler import build_scheduler
         scheduler = build_scheduler()
         scheduler.start()
         logger.info("care server: jobs in this process: %s", sorted(j.id for j in scheduler.get_jobs()))

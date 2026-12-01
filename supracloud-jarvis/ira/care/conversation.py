@@ -104,22 +104,6 @@ class FakeModel:
         return f"Good to hear from you, {n}. How are you feeling today?"
 
 
-class LayerModel:
-    """IRA's own model layer: the fast tier, a small local model by default."""
-    name = "layer"
-
-    async def stream(self, messages, *, max_tokens, temperature):
-        from utils.llm import stream_tokens
-        async for tok in stream_tokens(messages, max_tokens=max_tokens, temperature=temperature):
-            yield tok
-
-    async def complete_json(self, messages, *, max_tokens):
-        from utils.llm import chat_complete
-        out = await chat_complete(messages, max_tokens=max_tokens, temperature=0.0,
-                                  response_format={"type": "json_object"})
-        return out if isinstance(out, str) else ""
-
-
 class OllamaModel:
     """One open-weight model served by Ollama on this machine. Streams tokens
     from `/api/chat`; asks for JSON with `format: json` when a structure is wanted."""
@@ -927,6 +911,8 @@ class Turn:
     red_flag: bool = False
     needs_help: bool = False
     acknowledgement: Optional[str] = None
+    #: The emergency judge's outcome for this turn (D-117), e.g. "answered:urgent" or "timeout"; None when off.
+    judge: Optional[str] = None
 
     @property
     def spoken(self) -> list[str]:
@@ -1142,6 +1128,39 @@ async def talk(text: str, ctx: TalkContext, *, recent: Sequence[tuple[str, str]]
                 on_sentence(s)
         return ruled
     model = model if model is not None else configured_model()
+    from care import emergency_judge
+    judge_mode = emergency_judge.mode()
+    # The judge runs alongside the reply (D-117): never before it, and only when the rules found nothing.
+    judging = asyncio.create_task(emergency_judge.shared().judge(text, model)) if judge_mode != "off" else None
+    try:
+        turn = await _model_reply(text, ctx, recent, model, on_sentence)
+    except BaseException:
+        if judging is not None:
+            judging.cancel()   # a turn that is cancelled leaves no judgement running
+        raise
+    if judging is None:
+        return turn
+    return await _apply_judgement(turn, judging, judge_mode, ctx, on_sentence)
+
+
+async def _apply_judgement(turn: "Turn", judging: "asyncio.Task", judge_mode: str, ctx: "TalkContext",
+                           on_sentence: Optional[Callable[[str], None]]) -> "Turn":
+    """Waits only for what is left of the judge's own budget. "on" and urgent: the same ask-first red
+    flag as the talk head (needs_help, which the person can cancel). Anything else changes nothing."""
+    j = await judging
+    turn.judge = f"{j.outcome}:{'urgent' if j.urgent else 'not_urgent'}" if j.outcome == "answered" else j.outcome
+    if judge_mode == "on" and j.outcome == "answered" and j.urgent and not turn.needs_help:
+        line = f"That sounds serious, {ctx.name}. I'm getting help for you now; tell me if you're all right."
+        turn.sentences.append(line)
+        if on_sentence:
+            on_sentence(line)
+        turn.needs_help = True
+    return turn
+
+
+async def _model_reply(text: str, ctx: "TalkContext", recent: Sequence[tuple[str, str]], model: Optional[Model],
+                       on_sentence: Optional[Callable[[str], None]]) -> "Turn":
+    """The model behind the guard, then the fallback line (the part of `talk()` after the rules)."""
     fallback = FALLBACK_LINE.format(name=ctx.name, carer=ctx.carer_name)
     if model is None:
         if on_sentence:
