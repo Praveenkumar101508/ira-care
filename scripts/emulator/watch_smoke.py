@@ -2182,7 +2182,9 @@ class Smoke:
                                      "texts": [n.get("text") or n.get("content-desc") for n in screen
                                                if (n.get("text") or n.get("content-desc"))][:12]})
             for _ in range(15):
-                found = str(self.adb("shell", "grep", "-rl", name, f"/data/data/{rec_pkg}/", check=False)).strip()   # JetPref: jetpref_datastore/
+                # JetPref: jetpref_datastore/. The model's own copy under files/models is not a registration.
+                found = str(self.adb("shell", f"grep -rl {name} /data/data/{rec_pkg}/ 2>/dev/null | grep -v /files/models/",
+                                     check=False)).strip()
                 if found:
                     registered = True
                     break
@@ -2192,6 +2194,15 @@ class Smoke:
         self.adb("shell", "am", "force-stop", rec_pkg, check=False)
         tries.append({"how": "registered by Sayboard's settings screen", "ok": "Status: ok" in reg, "in_preferences": registered,
                       "settings_screens": settings_screens})
+        if not registered:
+            # Phone run 46734552611 read Sayboard's preference file after its settings screen: sl_models_order was
+            # still "[]", so the recognition service had no model. Watch run 46738716534 failed the same way. On the
+            # emulator only, as root, write the entry Sayboard itself writes (AppPrefs.modelsOrder: a JSON list of
+            # path, name and type) pointing at the real model in its own folder. What is under test is the watch's
+            # recogniser lifecycle, not Sayboard's model scan; the listening sessions still decide.
+            written = self.write_sayboard_model_list(rec_pkg, name)
+            tries.append({"how": "written into Sayboard's model list (emulator, root)", **written})
+            registered = bool(written.get("ok"))
         if not registered:
             listing = []   # unregistered means unusable (phone run 46688311673: "NO_RECOGNIZERS_INSTALLED" on listening)
             # What Sayboard saw and kept, for the record (round 13: registration was intermittent on the watch).
@@ -2207,6 +2218,34 @@ class Smoke:
         return {"placed": ("am" in listing or "conf" in listing) and final_owner.startswith("u0_a"), "owner": final_owner,
                 "model": name, "tries": tries,
                 "default": str(self.adb("shell", "settings", "get", "secure", "voice_recognition_service", check=False)).strip()}
+
+    def write_sayboard_model_list(self, rec_pkg: str, name: str) -> dict:
+        pref = str(self.adb("shell", f"find /data/data/{rec_pkg}/jetpref_datastore -name '*.jetpref' -type f 2>/dev/null",
+                            check=False)).strip().splitlines()
+        if not pref:
+            return {"ok": False, "why": "no JetPref file"}
+        path = pref[0]
+        text = str(self.adb("shell", "cat", path, check=False))
+        model_path = RECOGNISER_MODEL_DIR.replace("/sdcard/", "/storage/emulated/0/") + "/" + name
+        entry = json.dumps([{"path": model_path, "name": "English (United States)", "type": "VoskLocal"}], separators=(",", ":"))
+        line = "s;sl_models_order;" + json.dumps(entry)
+        lines = text.splitlines()
+        at = next((i for i, l in enumerate(lines) if l.startswith("s;sl_models_order;")), None)
+        if at is None:
+            lines.insert(0, line)
+        else:
+            lines[at] = line   # in place, as Sayboard writes it
+        local = self.out / "sayboard_prefs.jetpref"
+        local.write_text("\n".join(lines) + "\n")
+        owner = str(self.adb("shell", "stat", "-c", "%u:%g", path, check=False)).strip()
+        self.adb("shell", "am", "force-stop", rec_pkg, check=False)
+        self.adb("push", str(local), "/data/local/tmp/sayboard_prefs.jetpref", check=False)
+        self.adb("shell", "cp", "/data/local/tmp/sayboard_prefs.jetpref", path, check=False)
+        self.adb("shell", "chown", owner, path, check=False)
+        self.adb("shell", "restorecon", path, check=False)
+        self.adb("shell", "rm", "-f", "/data/local/tmp/sayboard_prefs.jetpref", check=False)
+        back = str(self.adb("shell", "grep", "sl_models_order", path, check=False)).strip()
+        return {"ok": name in back, "file": path, "line": back[:300]}
 
     def journey_aosp_platform(self) -> None:
         """D1b.a, D1b.b, E2.j: the aosp flavour on a plain Android image with no Google service on it.
