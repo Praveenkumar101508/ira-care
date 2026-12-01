@@ -2053,7 +2053,7 @@
    "title": "Privileged prebuilt watch app with a privapp allowlist that matches the manifest",
    "area": "os",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "config_check",
@@ -2070,6 +2070,18 @@
     {
      "kind": "unit_test",
      "ref": "supracloud-jarvis/ira/tests/readiness/test_os_product_layer.py::test_privileged_allowlist_matches_the_merged_aosp_manifest"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/os/OS_LAYER_EMULATOR_RUN.md"
+    },
+    {
+     "kind": "emulator",
+     "ref": "scripts/emulator/os_layer_check.py"
+    },
+    {
+     "kind": "build",
+     "ref": ".github/workflows/os-layer.yml"
     }
    ]
   },
