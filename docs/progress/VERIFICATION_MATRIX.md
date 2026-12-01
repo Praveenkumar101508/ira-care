@@ -9,7 +9,7 @@ inventing a test.
 | Route | Requirements |
 |---|---|
 | a model evaluation, here | 1 |
-| a physical watch or phone | 5 |
+| a physical watch or phone | 3 |
 | the AOSP build host (Cuttlefish) | 14 |
 | a staging server | 5 |
 | a reviewer | 1 |
@@ -18,8 +18,6 @@ inventing a test.
 | Requirement | Title | Evidence now | Route to verification | How |
 |---|---|---|---|---|
 | C-10.a | Person record refreshes every 30 s and says when it last updated (B1) | unit_test | not an integration target | its browser verification is its own row, C-10.d (verified); counting the same run twice would inflate the measure |
-| C-13.a | Phone speaks IRA's answer (speech out) | unit_test | a physical watch or phone | text-to-speech on a phone |
-| C-13.b | Phone listens for one utterance and keeps no recording (speech in) | unit_test | a physical watch or phone | a microphone on a phone |
 | C-15.a | Push token is unregistered on sign-out, and being offline does not block sign-out | unit_test | a physical watch or phone | push tokens need Firebase or APNs on a device; the web build has no push |
 | C-17.a | Watch speech recognition: one listener at a time, destroyed on every path, crash recovery (D1) | build, unit_test | a physical watch or phone | the emulator has no speech recogniser to drive |
 | C-22.c | System-wide security review of the integrated stack (threat model, secrets, dependencies, transport) | browser, docs_only, unit_test | a reviewer | a system-wide security review: an independent reviewer (C-22.d is the penetration test) |
