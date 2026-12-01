@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "docs" / "evaluation"
-AUTHORS = "Praveen Kamineti, Sravani Perni, Uday (IRA CARE, United Kingdom)"
+AUTHORS = "Praveen Kamineti, Sravani Perni, Uday Kumar Dandaveni (IRA CARE, United Kingdom)"
 PURPOSE = ("IRA CARE is an early-stage smartwatch care platform for older people who live independently: the watch "
            "reminds them of routines and medication, lets them ask for help, and alerts the people who look after them "
            "when it detects a possible fall. It is in development, has not been deployed to real users, and is not a "

@@ -1,6 +1,6 @@
 # IRA CARE – Evaluation of a wrist-worn fall-detection model on UMAFall
 
-1 December 2026. Praveen Kamineti, Sravani Perni, Uday (IRA CARE, United Kingdom).
+1 December 2026. Praveen Kamineti, Sravani Perni, Uday Kumar Dandaveni (IRA CARE, United Kingdom).
 
 ## 1. Purpose
 
