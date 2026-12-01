@@ -671,7 +671,7 @@ class PhoneSmoke:
         for _ in range(3):
             reg = self.adb("shell", "am", "start", "-W", "-n", f"{RECOGNISER[0]}/.SettingsActivity", timeout=120)
             for _ in range(15):
-                if self.adb("shell", "grep", "-rl", name, f"/data/data/{RECOGNISER[0]}/shared_prefs/").strip():
+                if self.adb("shell", "grep", "-rl", name, f"/data/data/{RECOGNISER[0]}/").strip():   # JetPref: jetpref_datastore/
                     registered = True
                     break
                 time.sleep(2)
