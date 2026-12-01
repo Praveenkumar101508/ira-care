@@ -2035,6 +2035,9 @@ class Smoke:
             out = self.adb("push", str(tops[0]), backing + "/", timeout=600, check=False)
             own = self.adb("shell", "chown", "-R", f"{uid}:1078", backing.rsplit("/files/", 1)[0], check=False)
             self.adb("shell", "chmod", "-R", "u+rwX,g+rwX", backing, check=False)
+            # Files pushed as root keep the wrong security label; the recogniser cannot see them without this
+            # (the phone run 46570311448: "NO_RECOGNIZERS_INSTALLED" with the model on disk).
+            self.adb("shell", "restorecon", "-R", backing.rsplit("/files/", 1)[0], check=False)
             listing = self.adb("shell", "ls", f"{backing}/{name}", check=False).split()
             tries.append({"how": "root, backing path", "adbd": root[-80:], "uid": uid, "mkdir": str(mk).strip()[-160:],
                           "push": str(out).strip()[-160:], "chown": str(own).strip()[-160:], "listing": listing[:8]})
