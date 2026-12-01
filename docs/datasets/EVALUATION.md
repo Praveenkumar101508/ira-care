@@ -77,7 +77,7 @@ Summary numbers only; no data. Run of 1 December 2026 on a private Kaggle kernel
 ## Proposals for the owner's review (not applied)
 
 1. **Do not replace the shipped model on these results.**
-   - The trained models miss 13 to 19 % of WEDA-FALL falls and 19 to 30 % of UMAFall falls; the shipped model
+   - The trained models miss 13 to 15 % of WEDA-FALL falls and 19 to 30 % of UMAFall falls; the shipped model
      misses 1 % and 4 %.
    - Any change needs an independent hold-out set never used here, and the clinical safety officer's view on
      trading missed falls for fewer questions.
