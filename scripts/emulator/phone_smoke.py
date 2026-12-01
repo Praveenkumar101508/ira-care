@@ -665,12 +665,22 @@ class PhoneSmoke:
         # Sayboard lists the models it may use in a preference its settings screen fills in when it opens
         # (ModelsSettingsUi.reloadModels -> modelsOrder); it does not scan when asked to listen. Run 46577762856: the
         # model was on disk but never registered ("NO_RECOGNIZERS_INSTALLED"). Open that screen now, then restart.
-        reg = self.adb("shell", "am", "start", "-W", "-n", f"{RECOGNISER[0]}/.SettingsActivity", timeout=120)
-        time.sleep(5)
+        # A fixed wait raced the app's preference write on a loaded emulator (watch run 46596797358). Wait until
+        # Sayboard's own preferences name the model (adbd is root here), reopening the screen up to three times.
+        registered, reg = False, ""
+        for _ in range(3):
+            reg = self.adb("shell", "am", "start", "-W", "-n", f"{RECOGNISER[0]}/.SettingsActivity", timeout=120)
+            for _ in range(15):
+                if self.adb("shell", "grep", "-rl", name, f"/data/data/{RECOGNISER[0]}/shared_prefs/").strip():
+                    registered = True
+                    break
+                time.sleep(2)
+            if registered:
+                break
         self.adb("shell", "am", "force-stop", RECOGNISER[0])
         self.adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
-        return {"model_ok": "am" in listing or "conf" in listing, "model": name, "tries": tries,
-                "registered_by_settings_screen": "Status: ok" in reg}
+        return {"model_ok": ("am" in listing or "conf" in listing) and registered, "model": name, "tries": tries,
+                "registered_by_settings_screen": "Status: ok" in reg, "in_preferences": registered}
 
     def check_voice(self, voice: dict) -> None:
         """C-13.a: the reply just shown was read aloud by the phone's speech engine (its own player in the
