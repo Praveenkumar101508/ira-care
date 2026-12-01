@@ -723,14 +723,28 @@ class PhoneSmoke:
                                      "texts": [n.get("text") or n.get("content-desc") for n in screen
                                                if (n.get("text") or n.get("content-desc"))][:12],
                                      "models_page": after})
+            # Run 46718923128: the Models page found the model ("InstalledModelReference(...)" in its log), yet the
+            # recognition service had no model, here and after a warm-up press (run 46721930120). Sayboard keeps the
+            # list in its JetPref preferences, written after the change; a force-stop straight after the screen can
+            # lose that write. Leave the screen as a person does (Home), so it stops normally, then look for the
+            # entry in both the app's storage and its device-protected storage.
+            self.adb("shell", "input", "keyevent", "KEYCODE_HOME")
+            time.sleep(5)
             for _ in range(15):
-                if self.adb("shell", "grep", "-rl", name, f"/data/data/{RECOGNISER[0]}/").strip():   # JetPref: jetpref_datastore/
+                if self.adb("shell", f"grep -rl {name} /data/data/{RECOGNISER[0]}/ /data/user_de/0/{RECOGNISER[0]}/ 2>/dev/null "
+                            f"| grep -v /files/models/").strip():   # JetPref: jetpref_datastore/; not the model copy itself
                     registered = True
                     break
                 time.sleep(2)
             if registered:
                 break
-        self.adb("shell", "am", "force-stop", RECOGNISER[0])
+        # What Sayboard saved, for the record: file names and the preference file's text (model paths only).
+        pref_files = self.adb("shell", f"find /data/data/{RECOGNISER[0]} /data/user_de/0/{RECOGNISER[0]} -type f "
+                                       f"-not -path '*/files/models/*' 2>/dev/null").strip().splitlines()[:30]
+        pref_text = self.adb("shell", f"cat $(find /data/data/{RECOGNISER[0]} /data/user_de/0/{RECOGNISER[0]} -path '*jetpref*' "
+                                      f"-type f 2>/dev/null) 2>/dev/null").strip()[:800]
+        # The recogniser is left running (not force-stopped): its preferences stay loaded for the listening step, so a
+        # cold start cannot read them before they are loaded.
         self.adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
         final_owner = self.adb("shell", "stat", "-c", "%U", f"{RECOGNISER_MODEL_DIR}/{name}").strip()
         # Placed means on disk and the app's own. The preference entry is recorded, not required; listening
@@ -740,7 +754,8 @@ class PhoneSmoke:
         return {"model_ok": ("am" in listing or "conf" in listing) and final_owner.startswith("u0_a"),
                 "app_sees": app_sees[:8], "on_disk": on_disk[:6],
                 "owner": final_owner, "model": name, "tries": tries, "settings_screens": settings_screens,
-                "registered_by_settings_screen": "Status: ok" in reg, "in_preferences": registered}
+                "registered_by_settings_screen": "Status: ok" in reg, "in_preferences": registered,
+                "pref_files": pref_files, "pref_text": pref_text}
 
     def check_voice(self, voice: dict) -> None:
         """C-13.a: the reply just shown was read aloud by the phone's speech engine (its own player in the
