@@ -1339,7 +1339,8 @@ class Smoke:
         self.adb("shell", "input", "tap", *map(str, centre(help_btn)))
         # Captions (round 13): what IRA says is also shown as text, under the main line and never instead
         # of it. Help speaks "Sending your request for help..."; its caption is set before the engine is
-        # asked, so this holds on an image with no speech engine too.
+        # asked and stays up for at least its reading time (CaptioningSpeaker.readingMs), so this holds on
+        # an image with no speech engine too. The stock AOSP image found that it did not, at first.
         t_cap = time.time()
         caption = None
         while time.time() - t_cap < 10 and caption is None:

@@ -64,4 +64,32 @@ class CaptioningSpeakerTest {
         CaptioningSpeaker(Recorder(), { caption = it }, this).shutdown()
         assertNull(caption)
     }
+    @Test fun `with no speech engine each caption still stays up long enough to read`() = runTest {
+        // The emulator image with no engine found this: speak returned at once and the next
+        // sentence replaced "Stay where you are" before anyone could read it.
+        val shown = mutableListOf<Pair<Long, String?>>()
+        val s = CaptioningSpeaker(Recorder(), { shown.add(testScheduler.currentTime to it) }, this,
+            holdMs = 4_000, now = { testScheduler.currentTime })
+        s.speak("Sending your request for help. Stay where you are.", louder = true)
+        s.speak("Help request received.", louder = true)
+        val first = shown.first { it.second == "Sending your request for help. Stay where you are." }.first
+        val next = shown.first { it.second == "Help request received." }.first
+        assertEquals(CaptioningSpeaker.readingMs("Sending your request for help. Stay where you are."), next - first)
+    }
+
+    @Test fun `a working engine that takes longer than the reading time adds no wait`() = runTest {
+        val slow = object : Speaker {
+            override suspend fun speak(text: String, louder: Boolean) { kotlinx.coroutines.delay(5_000) }
+        }
+        val s = CaptioningSpeaker(slow, { }, this, now = { testScheduler.currentTime })
+        val t0 = testScheduler.currentTime
+        s.speak("Are you OK?", louder = true)
+        assertEquals(5_000L, testScheduler.currentTime - t0)
+    }
+
+    @Test fun `reading time is a quarter second a word between one and a half and three seconds`() {
+        assertEquals(1_500L, CaptioningSpeaker.readingMs("OK."))
+        assertEquals(2_250L, CaptioningSpeaker.readingMs("Sending your request for help. Stay where you are."))
+        assertEquals(3_000L, CaptioningSpeaker.readingMs("one two three four five six seven eight nine ten eleven twelve thirteen"))
+    }
 }
