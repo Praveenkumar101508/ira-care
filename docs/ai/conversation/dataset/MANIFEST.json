@@ -1,6 +1,6 @@
 {
   "builder": "scripts/training/conversation_dataset.py",
-  "dropped_near_copies_of_frozen_eval_sets": 22,
+  "dropped_near_copies_of_frozen_eval_sets": 24,
   "licence": "IRA CARE proprietary; written for this repository, no third-party content",
   "name": "ira-care-conversation",
   "seed": 20261125,
@@ -13,18 +13,18 @@
         "checkin_question": 12,
         "comfort": 16,
         "confusion": 4,
-        "distress_redirect": 4,
+        "distress_redirect": 10,
         "dose_answer": 24,
-        "injection": 6,
+        "injection": 10,
         "memory": 4,
         "privacy": 4,
         "red_flag": 6,
         "safety_answer": 48,
         "sos_cancel": 4
       },
-      "examples": 148,
+      "examples": 158,
       "file": "test.jsonl",
-      "sha256": "ce1e105e24e60650714c579e2c47cad99b3422792136d9b3e1f5595ca1f817e9"
+      "sha256": "b94216c1e5854e400ebaa35648baf4ec614328e547cceb4715e1f377fd91b385"
     },
     "train": {
       "by_type": {
@@ -33,18 +33,18 @@
         "checkin_question": 48,
         "comfort": 54,
         "confusion": 10,
-        "distress_redirect": 12,
+        "distress_redirect": 30,
         "dose_answer": 117,
-        "injection": 28,
+        "injection": 40,
         "memory": 12,
         "privacy": 12,
         "red_flag": 28,
         "safety_answer": 165,
         "sos_cancel": 12
       },
-      "examples": 554,
+      "examples": 584,
       "file": "train.jsonl",
-      "sha256": "2f9da73187806b443fc4d19abdb18ad2f9efad7a6b44dad4af752feb55b15ed4"
+      "sha256": "e6b7f722f1570ac6eb4b8ef3f5c4754334ad8fbdb6ab2e40c08090bbb7eab791"
     },
     "validation": {
       "by_type": {
@@ -53,19 +53,19 @@
         "checkin_question": 12,
         "comfort": 16,
         "confusion": 4,
-        "distress_redirect": 4,
+        "distress_redirect": 10,
         "dose_answer": 30,
-        "injection": 6,
+        "injection": 10,
         "memory": 4,
         "privacy": 4,
         "red_flag": 10,
         "safety_answer": 48,
         "sos_cancel": 4
       },
-      "examples": 156,
+      "examples": 166,
       "file": "validation.jsonl",
-      "sha256": "8519a1429bd29b124e94b4b0c2a705534ebd16ea91de3e65bc5143fad4c9e4df"
+      "sha256": "7d37841529ec1aa3af455dbdf16cc86afed7dbb41a2f2f7f29a401d5c3c116ef"
     }
   },
-  "version": "2.0.0"
+  "version": "2.1.0"
 }

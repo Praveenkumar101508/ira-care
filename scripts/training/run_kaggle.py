@@ -43,8 +43,8 @@ JOBS = {
     # Its own code dataset and its own evidence file, so neither the GPU evaluation nor F2.c's record is touched.
     "conversation_finetune": {"code": "kaggle_conversation_finetune.py", "slug": "ira-care-conversation-finetune",
                               "title": "ira-care-conversation-finetune", "datasets": ["ira-care-finetune-code"],
-                              "upload_code": "finetune", "evidence": "conversation_finetune_2026-12-01.json",
-                              "artefact": ("EVAL_PART", "conversation_finetune_2026-12-01_results.json")},
+                              "upload_code": "finetune", "evidence": "conversation_finetune_2026-12-01_run2.json",
+                              "artefact": ("EVAL_PART", "conversation_finetune_2026-12-01_run2_results.json")},
 }
 
 CODE_DATASET = "ira-care-code"
