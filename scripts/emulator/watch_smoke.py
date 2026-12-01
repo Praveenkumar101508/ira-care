@@ -2088,10 +2088,23 @@ class Smoke:
         # Sayboard uses the models its settings screen has registered (ModelsSettingsUi.reloadModels -> modelsOrder),
         # not a scan at listening time; that screen opened above, before the model was placed (phone run 46577762856:
         # "NO_RECOGNIZERS_INSTALLED" with the model on disk). Open it now, then restart the recogniser.
-        reg = str(self.adb("shell", "am", "start", "-W", "-n", f"{rec_pkg}/.SettingsActivity", timeout=120, check=False))
-        time.sleep(5)
+        # Run 46596797358: the screen opened but the model was not registered in time; a fixed 5 s wait raced the
+        # app's preference write. Wait until Sayboard's own preferences name the model (adbd is root here).
+        registered, reg = False, ""
+        for _ in range(3):
+            reg = str(self.adb("shell", "am", "start", "-W", "-n", f"{rec_pkg}/.SettingsActivity", timeout=120, check=False))
+            for _ in range(15):
+                found = str(self.adb("shell", "grep", "-rl", name, f"/data/data/{rec_pkg}/shared_prefs/", check=False)).strip()
+                if found:
+                    registered = True
+                    break
+                time.sleep(2)
+            if registered:
+                break
         self.adb("shell", "am", "force-stop", rec_pkg, check=False)
-        tries.append({"how": "registered by Sayboard's settings screen", "ok": "Status: ok" in reg})
+        tries.append({"how": "registered by Sayboard's settings screen", "ok": "Status: ok" in reg, "in_preferences": registered})
+        if not registered:
+            listing = []   # not usable by the recogniser: the step reports it rather than the listening steps
         self.wrist.home(60)
         return {"placed": "am" in listing or "conf" in listing, "model": name, "tries": tries,
                 "default": str(self.adb("shell", "settings", "get", "secure", "voice_recognition_service", check=False)).strip()}
