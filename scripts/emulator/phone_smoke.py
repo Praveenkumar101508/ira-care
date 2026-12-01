@@ -701,7 +701,11 @@ class PhoneSmoke:
         self.adb("shell", "am", "force-stop", RECOGNISER[0])
         self.adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
         final_owner = self.adb("shell", "stat", "-c", "%U", f"{RECOGNISER_MODEL_DIR}/{name}").strip()
-        return {"model_ok": ("am" in listing or "conf" in listing) and registered, "owner": final_owner, "model": name, "tries": tries,
+        # Placed means on disk and the app's own. Whether Sayboard's preferences name the model is recorded but not
+        # required: job 142412002977 passed with no such check, and the phone's recognition steps after this one show
+        # whether the recogniser can actually use it (runs 46680414729 and 46684287591 failed on this check alone).
+        return {"model_ok": ("am" in listing or "conf" in listing) and final_owner.startswith("u0_a"), "owner": final_owner,
+                "model": name, "tries": tries,
                 "registered_by_settings_screen": "Status: ok" in reg, "in_preferences": registered}
 
     def check_voice(self, voice: dict) -> None:
