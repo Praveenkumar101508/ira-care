@@ -571,7 +571,20 @@ class PhoneSmoke:
         if a.tts_apk:
             r = subprocess.run([a.adb, "-s", a.serial, "install", "-r", a.tts_apk], capture_output=True, text=True, timeout=900)
             self.adb("shell", "settings", "put", "secure", "tts_default_synth", TTS_ENGINE)
-            out["tts"] = {"installed": r.returncode == 0, "default": self.adb("shell", "settings", "get", "secure", "tts_default_synth").strip()}
+            # eSpeak NG unpacks its voice data from its own screen, which Android 14 will not let it open from the
+            # background (run 46566984615: "Missing base resource ... espeak-ng-data", "Background activity launch
+            # blocked"). Open that screen once in the foreground and wait for the data.
+            self.adb("shell", "am", "start", "-W", "-n", f"{TTS_ENGINE}/.DownloadVoiceData", timeout=120)
+            data_ok = False
+            for _ in range(30):
+                listing = self.adb("shell", "ls", f"/data/user_de/0/{TTS_ENGINE}/app_voices/espeak-ng-data/")
+                if "version" in listing.split():
+                    data_ok = True
+                    break
+                time.sleep(2)
+            self.adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
+            out["tts"] = {"installed": r.returncode == 0, "default": self.adb("shell", "settings", "get", "secure", "tts_default_synth").strip(),
+                          "voice_data": data_ok}
         if a.recogniser_apk:
             pkg, component = RECOGNISER
             r = subprocess.run([a.adb, "-s", a.serial, "install", "-r", a.recogniser_apk], capture_output=True, text=True, timeout=900)
@@ -582,7 +595,8 @@ class PhoneSmoke:
             model = self.place_model()
             out["recogniser"] = {"installed": r.returncode == 0,
                                  "default": self.adb("shell", "settings", "get", "secure", "voice_recognition_service").strip(), **model}
-        ok = all(v.get("installed") and v.get("default") for v in out.values()) and out.get("recogniser", {}).get("model_ok", True)
+        ok = all(v.get("installed") and v.get("default") for v in out.values()) and out.get("recogniser", {}).get("model_ok", True) \
+            and out.get("tts", {}).get("voice_data", True)
         self.step("voice_installed_for_test", ok, t0, **out)
         return out if ok else {}
 
@@ -624,6 +638,16 @@ class PhoneSmoke:
             listing = self.adb("shell", "ls", f"{backing}/{name}").split()
             tries.append({"how": "root, backing path", "adbd": root[-80:], "uid": uid, "mkdir": mk.strip()[-160:],
                           "push": push.strip()[-160:], "chown": own.strip()[-160:], "listing": listing[:8]})
+            # Run 46570311448: the recogniser still saw no model. Copy once more, as root but through the /sdcard path,
+            # so the storage layer itself gives the files to the app, then restart the recogniser so it looks afresh.
+            self.adb("shell", "rm", "-rf", f"/data/local/tmp/{name}")
+            self.adb("push", str(tops[0]), "/data/local/tmp/", timeout=600)
+            cp = self.adb("shell", "cp", "-R", f"/data/local/tmp/{name}", RECOGNISER_MODEL_DIR + "/", timeout=600)
+            self.adb("shell", "am", "force-stop", RECOGNISER[0])
+            tries.append({"how": "root, through /sdcard", "cp": cp.strip()[-160:],
+                          "labels": self.adb("shell", "ls", "-laZ", RECOGNISER_MODEL_DIR).strip().splitlines()[-4:],
+                          "app_dir_label": self.adb("shell", "ls", "-ldZ", RECOGNISER_MODEL_DIR.rsplit("/files/", 1)[0] + "/files").strip()})
+            listing = self.adb("shell", "ls", f"{RECOGNISER_MODEL_DIR}/{name}").split() or listing
         self.adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
         return {"model_ok": "am" in listing or "conf" in listing, "model": name, "tries": tries}
 
