@@ -2070,8 +2070,14 @@ class Smoke:
         mk = self.adb("shell", "mkdir", "-p", RECOGNISER_MODEL_DIR, check=False)
         out = self.adb("push", str(tops[0]), RECOGNISER_MODEL_DIR + "/", timeout=600, check=False)
         listing = self.adb("shell", "ls", f"{RECOGNISER_MODEL_DIR}/{name}", check=False).split()
-        tries.append({"how": "push", "mkdir": str(mk).strip()[-160:], "push": str(out).strip()[-160:], "listing": listing[:8]})
-        if not ("am" in listing or "conf" in listing):
+        owner = str(self.adb("shell", "stat", "-c", "%U", f"{RECOGNISER_MODEL_DIR}/{name}", check=False)).strip()
+        tries.append({"how": "push", "mkdir": str(mk).strip()[-160:], "push": str(out).strip()[-160:], "listing": listing[:8],
+                      "owner": owner})
+        # Run 46625539108: the push listed the files, Sayboard registered the model, yet no session ever became
+        # ready: files pushed by adbd are not the app's (owner root or shell), so the recogniser could not read
+        # them. Only a model folder owned by the app (u0_aNNN) counts as placed; otherwise the fallbacks run.
+        if (not ("am" in listing or "conf" in listing)) or not owner.startswith("u0_a"):
+            self.adb("shell", "rm", "-rf", f"{RECOGNISER_MODEL_DIR}/{name}", check=False)
             backing = RECOGNISER_MODEL_DIR.replace("/sdcard/", "/data/media/0/")
             root = str(self.adb("root", timeout=60, check=False)).strip()
             self.adb("wait-for-device", timeout=120, check=False)
@@ -2128,7 +2134,9 @@ class Smoke:
                 "data": str(self.adb("shell", "ls", "-laR", f"/data/data/{rec_pkg}/", check=False)).strip().splitlines()[:30],
                 "model_dir": str(self.adb("shell", "ls", "-laZ", f"{RECOGNISER_MODEL_DIR}/{name}", check=False)).strip().splitlines()[:8]}})
         self.wrist.home(60)
-        return {"placed": "am" in listing or "conf" in listing, "model": name, "tries": tries,
+        final_owner = str(self.adb("shell", "stat", "-c", "%U", f"{RECOGNISER_MODEL_DIR}/{name}", check=False)).strip()
+        return {"placed": ("am" in listing or "conf" in listing) and final_owner.startswith("u0_a"), "owner": final_owner,
+                "model": name, "tries": tries,
                 "default": str(self.adb("shell", "settings", "get", "secure", "voice_recognition_service", check=False)).strip()}
 
     def journey_aosp_platform(self) -> None:
