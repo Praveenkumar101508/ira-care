@@ -556,7 +556,7 @@
    "title": "Phone speaks IRA's answer (speech out)",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
@@ -565,6 +565,14 @@
     {
      "kind": "unit_test",
      "ref": "#61"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/PHONE_SPEECH_EMULATOR_RUN.md"
+    },
+    {
+     "kind": "emulator",
+     "ref": "scripts/emulator/phone_smoke.py"
     }
    ]
   },
@@ -574,11 +582,19 @@
    "title": "Phone listens for one utterance and keeps no recording (speech in)",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
      "ref": "mobile/src/__tests__/talk_voice.test.tsx"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/PHONE_SPEECH_EMULATOR_RUN.md"
+    },
+    {
+     "kind": "emulator",
+     "ref": "scripts/emulator/phone_smoke.py"
     }
    ]
   },

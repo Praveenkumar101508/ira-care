@@ -126,6 +126,33 @@ jobs:
           for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:8000/health && exit 0; sleep 2; done
           cat "$RUNNER_TEMP/api.log"; exit 1
 
+      - name: Fetch an open speech engine, recogniser and model for the emulator (test only, C-13.a, C-13.b)
+        # The phone emulator image has no speech engine or recogniser. eSpeak NG (GPL-3.0) and Sayboard (GPL-3.0,
+        # Vosk) from F-Droid are put on the emulator for the talk step only; never shipped. eSpeak NG is pinned
+        # to versionCode 22 and Sayboard to versionCode 402014 (its x86_64 build), each with its sha256; the
+        # Vosk small English model (Apache-2.0) must match its pinned sha256.
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/fdroid-index.json" https://f-droid.org/repo/index-v2.json
+          python3 - "$RUNNER_TEMP/fdroid-index.json" > "$RUNNER_TEMP/voice.txt" <<'PY'
+          import json, sys
+          idx = json.load(open(sys.argv[1]))
+          tts = [v for v in idx["packages"]["com.reecedunn.espeak"]["versions"].values() if v["manifest"]["versionCode"] == 22]
+          if len(tts) != 1 or tts[0]["file"]["sha256"] != "0a7822fec54d7f7ae759ffedc9afeaa77f809587b171fb2101998787821ec790":
+              sys.exit("eSpeak NG versionCode 22 with the pinned sha256 is not in F-Droid's index")
+          rec = [v for v in idx["packages"]["com.elishaazaria.sayboard"]["versions"].values() if v["manifest"]["versionCode"] == 402014]
+          if len(rec) != 1 or rec[0]["file"]["sha256"] != "60ced4454d13dbc837955cd95ccbf0614c9fbd1f42b33fb08be1f8956d116fa6":
+              sys.exit("Sayboard versionCode 402014 (x86_64) with the pinned sha256 is not in F-Droid's index")
+          rec = rec[0]
+          print(tts[0]["file"]["name"].lstrip("/"), tts[0]["file"]["sha256"], rec["file"]["name"].lstrip("/"), rec["file"]["sha256"], rec["manifest"]["versionCode"])
+          PY
+          read -r tts_name tts_sum rec_name rec_sum rec_code < "$RUNNER_TEMP/voice.txt"
+          echo "eSpeak NG (pinned): $tts_name $tts_sum; Sayboard: $rec_name versionCode $rec_code sha256 $rec_sum"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/tts.apk" "https://f-droid.org/repo/$tts_name"
+          echo "0a7822fec54d7f7ae759ffedc9afeaa77f809587b171fb2101998787821ec790  $RUNNER_TEMP/tts.apk" | sha256sum -c
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/recogniser.apk" "https://f-droid.org/repo/$rec_name"
+          echo "60ced4454d13dbc837955cd95ccbf0614c9fbd1f42b33fb08be1f8956d116fa6  $RUNNER_TEMP/recogniser.apk" | sha256sum -c
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/vosk-model.zip" https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
+          echo "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498  $RUNNER_TEMP/vosk-model.zip" | sha256sum -c
       - name: Boot a phone emulator and run the smoke
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -137,7 +164,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: python3 scripts/emulator/phone_smoke.py --apk mobile/android/app/build/outputs/apk/release/app-release.apk --out build/phone-smoke && python3 scripts/emulator/phone_smoke.py --apk mobile/android/app/build/outputs/apk/debug/app-debug.apk --out build/phone-journey --api http://127.0.0.1:8000 --credentials "$RUNNER_TEMP/seed.json"
+          script: python3 scripts/emulator/phone_smoke.py --apk mobile/android/app/build/outputs/apk/release/app-release.apk --out build/phone-smoke && python3 scripts/emulator/phone_smoke.py --apk mobile/android/app/build/outputs/apk/debug/app-debug.apk --out build/phone-journey --api http://127.0.0.1:8000 --credentials "$RUNNER_TEMP/seed.json" --tts-apk "$RUNNER_TEMP/tts.apk" --recogniser-apk "$RUNNER_TEMP/recogniser.apk" --recogniser-model "$RUNNER_TEMP/vosk-model.zip"
 
       - name: Show the end of the demo API log (on failure)
         if: failure()
