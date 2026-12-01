@@ -42,7 +42,12 @@ jobs:
       - name: Build the aosp release APK and sign it with a throwaway test key (never IRA's release key)
         working-directory: watch
         run: |
-          ./gradlew --no-daemon --console=plain assembleAospRelease
+          # One more try if the first fails: run 46547404519 could not fetch Kotlin jars from Maven
+          # Central while the same build passed in the Watch app job of the same commit. A code error
+          # fails both tries.
+          ./gradlew --no-daemon --console=plain assembleAospRelease \
+            || { echo "build failed; trying once more with fresh dependencies"; sleep 30; \
+                 ./gradlew --no-daemon --console=plain --refresh-dependencies assembleAospRelease; }
           apk=$(ls app/build/outputs/apk/aosp/release/*-unsigned.apk)
           # A key made for this job and discarded with the runner: it identifies nothing.
           keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -storepass testonly -keypass testonly \
