@@ -178,23 +178,26 @@ jobs:
       # there is no Wear image without Google's services; the aosp flavour is the one meant for it.
       - name: Fetch an open text-to-speech engine for the emulator (test only, C-18.a)
         # The Wear OS emulator image has no text-to-speech engine. eSpeak NG (GPL-3.0, F-Droid) is
-        # installed on the emulator only, never shipped. Integrity: the APK's sha256 must match the one
-        # F-Droid's own index publishes for that version; the version and sha256 are logged.
+        # installed on the emulator only, never shipped. Pinned: versionCode 22, the build C-18.a was
+        # verified with. Its sha256 is fixed here and must equal both F-Droid's index entry for that
+        # version and the downloaded file; a newer release changes nothing until the pin is moved.
         if: ${{ contains(inputs.steps, 'fall_doubt') && inputs.flavour != 'aosp' }}
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/fdroid-index.json" https://f-droid.org/repo/index-v2.json
           python3 - "$RUNNER_TEMP/fdroid-index.json" > "$RUNNER_TEMP/tts.txt" <<'PY'
           import json, sys
           idx = json.load(open(sys.argv[1]))
+          PIN_CODE, PIN_SHA = 22, "0a7822fec54d7f7ae759ffedc9afeaa77f809587b171fb2101998787821ec790"
           versions = idx["packages"]["com.reecedunn.espeak"]["versions"].values()
-          ok = [v for v in versions if not v["manifest"].get("nativecode") or "x86_64" in v["manifest"]["nativecode"]]
-          best = max(ok, key=lambda v: v["manifest"]["versionCode"])
-          print(best["file"]["name"].lstrip("/"), best["file"]["sha256"], best["manifest"]["versionCode"])
+          pinned = [v for v in versions if v["manifest"]["versionCode"] == PIN_CODE]
+          if len(pinned) != 1 or pinned[0]["file"]["sha256"] != PIN_SHA:
+              sys.exit(f"eSpeak NG versionCode {PIN_CODE} with the pinned sha256 is not in F-Droid's index")
+          print(pinned[0]["file"]["name"].lstrip("/"), PIN_SHA, PIN_CODE)
           PY
           read -r name sum code < "$RUNNER_TEMP/tts.txt"
-          echo "eSpeak NG from F-Droid: $name, versionCode $code, sha256 $sum"
+          echo "eSpeak NG from F-Droid (pinned): $name, versionCode $code, sha256 $sum"
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/tts.apk" "https://f-droid.org/repo/$name"
-          echo "$sum  $RUNNER_TEMP/tts.apk" | sha256sum -c
+          echo "0a7822fec54d7f7ae759ffedc9afeaa77f809587b171fb2101998787821ec790  $RUNNER_TEMP/tts.apk" | sha256sum -c
       - name: Boot the Wear OS emulator and run the smoke journey
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
