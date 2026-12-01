@@ -250,7 +250,7 @@ for label, tag, sets in RUNS:
         out = f"/kaggle/working/{label}-{name}.json"
         t = time.time()
         r = sh(f"{sys.executable} -m scripts.eval_care_model --model ollama:{tag} --set {s} --quiet "
-               f"--label '{label}, {name}, Ollama {QUANT}, Kaggle' --out {out}", cwd=IRA, env=evenv, timeout=7200)
+               f"--label '{label}, {name}, Ollama ({route.get(tag, "library " + QUANT)}), Kaggle' --out {out}", cwd=IRA, env=evenv, timeout=7200)
         if os.path.exists(out):
             reports[label][name] = json.load(open(out))
             rep = reports[label][name]
