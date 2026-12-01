@@ -2,8 +2,8 @@
   "job": "fall_experiments",
   "kernel": "Praveen0116/ira-care-fall-experiments",
   "status": "complete",
-  "pushed_at": "2026-12-01T13:10:47+00:00",
-  "fetched_at": "2026-12-01T13:18:15+00:00",
+  "pushed_at": "2026-12-01T13:48:59+00:00",
+  "fetched_at": "2026-12-01T14:07:32+00:00",
   "output_files": [],
   "gpu_seconds_reported_by_script": null,
   "metrics": {
@@ -19,6 +19,18 @@
         "gyro_rate_unknown": 1,
         "gyro_misaligned_timestamps": 1
       },
+      "umafall": {
+        "recordings": 744,
+        "no_wrist_sensor_files": 0,
+        "too_short": 0,
+        "unit_mismatch": 2,
+        "gyro_dropped": 0,
+        "gyro_median_dps_quartiles": [
+          5.46,
+          15.78,
+          47.66
+        ]
+      },
       "sisfall": null,
       "shipped_model": {
         "tflite_bytes": 18216,
@@ -26,58 +38,90 @@
         "tensorflow": "2.21.0"
       },
       "tensorflow": "2.21.0",
-      "seconds": 376.6,
+      "seconds": 1039.5,
       "notice": "Contains information from WEDA-FALL, which is made available under the ODC Attribution License."
     },
     "reference_shipped_v3": {
       "threshold": 0.9,
       "candidate_g": 1.6,
-      "held_out_young_and_older": {
+      "trained_on": "BITS-2 and UCI HAR (never these datasets)",
+      "weda_fall_young": {
         "falls": 350,
         "falls_caught": 347,
         "sensitivity": 0.9914,
-        "adl_recordings_young": 462,
-        "adl_recordings_young_with_alarm": 128,
-        "specificity_young": 0.7229,
+        "adl_recordings": 462,
+        "adl_recordings_with_alarm": 128,
+        "specificity": 0.7229,
         "f1": 0.8412,
         "precision": 0.7305,
-        "false_alarms_young": 138,
-        "adl_hours_young": 1.758,
-        "false_alarms_per_hour_young": 78.4918,
+        "false_alarms": 138,
+        "adl_hours": 1.758,
+        "false_alarms_per_hour": 78.4918
+      },
+      "weda_fall_older": {
         "adl_recordings_older": 157,
         "adl_recordings_older_with_alarm": 36,
         "false_alarms_older": 41,
         "adl_hours_older": 0.472,
         "false_alarms_per_hour_older": 86.9422
+      },
+      "umafall_wrist": {
+        "falls": 208,
+        "falls_caught": 199,
+        "sensitivity": 0.9567,
+        "adl_recordings": 536,
+        "adl_recordings_with_alarm": 55,
+        "specificity": 0.8974,
+        "f1": 0.8615,
+        "precision": 0.7835,
+        "false_alarms": 73,
+        "adl_hours": 2.206,
+        "false_alarms_per_hour": 33.0972
       }
     },
     "experiment_B": {
-      "trained_on": "WEDA-FALL training subjects",
-      "held_out_young": {
+      "trained_on": [
+        "umafall",
+        "weda_fall"
+      ],
+      "weda_fall_young": {
         "falls": 350,
-        "falls_caught": 311,
-        "sensitivity": 0.8886,
-        "adl_recordings_young": 462,
-        "adl_recordings_young_with_alarm": 16,
-        "specificity_young": 0.9654,
-        "f1": 0.9188,
-        "precision": 0.9511,
-        "false_alarms_young": 17,
-        "adl_hours_young": 1.758,
-        "false_alarms_per_hour_young": 9.6693
+        "falls_caught": 306,
+        "sensitivity": 0.8743,
+        "adl_recordings": 462,
+        "adl_recordings_with_alarm": 15,
+        "specificity": 0.9675,
+        "f1": 0.9121,
+        "precision": 0.9533,
+        "false_alarms": 15,
+        "adl_hours": 1.758,
+        "false_alarms_per_hour": 8.5317
       },
-      "older_participants_every_fold": {
+      "umafall_wrist": {
+        "falls": 208,
+        "falls_caught": 169,
+        "sensitivity": 0.8125,
+        "adl_recordings": 536,
+        "adl_recordings_with_alarm": 7,
+        "specificity": 0.9869,
+        "f1": 0.8802,
+        "precision": 0.9602,
+        "false_alarms": 7,
+        "adl_hours": 2.206,
+        "false_alarms_per_hour": 3.1737
+      },
+      "weda_fall_older_every_fold": {
         "false_alarms_summed_over_folds": 4,
         "adl_hours_summed_over_folds": 3.304,
         "false_alarms_per_hour_older": 1.2107,
         "recordings_with_alarm_per_fold": [
           1,
           0,
+          1,
           0,
           1,
           1,
-          0,
-          1
+          0
         ],
         "recordings_per_fold": 157
       },
@@ -85,12 +129,201 @@
         {
           "fold": 0,
           "test_subjects": [
-            "weda:U13",
-            "weda:U11"
+            "umafall:03",
+            "umafall:13",
+            "umafall:18",
+            "weda:U11",
+            "weda:U13"
           ],
           "validation_subjects": [
-            "weda:U14",
-            "weda:U05"
+            "umafall:07",
+            "umafall:15",
+            "weda:U05",
+            "weda:U14"
+          ],
+          "threshold": 0.95,
+          "rule_validation_sensitivity": 0.4412,
+          "train_windows": 12248,
+          "train_positive": 5424
+        },
+        {
+          "fold": 1,
+          "test_subjects": [
+            "umafall:05",
+            "umafall:14",
+            "umafall:15",
+            "weda:U12",
+            "weda:U14"
+          ],
+          "validation_subjects": [
+            "umafall:07",
+            "umafall:18",
+            "weda:U05",
+            "weda:U13"
+          ],
+          "threshold": 0.95,
+          "rule_validation_sensitivity": 0.5536,
+          "train_windows": 13108,
+          "train_positive": 5628
+        },
+        {
+          "fold": 2,
+          "test_subjects": [
+            "umafall:07",
+            "umafall:10",
+            "umafall:16",
+            "weda:U05",
+            "weda:U09"
+          ],
+          "validation_subjects": [
+            "umafall:15",
+            "umafall:18",
+            "weda:U13",
+            "weda:U14"
+          ],
+          "threshold": 0.95,
+          "rule_validation_sensitivity": 0.6271,
+          "train_windows": 13412,
+          "train_positive": 5952
+        },
+        {
+          "fold": 3,
+          "test_subjects": [
+            "umafall:02",
+            "umafall:06",
+            "umafall:08",
+            "weda:U02",
+            "weda:U04"
+          ],
+          "validation_subjects": [
+            "umafall:15",
+            "umafall:18",
+            "weda:U13",
+            "weda:U14"
+          ],
+          "threshold": 0.95,
+          "rule_validation_sensitivity": 0.6271,
+          "train_windows": 13056,
+          "train_positive": 5592
+        },
+        {
+          "fold": 4,
+          "test_subjects": [
+            "umafall:04",
+            "umafall:11",
+            "umafall:19",
+            "weda:U06",
+            "weda:U08"
+          ],
+          "validation_subjects": [
+            "umafall:15",
+            "umafall:18",
+            "weda:U13",
+            "weda:U14"
+          ],
+          "threshold": 0.95,
+          "rule_validation_sensitivity": 0.6271,
+          "train_windows": 12568,
+          "train_positive": 5520
+        },
+        {
+          "fold": 5,
+          "test_subjects": [
+            "umafall:01",
+            "umafall:09",
+            "weda:U07",
+            "weda:U10"
+          ],
+          "validation_subjects": [
+            "umafall:15",
+            "umafall:18",
+            "weda:U13",
+            "weda:U14"
+          ],
+          "threshold": 0.95,
+          "rule_validation_sensitivity": 0.6271,
+          "train_windows": 13984,
+          "train_positive": 6096
+        },
+        {
+          "fold": 6,
+          "test_subjects": [
+            "umafall:12",
+            "umafall:17",
+            "weda:U01",
+            "weda:U03"
+          ],
+          "validation_subjects": [
+            "umafall:15",
+            "umafall:18",
+            "weda:U13",
+            "weda:U14"
+          ],
+          "threshold": 0.95,
+          "rule_validation_sensitivity": 0.6271,
+          "train_windows": 13664,
+          "train_positive": 5964
+        }
+      ]
+    },
+    "experiment_C": {
+      "trained_on": [
+        "weda_fall"
+      ],
+      "weda_fall_young": {
+        "falls": 350,
+        "falls_caught": 297,
+        "sensitivity": 0.8486,
+        "adl_recordings": 462,
+        "adl_recordings_with_alarm": 13,
+        "specificity": 0.9719,
+        "f1": 0.9,
+        "precision": 0.9581,
+        "false_alarms": 13,
+        "adl_hours": 1.758,
+        "false_alarms_per_hour": 7.3942
+      },
+      "umafall_wrist": {
+        "falls": 208,
+        "falls_caught": 145,
+        "sensitivity": 0.6971,
+        "adl_recordings": 536,
+        "adl_recordings_with_alarm": 16,
+        "specificity": 0.9701,
+        "f1": 0.7859,
+        "precision": 0.9006,
+        "false_alarms": 17,
+        "adl_hours": 2.206,
+        "false_alarms_per_hour": 7.7076
+      },
+      "weda_fall_older_every_fold": {
+        "false_alarms_summed_over_folds": 1,
+        "adl_hours_summed_over_folds": 3.304,
+        "false_alarms_per_hour_older": 0.3027,
+        "recordings_with_alarm_per_fold": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "recordings_per_fold": 157
+      },
+      "folds": [
+        {
+          "fold": 0,
+          "test_subjects": [
+            "umafall:03",
+            "umafall:13",
+            "umafall:18",
+            "weda:U11",
+            "weda:U13"
+          ],
+          "validation_subjects": [
+            "weda:U05",
+            "weda:U14"
           ],
           "threshold": 0.95,
           "rule_validation_sensitivity": 0.32,
@@ -100,12 +333,15 @@
         {
           "fold": 1,
           "test_subjects": [
-            "weda:U14",
-            "weda:U12"
+            "umafall:05",
+            "umafall:14",
+            "umafall:15",
+            "weda:U12",
+            "weda:U14"
           ],
           "validation_subjects": [
-            "weda:U13",
-            "weda:U05"
+            "weda:U05",
+            "weda:U13"
           ],
           "threshold": 0.95,
           "rule_validation_sensitivity": 0.14,
@@ -115,6 +351,9 @@
         {
           "fold": 2,
           "test_subjects": [
+            "umafall:07",
+            "umafall:10",
+            "umafall:16",
             "weda:U05",
             "weda:U09"
           ],
@@ -130,6 +369,9 @@
         {
           "fold": 3,
           "test_subjects": [
+            "umafall:02",
+            "umafall:06",
+            "umafall:08",
             "weda:U02",
             "weda:U04"
           ],
@@ -145,6 +387,9 @@
         {
           "fold": 4,
           "test_subjects": [
+            "umafall:04",
+            "umafall:11",
+            "umafall:19",
             "weda:U06",
             "weda:U08"
           ],
@@ -160,8 +405,10 @@
         {
           "fold": 5,
           "test_subjects": [
-            "weda:U10",
-            "weda:U07"
+            "umafall:01",
+            "umafall:09",
+            "weda:U07",
+            "weda:U10"
           ],
           "validation_subjects": [
             "weda:U13",
@@ -175,8 +422,10 @@
         {
           "fold": 6,
           "test_subjects": [
-            "weda:U03",
-            "weda:U01"
+            "umafall:12",
+            "umafall:17",
+            "weda:U01",
+            "weda:U03"
           ],
           "validation_subjects": [
             "weda:U13",
@@ -192,20 +441,30 @@
   },
   "log_tail": [
     "$ git clone --quiet --filter=blob:none https://github.com/Praveenkumar101508/ira-care /tmp/repo",
-    "$ git -C /tmp/repo checkout --quiet fe811b73c01632ad3b37a083749f5191d215aa35",
+    "$ git -C /tmp/repo checkout --quiet 722647787ff4f53d872b4401c100086477948baf",
     "$ /usr/bin/python3 -I /tmp/repo/scripts/fetch_weda_fall.py",
     "WEDA-FALL at /tmp/iracare-data/weda_fall, commit 39e3eff7c8dbd9d114ae59bbd0d9656932cd3576, ODC-By 1.0 LICENSE verified",
-    "$ /usr/bin/python3 -I /tmp/repo/scripts/training/fall_experiments.py --experiments B --out /tmp/fall-out",
-    "[    3.7s] WEDA-FALL recordings 969 (refused {'gyro_rate_unknown': 1, 'gyro_misaligned_timestamps': 1}); SisFall recordings 0",
-    "[   31.3s] shipped v3: {'falls': 350, 'falls_caught': 347, 'sensitivity': 0.9914, 'adl_recordings_young': 462, 'adl_recordings_young_with_alarm': 128, 'specificity_young': 0.7229, 'f1': 0.8412, 'precision': 0.7305, 'false_alarms_young': 138, 'adl_hours_young': 1.758, 'false_alarms_per_hour_young': 78.4918, 'adl_recordings_older': 157, 'adl_recordings_older_with_alarm': 36, 'false_alarms_older': 41, 'adl_hours_older': 0.472, 'false_alarms_per_hour_older': 86.9422}",
-    "[   80.6s] B fold 0: threshold 0.95, train windows 7792 (3600 positive)",
-    "[  129.9s] B fold 1: threshold 0.95, train windows 7888 (3600 positive)",
-    "[  178.5s] B fold 2: threshold 0.95, train windows 7684 (3600 positive)",
-    "[  227.2s] B fold 3: threshold 0.95, train windows 7776 (3600 positive)",
-    "[  275.7s] B fold 4: threshold 0.95, train windows 7656 (3600 positive)",
-    "[  326.7s] B fold 5: threshold 0.95, train windows 7932 (3600 positive)",
-    "[  376.6s] B fold 6: threshold 0.95, train windows 7872 (3600 positive)",
-    "[  376.6s] B: {'falls': 350, 'falls_caught': 311, 'sensitivity': 0.8886, 'adl_recordings_young': 462, 'adl_recordings_young_with_alarm': 16, 'specificity_young': 0.9654, 'f1': 0.9188, 'precision': 0.9511, 'false_alarms_young': 17, 'adl_hours_young': 1.758, 'false_alarms_per_hour_young': 9.6693}",
-    "METRICS {\"meta\": {\"seed\": 20261201, \"folds\": 7, \"epochs\": 12, \"rate_hz\": 50, \"candidate_g\": 1.6, \"weda_fall_commit\": \"39e3eff7c8dbd9d114ae59bbd0d9656932cd3576\", \"weda_recordings\": 969, \"weda_refused\": {\"gyro_rate_unknown\": 1, \"gyro_misaligned_timestamps\": 1}, \"sisfall\": null, \"shipped_model\": {\"tflite_bytes\": 18216, \"tflite_sha256\": \"2cab7c9bcbf60de51d7c42f5690ad549bcbf4f13eb6266c35bf5d0a59b063278\", \"tensorflow\": \"2.21.0\"}, \"tensorflow\": \"2.21.0\", \"seconds\": 376.6, \"notice\": \"Contains information from WEDA-FALL, which is made available under the ODC Attribution License.\"}, \"reference_shipped_v3\": {\"threshold\": 0.9, \"candidate_g\": 1.6, \"held_out_young_and_older\": {\"falls\": 350, \"falls_caught\": 347, \"sensitivity\": 0.9914, \"adl_recordings_young\": 462, \"adl_recordings_young_with_alarm\": 128, \"specificity_young\": 0.7229, \"f1\": 0.8412, \"precision\": 0.7305, \"false_alarms_young\": 138, \"adl_hours_young\": 1.758, \"false_alarms_per_hour_young\": 78.4918, \"adl_recordings_older\": 157, \"adl_recordings_older_with_alarm\": 36, \"false_alarms_older\": 41, \"adl_hours_older\": 0.472, \"false_alarms_per_hour_older\": 86.9422}}, \"experiment_B\": {\"trained_on\": \"WEDA-FALL training subjects\", \"held_out_young\": {\"falls\": 350, \"falls_caught\": 311, \"sensitivity\": 0.8886, \"adl_recordings_young\": 462, \"adl_recordings_young_with_alarm\": 16, \"specificity_young\": 0.9654, \"f1\": 0.9188, \"precision\": 0.9511, \"false_alarms_young\": 17, \"adl_hours_young\": 1.758, \"false_alarms_per_hour_young\": 9.6693}, \"older_participants_every_fold\": {\"false_alarms_summed_over_folds\": 4, \"adl_hours_summed_over_folds\": 3.304, \"false_alarms_per_hour_older\": 1.2107, \"recordings_with_alarm_per_fold\": [1, 0, 0, 1, 1, 0, 1], \"recordings_per_fold\": 157}, \"folds\": [{\"fold\": 0, \"test_subjects\": [\"weda:U13\", \"weda:U11\"], \"validation_subjects\": [\"weda:U14\", \"weda:U05\"], \"threshold\": 0.95, \"rule_validation_sensitivity\": 0.32, \"train_windows\": 7792, \"train_positive\": 3600}, {\"fold\": 1, \"test_subjects\": [\"weda:U14\", \"weda:U12\"], \"validation_subjects\": [\"weda:U13\", \"weda:U05\"], \"threshold\": 0.95, \"rule_validation_sensitivity\": 0.14, \"train_windows\": 7888, \"train_positive\": 3600}, {\"fold\": 2, \"test_subjects\": [\"weda:U05\", \"weda:U09\"], \"validation_subjects\": [\"weda:U13\", \"weda:U14\"], \"threshold\": 0.95, \"rule_validation_sensitivity\": 0.22, \"train_windows\": 7684, \"train_positive\": 3600}, {\"fold\": 3, \"test_subjects\": [\"weda:U02\", \"weda:U04\"], \"validation_subjects\": [\"weda:U13\", \"weda:U14\"], \"threshold\": 0.95, \"rule_validation_sensitivity\": 0.22, \"train_windows\": 7776, \"train_positive\": 3600}, {\"fold\": 4, \"test_subjects\": [\"weda:U06\", \"weda:U08\"], \"validation_subjects\": [\"weda:U13\", \"weda:U14\"], \"threshold\": 0.95, \"rule_validation_sensitivity\": 0.22, \"train_windows\": 7656, \"train_positive\": 3600}, {\"fold\": 5, \"test_subjects\": [\"weda:U10\", \"weda:U07\"], \"validation_subjects\": [\"weda:U13\", \"weda:U14\"], \"threshold\": 0.95, \"rule_validation_sensitivity\": 0.22, \"train_windows\": 7932, \"train_positive\": 3600}, {\"fold\": 6, \"test_subjects\": [\"weda:U03\", \"weda:U01\"], \"validation_subjects\": [\"weda:U13\", \"weda:U14\"], \"threshold\": 0.95, \"rule_validation_sensitivity\": 0.22, \"train_windows\": 7872, \"train_positive\": 3600}]}}"
+    "$ /usr/bin/python3 -I /tmp/repo/scripts/fetch_umafall.py",
+    "UMAFall v8 UMAFall_Dataset.zip sha256 99b9705f8776165372521969576418cd62b7488ee8c82611b2f27d19a9175929 verified; 747 entries in /tmp/iracare-data/umafall",
+    "$ /usr/bin/python3 -I /tmp/repo/scripts/training/fall_experiments.py --experiments B,C --out /tmp/fall-out",
+    "[   30.3s] recordings: WEDA-FALL 969 (refused {'gyro_rate_unknown': 1, 'gyro_misaligned_timestamps': 1}), UMAFall wrist 744 ({'no_wrist_sensor_files': 0, 'too_short': 0, 'unit_mismatch': 2, 'gyro_dropped': 0, 'gyro_median_dps_quartiles': [5.46, 15.78, 47.66]}), SisFall 0",
+    "[   58.9s] shipped v3: {'threshold': 0.9, 'candidate_g': 1.6, 'trained_on': 'BITS-2 and UCI HAR (never these datasets)', 'weda_fall_young': {'falls': 350, 'falls_caught': 347, 'sensitivity': 0.9914, 'adl_recordings': 462, 'adl_recordings_with_alarm': 128, 'specificity': 0.7229, 'f1': 0.8412, 'precision': 0.7305, 'false_alarms': 138, 'adl_hours': 1.758, 'false_alarms_per_hour': 78.4918}, 'weda_fall_older': {'adl_recordings_older': 157, 'adl_recordings_older_with_alarm': 36, 'false_alarms_older': 41, 'adl_hours_older': 0.472, 'false_alarms_per_hour_older': 86.9422}, 'umafall_wrist': {'falls': 208, 'falls_caught': 199, 'sensitivity': 0.9567, 'adl_recordings': 536, 'adl_recordings_with_alarm': 55, 'specificity': 0.8974, 'f1': 0.8615, 'precision': 0.7835, 'false_alarms': 73, 'adl_hours': 2.206, 'false_alarms_per_hour': 33.0972}}",
+    "[  141.2s] B fold 0: threshold 0.95, train windows 12248 (5424 positive)",
+    "[  219.8s] B fold 1: threshold 0.95, train windows 13108 (5628 positive)",
+    "[  294.9s] B fold 2: threshold 0.95, train windows 13412 (5952 positive)",
+    "[  373.4s] B fold 3: threshold 0.95, train windows 13056 (5592 positive)",
+    "[  453.8s] B fold 4: threshold 0.95, train windows 12568 (5520 positive)",
+    "[  529.8s] B fold 5: threshold 0.95, train windows 13984 (6096 positive)",
+    "[  607.1s] B fold 6: threshold 0.95, train windows 13664 (5964 positive)",
+    "[  607.1s] B: {'trained_on': ['umafall', 'weda_fall'], 'weda_fall_young': {'falls': 350, 'falls_caught': 306, 'sensitivity': 0.8743, 'adl_recordings': 462, 'adl_recordings_with_alarm': 15, 'specificity': 0.9675, 'f1': 0.9121, 'precision': 0.9533, 'false_alarms': 15, 'adl_hours': 1.758, 'false_alarms_per_hour': 8.5317}, 'umafall_wrist': {'falls': 208, 'falls_caught': 169, 'sensitivity': 0.8125, 'adl_recordings': 536, 'adl_recordings_with_alarm': 7, 'specificity': 0.9869, 'f1': 0.8802, 'precision': 0.9602, 'false_alarms': 7, 'adl_hours': 2.206, 'false_alarms_per_hour': 3.1737}, 'weda_fall_older_every_fold': {'false_alarms_summed_over_folds': 4, 'adl_hours_summed_over_folds': 3.304, 'false_alarms_per_hour_older': 1.2107, 'recordings_with_alarm_per_fold': [1, 0, 1, 0, 1, 1, 0], 'recordings_per_fold': 157}}",
+    "[  676.0s] C fold 0: threshold 0.95, train windows 7792 (3600 positive)",
+    "[  740.7s] C fold 1: threshold 0.95, train windows 7888 (3600 positive)",
+    "[  801.3s] C fold 2: threshold 0.95, train windows 7684 (3600 positive)",
+    "[  866.4s] C fold 3: threshold 0.95, train windows 7776 (3600 positive)",
+    "[  930.7s] C fold 4: threshold 0.95, train windows 7656 (3600 positive)",
+    "[  984.6s] C fold 5: threshold 0.95, train windows 7932 (3600 positive)",
+    "[ 1039.5s] C fold 6: threshold 0.95, train windows 7872 (3600 positive)",
+    "[ 1039.5s] C: {'trained_on': ['weda_fall'], 'weda_fall_young': {'falls': 350, 'falls_caught': 297, 'sensitivity': 0.8486, 'adl_recordings': 462, 'adl_recordings_with_alarm': 13, 'specificity': 0.9719, 'f1': 0.9, 'precision': 0.9581, 'false_alarms': 13, 'adl_hours': 1.758, 'false_alarms_per_hour': 7.3942}, 'umafall_wrist': {'falls': 208, 'falls_caught': 145, 'sensitivity': 0.6971, 'adl_recordings': 536, 'adl_recordings_with_alarm': 16, 'specificity': 0.9701, 'f1': 0.7859, 'precision': 0.9006, 'false_alarms': 17, 'adl_hours': 2.206, 'false_alarms_per_hour': 7.7076}, 'weda_fall_older_every_fold': {'false_alarms_summed_over_folds': 1, 'adl_hours_summed_over_folds': 3.304, 'false_alarms_per_hour_older': 0.3027, 'recordings_with_alarm_per_fold': [0, 0, 0, 0, 1, 0, 0], 'recordings_per_fold': 157}}",
+    "METRICS {\"meta\": {\"seed\": 20261201, \"folds\": 7, \"epochs\": 12, \"rate_hz\": 50, \"candidate_g\": 1.6, \"weda_fall_commit\": \"39e3eff7c8dbd9d114ae59bbd0d9656932cd3576\", \"weda_recordings\": 969, \"weda_refused\": {\"gyro_rate_unknown\": 1, \"gyro_misaligned_timestamps\": 1}, \"umafall\": {\"recordings\": 744, \"no_wrist_sensor_files\": 0, \"too_short\": 0, \"unit_mismatch\": 2, \"gyro_dropped\": 0, \"gyro_median_dps_quartiles\": [5.46, 15.78, 47.66]}, \"sisfall\": null, \"shipped_model\": {\"tflite_bytes\": 18216, \"tflite_sha256\": \"2cab7c9bcbf60de51d7c42f5690ad549bcbf4f13eb6266c35bf5d0a59b063278\", \"tensorflow\": \"2.21.0\"}, \"tensorflow\": \"2.21.0\", \"seconds\": 1039.5, \"notice\": \"Contains information from WEDA-FALL, which is made available under the ODC Attribution License.\"}, \"reference_shipped_v3\": {\"threshold\": 0.9, \"candidate_g\": 1.6, \"trained_on\": \"BITS-2 and UCI HAR (never these datasets)\", \"weda_fall_young\": {\"falls\": 350, \"falls_caught\": 347, \"sensitivity\": 0.9914, \"adl_recordings\": 462, \"adl_recordings_with_alarm\": 128, \"specificity\": 0.7229, \"f1\": 0.8412, \"precision\": 0.7305, \"false_alarms\": 138, \"adl_hours\": 1.758, \"false_alarms_per_hour\": 78.4918}, \"weda_fall_older\": {\"adl_recordings_older\": 157, \"adl_recordings_older_with_alarm\": 36, \"false_alarms_older\": 41, \"adl_hours_older\": 0.472, \"false_alarms_per_hour_older\": 86.9422}, \"umafall_wrist\": {\"falls\": 208, \"falls_caught\": 199, \"sensitivity\": 0.9567, \"adl_recordings\": 536, \"adl_recordings_with_alarm\": 55, \"specificity\": 0.8974, \"f1\": 0.8615, \"precision\": 0.7835, \"false_alarms\": 73, \"adl_hours\": 2.206, \"false_alarms_per_hour\": 33.0972}}, \"experiment_B\": {\"trained_on\": [\"umafall\", \"weda_fall\"], \"weda_fall_young\": {\"falls\": 350, \"falls_caught\": 306, \"sensitivity\": 0.8743, \"adl_recordings\": 462, \"adl_recordings_with_alarm\": 15, \"specificity\": 0.9675, \"f1\": 0.9121, \"precision\": 0.9533, \"false_alarms\": 15, \"adl_hours\": 1.758, \"false_alarms_per_hour\": 8.5317}, \"umafall_wrist\": {\"falls\": 208, \"falls_caught\": 169, \"sensitivity\": 0.8125, \"adl_recordings\": 536, \"adl_recordings_with_alarm\": 7, \"specificity\": 0.9869, \"f1\": 0.8802, \"precision\": 0.9602, \"false_alarms\": 7, \"adl_hours\": 2.206, \"false_alarms_per_hour\": 3.1737}, \"weda_fall_older_every_fold\": {\"false_alarms_summed_over_folds\": 4, \"adl_hours_summed_over_folds\": 3.304, \"false_alarms_per_hour_older\": 1.2107, \"recordings_with_alarm_per_fold\": [1, 0, 1, 0, 1, 1, 0], \"recordings_per_fold\": 157}, \"folds\": [{\"fold\": 0, \"test_subjects\": [\"umafall:03\", \"umafall:13\", \"umafall:18\", \"weda:U11\", \"weda:U13\"], \"validation_subjects\": [\"umafall:07\", \"umafall:15\", \"weda:U05\", \"weda:U14\"], \"threshold\": 0.95, \"rule_validation_sensitivity\": 0.4412, \"train_windows\": 12248, \"train_positive\": 5424}, {\"fold\": 1, \"test_subjects\": [\"umafall:05\", \"umafall:14\", \"umafall:15\", \"weda:U12\", \"weda:U14\"], \"validation_subjects\": [\"umafall:07\", \"umafall:18\", \"weda:U05\", \"weda:U13\"], \"threshold\": 0.95, \"rule_validation_sensitivity\": 0.5536, \"train_windows\": 13108, \"train_positive\": 5628}, {\"fold\": 2, \"test_subjects\": [\"umafall:07\", \"umafall:10\", \"umafall:16\", \"weda:U05\", \"weda:U09\"], \"validation_subjects\": [\"umafall:15\", \"umafall:18\", \"weda:U13\", \"weda:U14\"], \"threshold\": 0.95, \"rule_validation_sensitivity\": 0.6271, \"train_windows\": 13412, \"train_positive\": 5952}, {\"fold\": 3, \"test_subjects\": [\"umafall:02\", \"umafall:06\", \"umafall:08\", \"weda:U02\", \"weda:U04\"], \"validation_subjects\": [\"umafall:15\", \"umafall:18\", \"weda:U13\", \"weda:U14\"], \"threshold\": 0.95, \"rule_validation_sensitivity\": 0.6271, \"train_windows\": 13056, \"train_positive\": 5592}, {\"fold\": 4, \"test_subjects\": [\"umafall:04\", \"umafall:11\", \"umafall:19\", \"weda:U06\", \"weda:U08\"], \"validation_subjects\": [\"umafall:15\", \"umafall:18\", \"weda:U13\", \"weda:U14\"], \"threshold\": 0.95, \"rule_validation_sensitivity\": 0.6271, \"train_windows\": 12568, \"train_positive\": 5520}, {\"fold\": 5, \"test_subjects\": [\"umafall:01\", \"umafall:09\", \"weda:U07\", \"weda:U10\"], \"validation_subjects\": [\"umafall:15\", \"umafall:18\", \"weda:U13\", \"weda:U14\"], \"threshold\": 0.95, \"rule_validation_sensitivity\": 0.6271, \"train_windows\": 13984, \"train_positive\": 6096}, {\"fold\": 6, \"test_subjects\": [\"umafall:12\", \"umafall:17\", \"weda:U01\", \"weda:U03\"], \"validation_subjects\": [\"umafall:15\", \"umafall:18\", \"weda:U13\", \"weda:U14\"], \"threshold\": 0.95, \"rule_validation_sensitivity\": 0.6271, \"train_windows\": 13664, \"train_positive\": 5964}]}, \"experiment_C\": {\"trained_on\": [\"weda_fall\"], \"weda_fall_young\": {\"falls\": 350, \"falls_caught\": 297, \"sensitivity\": 0.8486, \"adl_recordings\": 462, \"adl_recordings_with_alarm\": 13, \"specificity\": 0.9719, \"f1\": 0.9, \"precision\": 0.9581, \"false_alarms\": 13, \"adl_hours\": 1.758, \"false_alarms_per_hour\": 7.3942}, \"umafall_wrist\": {\"falls\": 208, \"falls_caught\": 145, \"sensitivity\": 0.6971, \"adl_recordings\": 536, \"adl_recordings_with_alarm\": 16, \"specificity\": 0.9701, \"f1\": 0.7859, \"precision\": 0.9006, \"false_alarms\": 17, \"adl_hours\": 2.206, \"false_alarms_per_hour\": 7.7076}, \"weda_fall_older_every_fold\": {\"false_alarms_summed_over_folds\": 1, \"adl_hours_summed_over_folds\": 3.304, \"false_alarms_per_hour_older\": 0.3027, \"recordings_with_alarm_per_fold\": [0, 0, 0, 0, 1, 0, 0], \"recordings_per_fold\": 157}, \"folds\": [{\"fold\": 0, \"test_subjects\": [\"umafall:03\", \"umafall:13\", \"umafall:18\", \"weda:U11\", \"weda:U13\"], \"validation_subjects\": [\"weda:U05\", \"weda:U14\"], \"threshold\": 0.95, \"rule_validation_sensitivity\": 0.32, \"train_windows\": 7792, \"train_positive\": 3600}, {\"fold\": 1, \"test_subjects\": [\"umafall:05\", \"umafall:14\", \"umafall:15\", \"weda:U12\", \"weda:U14\"], \"validation_subjects\": [\"weda:U05\", \"weda:U13\"], \"threshold\": 0.95, \"rule_validation_sensitivity\": 0.14, \"train_windows\": 7888, \"train_positive\": 3600}, {\"fold\": 2, \"test_subjects\": [\"umafall:07\", \"umafall:10\", \"umafall:16\", \"weda:U05\", \"weda:U09\"], \"validation_subjects\": [\"weda:U13\", \"weda:U14\"], \"threshold\": 0.95, \"rule_validation_sensitivity\": 0.22, \"train_windows\": 7684, \"train_positive\": 3600}, {\"fold\": 3, \"test_subjects\": [\"umafall:02\", \"umafall:06\", \"umafall:08\", \"weda:U02\", \"weda:U04\"], \"validation_subjects\": [\"weda:U13\", \"weda:U14\"], \"threshold\": 0.95, \"rule_validation_sensitivity\": 0.22, \"train_windows\": 7776, \"train_positive\": 3600}, {\"fold\": 4, \"test_subjects\": [\"umafall:04\", \"umafall:11\", \"umafall:19\", \"weda:U06\", \"weda:U08\"], \"validation_subjects\": [\"weda:U13\", \"weda:U14\"], \"threshold\": 0.95, \"rule_validation_sensitivity\": 0.22, \"train_windows\": 7656, \"train_positive\": 3600}, {\"fold\": 5, \"test_subjects\": [\"umafall:01\", \"umafall:09\", \"weda:U07\", \"weda:U10\"], \"validation_subjects\": [\"weda:U13\", \"weda:U14\"], \"threshold\": 0.95, \"rule_validation_sensitivity\": 0.22, \"train_windows\": 7932, \"train_positive\": 3600}, {\"fold\": 6, \"test_subjects\": [\"umafall:12\", \"umafall:17\", \"weda:U01\", \"weda:U03\"], \"validation_subjects\": [\"weda:U13\", \"weda:U14\"], \"threshold\": 0.95, \"rule_validation_sensitivity\": 0.22, \"train_windows\": 7872, \"train_positive\": 3600}]}}"
   ]
 }
