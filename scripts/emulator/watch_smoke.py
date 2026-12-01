@@ -2052,6 +2052,11 @@ class Smoke:
         self.adb("shell", "monkey", "-p", rec_pkg, "-c", "android.intent.category.LAUNCHER", "1", timeout=120, check=False)
         time.sleep(5)
         tries = []
+        # Root first, then a plain push into the app's folder: the order that worked on every phone run (the shell
+        # user's push is refused; the fallbacks below gave the watch the model only some of the time).
+        self.adb("root", timeout=60, check=False)
+        self.adb("wait-for-device", timeout=120, check=False)
+        time.sleep(3)
         mk = self.adb("shell", "mkdir", "-p", RECOGNISER_MODEL_DIR, check=False)
         out = self.adb("push", str(tops[0]), RECOGNISER_MODEL_DIR + "/", timeout=600, check=False)
         listing = self.adb("shell", "ls", f"{RECOGNISER_MODEL_DIR}/{name}", check=False).split()
@@ -2106,6 +2111,12 @@ class Smoke:
         tries.append({"how": "registered by Sayboard's settings screen", "ok": "Status: ok" in reg, "in_preferences": registered})
         if not registered:
             listing = []   # not usable by the recogniser: the step reports it rather than the listening steps
+            # What Sayboard saw and kept, for the record (round 13: registration was intermittent on the watch).
+            tries.append({"diagnosis": {
+                "log": [l.strip()[:200] for l in str(self.adb("logcat", "-d", "-v", "brief", timeout=60, check=False)).splitlines()
+                        if "ayboard" in l or "ModelsSettings" in l or "Vosk" in l][-15:],
+                "data": str(self.adb("shell", "ls", "-laR", f"/data/data/{rec_pkg}/", check=False)).strip().splitlines()[:30],
+                "model_dir": str(self.adb("shell", "ls", "-laZ", f"{RECOGNISER_MODEL_DIR}/{name}", check=False)).strip().splitlines()[:8]}})
         self.wrist.home(60)
         return {"placed": "am" in listing or "conf" in listing, "model": name, "tries": tries,
                 "default": str(self.adb("shell", "settings", "get", "secure", "voice_recognition_service", check=False)).strip()}
