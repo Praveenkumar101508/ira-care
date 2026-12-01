@@ -738,6 +738,10 @@ class PhoneSmoke:
                 time.sleep(2)
             if registered:
                 break
+        written = None
+        if not registered:
+            written = self.write_model_list(name)
+            registered = bool(written and written.get("ok"))
         # What Sayboard saved, for the record: file names and the preference file's text (model paths only).
         pref_files = self.adb("shell", f"find /data/data/{RECOGNISER[0]} /data/user_de/0/{RECOGNISER[0]} -type f "
                                        f"-not -path '*/files/models/*' 2>/dev/null").strip().splitlines()[:30]
@@ -755,7 +759,48 @@ class PhoneSmoke:
                 "app_sees": app_sees[:8], "on_disk": on_disk[:6],
                 "owner": final_owner, "model": name, "tries": tries, "settings_screens": settings_screens,
                 "registered_by_settings_screen": "Status: ok" in reg, "in_preferences": registered,
+                "written_directly": written,
                 "pref_files": pref_files, "pref_text": pref_text}
+
+    def write_model_list(self, name: str) -> dict:
+        """Emulator only, as root: puts the model in Sayboard's own list of usable models when its settings
+        screen did not. Run 46734552611 read Sayboard's preference file after the screen had listed the model:
+        `sl_models_order` was still "[]", so its recognition service had no model ("NO_RECOGNIZERS_INSTALLED").
+        The entry is exactly what Sayboard writes itself (AppPrefs.modelsOrder, a JSON list of
+        InstalledModelReference: path, name, type), pointing at the real model in Sayboard's own folder; what is
+        under test is that the app listens through the system's recogniser, not Sayboard's model scan."""
+        pkg = RECOGNISER[0]
+        pref = self.adb("shell", f"find /data/data/{pkg}/jetpref_datastore -name '*.jetpref' -type f 2>/dev/null").strip().splitlines()
+        if not pref:
+            return {"ok": False, "why": "no JetPref file"}
+        path = pref[0]
+        text = self.adb("shell", "cat", path)
+        model_path = RECOGNISER_MODEL_DIR.replace("/sdcard/", "/storage/emulated/0/") + "/" + name
+        entry = json.dumps([{"path": model_path, "name": "English (United States)", "type": "VoskLocal"}], separators=(",", ":"))
+        line = "s;sl_models_order;" + json.dumps(entry)
+        lines = text.splitlines()
+        at = next((i for i, l in enumerate(lines) if l.startswith("s;sl_models_order;")), None)
+        if at is None:
+            lines.insert(0, line)
+        else:
+            lines[at] = line   # in place, as Sayboard writes it
+        new_text = "\n".join(lines) + "\n"
+        self.adb("shell", "am", "force-stop", pkg)
+        local = self.out / "sayboard_prefs.jetpref"
+        local.write_text(new_text)
+        owner = self.adb("shell", "stat", "-c", "%u:%g", path).strip()
+        self.adb("push", str(local), "/data/local/tmp/sayboard_prefs.jetpref")
+        self.adb("shell", "cp", "/data/local/tmp/sayboard_prefs.jetpref", path)
+        self.adb("shell", "chown", owner, path)
+        self.adb("shell", "restorecon", path)
+        self.adb("shell", "rm", "-f", "/data/local/tmp/sayboard_prefs.jetpref")
+        back = self.adb("shell", "grep", "sl_models_order", path).strip()
+        # Started again so its preferences are loaded before the listening step asks for the recogniser.
+        self.adb("shell", "am", "start", "-W", "-n", f"{pkg}/.SettingsActivity", timeout=120)
+        time.sleep(3)
+        self.adb("shell", "input", "keyevent", "KEYCODE_HOME")
+        time.sleep(2)
+        return {"ok": name in back, "file": path, "line": back[:300]}
 
     def check_voice(self, voice: dict) -> None:
         """C-13.a: the reply just shown was read aloud by the phone's speech engine (its own player in the
