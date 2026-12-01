@@ -639,10 +639,11 @@ class PhoneSmoke:
         owner = self.adb("shell", "stat", "-c", "%U", f"{RECOGNISER_MODEL_DIR}/{name}").strip()
         tries.append({"how": "push", "mkdir": mk.strip()[-160:], "push": push.strip()[-160:], "listing": listing[:8],
                       "owner": owner})
-        # The plain push is kept when it lists the model (job 142412002977 passed with it). Runs 46699054292 and
-        # 46702994095 replaced it, on the watch's rule that only an app-owned copy counts, with a copy through the
-        # storage layer, and Sayboard's Models page then listed nothing.
-        if not ("am" in listing or "conf" in listing):
+        # Only a copy the app owns counts. Run 46710306911: the plain push listed the model but was owned by root,
+        # Sayboard running as itself listed nothing in its folder, and listening failed with
+        # "NO_RECOGNIZERS_INSTALLED". The watch, with the copy through /sdcard below (owner u0_a117), registered
+        # the model and listened (job 142841885613).
+        if not owner.startswith("u0_a") or not ("am" in listing or "conf" in listing):
             backing = RECOGNISER_MODEL_DIR.replace("/sdcard/", "/data/media/0/")
             root = self.adb("root", timeout=60).strip()
             self.adb("wait-for-device", timeout=120)
@@ -727,12 +728,11 @@ class PhoneSmoke:
         self.adb("shell", "am", "force-stop", RECOGNISER[0])
         self.adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
         final_owner = self.adb("shell", "stat", "-c", "%U", f"{RECOGNISER_MODEL_DIR}/{name}").strip()
-        # Placed means on disk, the app's own, and registered in Sayboard's preferences: run 46688311673 showed an
-        # unregistered model is unusable ("NO_RECOGNIZERS_INSTALLED" on listening).
-        # The preference entry is recorded, not required: with the placement of job 142412002977 (a plain push) that
-        # run passed with no such check, while run 46706883092 found no entry under the same placement. Listening
+        # Placed means on disk and the app's own. The preference entry is recorded, not required; listening
         # decides: an unusable model fails phone_listens_once_and_keeps_no_recording with "NO_RECOGNIZERS_INSTALLED".
-        return {"model_ok": "am" in listing or "conf" in listing,
+        app_sees = self.adb("shell", "su", uid_now, "ls", f"{RECOGNISER_MODEL_DIR}/{name}").split()
+        return {"model_ok": ("am" in listing or "conf" in listing) and final_owner.startswith("u0_a"),
+                "app_sees": app_sees[:8],
                 "owner": final_owner, "model": name, "tries": tries, "settings_screens": settings_screens,
                 "registered_by_settings_screen": "Status: ok" in reg, "in_preferences": registered}
 
