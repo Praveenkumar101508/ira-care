@@ -699,3 +699,23 @@ def test_a_not_ok_answer_may_leave_the_countdown_asking_or_run_out_but_never_end
     assert not f({"status": "open", "details": {"outcome": "ok"}}, False)
     assert not f({"status": "cancelled"}, False)
     assert not f({"status": "asking"}, False)
+
+
+def test_the_emulator_speech_engine_is_pinned_by_version_and_checksum():
+    """The open engine put on the emulator for C-18.a is the build it was verified with: versionCode 22
+    and its sha256, checked against F-Droid's index and against the downloaded file. Never 'the latest'."""
+    wf = (Path(__file__).resolve().parents[4] / ".github/workflows/emulator.yml").read_text()
+    sha = "0a7822fec54d7f7ae759ffedc9afeaa77f809587b171fb2101998787821ec790"
+    assert "PIN_CODE, PIN_SHA = 22, " + f'"{sha}"' in wf
+    assert f'echo "{sha}  $RUNNER_TEMP/tts.apk" | sha256sum -c' in wf
+    assert "max(ok, key=" not in wf
+
+
+def test_the_caption_is_found_by_its_description_and_matches_the_app(smoke):
+    nodes = [{"text": "Sending for help…", "content-desc": ""},
+             {"text": "Sending your request for help. Stay where you are.",
+              "content-desc": "IRA said: Sending your request for help. Stay where you are."}]
+    assert smoke.caption_node(nodes)["text"].startswith("Sending your request")
+    assert smoke.caption_node([{"text": "All well", "content-desc": ""}]) is None   # negative control
+    ui = (ROOT / "watch/app/src/main/java/care/ira/watch/ui/MainActivity.kt").read_text(encoding="utf-8")
+    assert f'contentDescription = "{smoke.CAPTION_DESC}$it"' in ui

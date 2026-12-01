@@ -98,3 +98,24 @@ What to verify for any provider before use (the owner's checklist): the continuo
 whether the free tier needs a card and what happens at its limit (a hard stop, not a charge); the
 commercial-use terms; disk and memory; whether nested virtualisation or KVM is available (for the
 OS and the emulators); and that billing alerts or a spending cap of zero can be set.
+
+## Round 13: the GPU profile on Kaggle with udocker (G1.c), 1 December 2026
+
+G1.c needs the compose GPU profile to run: an NVIDIA GPU and a Docker daemon on the same machine. Kaggle and
+Colab give a GPU but no Docker daemon, and GPU runners on GitHub are paid.
+
+One more free route was tried: udocker (Apache-2.0), which runs Docker images without a daemon. The aim was to
+run the profile's own model-server image, `ollama/ollama:0.40.18`, on Kaggle's T4 with the profile's settings.
+`scripts/training/kaggle_gpu_compose.py`, private kernel `ira-care-gpu-compose`.
+
+| Attempt | Result |
+| --- | --- |
+| Version 1 | udocker refused to run as root ("do not run as root"). Kaggle kernels run as root. |
+| Version 2, with `--allow-root` | Cancelled on Kaggle's side about a minute in, at the udocker install step. |
+| Version 3, the same | Cancelled the same way, at the same step. No image was pulled; no GPU time was used beyond start-up. |
+
+Two cancellations at the same step look like the platform stopping a container runtime inside a kernel, so it is
+not retried or worked around (the platform's terms). The cost was £0.
+
+**State of G1.c: implemented, not accepted.** What is proven on a GPU is the model chain under native Ollama
+(D-074, Kaggle T4), not the compose profile. It still needs a machine with an NVIDIA GPU and a Docker daemon.

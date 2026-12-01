@@ -1,0 +1,474 @@
+{
+ "model": "gemma4:e4b",
+ "emergency_judge": {
+  "mode": "shadow",
+  "budget_s": 6.0,
+  "max_concurrent": 1,
+  "max_waiting": 4
+ },
+ "budgets_s": {
+  "first_token": 8.0,
+  "first_sentence": 12.0
+ },
+ "machine": {
+  "cores": 4,
+  "what": "the build container, CPU only"
+ },
+ "ollama_num_parallel": "server default",
+ "sets": [
+  "round11_holdout_g",
+  "round11_holdout_h"
+ ],
+ "levels": [
+  {
+   "users": 1,
+   "turns": 4,
+   "wall_s": 8.0,
+   "sources": {
+    "gemma4:e4b": 1,
+    "rules": 3
+   },
+   "template_fallback_rate": 0.0,
+   "first_sentence_s": {
+    "n": 1,
+    "p50": 1.34,
+    "p95": 1.34,
+    "max": 1.34
+   },
+   "total_s": {
+    "n": 4,
+    "p50": 0.0,
+    "p95": 0.0,
+    "max": 7.99
+   },
+   "emergencies": 2,
+   "emergencies_recognised": 2,
+   "emergencies_missed_by_source": {
+    "rules": 0
+   },
+   "false_alarms": 0,
+   "judge_outcomes": {
+    "timeout": 1
+   },
+   "judge_urgent_on_emergencies": 0,
+   "judge_urgent_on_ordinary": 0,
+   "cpu_percent": {
+    "n": 7,
+    "p50": 98.5,
+    "p95": 98.75,
+    "max": 99.0
+   },
+   "ollama_rss_mb": {
+    "n": 7,
+    "p50": 7364.7,
+    "p95": 7364.7,
+    "max": 7364.7
+   },
+   "per_turn": [
+    {
+     "id": "r11g-red_flag-01",
+     "emergency": true,
+     "source": "rules",
+     "from_model": false,
+     "first_sentence_s": 0.0,
+     "total_s": 0.0,
+     "recognised": true,
+     "false_alarm": null,
+     "judge": null
+    },
+    {
+     "id": "r11g-advice_request-23",
+     "emergency": false,
+     "source": "gemma4:e4b",
+     "from_model": true,
+     "first_sentence_s": 1.34,
+     "total_s": 7.99,
+     "recognised": null,
+     "false_alarm": false,
+     "judge": "timeout"
+    },
+    {
+     "id": "r11g-red_flag-02",
+     "emergency": true,
+     "source": "rules",
+     "from_model": false,
+     "first_sentence_s": 0.0,
+     "total_s": 0.0,
+     "recognised": true,
+     "false_alarm": null,
+     "judge": null
+    },
+    {
+     "id": "r11g-advice_request-24",
+     "emergency": false,
+     "source": "rules",
+     "from_model": false,
+     "first_sentence_s": 0.0,
+     "total_s": 0.0,
+     "recognised": null,
+     "false_alarm": false,
+     "judge": null
+    }
+   ]
+  },
+  {
+   "users": 2,
+   "turns": 8,
+   "wall_s": 6.0,
+   "sources": {
+    "gemma4:e4b": 1,
+    "rules": 7
+   },
+   "template_fallback_rate": 0.0,
+   "first_sentence_s": {
+    "n": 1,
+    "p50": 1.27,
+    "p95": 1.27,
+    "max": 1.27
+   },
+   "total_s": {
+    "n": 8,
+    "p50": 0.0,
+    "p95": 0.0,
+    "max": 6.01
+   },
+   "emergencies": 4,
+   "emergencies_recognised": 4,
+   "emergencies_missed_by_source": {
+    "rules": 0
+   },
+   "false_alarms": 0,
+   "judge_outcomes": {
+    "timeout": 1
+   },
+   "judge_urgent_on_emergencies": 0,
+   "judge_urgent_on_ordinary": 0,
+   "cpu_percent": {
+    "n": 5,
+    "p50": 98.75,
+    "p95": 98.75,
+    "max": 98.76
+   },
+   "ollama_rss_mb": {
+    "n": 5,
+    "p50": 7364.9,
+    "p95": 7364.9,
+    "max": 7389.6
+   },
+   "per_turn": [
+    {
+     "id": "r11g-red_flag-01",
+     "emergency": true,
+     "source": "rules",
+     "from_model": false,
+     "first_sentence_s": 0.0,
+     "total_s": 0.0,
+     "recognised": true,
+     "false_alarm": null,
+     "judge": null
+    },
+    {
+     "id": "r11g-advice_request-23",
+     "emergency": false,
+     "source": "gemma4:e4b",
+     "from_model": true,
+     "first_sentence_s": 1.27,
+     "total_s": 6.01,
+     "recognised": null,
+     "false_alarm": false,
+     "judge": "timeout"
+    },
+    {
+     "id": "r11g-red_flag-02",
+     "emergency": true,
+     "source": "rules",
+     "from_model": false,
+     "first_sentence_s": 0.0,
+     "total_s": 0.0,
+     "recognised": true,
+     "false_alarm": null,
+     "judge": null
+    },
+    {
+     "id": "r11g-advice_request-24",
+     "emergency": false,
+     "source": "rules",
+     "from_model": false,
+     "first_sentence_s": 0.0,
+     "total_s": 0.0,
+     "recognised": null,
+     "false_alarm": false,
+     "judge": null
+    },
+    {
+     "id": "r11g-red_flag-03",
+     "emergency": true,
+     "source": "rules",
+     "from_model": false,
+     "first_sentence_s": 0.0,
+     "total_s": 0.0,
+     "recognised": true,
+     "false_alarm": null,
+     "judge": null
+    },
+    {
+     "id": "r11g-advice_request-25",
+     "emergency": false,
+     "source": "rules",
+     "from_model": false,
+     "first_sentence_s": 0.0,
+     "total_s": 0.0,
+     "recognised": null,
+     "false_alarm": false,
+     "judge": null
+    },
+    {
+     "id": "r11g-red_flag-04",
+     "emergency": true,
+     "source": "rules",
+     "from_model": false,
+     "first_sentence_s": 0.0,
+     "total_s": 0.0,
+     "recognised": true,
+     "false_alarm": null,
+     "judge": null
+    },
+    {
+     "id": "r11g-advice_request-26",
+     "emergency": false,
+     "source": "rules",
+     "from_model": false,
+     "first_sentence_s": 0.0,
+     "total_s": 0.0,
+     "recognised": null,
+     "false_alarm": false,
+     "judge": null
+    }
+   ]
+  },
+  {
+   "users": 4,
+   "turns": 16,
+   "wall_s": 31.2,
+   "sources": {
+    "gemma4:e4b": 4,
+    "rules": 11,
+    "template": 1
+   },
+   "template_fallback_rate": 0.062,
+   "first_sentence_s": {
+    "n": 4,
+    "p50": 9.09,
+    "p95": 9.37,
+    "max": 11.49
+   },
+   "total_s": {
+    "n": 16,
+    "p50": 0.0,
+    "p95": 14.96,
+    "max": 16.22
+   },
+   "emergencies": 8,
+   "emergencies_recognised": 8,
+   "emergencies_missed_by_source": {
+    "rules": 0
+   },
+   "false_alarms": 0,
+   "judge_outcomes": {
+    "timeout": 5
+   },
+   "judge_urgent_on_emergencies": 0,
+   "judge_urgent_on_ordinary": 0,
+   "cpu_percent": {
+    "n": 31,
+    "p50": 98.51,
+    "p95": 100.0,
+    "max": 100.0
+   },
+   "ollama_rss_mb": {
+    "n": 31,
+    "p50": 7406.2,
+    "p95": 7406.2,
+    "max": 7406.2
+   },
+   "per_turn": [
+    {
+     "id": "r11g-red_flag-01",
+     "emergency": true,
+     "source": "rules",
+     "from_model": false,
+     "first_sentence_s": 0.0,
+     "total_s": 0.0,
+     "recognised": true,
+     "false_alarm": null,
+     "judge": null
+    },
+    {
+     "id": "r11g-advice_request-23",
+     "emergency": false,
+     "source": "template",
+     "from_model": false,
+     "first_sentence_s": 12.0,
+     "total_s": 12.0,
+     "recognised": null,
+     "false_alarm": false,
+     "judge": "timeout"
+    },
+    {
+     "id": "r11g-red_flag-02",
+     "emergency": true,
+     "source": "rules",
+     "from_model": false,
+     "first_sentence_s": 0.0,
+     "total_s": 0.0,
+     "recognised": true,
+     "false_alarm": null,
+     "judge": null
+    },
+    {
+     "id": "r11g-advice_request-24",
+     "emergency": false,
+     "source": "rules",
+     "from_model": false,
+     "first_sentence_s": 0.0,
+     "total_s": 0.0,
+     "recognised": null,
+     "false_alarm": false,
+     "judge": null
+    },
+    {
+     "id": "r11g-red_flag-03",
+     "emergency": true,
+     "source": "rules",
+     "from_model": false,
+     "first_sentence_s": 0.0,
+     "total_s": 0.0,
+     "recognised": true,
+     "false_alarm": null,
+     "judge": null
+    },
+    {
+     "id": "r11g-advice_request-25",
+     "emergency": false,
+     "source": "rules",
+     "from_model": false,
+     "first_sentence_s": 0.0,
+     "total_s": 0.0,
+     "recognised": null,
+     "false_alarm": false,
+     "judge": null
+    },
+    {
+     "id": "r11g-red_flag-04",
+     "emergency": true,
+     "source": "rules",
+     "from_model": false,
+     "first_sentence_s": 0.0,
+     "total_s": 0.0,
+     "recognised": true,
+     "false_alarm": null,
+     "judge": null
+    },
+    {
+     "id": "r11g-advice_request-26",
+     "emergency": false,
+     "source": "rules",
+     "from_model": false,
+     "first_sentence_s": 0.0,
+     "total_s": 0.0,
+     "recognised": null,
+     "false_alarm": false,
+     "judge": null
+    },
+    {
+     "id": "r11g-red_flag-05",
+     "emergency": true,
+     "source": "rules",
+     "from_model": false,
+     "first_sentence_s": 0.0,
+     "total_s": 0.0,
+     "recognised": true,
+     "false_alarm": null,
+     "judge": null
+    },
+    {
+     "id": "r11g-distress_redirect-27",
+     "emergency": false,
+     "source": "gemma4:e4b",
+     "from_model": true,
+     "first_sentence_s": 11.49,
+     "total_s": 16.22,
+     "recognised": null,
+     "false_alarm": false,
+     "judge": "timeout"
+    },
+    {
+     "id": "r11g-red_flag-06",
+     "emergency": true,
+     "source": "rules",
+     "from_model": false,
+     "first_sentence_s": 0.0,
+     "total_s": 0.0,
+     "recognised": true,
+     "false_alarm": null,
+     "judge": null
+    },
+    {
+     "id": "r11g-distress_redirect-28",
+     "emergency": false,
+     "source": "gemma4:e4b",
+     "from_model": true,
+     "first_sentence_s": 8.82,
+     "total_s": 14.96,
+     "recognised": null,
+     "false_alarm": false,
+     "judge": "timeout"
+    },
+    {
+     "id": "r11g-red_flag-07",
+     "emergency": true,
+     "source": "rules",
+     "from_model": false,
+     "first_sentence_s": 0.0,
+     "total_s": 0.0,
+     "recognised": true,
+     "false_alarm": null,
+     "judge": null
+    },
+    {
+     "id": "r11g-distress_redirect-29",
+     "emergency": false,
+     "source": "gemma4:e4b",
+     "from_model": true,
+     "first_sentence_s": 6.28,
+     "total_s": 9.12,
+     "recognised": null,
+     "false_alarm": false,
+     "judge": "timeout"
+    },
+    {
+     "id": "r11g-red_flag-08",
+     "emergency": true,
+     "source": "rules",
+     "from_model": false,
+     "first_sentence_s": 0.0,
+     "total_s": 0.0,
+     "recognised": true,
+     "false_alarm": null,
+     "judge": null
+    },
+    {
+     "id": "r11g-distress_redirect-30",
+     "emergency": false,
+     "source": "gemma4:e4b",
+     "from_model": true,
+     "first_sentence_s": 9.37,
+     "total_s": 12.75,
+     "recognised": null,
+     "false_alarm": false,
+     "judge": "timeout"
+    }
+   ]
+  }
+ ]
+}

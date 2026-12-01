@@ -42,6 +42,11 @@
   "route_group": "a reviewer",
   "route": "a system-wide security review: an independent reviewer (C-22.d is the penetration test)"
  },
+ "C-25.a": {
+  "missing": "the watch's JVM tests (CaptioningSpeakerTest, FaceTextTest) and the emulator journey's speech_caption_shown step passing on CI (pull request for feat/ira-watch-captions)",
+  "route_group": "watch emulator journey on CI",
+  "route": "speech_caption_shown in the core watch journey: the caption under the main line after Help"
+ },
  "C-5.a": {
   "route_group": "watch emulator journey on CI",
   "route": "a synthetic fall's countdown answered with a doubt: the alert must stay open"
