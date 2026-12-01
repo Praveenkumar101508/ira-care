@@ -2089,12 +2089,13 @@ class Smoke:
         # not a scan at listening time; that screen opened above, before the model was placed (phone run 46577762856:
         # "NO_RECOGNIZERS_INSTALLED" with the model on disk). Open it now, then restart the recogniser.
         # Run 46596797358: the screen opened but the model was not registered in time; a fixed 5 s wait raced the
-        # app's preference write. Wait until Sayboard's own preferences name the model (adbd is root here).
+        # app's preference write. Wait until Sayboard's own preferences (JetPref, written asynchronously to its
+        # jetpref_datastore folder) name the model (adbd is root here).
         registered, reg = False, ""
         for _ in range(3):
             reg = str(self.adb("shell", "am", "start", "-W", "-n", f"{rec_pkg}/.SettingsActivity", timeout=120, check=False))
             for _ in range(15):
-                found = str(self.adb("shell", "grep", "-rl", name, f"/data/data/{rec_pkg}/shared_prefs/", check=False)).strip()
+                found = str(self.adb("shell", "grep", "-rl", name, f"/data/data/{rec_pkg}/", check=False)).strip()   # JetPref: jetpref_datastore/
                 if found:
                     registered = True
                     break
