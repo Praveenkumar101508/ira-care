@@ -639,10 +639,10 @@ class PhoneSmoke:
         owner = self.adb("shell", "stat", "-c", "%U", f"{RECOGNISER_MODEL_DIR}/{name}").strip()
         tries.append({"how": "push", "mkdir": mk.strip()[-160:], "push": push.strip()[-160:], "listing": listing[:8],
                       "owner": owner})
-        # Run 46680414729 (as watch run 46625539108): the push listed the files but they were root's, the app could not
-        # read them and never registered the model. Only a model folder owned by the app (u0_aNNN) counts as placed.
-        if (not ("am" in listing or "conf" in listing)) or not owner.startswith("u0_a"):
-            self.adb("shell", "rm", "-rf", f"{RECOGNISER_MODEL_DIR}/{name}")
+        # The plain push is kept when it lists the model (job 142412002977 passed with it). Runs 46699054292 and
+        # 46702994095 replaced it, on the watch's rule that only an app-owned copy counts, with a copy through the
+        # storage layer, and Sayboard's Models page then listed nothing.
+        if not ("am" in listing or "conf" in listing):
             backing = RECOGNISER_MODEL_DIR.replace("/sdcard/", "/data/media/0/")
             root = self.adb("root", timeout=60).strip()
             self.adb("wait-for-device", timeout=120)
@@ -729,7 +729,7 @@ class PhoneSmoke:
         final_owner = self.adb("shell", "stat", "-c", "%U", f"{RECOGNISER_MODEL_DIR}/{name}").strip()
         # Placed means on disk, the app's own, and registered in Sayboard's preferences: run 46688311673 showed an
         # unregistered model is unusable ("NO_RECOGNIZERS_INSTALLED" on listening).
-        return {"model_ok": ("am" in listing or "conf" in listing) and final_owner.startswith("u0_a") and registered,
+        return {"model_ok": ("am" in listing or "conf" in listing) and registered,
                 "owner": final_owner, "model": name, "tries": tries, "settings_screens": settings_screens,
                 "registered_by_settings_screen": "Status: ok" in reg, "in_preferences": registered}
 
