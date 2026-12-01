@@ -55,6 +55,12 @@ JOBS = {
                               "kernels": ["ira-care-conversation-finetune"],
                               "evidence": "conversation_holdouts_2026-12-01.json",
                               "artefact": ("HOLDOUT_PART", "conversation_holdouts_2026-12-01_reports.json")},
+    # F2.i: run 2 merged, imported into Ollama and quantised as the base is, then the product evaluation on every set.
+    "conversation_served": {"code": "kaggle_conversation_served.py", "slug": "ira-care-conversation-served",
+                            "title": "ira-care-conversation-served", "datasets": ["ira-care-finetune-code"],
+                            "kernels": ["ira-care-conversation-finetune"],
+                            "evidence": "conversation_served_2026-12-01.json",
+                            "artefact": ("SERVED_PART", "conversation_served_2026-12-01_reports.json")},
 }
 
 CODE_DATASET = "ira-care-code"
@@ -215,7 +221,7 @@ def main() -> int:
     run = {"job": args.job, "kernel": f"{os.environ['KAGGLE_USERNAME']}/{job['slug']}", "status": status(api, job["slug"]),
            "pushed_at": started.isoformat(timespec="seconds"), "fetched_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
            "output_files": files, "gpu_seconds_reported_by_script": (metrics or {}).get("seconds"), "metrics": metrics,
-           "log_tail": [ln for ln in lines if not ln.startswith(("TFLITE_B64", "HEADS", "EVAL_PART", "HOLDOUT_PART"))][-40:]}
+           "log_tail": [ln for ln in lines if not ln.startswith(("TFLITE_B64", "HEADS", "EVAL_PART", "HOLDOUT_PART", "SERVED_PART"))][-40:]}
     (EVIDENCE / job.get("evidence", f"{args.job}.json")).write_text(json.dumps(run, indent=2) + "\n")
     print(json.dumps({k: v for k, v in run.items() if k not in ("metrics", "log_tail")}, indent=2))
     if metrics:
