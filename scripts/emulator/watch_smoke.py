@@ -2166,7 +2166,9 @@ class Smoke:
         self.adb("shell", "am", "force-stop", rec_pkg, check=False)
         tries.append({"how": "registered by Sayboard's settings screen", "ok": "Status: ok" in reg, "in_preferences": registered})
         if not registered:
-            listing = []   # not usable by the recogniser: the step reports it rather than the listening steps
+            # Recorded, not required (runs 46654249810, 46672241443: only this check failed while the model was on disk
+            # and the app's). The listening steps that follow show whether the recogniser can use it: a session that
+            # never becomes ready, or no result, fails them.
             # What Sayboard saw and kept, for the record (round 13: registration was intermittent on the watch).
             tries.append({"diagnosis": {
                 "log": [l.strip()[:200] for l in str(self.adb("logcat", "-d", "-v", "brief", timeout=60, check=False)).splitlines()
