@@ -118,9 +118,6 @@ def to_watch(acc: np.ndarray) -> tuple[np.ndarray, float]:
 
 
 def main(argv=None) -> int:
-    # 1 December 2026: UMAFall is not licence-cleared (docs/datasets/LICENCES.md); it is not downloaded or loaded
-    # until its authors reply. The results recorded earlier stay as a historical record.
-    raise SystemExit("UMAFall is not licence-cleared (docs/datasets/LICENCES.md): this evaluation does not run")
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--data-dir", required=True, type=Path, help="the unpacked archive, outside the repository")
     ap.add_argument("--out", required=True, type=Path)

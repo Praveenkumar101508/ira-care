@@ -1,36 +1,41 @@
-# IRA CARE: fall experiments on the two licence-cleared datasets (docs/datasets/LICENCES.md).
+# IRA CARE: fall experiments on the three licence-cleared datasets (docs/datasets/LICENCES.md).
 #
-#   Experiment A: train on SisFall (all subjects) + WEDA-FALL training subjects; test on held-out WEDA-FALL subjects.
-#   Experiment B: train on WEDA-FALL training subjects only; the same tests. The baseline.
-#   Reference:    the shipped fall model v3 (unchanged), scored the same way on the same recordings.
+#   Experiment A (all data):   train on SisFall (all subjects) + UMAFall wrist + WEDA-FALL training subjects.
+#   Experiment B (wrist only): UMAFall wrist + WEDA-FALL training subjects.
+#   Experiment C (baseline):   WEDA-FALL training subjects only.
+#     A, B and C are tested on the same held-out WEDA-FALL and held-out UMAFall subjects.
+#   Generalisation: train on two datasets (all their subjects), test on the third (all its subjects), each way round.
+#   Reference: the shipped fall model v3 (unchanged), scored the same way on the same recordings.
 #
 # Everything below was fixed before any result was looked at (1 December 2026):
-#   * Subjects. WEDA-FALL's 14 young participants (users 1-14, falls and daily activities) are split subject-wise
-#     into 7 folds of 2: every young subject is tested once, by a model that never saw them. In each fold, 2 of the
-#     12 training subjects are held back as validation to choose the threshold, then the model is retrained on all
-#     12. SisFall subjects (Experiment A) are training data only. WEDA-FALL's 11 older participants (21-31, aged
-#     77 to 95, daily activities only, no falls) are never trained on: every fold's model is scored on all of them.
-#   * Signal. The common format of scripts/training/fall_datasets.py: accelerometer in g at the watch's 50 Hz. The
-#     model is the shipped architecture (fall_model_v2.make_model: x, y, z and magnitude, 4 s windows) and reads the
-#     accelerometer only; the gyroscope (deg/s) is loaded and kept for later work, not used here.
+#   * Subjects. WEDA-FALL's 14 young participants (users 1-14, falls and daily activities) and UMAFall's
+#     participants are each split subject-wise into 7 folds; fold k tests WEDA-FALL fold k and UMAFall fold k with a
+#     model that saw neither. In each fold, 2 WEDA-FALL (and, where UMAFall is trained on, 2 UMAFall) training
+#     subjects are held back as validation to choose the threshold, then the model is retrained on all the fold's
+#     training subjects. SisFall subjects are training data only (A), or the test set (generalisation). WEDA-FALL's 11
+#     older participants (21-31, aged 77 to 95, daily activities only, no falls) are never trained on: every model is
+#     scored on all of them.
+#   * Signal. The common format of scripts/training/fall_datasets.py: accelerometer in g at the watch's 50 Hz. UMAFall:
+#     the wrist sensor only. The model is the shipped architecture (fall_model_v2.make_model: x, y, z and magnitude,
+#     4 s windows) and reads the accelerometer only; the gyroscope (deg/s) is loaded and kept for later work.
 #   * Candidates. The shipped watch's: the first sample at or above the shipped spec's candidateG opens a candidate,
 #     the peak is the largest magnitude in the next 1.5 s, and the model's window is aligned at that peak.
 #   * Training windows. Falls: per fall recording, the candidate holding the recording's largest magnitude inside the
-#     annotated fall (WEDA-FALL) or the whole recording (SisFall, which has no annotation, as BITS-2 was handled);
-#     a fall with no candidate contributes no window. Daily activities: every candidate is a negative. Augmentation
-#     and class weights are fall_model_v2.train's, unchanged.
+#     annotated fall (WEDA-FALL) or the whole recording (SisFall and UMAFall, which have no annotation, as BITS-2 was
+#     handled); a fall with no candidate contributes no window. Daily activities: every candidate is a negative.
+#     Augmentation and class weights are fall_model_v2.train's, unchanged.
 #   * Threshold. fall_model_v3.choose_threshold: the highest threshold at which the validation falls are caught at
 #     least as often as the watch's rule detector catches them there, plus 0.05.
 #   * Scoring, per recording. A fall recording is caught when a candidate at or above the threshold has its peak
-#     inside the annotated fall widened by 1 s each side (scripts/eval/fall_cross_weda.py's tolerance). A
-#     daily-activity recording raises a false alarm when any candidate is at or above the threshold.
+#     inside the annotated fall widened by 1 s each side (WEDA-FALL) or anywhere in the recording (SisFall, UMAFall).
+#     A daily-activity recording raises a false alarm when any candidate is at or above the threshold.
 #     Sensitivity = falls caught / falls; specificity = daily-activity recordings without an alarm / all of them;
-#     F1 from those counts; false alarms per hour = alarms / hours of daily activity, young (held out) and older
-#     separately. The older group's 0.47 h is short: counts are reported beside every rate.
+#     F1 from those counts; false alarms per hour = alarms / hours of daily activity. Each test dataset separately;
+#     WEDA-FALL's older participants separately again. The older group's 0.47 h is short: counts beside every rate.
 #   * Production is not changed: no alert threshold, candidate level or countdown logic is touched. Proposals go
 #     to the owner in docs/datasets/EVALUATION.md.
 #
-#   IRACARE_DATA_DIR=/private/data python3 -I scripts/training/fall_experiments.py --experiments B --out <dir>
+#   IRACARE_DATA_DIR=/private/data python3 -I scripts/training/fall_experiments.py --experiments B,C --out <dir>
 from __future__ import annotations
 
 import argparse
@@ -155,9 +160,51 @@ def train_windows(items):
     return pos, neg
 
 
+def per_dataset(items, item_scores, thr):
+    """evaluate() for each test dataset separately (WEDA-FALL young; UMAFall; SisFall) and WEDA-FALL's older group."""
+    out = {}
+    thr = np.broadcast_to(np.asarray(thr, dtype=float), (len(items),))
+    for name, keep in (("weda_fall_young", lambda it: it["dataset"] == "weda_fall" and it["group"] == "young"),
+                       ("weda_fall_older", lambda it: it["dataset"] == "weda_fall" and it["group"] == "older"),
+                       ("umafall_wrist", lambda it: it["dataset"] == "umafall"),
+                       ("sisfall", lambda it: it["dataset"] == "sisfall")):
+        idx = [i for i, it in enumerate(items) if keep(it)]
+        if not idx:
+            continue
+        r = evaluate([items[i] for i in idx], [item_scores[i] for i in idx], [thr[i] for i in idx])
+        if name == "weda_fall_older":
+            r = {k: v for k, v in r.items() if "older" in k}
+        elif name == "sisfall":
+            pass    # SisFall's own young and older subjects stay apart in the counts
+        else:
+            r = {k.replace("_young", ""): v for k, v in r.items() if "older" not in k}
+        out[name] = r
+    return out
+
+
+def fit(tf, rng, train_items, val_items, epochs):
+    """Threshold on the validation falls, then the model retrained on training + validation."""
+    pos, neg = train_windows(train_items)
+    m, mu, sd, _ = v2.train(tf, pos, neg, [], [], rng, epochs)
+    val_falls = [it for it in val_items if it["kind"] == "fall"]
+    p_val = np.array([v2.predict(m, [it["wins"][it["fall_candidate"]]], mu, sd)[0] if it["fall_candidate"] is not None
+                      else 0.0 for it in val_falls])
+    cand_val = np.array([int(it["fall_candidate"] is not None) for it in val_falls])
+    rule_val = float(np.mean([it["rule_caught"] for it in val_falls])) if val_falls else 0.0
+    thr = v3.choose_threshold(p_val, cand_val, rule_val)
+    pos, neg = train_windows(train_items + val_items)
+    m, mu, sd, tinfo = v2.train(tf, pos, neg, [], [], rng, epochs)
+    return (lambda ws, m=m, mu=mu, sd=sd: v2.predict(m, ws, mu, sd)), thr, rule_val, tinfo
+
+
+TRAINED_ON = {"A": ("sisfall", "umafall", "weda_fall"), "B": ("umafall", "weda_fall"), "C": ("weda_fall",)}
+GENERALISATION = {"G_test_weda_fall": ("sisfall", "umafall"), "G_test_umafall": ("sisfall", "weda_fall"),
+                  "G_test_sisfall": ("umafall", "weda_fall")}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--experiments", default="B", help="A, B or A,B (A needs SisFall prepared)")
+    ap.add_argument("--experiments", default="B,C", help="any of A, B, C, G (A and G need SisFall prepared)")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--epochs", type=int, default=EPOCHS)
     args = ap.parse_args()
@@ -165,79 +212,91 @@ def main() -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(SEED)
 
-    weda, weda_refused = fd.load_weda()
-    witems = [prepare(r) for r in weda]
-    sis_items, sis_info = [], None
-    if "A" in wanted:
-        sis, sis_info = fd.load_sisfall()
-        sis_items = [prepare(r) for r in sis]
-    log(f"WEDA-FALL recordings {len(witems)} (refused {weda_refused}); SisFall recordings {len(sis_items)}")
+    weda, weda_info = fd.load_weda()
+    uma, uma_info = fd.load_umafall() if {"A", "B", "C", "G"} & set(wanted) else ([], None)
+    sis, sis_info = fd.load_sisfall() if {"A", "G"} & set(wanted) else ([], None)
+    items = [prepare(r) for r in weda + uma + sis]
+    log(f"recordings: WEDA-FALL {len(weda)} (refused {weda_info}), UMAFall wrist {len(uma)} ({uma_info}), "
+        f"SisFall {len(sis)}")
 
     import tensorflow as tf
     tf.keras.utils.set_random_seed(SEED)
     tf.config.experimental.enable_op_determinism()
 
-    young = sorted({it["subject"] for it in witems if it["group"] == "young"})
-    perm = [young[i] for i in rng.permutation(len(young))]
-    folds = [perm[i::FOLDS] for i in range(FOLDS)]
-    older = [it for it in witems if it["group"] == "older"]
+    def folds_of(dataset):
+        subj = sorted({it["subject"] for it in items if it["dataset"] == dataset and it["group"] == "young"})
+        perm = [subj[i] for i in rng.permutation(len(subj))]
+        return perm, [perm[i::FOLDS] for i in range(FOLDS)]
+    weda_perm, weda_folds = folds_of("weda_fall")
+    uma_perm, uma_folds = folds_of("umafall") if uma else ([], [[] for _ in range(FOLDS)])
+    older = [it for it in items if it["dataset"] == "weda_fall" and it["group"] == "older"]
+    sis_items = [it for it in items if it["dataset"] == "sisfall"]
 
-    # The shipped v3 model, unchanged (its own normalisation and threshold).
+    # The shipped v3 model, unchanged (its own normalisation and threshold), on every recording of every dataset.
     spec, infer, model_info = fd.weda_eval.load_shipped()
     mu_s, sd_s = np.array(spec["mean"], np.float32), np.array(spec["std"], np.float32)
     shipped_fn = lambda ws: np.array([infer((w - mu_s) / sd_s) for w in ws])  # noqa: E731
-    test_all = [it for it in witems if it["group"] == "young"]
     results = {"reference_shipped_v3": {"threshold": SHIPPED["threshold"], "candidate_g": CANDIDATE_G,
-                                        "held_out_young_and_older": evaluate(test_all + older, scores(shipped_fn, test_all + older),
-                                                                             SHIPPED["threshold"])}}
-    log(f"shipped v3: {results['reference_shipped_v3']['held_out_young_and_older']}")
+                                        "trained_on": "BITS-2 and UCI HAR (never these datasets)",
+                                        **per_dataset(items, scores(shipped_fn, items), SHIPPED["threshold"])}}
+    log(f"shipped v3: {results['reference_shipped_v3']}")
 
-    for exp in wanted:
-        oof_items, oof_scores, oof_thr = [], [], []
-        older_by_fold, fold_info = [], []
-        for k, test_subj in enumerate(folds):
-            rest = [s for s in perm if s not in test_subj]
-            val_subj = rest[:VALIDATION_SUBJECTS]
-            trn_subj = rest[VALIDATION_SUBJECTS:]
-            pick = lambda S: [it for it in witems if it["subject"] in S]  # noqa: E731
-            extra = sis_items if exp == "A" else []
-            pos, neg = train_windows(pick(trn_subj) + extra)
-            m, mu, sd, _ = v2.train(tf, pos, neg, [], [], rng, args.epochs)
-            val_falls = [it for it in pick(val_subj) if it["kind"] == "fall"]
-            p_val = np.array([v2.predict(m, [it["wins"][it["fall_candidate"]]], mu, sd)[0] if it["fall_candidate"] is not None else 0.0
-                              for it in val_falls])
-            cand_val = np.array([int(it["fall_candidate"] is not None) for it in val_falls])
-            rule_val = float(np.mean([it["rule_caught"] for it in val_falls])) if val_falls else 0.0
-            thr = v3.choose_threshold(p_val, cand_val, rule_val)
-            pos, neg = train_windows(pick(rest) + extra)
-            m, mu, sd, tinfo = v2.train(tf, pos, neg, [], [], rng, args.epochs)
-            fn = lambda ws, m=m, mu=mu, sd=sd: v2.predict(m, ws, mu, sd)  # noqa: E731
-            test = pick(test_subj)
+    for exp in [e for e in ("A", "B", "C") if e in wanted]:
+        if exp == "A" and not sis_items:
+            continue
+        trained_on = TRAINED_ON[exp]
+        oof_items, oof_scores, oof_thr, older_by_fold, fold_info = [], [], [], [], []
+        for k in range(FOLDS):
+            test_subj = set(weda_folds[k]) | set(uma_folds[k])
+            pick = lambda pred: [it for it in items if pred(it)]  # noqa: E731
+            rest_w = [s for s in weda_perm if s not in test_subj]
+            rest_u = [s for s in uma_perm if s not in test_subj] if "umafall" in trained_on else []
+            val_subj = set(rest_w[:VALIDATION_SUBJECTS]) | set(rest_u[:VALIDATION_SUBJECTS])
+            trn_subj = (set(rest_w) | set(rest_u)) - val_subj
+            extra = sis_items if "sisfall" in trained_on else []
+            fn, thr, rule_val, tinfo = fit(tf, rng, pick(lambda it: it["subject"] in trn_subj) + extra,
+                                           pick(lambda it: it["subject"] in val_subj), args.epochs)
+            test = pick(lambda it: it["subject"] in test_subj)
             oof_items += test; oof_scores += scores(fn, test); oof_thr += [thr] * len(test)
             older_by_fold.append(evaluate(older, scores(fn, older), thr))
-            fold_info.append({"fold": k, "test_subjects": test_subj, "validation_subjects": val_subj, "threshold": thr,
-                              "rule_validation_sensitivity": round(rule_val, 4), **tinfo})
+            fold_info.append({"fold": k, "test_subjects": sorted(test_subj), "validation_subjects": sorted(val_subj),
+                              "threshold": thr, "rule_validation_sensitivity": round(rule_val, 4), **tinfo})
             log(f"{exp} fold {k}: threshold {thr}, train windows {tinfo['train_windows']} ({tinfo['train_positive']} positive)")
-        young_res = evaluate(oof_items, oof_scores, oof_thr)
         older_alarms = sum(f["false_alarms_older"] for f in older_by_fold)
         older_hours = sum(f["adl_hours_older"] for f in older_by_fold)
         results[f"experiment_{exp}"] = {
-            "trained_on": "SisFall (all subjects) + WEDA-FALL training subjects" if exp == "A" else "WEDA-FALL training subjects",
-            "held_out_young": {k: v for k, v in young_res.items() if "older" not in k},
-            "older_participants_every_fold": {
+            "trained_on": list(trained_on), **per_dataset(oof_items, oof_scores, oof_thr),
+            "weda_fall_older_every_fold": {
                 "false_alarms_summed_over_folds": older_alarms, "adl_hours_summed_over_folds": round(older_hours, 3),
                 "false_alarms_per_hour_older": round(older_alarms / older_hours, 4) if older_hours else None,
                 "recordings_with_alarm_per_fold": [f["adl_recordings_older_with_alarm"] for f in older_by_fold],
                 "recordings_per_fold": older_by_fold[0]["adl_recordings_older"]},
             "folds": fold_info}
-        log(f"{exp}: {results[f'experiment_{exp}']['held_out_young']}")
+        log(f"{exp}: {({k: v for k, v in results[f'experiment_{exp}'].items() if k != 'folds'})}")
+
+    if "G" in wanted and sis_items and uma:
+        for name, train_sets in GENERALISATION.items():
+            test_set = ({"weda_fall", "umafall", "sisfall"} - set(train_sets)).pop()
+            train_pool = [it for it in items if it["dataset"] in train_sets and it["group"] == "young"]
+            val_subj = set()
+            for ds in train_sets:
+                subj = sorted({it["subject"] for it in train_pool if it["dataset"] == ds})
+                val_subj |= {subj[i] for i in rng.permutation(len(subj))[:VALIDATION_SUBJECTS]}
+            fn, thr, rule_val, tinfo = fit(tf, rng, [it for it in train_pool if it["subject"] not in val_subj],
+                                           [it for it in train_pool if it["subject"] in val_subj], args.epochs)
+            test = [it for it in items if it["dataset"] == test_set]
+            results[name] = {"trained_on": list(train_sets), "tested_on": test_set, "threshold": thr,
+                             **per_dataset(test, scores(fn, test), thr), **tinfo}
+            log(f"{name}: {results[name]}")
+
     meta = {"seed": SEED, "folds": FOLDS, "epochs": args.epochs, "rate_hz": fd.RATE_HZ, "candidate_g": CANDIDATE_G,
-            "weda_fall_commit": _weda_commit(), "weda_recordings": len(witems), "weda_refused": weda_refused,
-            "sisfall": None if sis_info is None else {"recordings": len(sis_items), "readme_constants": sis_info.get("constants")},
+            "weda_fall_commit": _weda_commit(), "weda_recordings": len(weda), "weda_refused": weda_info,
+            "umafall": None if uma_info is None else {"recordings": len(uma), **uma_info},
+            "sisfall": None if sis_info is None else {"recordings": len(sis), "readme_constants": sis_info.get("constants")},
             "shipped_model": model_info, "tensorflow": tf.__version__, "seconds": round(time.time() - T0, 1),
             "notice": "Contains information from WEDA-FALL, which is made available under the ODC Attribution License."}
     (args.out / "fall_experiments.json").write_text(json.dumps({"meta": meta, **results}, indent=2) + "\n")
-    print("METRICS " + json.dumps({"meta": meta, **{k: v for k, v in results.items()}}), flush=True)
+    print("METRICS " + json.dumps({"meta": meta, **results}), flush=True)
     return 0
 
 

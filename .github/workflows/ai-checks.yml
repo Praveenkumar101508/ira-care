@@ -11,6 +11,7 @@ on:
     paths:
       - "scripts/eval/fall_umafall_eval.py"
       - "scripts/eval/fall_v4_gate.py"
+      - "scripts/training/fall_v4_train.py"
       - ".github/workflows/fall-umafall.yml"
       - ".github/workflows/ai-checks.yml"
 

@@ -49,9 +49,6 @@ def to_watch(df) -> np.ndarray:
 
 
 def main(argv=None) -> int:
-    # 1 December 2026: UMAFall is not licence-cleared (docs/datasets/LICENCES.md); it is not downloaded or loaded
-    # until its authors reply. The results recorded earlier stay as a historical record.
-    raise SystemExit("UMAFall is not licence-cleared (docs/datasets/LICENCES.md): this evaluation does not run (the v4 gate it applies was trained on UMAFall)")
     import pandas as pd
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--zip", required=True, type=Path)

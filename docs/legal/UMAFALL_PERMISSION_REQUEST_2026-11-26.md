@@ -1,7 +1,16 @@
-# Confirmation of the UMAFall licence for a commercial care product (sent)
+# Confirmation of the UMAFall licence for a commercial care product (sent, answered)
 
 **Sent on 26 November 2026 at about 13:45 UTC** from the founders' Gmail account, at the founders'
-instruction, to Prof. Casilari at the University of Málaga address printed in a related open-access paper. **Awaiting a reply.** This record is kept outside
+instruction, to Prof. Casilari at the University of Málaga address printed in a related open-access paper.
+
+**Answered on 1 December 2026** by Prof. E. Casilari, as the owner recorded that day:
+- version 8 is CC BY 4.0;
+- commercial use, training, deployment of trained models, evaluation and cloud processing are allowed, respecting
+  data-protection rules;
+- there is no fee;
+- the condition is to cite both the figshare record and the Procedia Computer Science 2017 paper.
+
+Recorded in `docs/DATASETS.md` and `docs/datasets/LICENCES.md`. This record is kept outside
 `dataset_permission_requests/`, which holds only unsent drafts. The message as sent is the one in
 the founders' Gmail; the request below is its text. When a reply arrives, record it in
 `docs/DATASETS.md` (licence, date, who confirmed, any conditions) and keep the reply itself with the

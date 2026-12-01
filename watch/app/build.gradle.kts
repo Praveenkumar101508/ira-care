@@ -117,8 +117,36 @@ val checkSisfallReleaseGate by tasks.registering {
         }
     }
 }
+// Dataset attribution in every release (docs/datasets/MODEL_CARD.md): each dataset the bundled fall model names in
+// its spec's "trained_on" must have its citation (and, for WEDA-FALL, the ODC-By notice) in the flavour's
+// THIRD_PARTY_NOTICES.txt, which the release carries and shows under About. A missing one fails the release build.
+val fallDatasetAttribution = mapOf(
+    "BITS-2" to listOf("10.5281/zenodo.10013090"),
+    "UCI HAR" to listOf("10.24432/C54S4K"),
+    "WEDA-FALL" to listOf("10.3390/s23031146", "Contains information from WEDA-FALL, which is made available under the ODC Attribution License"),
+    "SisFall" to listOf("10.3390/s17010198"),
+    "UMAFall" to listOf("10.6084/m9.figshare.4214283.v8", "Procedia Computer Science 110 (2017) 32-39"),
+)
+val checkFallModelAttribution by tasks.registering {
+    description = "Refuses a release whose notices lack the attribution of a dataset the fall model was trained on."
+    val specs = fileTree("src") { include("*/assets/fall_model.json") }
+    val notices = fileTree("src") { include("*/assets/THIRD_PARTY_NOTICES.txt") }
+    inputs.files(specs, notices)
+    doLast {
+        val named = specs.files.flatMap { spec ->
+            val text = spec.readText()
+            fallDatasetAttribution.keys.filter { Regex(Regex.escape(it).replace("\\ ", "\\s*"), RegexOption.IGNORE_CASE).containsMatchIn(text) }
+        }.toSet()
+        val missing = notices.files.flatMap { n ->
+            val text = n.readText()
+            named.flatMap { ds -> fallDatasetAttribution.getValue(ds).filter { it !in text }.map { "${n.path}: $ds needs \"$it\"" } }
+        }
+        if (notices.files.isEmpty() && named.isNotEmpty()) throw GradleException("no THIRD_PARTY_NOTICES.txt for the fall model's datasets $named")
+        if (missing.isNotEmpty()) throw GradleException("fall model dataset attribution missing:\n" + missing.joinToString("\n"))
+    }
+}
 tasks.matching { it.name.startsWith("pre") && it.name.endsWith("ReleaseBuild") }.configureEach {
-    dependsOn(checkSisfallReleaseGate)
+    dependsOn(checkSisfallReleaseGate, checkFallModelAttribution)
 }
 
 dependencies {

@@ -100,12 +100,15 @@ recorded.)*
 
 ## Cleared on 1 December 2026 (owner's record; `docs/datasets/LICENCES.md`)
 
-- **WEDA-FALL and SisFall are the only fall datasets cleared for training and evaluation.**
+- **WEDA-FALL, SisFall and UMAFall (version 8) are the only fall datasets cleared for training and evaluation.**
   - WEDA-FALL: ODC-By 1.0, confirmed by its first author on 30 November 2026.
   - SisFall: CC BY 2.5, the official release only, confirmed by Prof. J. D. López on 26 November 2026; the written
     notice was sent on 1 December 2026.
-- **UMAFall and KFall are not cleared**, whatever their rows below say about their licences. They are not
-  downloaded, loaded or referenced in any training code until their authors reply.
+  - UMAFall version 8: CC BY 4.0, confirmed by Prof. E. Casilari on 1 December 2026, covering commercial use,
+    training, deployment of trained models, evaluation and cloud processing (respecting data-protection rules).
+    Only its sensor traces are used, never its videos.
+- **KFall is not cleared**, whatever its row below says. It is not downloaded, loaded or referenced in any code
+  until its authors reply.
 
 ## Added on 26 November 2026
 

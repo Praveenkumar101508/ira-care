@@ -1,10 +1,12 @@
 """The licence-cleared fall datasets are handled as their licences require (docs/datasets/LICENCES.md).
 
 - Data is read only from $IRACARE_DATA_DIR, never from inside the repository.
-- UMAFall and KFall (not cleared) are never loaded, and no training code refers to them.
+- KFall (not cleared) is never loaded, and no code refers to it. UMAFall is read from its version 8 sensor
+  traces only, wrist sensor only.
 - Nothing points at the unofficial SisFall copy on Zenodo.
 - SisFall's units and rate come from its own Readme, and loading stops when the Readme does not state them.
-- A release build carrying a SisFall-trained model is gated on SISFALL_RELEASE_NOTIFIED, false by default.
+- A release build carrying a SisFall-trained model is gated on SISFALL_RELEASE_NOTIFIED, false by default, and every
+  release carries the attribution of each dataset its fall model was trained on.
 """
 from __future__ import annotations
 
@@ -49,23 +51,59 @@ def test_the_data_directory_must_be_outside_the_repository(fd, monkeypatch, tmp_
     assert fd.data_dir() == tmp_path.resolve()
 
 
-@pytest.mark.parametrize("name", ["UMAFall", "KFall", "kfall", "uma_fall"])
-def test_uncleared_datasets_are_refused(fd, name):
+@pytest.mark.parametrize("name", ["KFall", "kfall", "K-Fall"])
+def test_the_uncleared_dataset_is_refused(fd, name):
     with pytest.raises(SystemExit, match="not licence-cleared"):
         fd.refuse_uncleared(name)
-    fd.refuse_uncleared("WEDA-FALL")   # a cleared one passes
+    for cleared in ("WEDA-FALL", "SisFall", "UMAFall"):
+        fd.refuse_uncleared(cleared)
 
 
-def test_no_training_or_data_code_refers_to_an_uncleared_dataset_or_the_zenodo_copy():
-    # The training code and the data scripts (the instruction of 1 December 2026: "do not download, load or reference
-    # them in any training code"). The evaluation scripts that once read UMAFall stop before loading it.
-    code = list((ROOT / "scripts" / "training").glob("*.py")) + [ROOT / "scripts/fetch_weda_fall.py",
-                                                                ROOT / "scripts/prepare_sisfall.py"]
+def test_no_code_refers_to_kfall_or_the_zenodo_copy():
+    # KFall: "Do not download, load or reference it in any code" (1 December 2026). fall_datasets.py names it only
+    # to refuse it.
+    code = [p for p in (ROOT / "scripts").rglob("*.py") if "legal" not in p.parts]
     for p in code:
         text = p.read_text(encoding="utf-8", errors="replace")
         assert "22212281" not in text, f"{p}: points at the unofficial SisFall copy"
-        if p.name != "fall_datasets.py":   # which names only to refuse them
-            assert not re.search(r"\b(uma_?fall|kfall)\b", text, re.I), f"{p}: refers to an uncleared dataset"
+        if p.name != "fall_datasets.py":
+            assert not re.search(r"\bk-?fall\b", text, re.I), f"{p}: refers to KFall, which is not cleared"
+
+
+def test_umafall_is_fetched_from_version_8_sensor_traces_only():
+    text = (ROOT / "scripts/fetch_umafall.py").read_text(encoding="utf-8")
+    assert 'FILE = "UMAFall_Dataset.zip"' in text and "versions/8" in text
+    assert "99b9705f8776165372521969576418cd62b7488ee8c82611b2f27d19a9175929" in text   # the recorded v8 checksum
+    assert not re.search(r"get\([^)]*videos_", text), "the video archives are never downloaded"
+
+
+# An illustration in UMAFall's documented layout, written for this test (not from the release): two sensors, the
+# wrist one with id 3; accelerometer (type 0) in g, gyroscope (type 1).
+UMA_FILE = """% Sensor list
+%00:11:22:33:44:55; 1; CHEST; SensorTag
+%66:77:88:99:AA:BB; 3; WRIST; SensorTag
+% TimeStamp; Sample No; X-Axis; Y-Axis; Z-Axis; Sensor Type; Sensor ID
+"""
+
+
+def test_umafall_reads_the_wrist_sensor_only(fd, monkeypatch, tmp_path):
+    rows = []
+    for i in range(200):                    # 10 s at 20 Hz (50 ms apart), wrist: 1 g on z and 30 deg/s; chest: 3 g
+        t = 1000 + 50 * i
+        rows += [f"{t};{i};0;0;1;0;3", f"{t};{i};0;0;3;0;1", f"{t};{i};30;0;0;1;3"]
+    d = tmp_path / "umafall" / "UMAFall_Dataset"
+    d.mkdir(parents=True)
+    (d / "UMAFall_Subject_07_ADL_Walking_1_2017-04-14_23-38-23.csv").write_text(UMA_FILE + "\n".join(rows))
+    (d / "UMAFall_Subject_08_Fall_forwardFall_2_2017-04-14_23-38-23.csv").write_text(
+        UMA_FILE.replace("WRIST", "ANKLE") + "\n".join(rows))      # no wrist sensor: skipped, never guessed
+    monkeypatch.setenv("IRACARE_DATA_DIR", str(tmp_path))
+    recs, info = fd.load_umafall()
+    assert len(recs) == 1 and info["no_wrist_sensor_files"] == 1
+    r = recs[0]
+    assert (r["subject"], r["kind"], r["label"], r["placement"]) == ("umafall:07", "adl", 0, "wrist")
+    assert np.allclose(r["acc"][:, 2], 1.0)         # the wrist's 1 g, not the chest's 3 g
+    assert r["gyro"] is not None and np.allclose(r["gyro"][:, 0], 30.0)
+    assert len(r["acc"]) == pytest.approx(9.95 * 50, abs=2)
 
 
 def test_sisfall_constants_come_from_the_readme(fd):
@@ -111,8 +149,13 @@ def test_raw_data_cannot_be_committed():
     assert "!docs/datasets/LICENCES.md" in ignore
 
 
-def test_the_umafall_evaluations_and_downloads_are_off():
-    for p in ("scripts/eval/fall_umafall_eval.py", "scripts/eval/fall_ipqm_eval.py"):
-        assert "UMAFall is not licence-cleared" in (ROOT / p).read_text(encoding="utf-8"), p
-    for wf in ("fall-umafall.yml", "dataset-provenance.yml"):
-        assert "if: ${{ false }}" in (ROOT / ".github/workflows" / wf).read_text(encoding="utf-8"), wf
+def test_every_release_carries_the_attribution_of_its_fall_models_datasets():
+    build = (ROOT / "watch/app/build.gradle.kts").read_text(encoding="utf-8")
+    assert "checkFallModelAttribution" in build and "dependsOn(checkSisfallReleaseGate, checkFallModelAttribution)" in build
+    for citation in ("10.3390/s23031146", "10.3390/s17010198", "10.6084/m9.figshare.4214283.v8",
+                     "Contains information from WEDA-FALL, which is made available under the ODC Attribution License"):
+        assert citation in build
+    # The shipped model's datasets (BITS-2, UCI HAR) are attributed in every flavour's notices: the release passes.
+    for flavour in ("wearos", "aosp"):
+        notices = (ROOT / f"watch/app/src/{flavour}/assets/THIRD_PARTY_NOTICES.txt").read_text(encoding="utf-8")
+        assert "10.5281/zenodo.10013090" in notices and "10.24432/C54S4K" in notices

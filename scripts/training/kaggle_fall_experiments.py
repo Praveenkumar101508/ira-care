@@ -2,8 +2,10 @@
 #
 # Pushed by scripts/training/run_kaggle.py fall_experiments, which writes the repository commit into REPO_COMMIT.
 # The kernel clones this (public) repository at that commit, fetches WEDA-FALL at its pinned commit into /tmp
-# (never into /kaggle/working, so no data is kept in the kernel's output), and runs Experiment B. Experiment A needs
-# the official SisFall release, which is not on Kaggle (docs/datasets/LICENCES.md): it runs where the owner keeps it.
+# and UMAFall version 8's sensor-trace archive (never its videos) into /tmp (never into /kaggle/working, so no data is
+# kept in the kernel's output), prints UMAFall's own readme text for the record, and runs Experiments B and C.
+# Experiment A and the generalisation checks need the official SisFall release, which is not on Kaggle
+# (docs/datasets/LICENCES.md): they run where the owner keeps it.
 # Only summary numbers leave the kernel, as the METRICS line. Contains information from WEDA-FALL, which is made
 # available under the ODC Attribution License.
 import os
@@ -27,5 +29,9 @@ run(["git", "clone", "--quiet", "--filter=blob:none", REPO, "/tmp/repo"])
 run(["git", "-C", "/tmp/repo", "checkout", "--quiet", REPO_COMMIT])
 env = dict(os.environ, IRACARE_DATA_DIR=DATA, PYTHONUNBUFFERED="1")
 run([sys.executable, "-I", "/tmp/repo/scripts/fetch_weda_fall.py"], env=env)
-run([sys.executable, "-I", "/tmp/repo/scripts/training/fall_experiments.py", "--experiments", "B", "--out", "/tmp/fall-out"],
+run([sys.executable, "-I", "/tmp/repo/scripts/fetch_umafall.py"], env=env)
+for p in sorted(__import__("pathlib").Path(DATA, "umafall").rglob("*")):
+    if p.is_file() and "readme" in p.name.lower() and p.suffix.lower() in (".txt", ".md"):
+        print(f"UMAFALL_README {p.name}:\n" + "\n".join(p.read_text(errors="replace").splitlines()[:80]), flush=True)
+run([sys.executable, "-I", "/tmp/repo/scripts/training/fall_experiments.py", "--experiments", "B,C", "--out", "/tmp/fall-out"],
     env=env)
