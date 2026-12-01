@@ -9,7 +9,7 @@ inventing a test.
 | Route | Requirements |
 |---|---|
 | a model evaluation, here | 1 |
-| a physical watch or phone | 5 |
+| a physical watch or phone | 4 |
 | the AOSP build host (Cuttlefish) | 13 |
 | a staging server | 5 |
 | a reviewer | 1 |
@@ -21,7 +21,6 @@ inventing a test.
 | C-13.a | Phone speaks IRA's answer (speech out) | unit_test | a physical watch or phone | text-to-speech on a phone |
 | C-13.b | Phone listens for one utterance and keeps no recording (speech in) | unit_test | a physical watch or phone | a microphone on a phone |
 | C-15.a | Push token is unregistered on sign-out, and being offline does not block sign-out | unit_test | a physical watch or phone | push tokens need Firebase or APNs on a device; the web build has no push |
-| C-17.a | Watch speech recognition: one listener at a time, destroyed on every path, crash recovery (D1) | build, unit_test | a physical watch or phone | the emulator has no speech recogniser to drive |
 | C-22.c | System-wide security review of the integrated stack (threat model, secrets, dependencies, transport) | browser, docs_only, unit_test | a reviewer | a system-wide security review: an independent reviewer (C-22.d is the penetration test) |
 | D1.a | Watch check-ins by voice and touch | build, unit_test | a physical watch or phone | touch is shown on the emulator; voice needs a microphone |
 | D2.f | Phone app typecheck and tests in CI | build | not an integration target | a CI build-and-test job: its evidence is the job |

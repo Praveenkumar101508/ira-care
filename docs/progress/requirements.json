@@ -704,7 +704,7 @@
    "title": "Watch speech recognition: one listener at a time, destroyed on every path, crash recovery (D1)",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
@@ -717,6 +717,14 @@
     {
      "kind": "unit_test",
      "ref": "#48"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WATCH_RECOGNISER_EMULATOR_RUN.md"
+    },
+    {
+     "kind": "emulator",
+     "ref": "scripts/emulator/watch_smoke.py"
     }
    ]
   },

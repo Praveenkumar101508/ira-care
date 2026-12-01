@@ -6,7 +6,9 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Something that listens for a short spoken answer. Returns null when nothing was heard. */
 interface Listener {
@@ -21,12 +23,29 @@ interface Listener {
  */
 class AndroidListener(context: Context) : Listener by RecognizerListener(AndroidRecognizerFactory(context), Dispatchers.Main)
 
-class AndroidRecognizerFactory(private val context: Context) : RecognizerFactory {
-    override fun available(): Boolean = SpeechRecognizer.isRecognitionAvailable(context)
-    override fun create(): Recognizer = AndroidRecognizer(SpeechRecognizer.createSpeechRecognizer(context))
+/**
+ * The recogniser's lifecycle, one line per event under the tag [TAG]: `available value=`, `create id=`,
+ * `start id=`, `ready id=`, `result id= chars=`, `error id= code=`, `cancel id=`, `destroy id=`. Never
+ * the words heard: a result is logged by its length only. The emulator journey reads these lines to
+ * check, against a real recogniser, that each session is destroyed and that none overlaps (C-17.a).
+ */
+internal object ListenLog {
+    const val TAG = "IraListen"
+    private val ids = AtomicInteger()
+    fun next(): Int = ids.incrementAndGet()
+    fun line(msg: String) { Log.i(TAG, msg) }
 }
 
-private class AndroidRecognizer(private val rec: SpeechRecognizer) : Recognizer {
+class AndroidRecognizerFactory(private val context: Context) : RecognizerFactory {
+    override fun available(): Boolean = SpeechRecognizer.isRecognitionAvailable(context).also { ListenLog.line("available value=$it") }
+    override fun create(): Recognizer {
+        val id = ListenLog.next()
+        ListenLog.line("create id=$id")
+        return AndroidRecognizer(SpeechRecognizer.createSpeechRecognizer(context), id)
+    }
+}
+
+private class AndroidRecognizer(private val rec: SpeechRecognizer, private val id: Int) : Recognizer {
     override fun start(onResult: (String?) -> Unit, onError: (Int) -> Unit) {
         // Named apart from the listener's own methods: inside the object, `onError(error)` would
         // call the object's onError again, forever.
@@ -34,10 +53,15 @@ private class AndroidRecognizer(private val rec: SpeechRecognizer) : Recognizer 
         val deliverError = onError
         rec.setRecognitionListener(object : RecognitionListener {
             override fun onResults(results: Bundle?) {
-                deliverResult(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull())
+                val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                ListenLog.line("result id=$id chars=${heard?.length ?: 0}")
+                deliverResult(heard)
             }
-            override fun onError(error: Int) = deliverError(error)
-            override fun onReadyForSpeech(params: Bundle?) {}
+            override fun onError(error: Int) {
+                ListenLog.line("error id=$id code=$error")
+                deliverError(error)
+            }
+            override fun onReadyForSpeech(params: Bundle?) { ListenLog.line("ready id=$id") }
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
@@ -50,9 +74,17 @@ private class AndroidRecognizer(private val rec: SpeechRecognizer) : Recognizer 
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         }
+        ListenLog.line("start id=$id")
         rec.startListening(intent)
     }
 
-    override fun cancel() = rec.cancel()
-    override fun destroy() = rec.destroy()
+    override fun cancel() {
+        ListenLog.line("cancel id=$id")
+        rec.cancel()
+    }
+
+    override fun destroy() {
+        rec.destroy()
+        ListenLog.line("destroy id=$id")
+    }
 }
