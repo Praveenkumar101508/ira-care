@@ -2153,7 +2153,15 @@ class Smoke:
         # Phone run 46692192896: Sayboard's settings stayed on its setup page ("Enable Keyboard") and never reached the
         # Models page that registers models. Enabling its keyboard lets the setup finish (enabled, not made default).
         ime = str(self.adb("shell", "ime", "enable", f"{rec_pkg}/.ime.IME", check=False)).strip()
-        tries.append({"how": "Sayboard's keyboard enabled for its setup", "ime": ime[-160:]})
+        # Run 46695662305 (watch): `ime enable` answered "now enabled" but the setup page still asked for the keyboard.
+        # Write it into the enabled list itself when it is missing there, and record what the system holds.
+        enabled = str(self.adb("shell", "settings", "get", "secure", "enabled_input_methods", check=False)).strip()
+        if f"{rec_pkg}/.ime.IME" not in enabled and f"{rec_pkg}/{rec_pkg}.ime.IME" not in enabled:
+            value = f"{rec_pkg}/.ime.IME" if enabled in ("", "null") else f"{enabled}:{rec_pkg}/.ime.IME"
+            self.adb("shell", "settings", "put", "secure", "enabled_input_methods", value, check=False)
+        tries.append({"how": "Sayboard's keyboard enabled for its setup", "ime": ime[-160:], "enabled_before": enabled[:200],
+                      "enabled_after": str(self.adb("shell", "settings", "get", "secure", "enabled_input_methods",
+                                                    check=False)).strip()[:200]})
         registered, reg, settings_screens = False, "", []
         for _ in range(4):
             self.adb("shell", "am", "force-stop", rec_pkg, check=False)
@@ -2164,7 +2172,12 @@ class Smoke:
             screen = self.dump()
             models_tab = next((n for n in screen if (n.get("text") or n.get("content-desc") or "").strip().lower() == "models"), None)
             if models_tab is not None:
-                self.adb("shell", "input", "tap", *map(str, centre(models_tab)), check=False)
+                # Phone run 46699054292: tapping the label's centre left the menu unchanged; tap its clickable row.
+                cx, cy = centre(models_tab)
+                rows = [n for n in screen if n.get("clickable") == "true" and bounds_of(n)
+                        and bounds_of(n)[0] <= cx <= bounds_of(n)[2] and bounds_of(n)[1] <= cy <= bounds_of(n)[3]]
+                target = min(rows, key=lambda n: (bounds_of(n)[2] - bounds_of(n)[0]) * (bounds_of(n)[3] - bounds_of(n)[1])) if rows else models_tab
+                self.adb("shell", "input", "tap", *map(str, centre(target)), check=False)
             settings_screens.append({"models_tab": models_tab is not None,
                                      "texts": [n.get("text") or n.get("content-desc") for n in screen
                                                if (n.get("text") or n.get("content-desc"))][:12]})
