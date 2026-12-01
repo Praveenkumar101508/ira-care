@@ -182,7 +182,7 @@ def main() -> int:
         while time.time() < deadline:
             s = status(api, job["slug"])
             print(f"{dt.datetime.now(dt.UTC):%H:%M:%S} {s}", flush=True)
-            if s in ("complete", "error", "cancelacknowledged"):
+            if s in ("complete", "error") or "cancel" in s:   # Kaggle reports "cancel_acknowledged"
                 break
             time.sleep(60)
     files, lines = read_log(api, job["slug"])
