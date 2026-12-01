@@ -1,0 +1,195 @@
+{
+  "guide": "docs/device/GALAXY_WATCH4_TEST_GUIDE.md",
+  "device_label": "stand-in device: Samsung Galaxy Watch 4 (SM-R8xx), Wear OS",
+  "watch_model": "SM-R8xx (fill in from Settings, About watch)",
+  "wear_os_version": "",
+  "app_build": "ira-watch-test-apk from workflow run <run id>",
+  "test_server_run": "<run id of 'watch device test server (manual)'>",
+  "date": "YYYY-MM-DD",
+  "tester": "",
+  "items": [
+    {
+      "id": "D1",
+      "item": "Diagnostics start",
+      "requirements": [],
+      "result": "not run",
+      "notes": "",
+      "attachments": []
+    },
+    {
+      "id": "D2",
+      "item": "Install, launch, pair",
+      "requirements": [
+        "D1.j"
+      ],
+      "result": "not run",
+      "notes": "",
+      "attachments": []
+    },
+    {
+      "id": "D3",
+      "item": "Sensors and real sampling rates",
+      "requirements": [
+        "D1.j"
+      ],
+      "result": "not run",
+      "notes": "",
+      "attachments": []
+    },
+    {
+      "id": "D4",
+      "item": "Heart rate from the wrist",
+      "requirements": [
+        "D1.j"
+      ],
+      "result": "not run",
+      "notes": "",
+      "attachments": []
+    },
+    {
+      "id": "D5",
+      "item": "Speech out (speaker)",
+      "requirements": [
+        "C-5.b",
+        "D1.a"
+      ],
+      "result": "not run",
+      "notes": "",
+      "attachments": []
+    },
+    {
+      "id": "D6",
+      "item": "Speech in, check-in by voice",
+      "requirements": [
+        "C-17.a",
+        "C-17.b",
+        "D1.a"
+      ],
+      "result": "not run",
+      "notes": "",
+      "attachments": []
+    },
+    {
+      "id": "D7",
+      "item": "Fall countdown, answered",
+      "requirements": [
+        "C-5.b"
+      ],
+      "result": "not run",
+      "notes": "",
+      "attachments": []
+    },
+    {
+      "id": "D8",
+      "item": "Fall countdown, not answered",
+      "requirements": [
+        "C-5.b",
+        "D1.j"
+      ],
+      "result": "not run",
+      "notes": "",
+      "attachments": []
+    },
+    {
+      "id": "D9",
+      "item": "Help / SOS",
+      "requirements": [
+        "D1.j",
+        "D1.f"
+      ],
+      "result": "not run",
+      "notes": "",
+      "attachments": []
+    },
+    {
+      "id": "D10",
+      "item": "Offline queue",
+      "requirements": [
+        "D1.j"
+      ],
+      "result": "not run",
+      "notes": "",
+      "attachments": []
+    },
+    {
+      "id": "D11",
+      "item": "Reboot",
+      "requirements": [
+        "D1.j"
+      ],
+      "result": "not run",
+      "notes": "",
+      "attachments": []
+    },
+    {
+      "id": "D12",
+      "item": "Screen reader (TalkBack)",
+      "requirements": [
+        "C-23.e"
+      ],
+      "result": "not run",
+      "notes": "",
+      "attachments": []
+    },
+    {
+      "id": "D13",
+      "item": "Keystore",
+      "requirements": [
+        "C-19.b"
+      ],
+      "result": "not run",
+      "notes": "",
+      "attachments": []
+    },
+    {
+      "id": "D14",
+      "item": "Background survival, a full day",
+      "requirements": [
+        "D1.j"
+      ],
+      "result": "not run",
+      "notes": "",
+      "attachments": []
+    },
+    {
+      "id": "D15",
+      "item": "Battery drain over the day",
+      "requirements": [
+        "F7.k"
+      ],
+      "result": "not run",
+      "notes": "",
+      "attachments": []
+    },
+    {
+      "id": "D16",
+      "item": "Diagnostics report",
+      "requirements": [],
+      "result": "not run",
+      "notes": "",
+      "attachments": []
+    },
+    {
+      "id": "D17",
+      "item": "Unpair",
+      "requirements": [
+        "C-21.d"
+      ],
+      "result": "not run",
+      "notes": "",
+      "attachments": []
+    }
+  ],
+  "measurements": {
+    "accelerometer_mean_hz_at_50hz": null,
+    "accelerometer_gaps_over_40ms": null,
+    "keystore_security_level": null,
+    "battery_start_percent": null,
+    "battery_end_percent": null,
+    "battery_drain_per_hour": null,
+    "background_kills_in_the_day": null,
+    "help_press_to_dashboard_seconds": null,
+    "reboot_minutes_until_running": null
+  },
+  "diagnostics_files": []
+}
