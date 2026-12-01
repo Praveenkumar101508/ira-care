@@ -2150,11 +2150,20 @@ class Smoke:
             "shell", "ls", f"{private}/{name}", check=False)).split()[:8]})
         # Run 46654249810: the first try did not register the model and the next two found the screen still running,
         # so `am start` only brought it to the front and nothing was reloaded. Each try is now a cold start.
-        registered, reg = False, ""
+        registered, reg, settings_screens = False, "", []
         for _ in range(4):
             self.adb("shell", "am", "force-stop", rec_pkg, check=False)
             time.sleep(1)
             reg = str(self.adb("shell", "am", "start", "-W", "-n", f"{rec_pkg}/.SettingsActivity", timeout=120, check=False))
+            # Sayboard registers models when its Models page loads; its settings screen does not always open there.
+            time.sleep(3)
+            screen = self.dump()
+            models_tab = next((n for n in screen if (n.get("text") or n.get("content-desc") or "").strip().lower() == "models"), None)
+            if models_tab is not None:
+                self.adb("shell", "input", "tap", *map(str, centre(models_tab)), check=False)
+            settings_screens.append({"models_tab": models_tab is not None,
+                                     "texts": [n.get("text") or n.get("content-desc") for n in screen
+                                               if (n.get("text") or n.get("content-desc"))][:12]})
             for _ in range(15):
                 found = str(self.adb("shell", "grep", "-rl", name, f"/data/data/{rec_pkg}/", check=False)).strip()   # JetPref: jetpref_datastore/
                 if found:
@@ -2164,11 +2173,10 @@ class Smoke:
             if registered:
                 break
         self.adb("shell", "am", "force-stop", rec_pkg, check=False)
-        tries.append({"how": "registered by Sayboard's settings screen", "ok": "Status: ok" in reg, "in_preferences": registered})
+        tries.append({"how": "registered by Sayboard's settings screen", "ok": "Status: ok" in reg, "in_preferences": registered,
+                      "settings_screens": settings_screens})
         if not registered:
-            # Recorded, not required (runs 46654249810, 46672241443: only this check failed while the model was on disk
-            # and the app's). The listening steps that follow show whether the recogniser can use it: a session that
-            # never becomes ready, or no result, fails them.
+            listing = []   # unregistered means unusable (phone run 46688311673: "NO_RECOGNIZERS_INSTALLED" on listening)
             # What Sayboard saw and kept, for the record (round 13: registration was intermittent on the watch).
             tries.append({"diagnosis": {
                 "log": [l.strip()[:200] for l in str(self.adb("logcat", "-d", "-v", "brief", timeout=60, check=False)).splitlines()
