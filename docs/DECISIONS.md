@@ -2244,3 +2244,29 @@ before it is switched on, the judge needs one of these:
 - priority over the reply.
 
 That choice belongs to the clinical safety officer, along with the recommendation.
+
+## D-118 The emergency judge is built into talk(), off by default (requirement F2, 1 December 2026)
+
+**Decision.** `care/emergency_judge.py` makes the D-117 judge a product capability behind
+`IRA_CARE_EMERGENCY_JUDGE`. The modes are `off` (the default), `shadow` (records only) and `on`.
+Its prompt is the one measured on set J; the evaluation script imports it, so they cannot drift
+apart.
+
+**Guarantees**, each with a test (`tests/care/test_care_emergency_judge.py`):
+
+- **Rules first.** A keyword-rule red flag returns before the judge is called.
+- **Never delays the reply.** It runs alongside the reply and waits only for what is left of its own
+  budget.
+- **Adds, never removes.** It only adds the ask-first red flag, and only in `on`.
+- **Failure changes nothing.** A strict JSON answer is required; a timeout, an unreadable answer, a
+  failing model or a full queue changes nothing.
+- **Bounded.** At most `IRA_CARE_JUDGE_MAX_CONCURRENT` judgements run and
+  `IRA_CARE_JUDGE_MAX_WAITING` wait; beyond that a judgement is shed.
+- **Private.** Outcomes and latencies are counted and logged, never the person's words.
+- **Cancelled with the turn.** A cancelled turn cancels its judgement.
+
+**Why a late judge counts as "no answer".** On one shared 4-core CPU the judge times out under load,
+and treating every timeout as urgent would raise most turns. The keyword rules stay the floor.
+
+**Not decided here.** Switching it on is the clinical safety officer's decision (I.j), with its own
+capacity in place.
