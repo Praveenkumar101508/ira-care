@@ -1,0 +1,72 @@
+# IRA CARE OS's privileged-app allowlist and first-boot grants, read by a real Android system (E2.b, E2.c).
+#
+# Runs by hand (workflow_dispatch) or when os-checks.yml calls it (workflow_call) on a pull request
+# that changes the OS sources or the watch manifest; tests/readiness/test_manual_workflows.py fails if
+# any other trigger is added. Standard runners are free while the repository is public.
+#
+# Builds the aosp release APK and signs it with the runner's debug key (a test key, never IRA's release
+# key), boots a plain AOSP x86_64 emulator with a writable system partition, and runs
+# scripts/emulator/os_layer_check.py: an ordinary install first (it must get no first-boot grant), then
+# the app in /system/priv-app with the image's allowlist and default-permissions files, a reboot, and
+# the checks. IRA CARE OS's own image booting needs the AOSP build host (E2.h onwards).
+name: os layer on an emulator (manual)
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: os-layer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  os-layer:
+    name: Privileged app and first-boot grants on an Android emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Enable KVM for the runner user
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+      - name: Build the aosp release APK and sign it with a test key (never IRA's release key)
+        working-directory: watch
+        run: |
+          ./gradlew --no-daemon --console=plain assembleAospDebug assembleAospRelease
+          apk=$(ls app/build/outputs/apk/aosp/release/*-unsigned.apk)
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android \
+            --out "$RUNNER_TEMP/IraWatch.apk" "$apk"
+          "$bt/aapt2" dump packagename "$RUNNER_TEMP/IraWatch.apk"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Install the libraries the shared helpers import
+        run: pip install pillow numpy
+      - name: Boot the emulator, install the app with the image's permission files, reboot and check
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -writable-system -camera-back none
+          script: python3 scripts/emulator/os_layer_check.py --apk "$RUNNER_TEMP/IraWatch.apk" --out build/os-layer
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: os-layer
+          path: build/os-layer
+          if-no-files-found: warn
+          retention-days: 30
