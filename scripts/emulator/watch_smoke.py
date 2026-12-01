@@ -2112,8 +2112,12 @@ class Smoke:
         # Run 46596797358: the screen opened but the model was not registered in time; a fixed 5 s wait raced the
         # app's preference write. Wait until Sayboard's own preferences (JetPref, written asynchronously to its
         # jetpref_datastore folder) name the model (adbd is root here).
+        # Run 46654249810: the first try did not register the model and the next two found the screen still running,
+        # so `am start` only brought it to the front and nothing was reloaded. Each try is now a cold start.
         registered, reg = False, ""
-        for _ in range(3):
+        for _ in range(4):
+            self.adb("shell", "am", "force-stop", rec_pkg, check=False)
+            time.sleep(1)
             reg = str(self.adb("shell", "am", "start", "-W", "-n", f"{rec_pkg}/.SettingsActivity", timeout=120, check=False))
             for _ in range(15):
                 found = str(self.adb("shell", "grep", "-rl", name, f"/data/data/{rec_pkg}/", check=False)).strip()   # JetPref: jetpref_datastore/
