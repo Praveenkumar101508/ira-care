@@ -1,5 +1,11 @@
 # IRA CARE: supervised pilot protocol
 
+The pilot pack built on this draft is `docs/pilot/`: the protocol version 2 with the measures,
+recruitment, design for older people and sensor-position comparison
+(`docs/pilot/PILOT_PROTOCOL.md`), the information sheet, consent forms, a DPIA outline, an ethics
+checklist and the questions to answer before the pilot. This page's preconditions, stopping rules
+and data rules still apply.
+
 **DRAFT FOR REVIEW BY A QUALIFIED PERSON.** Written by the build. It is a protocol to be
 reviewed, amended and approved by a Clinical Safety Officer, the operator's data protection
 officer and, where it is research, an ethics committee. No pilot has been run, no participant
