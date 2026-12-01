@@ -684,13 +684,23 @@ class PhoneSmoke:
         self.adb("shell", "restorecon", "-R", f"/data/data/{RECOGNISER[0]}/files")
         tries.append({"how": "also in the app's private files folder", "listing": self.adb("shell", "ls", f"{private}/{name}").split()[:8],
                       "as_the_app": self.adb("shell", "su", uid_now, "ls", RECOGNISER_MODEL_DIR).strip()[:300]})
-        registered, reg = False, ""
+        registered, reg, settings_screens = False, "", []
         # Watch run 46654249810: a try that finds the screen still running only brings it to the front and reloads
         # nothing, so each try is a cold start.
         for _ in range(4):
             self.adb("shell", "am", "force-stop", RECOGNISER[0])
             time.sleep(1)
             reg = self.adb("shell", "am", "start", "-W", "-n", f"{RECOGNISER[0]}/.SettingsActivity", timeout=120)
+            # Sayboard registers models when its Models page loads, and its settings screen does not always open on
+            # that page (runs 46680414729, 46684287591, 46688311673: "NO_RECOGNIZERS_INSTALLED"). Open it.
+            time.sleep(3)
+            screen = self.dump()
+            models_tab = next((n for n in screen if (n.get("text") or n.get("content-desc") or "").strip().lower() == "models"), None)
+            if models_tab is not None:
+                self.adb("shell", "input", "tap", *map(str, centre(models_tab)))
+            settings_screens.append({"models_tab": models_tab is not None,
+                                     "texts": [n.get("text") or n.get("content-desc") for n in screen
+                                               if (n.get("text") or n.get("content-desc"))][:12]})
             for _ in range(15):
                 if self.adb("shell", "grep", "-rl", name, f"/data/data/{RECOGNISER[0]}/").strip():   # JetPref: jetpref_datastore/
                     registered = True
@@ -701,11 +711,10 @@ class PhoneSmoke:
         self.adb("shell", "am", "force-stop", RECOGNISER[0])
         self.adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
         final_owner = self.adb("shell", "stat", "-c", "%U", f"{RECOGNISER_MODEL_DIR}/{name}").strip()
-        # Placed means on disk and the app's own. Whether Sayboard's preferences name the model is recorded but not
-        # required: job 142412002977 passed with no such check, and the phone's recognition steps after this one show
-        # whether the recogniser can actually use it (runs 46680414729 and 46684287591 failed on this check alone).
-        return {"model_ok": ("am" in listing or "conf" in listing) and final_owner.startswith("u0_a"), "owner": final_owner,
-                "model": name, "tries": tries,
+        # Placed means on disk, the app's own, and registered in Sayboard's preferences: run 46688311673 showed an
+        # unregistered model is unusable ("NO_RECOGNIZERS_INSTALLED" on listening).
+        return {"model_ok": ("am" in listing or "conf" in listing) and final_owner.startswith("u0_a") and registered,
+                "owner": final_owner, "model": name, "tries": tries, "settings_screens": settings_screens,
                 "registered_by_settings_screen": "Status: ok" in reg, "in_preferences": registered}
 
     def check_voice(self, voice: dict) -> None:
