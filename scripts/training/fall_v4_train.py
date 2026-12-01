@@ -33,7 +33,9 @@ import fall_v4_gate as v4  # noqa: E402
 from fall_synthetic_eval import load_shipped_litert, run_pipeline  # noqa: E402
 from fall_umafall_eval import NAME, read_trial, to_watch  # noqa: E402
 
-MARGIN = 0.02
+#: Margins below the lowest training-fall score tried in cross-validation; the chosen margin is the
+#: smallest that loses no fall in leave-one-subject-out cross-validation (development data only).
+MARGINS = (0.02, 0.05, 0.10, 0.15, 0.20, 0.30)
 
 
 def recordings(data_dir: Path) -> list[dict]:
@@ -52,7 +54,7 @@ def recordings(data_dir: Path) -> list[dict]:
     return out
 
 
-def train(recs: list[dict]) -> v4.Gate:
+def train(recs: list[dict], margin: float) -> v4.Gate:
     rows = [(f, 1 if r["fall"] else 0) for r in recs for f in r["raises"] if f["post_sd_g"] >= 0.15]
     if len({lab for _, lab in rows}) < 2:
         # Nothing to learn from (no moving-wrist raises of both kinds): keep every raise.
@@ -67,7 +69,7 @@ def train(recs: list[dict]) -> v4.Gate:
     for r in recs:
         if r["fall"] and r["raises"] and not any(f["post_sd_g"] < 0.15 for f in r["raises"]):
             needed.append(max(gate.score(f) for f in r["raises"]))
-    thr = max(0.0, (min(needed) if needed else 0.5) - MARGIN)
+    thr = max(0.0, (min(needed) if needed else 0.5) - margin)
     return v4.Gate(gate.mean, gate.std, gate.weights, gate.bias, thr)
 
 
@@ -90,31 +92,47 @@ def main(argv=None) -> int:
     t0 = time.time()
     recs = recordings(a.data_dir)
     subjects = sorted({r["subject"] for r in recs})
-    cv = {"shipped": collections.Counter(), "v4": collections.Counter()}
-    lost, per_act = [], collections.defaultdict(lambda: collections.Counter())
-    for s in subjects:
-        train_recs = [r for r in recs if r["subject"] != s]
-        test = [r for r in recs if r["subject"] == s]
-        if not any(r["fall"] and r["raises"] for r in train_recs):
-            continue
-        gate = train(train_recs)
-        for name, g in (("shipped", None), ("v4", gate)):
-            cv[name].update(tally(test, g))
-        for r in test:
-            before = bool(r["raises"])
-            after = any(gate.keep(f) for f in r["raises"])
-            per_act[(r["fall"], r["activity"])].update({"recordings": 1, "shipped": int(before), "v4": int(after)})
-            if r["fall"] and before and not after:
-                lost.append({"subject": s, "activity": r["activity"]})
-    final = train(recs)
+
+    def cross_validate(margin: float):
+        cv = {"shipped": collections.Counter(), "v4": collections.Counter()}
+        lost, per_act = [], collections.defaultdict(lambda: collections.Counter())
+        for s in subjects:
+            train_recs = [r for r in recs if r["subject"] != s]
+            test = [r for r in recs if r["subject"] == s]
+            if not any(r["fall"] and r["raises"] for r in train_recs):
+                continue
+            gate = train(train_recs, margin)
+            for name, g in (("shipped", None), ("v4", gate)):
+                cv[name].update(tally(test, g))
+            for r in test:
+                before = bool(r["raises"])
+                after = any(gate.keep(f) for f in r["raises"])
+                per_act[(r["fall"], r["activity"])].update({"recordings": 1, "shipped": int(before), "v4": int(after)})
+                if r["fall"] and before and not after:
+                    lost.append({"subject": s, "activity": r["activity"]})
+        return cv, lost, per_act
+
+    sweep = []
+    for margin in MARGINS:
+        cv_m, lost_m, act_m = cross_validate(margin)
+        sweep.append({"margin": margin, "falls_lost": len(lost_m), "adl_alarms": cv_m["v4"]["adl_alarms"],
+                      "shipped_adl_alarms": cv_m["shipped"]["adl_alarms"], "_cv": cv_m, "_lost": lost_m, "_act": act_m})
+        print(json.dumps({k: v for k, v in sweep[-1].items() if not k.startswith("_")}), flush=True)
+    safe = [x for x in sweep if x["falls_lost"] == 0]
+    chosen = min(safe, key=lambda x: (x["adl_alarms"], x["margin"])) if safe else max(sweep, key=lambda x: x["margin"])
+    MARGIN_CHOSEN = chosen["margin"]
+    cv, lost, per_act = chosen["_cv"], chosen["_lost"], chosen["_act"]
+    final = train(recs, MARGIN_CHOSEN)
     out = {"what": "v4 fall gate trained on UMAFall v8 (development data); IPqM-Fall not read",
            "loso_cross_validation": {k: dict(v) for k, v in cv.items()},
            "falls_lost_in_cv": lost,
+           "margin_sweep": [{k: v for k, v in x.items() if not k.startswith("_")} for x in sweep],
+           "margin_chosen": MARGIN_CHOSEN, "no_margin_lost_no_fall": not safe,
            "per_activity_in_cv": [{"fall": f, "activity": n, **dict(c)} for (f, n), c in sorted(per_act.items())],
            "final_gate": final.to_json(), "subjects": len(subjects), "recordings": len(recs),
            "seconds_to_run": round(time.time() - t0, 1)}
     a.out.write_text(json.dumps(out, indent=1) + "\n")
-    print(json.dumps({k: out[k] for k in ("loso_cross_validation", "falls_lost_in_cv", "subjects", "recordings")}, indent=1))
+    print(json.dumps({k: out[k] for k in ("loso_cross_validation", "falls_lost_in_cv", "margin_chosen", "subjects", "recordings")}, indent=1))
     print("FINAL_GATE " + json.dumps(out["final_gate"]))
     print(json.dumps({"per_activity_in_cv": out["per_activity_in_cv"]}))
     return 0
