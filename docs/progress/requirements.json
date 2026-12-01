@@ -5114,7 +5114,7 @@
    "title": "Captions of IRA's speech on the watch face, never hiding the main line (hearing accessibility; round 13 product audit)",
    "area": "software",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "verified",
    "evidence": [
     {
      "kind": "config_check",
@@ -5123,6 +5123,22 @@
     {
      "kind": "config_check",
      "ref": "watch/app/src/main/java/care/ira/watch/ui/FaceText.kt"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WATCH_CAPTIONS_EMULATOR_RUN.md"
+    },
+    {
+     "kind": "emulator",
+     "ref": "scripts/emulator/watch_smoke.py"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "watch/app/src/test/java/care/ira/watch/voice/CaptioningSpeakerTest.kt"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "watch/app/src/test/java/care/ira/watch/ui/FaceTextTest.kt"
     }
    ],
    "note": "Added in round 13 from the product-vision audit (PRODUCT_VISION_RECONCILIATION.md, 'new scope'). Raises the register to 259 requirements and the hardware-independent software denominator by one."

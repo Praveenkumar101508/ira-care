@@ -490,6 +490,25 @@ def caption_node(nodes: list[dict]) -> dict | None:
     return next((n for n in nodes if (n.get("content-desc") or "").startswith(CAPTION_DESC)), None)
 
 
+def main_line_above(nodes: list[dict], caption: dict | None) -> dict | None:
+    """C-25.a: the face's main line, shown in the same dump as the caption, above it and not overlapping it
+    (the caption sits under the main line and never replaces it). None when there is no caption, or no such line."""
+    cb = bounds_of(caption) if caption else None
+    if cb is None:
+        return None
+    above = []
+    for n in nodes:
+        b = bounds_of(n)
+        text = (n.get("text") or "").strip()
+        if n is caption or b is None or not text or text == (caption.get("text") or "").strip():
+            continue
+        if b[3] <= cb[1] and b[0] < cb[2] and cb[0] < b[2]:   # wholly above, sharing columns
+            above.append((cb[1] - b[3], n))
+    # The nearest such line, so a title further up the screen is not taken for the main line (run 46624329025,
+    # AOSP image: the first line above was "IRA CARE"). The face draws the caption directly under the main line.
+    return min(above, key=lambda x: x[0])[1] if above else None
+
+
 def not_ended_as_ok(alert: dict, countdown_shown: bool) -> bool:
     """C-5.a: an answer that is a negative, a doubt or trouble never ends the fall countdown as OK. Either
     the countdown is still asking, or it has run out into the alert (outcome no_answer). With a speech
@@ -1432,13 +1451,16 @@ class Smoke:
         # asked and stays up for at least its reading time (CaptioningSpeaker.readingMs), so this holds on
         # an image with no speech engine too. The stock AOSP image found that it did not, at first.
         t_cap = time.time()
-        caption = None
+        caption = main = None
         while time.time() - t_cap < 10 and caption is None:
-            caption = caption_node(self.dump())
+            nodes = self.dump()
+            caption = caption_node(nodes)
+            main = main_line_above(nodes, caption)
             if caption is None:
                 time.sleep(0.5)
-        self.step("speech_caption_shown", caption is not None, t_cap,
-                  caption=(caption or {}).get("content-desc"), main_line_kept=caption is not None)
+        self.step("speech_caption_shown", caption is not None and main is not None, t_cap,
+                  caption=(caption or {}).get("content-desc"), caption_bounds=(caption or {}).get("bounds"),
+                  main_line=(main or {}).get("text"), main_line_bounds=(main or {}).get("bounds"))
         received = None
         deadline = time.time() + a.ui_timeout
         while time.time() < deadline:

@@ -47,8 +47,8 @@ JOBS = {
     # Its own code dataset and its own evidence file, so neither the GPU evaluation nor F2.c's record is touched.
     "conversation_finetune": {"code": "kaggle_conversation_finetune.py", "slug": "ira-care-conversation-finetune",
                               "title": "ira-care-conversation-finetune", "datasets": ["ira-care-finetune-code"],
-                              "upload_code": "finetune", "evidence": "conversation_finetune_2026-12-01_run2.json",
-                              "artefact": ("EVAL_PART", "conversation_finetune_2026-12-01_run2_results.json")},
+                              "upload_code": "finetune", "evidence": "conversation_finetune_2026-12-01_run3.json",
+                              "artefact": ("EVAL_PART", "conversation_finetune_2026-12-01_run3_results.json")},
     # F2.i: run 2's adapter (the fine-tune kernel's output, attached) and the base model on every frozen hold-out set.
     "conversation_holdouts": {"code": "kaggle_conversation_holdouts.py", "slug": "ira-care-conversation-holdouts",
                               "title": "ira-care-conversation-holdouts", "datasets": ["ira-care-finetune-code"],
