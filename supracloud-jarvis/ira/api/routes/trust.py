@@ -39,7 +39,7 @@ logger = logging.getLogger("ira.trust")
 
 router = APIRouter(prefix="/trust", tags=["trust"])
 
-LAST_LOGIN_KEY = "ira:last_login"
+from core.identity.last_login import LAST_LOGIN_KEY  # noqa: E402  (re-exported)
 
 
 def _url_is_local(url: str) -> bool:
