@@ -684,6 +684,11 @@ class PhoneSmoke:
         self.adb("shell", "restorecon", "-R", f"/data/data/{RECOGNISER[0]}/files")
         tries.append({"how": "also in the app's private files folder", "listing": self.adb("shell", "ls", f"{private}/{name}").split()[:8],
                       "as_the_app": self.adb("shell", "su", uid_now, "ls", RECOGNISER_MODEL_DIR).strip()[:300]})
+        # Run 46692192896: the settings screen stayed on Sayboard's setup page ("Microphone Permission Granted",
+        # "Enable Keyboard") and never reached the Models page that registers models. Enabling its keyboard (input
+        # method) lets the setup finish; it is only enabled, never made the default keyboard.
+        ime = self.adb("shell", "ime", "enable", f"{RECOGNISER[0]}/.ime.IME").strip()
+        tries.append({"how": "Sayboard's keyboard enabled for its setup", "ime": ime[-160:]})
         registered, reg, settings_screens = False, "", []
         # Watch run 46654249810: a try that finds the screen still running only brings it to the front and reloads
         # nothing, so each try is a cold start.
