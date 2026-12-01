@@ -10,7 +10,7 @@ inventing a test.
 |---|---|
 | a model evaluation, here | 1 |
 | a physical watch or phone | 5 |
-| the AOSP build host (Cuttlefish) | 15 |
+| the AOSP build host (Cuttlefish) | 14 |
 | a staging server | 5 |
 | a reviewer | 1 |
 | not an integration target | 20 |
@@ -32,7 +32,6 @@ inventing a test.
 | E2.b | Privileged prebuilt watch app with a privapp allowlist that matches the manifest | config_check, unit_test | the AOSP build host (Cuttlefish) |  |
 | E2.c | First-boot permission grants (proposal) | config_check, unit_test | the AOSP build host (Cuttlefish) |  |
 | E2.d | Framework overlay | config_check, unit_test | the AOSP build host (Cuttlefish) |  |
-| E2.e | Boot animation specification | config_check, docs_only, unit_test | the AOSP build host (Cuttlefish) |  |
 | E2.f | Boot animation frames produced and shown at boot | config_check, docs_only, emulator, unit_test | the AOSP build host (Cuttlefish) | shown by Android's own boot animation player on an emulator (docs/evidence/os/BOOT_ANIMATION_EMULATOR_RUN.md); at the boot of the IRA image itself, E2.i |
 | E2.g | Cuttlefish build script refuses on low resources and never downloads without the opt-in | config_check, unit_test | the AOSP build host (Cuttlefish) | the resource refusal itself is host-checked |
 | E2.k | Launcher: stock AOSP launcher removed from the image (overrides) | config_check, docs_only, unit_test | the AOSP build host (Cuttlefish) |  |
