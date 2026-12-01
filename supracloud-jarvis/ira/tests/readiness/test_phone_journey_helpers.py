@@ -217,6 +217,7 @@ def _phone_voice():
 def test_the_speech_engines_playback_is_found_by_its_uid_only():
     p = _phone_voice()
     assert p.package_uid("Packages:\n  Package [com.reecedunn.espeak] (abc):\n    userId=10187\n    pkg=Package{...}\n") == "10187"
+    assert p.package_uid("Packages:\n  Package [com.reecedunn.espeak] (abc):\n    appId=10188\n") == "10188"
     audio = ("  players:\n  AudioPlaybackConfiguration piid:31 deviceIds:[2] u/pid:10187/5521 type:android.media.AudioTrack state:started\n"
              "  AudioPlaybackConfiguration piid:32 deviceIds:[2] u/pid:10190/6001 type:android.media.AudioTrack state:started\n")
     assert len(p.engine_played(audio, "10187")) == 1

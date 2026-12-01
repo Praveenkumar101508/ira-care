@@ -109,8 +109,9 @@ def package_uid(dumpsys_package: str) -> str | None:
     """The app id (userId=10123) from `dumpsys package <name>`."""
     for line in dumpsys_package.splitlines():
         line = line.strip()
-        if line.startswith("userId="):
-            return line.split("=", 1)[1].split()[0]
+        for key in ("userId=", "appId="):   # Android 14 prints appId=
+            if line.startswith(key):
+                return line.split("=", 1)[1].split()[0]
     return None
 
 
@@ -634,6 +635,7 @@ class PhoneSmoke:
             find_cmd = ("run-as", PACKAGE, "find", "files", "cache", "-type", "f")
             before = self.adb("shell", *find_cmd)
             nodes = self.dump()
+            self.adb("logcat", "-c")
             pressed = self.tap_id("talk-speak", nodes)
             listening = self.wait_for(lambda n: has_text(n, "Listening"), 30)
             heard_line = self.wait_for(lambda n: has_text(n, "catch that") or has_text(n, "not available") or has_text(n, "allowed"), 90)
@@ -641,11 +643,16 @@ class PhoneSmoke:
             after = self.adb("shell", *find_cmd)
             new_audio = sorted(set(audio_files(after)) - set(audio_files(before)))
             released = not bound_from(self.adb("shell", "dumpsys", "activity", "services", RECOGNISER[0]), PACKAGE)
+            # What the recogniser and the platform said, so a failed session can be read (run 46566984615).
+            said = [l.strip()[:220] for l in self.adb("logcat", "-d", "-v", "brief").splitlines()
+                    if any(k in l for k in ("sayboard", "Sayboard", "SpeechRecognizer", "RecognitionService", "ExpoSpeech",
+                                            "vosk", "Vosk", "AudioRecord", "avc: denied"))][-40:]
+            (self.out / "recogniser_log.txt").write_text("\n".join(said))
             self.step("phone_listens_once_and_keeps_no_recording",
                       pressed and has_text(listening, "Listening") and bool(words) and released and not new_audio, t0,
                       pressed=pressed, listening_shown=has_text(listening, "Listening"), reply_shown=words,
                       recogniser_released=released, new_audio_files=new_audio, files_before=len(before.splitlines()),
-                      files_after=len(after.splitlines()), screenshot=self.shot("talk_speak"))
+                      files_after=len(after.splitlines()), recogniser_log=said[-12:], screenshot=self.shot("talk_speak"))
         self.adb("shell", "settings", "delete", "secure", "voice_recognition_service")
 
     def pace_next_talk(self) -> dict | None:
