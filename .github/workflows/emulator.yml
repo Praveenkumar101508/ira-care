@@ -197,8 +197,8 @@ jobs:
           echo "$sum  $RUNNER_TEMP/tts.apk" | sha256sum -c
       - name: Fetch an open speech recogniser and a model for it (test only, C-17.a)
         # The Wear OS emulator image has no speech recogniser. Sayboard (GPL-3.0, F-Droid; Vosk, Apache-2.0)
-        # is installed on the emulator for the recogniser group only, then removed; never shipped. Its x86_64
-        # build is taken from F-Droid's index and its sha256 checked against the index. The Vosk small English
+        # is installed on the emulator for the recogniser group only, then removed; never shipped. Pinned to
+        # versionCode 402014 (its x86_64 build), its sha256 checked against F-Droid's index and the download. The Vosk small English
         # model (Apache-2.0) comes from alphacephei.com and must match the pinned sha256, which is also the
         # one a Hugging Face mirror of the same archive publishes, so two sources agree.
         if: ${{ contains(inputs.steps, 'recogniser') && inputs.flavour != 'aosp' }}
@@ -208,16 +208,16 @@ jobs:
           import json, sys
           idx = json.load(open(sys.argv[1]))
           versions = idx["packages"]["com.elishaazaria.sayboard"]["versions"].values()
-          x86 = [v for v in versions if "x86_64" in (v["manifest"].get("nativecode") or [])]
-          if not x86:
-              sys.exit("no x86_64 build of Sayboard in F-Droid's index")
-          best = max(x86, key=lambda v: v["manifest"]["versionCode"])
+          pinned = [v for v in versions if v["manifest"]["versionCode"] == 402014]
+          if len(pinned) != 1 or pinned[0]["file"]["sha256"] != "60ced4454d13dbc837955cd95ccbf0614c9fbd1f42b33fb08be1f8956d116fa6":
+              sys.exit("Sayboard versionCode 402014 (x86_64) with the pinned sha256 is not in F-Droid's index")
+          best = pinned[0]
           print(best["file"]["name"].lstrip("/"), best["file"]["sha256"], best["manifest"]["versionCode"])
           PY
           read -r name sum code < "$RUNNER_TEMP/rec.txt"
           echo "Sayboard from F-Droid: $name, versionCode $code, sha256 $sum"
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/recogniser.apk" "https://f-droid.org/repo/$name"
-          echo "$sum  $RUNNER_TEMP/recogniser.apk" | sha256sum -c
+          echo "60ced4454d13dbc837955cd95ccbf0614c9fbd1f42b33fb08be1f8956d116fa6  $RUNNER_TEMP/recogniser.apk" | sha256sum -c
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/vosk-model.zip" https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
           echo "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498  $RUNNER_TEMP/vosk-model.zip" | sha256sum -c
       - name: Boot the Wear OS emulator and run the smoke journey

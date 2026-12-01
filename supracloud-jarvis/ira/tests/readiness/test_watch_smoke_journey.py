@@ -750,3 +750,12 @@ def test_the_watch_logs_the_recogniser_lifecycle_and_never_the_words():
         assert what in src, what
     assert 'chars=${heard?.length ?: 0}' in src
     assert not re.search(r'ListenLog\.line\([^)]*\$heard\b(?!\?\.length)', src)
+
+
+def test_the_emulator_recogniser_is_pinned_by_version_and_checksum():
+    wf = (Path(__file__).resolve().parents[4] / ".github/workflows/emulator.yml").read_text()
+    sha = "60ced4454d13dbc837955cd95ccbf0614c9fbd1f42b33fb08be1f8956d116fa6"
+    assert 'v["manifest"]["versionCode"] == 402014' in wf and f'echo "{sha}  $RUNNER_TEMP/recogniser.apk" | sha256sum -c' in wf
+    src = (Path(__file__).resolve().parents[4] / "scripts/emulator/watch_smoke.py").read_text()
+    # The model step's own result must not carry an "ok" key into step() (run 46558750184 crashed on that).
+    assert '"recogniser_model_placed", placed.pop("placed")' in src

@@ -1954,7 +1954,7 @@ class Smoke:
             # 2. Listening, silent microphone, ended by the watch's own limit.
             t0 = time.time()
             placed = self.place_recogniser_model()
-            if not self.step("recogniser_model_placed", placed["ok"], t0, **placed):
+            if not self.step("recogniser_model_placed", placed.pop("placed"), t0, **placed):
                 return
             t0 = time.time()
             since = float(self.adb("shell", "date", "+%s", timeout=30, check=False).strip() or 0)
@@ -1988,7 +1988,7 @@ class Smoke:
     def place_recogniser_model(self) -> dict:
         """Unpacks the Vosk model archive (--recogniser-model) and pushes it where the recogniser reads models."""
         if not self.a.recogniser_model:
-            return {"ok": False, "why": "no model archive given (--recogniser-model)"}
+            return {"placed": False, "why": "no model archive given (--recogniser-model)"}
         import tempfile
         import zipfile
         tmp = Path(tempfile.mkdtemp(prefix="vosk-"))
@@ -1996,7 +1996,7 @@ class Smoke:
             z.extractall(tmp)
         tops = [p for p in tmp.iterdir() if p.is_dir()]
         if len(tops) != 1:
-            return {"ok": False, "why": f"expected one model folder in the archive, found {[p.name for p in tops]}"}
+            return {"placed": False, "why": f"expected one model folder in the archive, found {[p.name for p in tops]}"}
         # The app makes its external files folder at its first start; make it here too, then push.
         self.adb("shell", "monkey", "-p", next(iter(RECOGNISERS)), "-c", "android.intent.category.LAUNCHER", "1", timeout=120, check=False)
         time.sleep(5)
@@ -2004,7 +2004,7 @@ class Smoke:
         out = self.adb("push", str(tops[0]), RECOGNISER_MODEL_DIR + "/", timeout=600, check=False)
         listing = self.adb("shell", "ls", f"{RECOGNISER_MODEL_DIR}/{tops[0].name}", check=False)
         self.wrist.home(60)
-        return {"ok": "am" in listing.split() or "conf" in listing.split(), "model": tops[0].name,
+        return {"placed": "am" in listing.split() or "conf" in listing.split(), "model": tops[0].name,
                 "push": str(out).strip()[-160:], "listing": listing.split()[:8]}
 
     def journey_aosp_platform(self) -> None:
