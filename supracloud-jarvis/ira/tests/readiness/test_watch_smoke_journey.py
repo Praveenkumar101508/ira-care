@@ -719,3 +719,15 @@ def test_the_caption_is_found_by_its_description_and_matches_the_app(smoke):
     assert smoke.caption_node([{"text": "All well", "content-desc": ""}]) is None   # negative control
     ui = (ROOT / "watch/app/src/main/java/care/ira/watch/ui/MainActivity.kt").read_text(encoding="utf-8")
     assert f'contentDescription = "{smoke.CAPTION_DESC}$it"' in ui
+
+
+def test_the_main_line_must_be_on_screen_above_the_caption(smoke):
+    main = {"text": "Sending for help…", "content-desc": "", "bounds": "[40,120][410,170]"}
+    cap = {"text": "Sending your request for help. Stay where you are.",
+           "content-desc": "IRA said: Sending your request for help. Stay where you are.", "bounds": "[30,180][420,260]"}
+    assert smoke.main_line_above([main, cap], cap) is main
+    # negative controls: no main line; one that overlaps the caption; one below it; no caption at all
+    assert smoke.main_line_above([cap], cap) is None
+    assert smoke.main_line_above([dict(main, bounds="[40,170][410,200]"), cap], cap) is None
+    assert smoke.main_line_above([dict(main, bounds="[40,270][410,300]"), cap], cap) is None
+    assert smoke.main_line_above([main], None) is None
