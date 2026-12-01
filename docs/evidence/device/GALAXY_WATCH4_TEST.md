@@ -1,5 +1,9 @@
 # Stand-in device test: Samsung Galaxy Watch 4
 
+The full guide, with a Windows route, the device diagnostics report and the complete device
+checklist, is `docs/device/GALAXY_WATCH4_TEST_GUIDE.md`; this page stays as the phone-only care
+journey it builds on.
+
 For Praveen. One run of the watch care journey on your own Galaxy Watch 4 (Wear OS 6, One UI 8
 Watch), with your Android phone and no computer. Results are recorded as **stand-in device:
 Samsung Galaxy Watch 4 (SM-R8xx), Wear OS 6**, never as IRA watch validation (rules at the end).

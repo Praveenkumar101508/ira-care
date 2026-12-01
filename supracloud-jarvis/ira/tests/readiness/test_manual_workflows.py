@@ -440,3 +440,45 @@ def test_the_deployment_guide_also_runs_with_the_conversation_models():
     assert "compose.nomodel.yml" not in text and "ollama-pull" in text
     assert "deployed_model_turns.py" in text and "IRA_CARE_EMERGENCY_JUDGE=shadow" in text
     assert (ROOT / "scripts" / "ops" / "deployed_model_turns.py").exists()
+
+
+HARDWARE_PATHS = {"hardware/**", "watch/app/src/main/assets/fall_model.tflite",
+                  "watch/app/src/main/assets/fall_model.json", ".github/workflows/hardware-checks.yml"}
+
+
+def hardware_checks_problems(doc: dict) -> list[str]:
+    """hardware-checks.yml: on pull requests only, path-filtered to the bench prototype and the model
+    it ports, every action pinned to a commit, every job time-limited."""
+    problems = []
+    on = doc.get("on", doc.get(True)) or {}
+    if set(on) != {"pull_request"}:
+        problems.append(f"hardware-checks must run on pull_request only, found {sorted(on)}")
+    paths = set(((on.get("pull_request") or {}) if isinstance(on, dict) else {}).get("paths") or [])
+    if not paths or not paths <= HARDWARE_PATHS:
+        problems.append(f"hardware-checks needs a path filter limited to the hardware sources, found {sorted(paths)}")
+    for name, job in (doc.get("jobs") or {}).items():
+        if not job.get("timeout-minutes"):
+            problems.append(f"job {name} has no time limit")
+        for step in job.get("steps") or []:
+            uses = step.get("uses")
+            if uses and not re.search(r"@[0-9a-f]{40}$", uses):
+                problems.append(f"job {name}: action not pinned to a commit: {uses}")
+    return problems
+
+
+def test_hardware_checks_runs_only_for_hardware_changes():
+    assert hardware_checks_problems(_load("hardware-checks.yml")) == []
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda doc: doc["on"].pop("pull_request") and doc["on"].update({"push": None}),
+    lambda doc: doc["on"]["pull_request"]["paths"].append("**"),
+    lambda doc: doc["jobs"]["host-tests"]["steps"][0].update({"uses": "actions/checkout@v4"}),
+    lambda doc: doc["jobs"]["host-tests"].pop("timeout-minutes"),
+])
+def test_negative_control_hardware_checks_widened_is_refused(mutate):
+    doc = copy.deepcopy(_load("hardware-checks.yml"))
+    if "on" not in doc:
+        doc["on"] = doc.pop(True)
+    mutate(doc)
+    assert hardware_checks_problems(doc) != []

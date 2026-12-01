@@ -227,3 +227,11 @@ SisFall_dataset.zip
 !docs/datasets/LICENCES.md
 !docs/datasets/MODEL_CARD.md
 !docs/datasets/EVALUATION.md
+
+# Bench prototype firmware (ESP-IDF) and the sensor probe app: local build state, never committed.
+# sdkconfig can hold the test server's address and a pairing code.
+hardware/bench-prototype/firmware/esp32/sdkconfig
+hardware/bench-prototype/firmware/esp32/sdkconfig.old
+hardware/bench-prototype/firmware/esp32/managed_components/
+hardware/reference-probe/.gradle/
+hardware/reference-probe/local.properties

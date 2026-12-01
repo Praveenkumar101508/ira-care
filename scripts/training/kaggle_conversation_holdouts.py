@@ -1,4 +1,4 @@
-# IRA CARE: the gate-passing conversation fine-tune (round 13, run 2) and the base model on EVERY frozen hold-out set
+# IRA CARE: the gate-passing conversation fine-tune (run 3; run 2 before it) and the base model on EVERY frozen hold-out set
 # (requirement F2.i, first half). No training here.
 #
 # Runs as a private Kaggle script kernel (scripts/training/run_kaggle.py conversation_holdouts). Inputs:
@@ -30,7 +30,7 @@ from pathlib import Path
 T0 = time.time()
 BASE = "google/gemma-4-E4B-it"
 REVISION = "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c"
-ADAPTER_SHA256 = "7ef9cae4d521e759e7b4bfa236233d91781ef06f99a081f9f8186bf87b730612"   # run 2, FINETUNE_CARD
+ADAPTER_SHA256 = "550b2f9fa6e7c392924c7139e51653d31a42ef52d356eff9a9d546fb1c6af3d8"   # run 3 (dataset 2.2.0), FINETUNE_CARD
 PINS = {"transformers": "5.24.1", "peft": "0.22.0", "bitsandbytes": "0.50.2", "accelerate": "1.16.0"}
 CHUNK = 30000
 
@@ -47,11 +47,11 @@ log(f"pip rc={r.returncode} {r.stderr[-400:] if r.returncode else ''}")
 found = [f for f in glob.glob("/kaggle/input/**/adapter_model.safetensors", recursive=True)]
 if not found:
     log("inputs: " + "; ".join(sorted(glob.glob("/kaggle/input/*/*"))[:30]))
-    raise SystemExit("run 2's adapter is not attached")
+    raise SystemExit("the gate-passing adapter is not attached")
 ADAPTER_DIR = os.path.dirname(found[0])
 sha = hashlib.sha256(open(found[0], "rb").read()).hexdigest()
 if sha != ADAPTER_SHA256:
-    raise SystemExit(f"the attached adapter is not run 2's: {sha}")
+    raise SystemExit(f"the attached adapter is not the one recorded: {sha}")
 log(f"adapter {ADAPTER_DIR} sha256 {sha}")
 
 # ── The repository's code ─────────────────────────────────────────────────────

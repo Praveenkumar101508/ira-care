@@ -58,8 +58,8 @@ JOBS = {
     "conversation_holdouts": {"code": "kaggle_conversation_holdouts.py", "slug": "ira-care-conversation-holdouts",
                               "title": "ira-care-conversation-holdouts", "datasets": ["ira-care-finetune-code"],
                               "kernels": ["ira-care-conversation-finetune"],
-                              "evidence": "conversation_holdouts_2026-12-01.json",
-                              "artefact": ("HOLDOUT_PART", "conversation_holdouts_2026-12-01_reports.json")},
+                              "evidence": "conversation_holdouts_2026-12-01_run3.json",
+                              "artefact": ("HOLDOUT_PART", "conversation_holdouts_2026-12-01_run3_reports.json")},
     # F2.i: run 2 merged, imported into Ollama and quantised as the base is, then the product evaluation on every set.
     "conversation_served": {"code": "kaggle_conversation_served.py", "slug": "ira-care-conversation-served",
                             "title": "ira-care-conversation-served", "datasets": ["ira-care-finetune-code"],
