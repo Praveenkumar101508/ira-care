@@ -181,26 +181,19 @@ route = {}
 
 
 def import_model(tag, src):
+    """llama.cpp converts the safetensors to GGUF and quantises them as the library model is (Q4_K_M), then
+    Ollama loads the GGUF. Ollama's own safetensors import was tried first on 1 December 2026: it makes only
+    its own quantisations, and those need the MLX runtime, which Linux builds lack."""
     mf = f"{WORK}/{tag.replace(':', '_')}.Modelfile"
-    open(mf, "w").write(f"FROM {src}\n{rest}\n")
     t = time.time()
-    r = sh(f"ollama create {tag} -q {QUANT.lower()} -f {mf}", env=env, timeout=5400)
-    used = QUANT
-    if r.returncode != 0 and "unsupported --quantize" in r.stderr:
-        # Run of 1 December 2026: Ollama 0.40.18 quantises a safetensors import only to its own types
-        # (int4, int8, nvfp4, mxfp4, mxfp8), not to GGUF's Q4_K_M. int4 is the closest; both arms get it,
-        # and the library model (Q4_K_M) on the 162-turn set shows what the different quantisation does.
-        used = "int4"
-        r = sh(f"ollama create {tag} -q int4 -f {mf}", env=env, timeout=5400)
-    if r.returncode == 0:
-        route[tag] = f"ollama create from safetensors, quantised {used}"
-        log(f"{tag}: imported from safetensors in {round(time.time() - t)} s")
-        return
-    log(f"{tag}: ollama could not import the safetensors ({r.stderr.strip()[-500:]}); trying llama.cpp")
     lc = f"{WORK}/llama.cpp"
     if not os.path.isdir(lc):
         sh(f"git clone -q --depth 1 https://github.com/ggml-org/llama.cpp {lc}")
         sh(f"{sys.executable} -m pip install -q -r {lc}/requirements/requirements-convert_hf_to_gguf.txt")
+        # Its pinned transformers cannot read Gemma 4's tokenizer settings (run of 1 December 2026); the
+        # version the fine-tune was trained with can.
+        r = sh(f"{sys.executable} -m pip install -q transformers==5.24.1 sentencepiece protobuf {lc}/gguf-py")
+        log(f"converter deps rc={r.returncode} {r.stderr[-300:] if r.returncode else ''}")
         b = sh(f"cmake -S {lc} -B {lc}/build -DGGML_CUDA=OFF -DLLAMA_CURL=OFF >/dev/null && "
                f"cmake --build {lc}/build --target llama-quantize -j 4 >/dev/null", timeout=3600)
         log(f"llama.cpp {sh(f'git -C {lc} rev-parse HEAD').stdout.strip()} build rc={b.returncode}")
