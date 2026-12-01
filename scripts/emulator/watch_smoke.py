@@ -488,6 +488,16 @@ def not_ended_as_ok(alert: dict, countdown_shown: bool) -> bool:
     return status in ("open", "escalating", "acknowledged") and outcome == "no_answer"
 
 
+def speech_settle_s(events: list[dict], device_now: float, margin_s: float = 3.0, cap_s: float = 35.0) -> float:
+    """Seconds to wait so that the last accepted sentence has had its whole time limit (plus a margin)."""
+    starts = [e for e in events if e["what"] == "start" and e.get("accepted") == "true"]
+    if not starts:
+        return 0.0
+    last = starts[-1]
+    due = last["t"] + int(last.get("limit_ms", "0")) / 1000.0 + margin_s
+    return max(0.0, min(cap_s, due - device_now))
+
+
 def speech_engine_absent(events: list[dict]) -> bool:
     """The engine reported it could not start and nothing was ever spoken: the image has no engine."""
     return any(e["what"] == "not" for e in events) and not any(e["what"] in ("ready", "start") for e in events)
@@ -1854,6 +1864,13 @@ class Smoke:
             self.resolve(alert2["id"])
         t0 = time.time()
         log = self.adb("logcat", "-d", "-v", "epoch", "-s", "IraSpeech:I", timeout=120, check=False)
+        # A sentence can still be in flight when the control above ends (run 46564842423: the sixth sentence had
+        # started and not yet finished when the log was read). Wait until the last one's own time limit, plus a
+        # margin, has passed on the device, then read again. A sentence that never ends still fails.
+        wait_s = speech_settle_s(speech_events(log, since), float(self.adb("shell", "date", "+%s", timeout=30, check=False).strip() or 0))
+        if wait_s > 0:
+            time.sleep(wait_s)
+            log = self.adb("logcat", "-d", "-v", "epoch", "-s", "IraSpeech:I", timeout=120, check=False)
         # The engine starts once, at the app's first sentence (before this group); the sentences are this group's.
         everything = speech_events(log)
         events = [e for e in everything if e["what"] in ("ready", "not") or e["t"] >= since]
@@ -1986,7 +2003,10 @@ class Smoke:
             self.adb("uninstall", rec_pkg, timeout=300, check=False)
 
     def place_recogniser_model(self) -> dict:
-        """Unpacks the Vosk model archive (--recogniser-model) and pushes it where the recogniser reads models."""
+        """Unpacks the Vosk model archive (--recogniser-model) and puts it where the recogniser reads models. A plain
+        push into another app's external folder can be refused under Android 11+ storage rules (run 46564842423);
+        then, on the emulator only, adbd runs as root, the files go into the storage's backing path and are handed
+        to the recogniser's own user id."""
         if not self.a.recogniser_model:
             return {"placed": False, "why": "no model archive given (--recogniser-model)"}
         import tempfile
@@ -1997,15 +2017,29 @@ class Smoke:
         tops = [p for p in tmp.iterdir() if p.is_dir()]
         if len(tops) != 1:
             return {"placed": False, "why": f"expected one model folder in the archive, found {[p.name for p in tops]}"}
-        # The app makes its external files folder at its first start; make it here too, then push.
-        self.adb("shell", "monkey", "-p", next(iter(RECOGNISERS)), "-c", "android.intent.category.LAUNCHER", "1", timeout=120, check=False)
+        name, rec_pkg = tops[0].name, next(iter(RECOGNISERS))
+        self.adb("shell", "monkey", "-p", rec_pkg, "-c", "android.intent.category.LAUNCHER", "1", timeout=120, check=False)
         time.sleep(5)
-        self.adb("shell", "mkdir", "-p", RECOGNISER_MODEL_DIR, check=False)
+        tries = []
+        mk = self.adb("shell", "mkdir", "-p", RECOGNISER_MODEL_DIR, check=False)
         out = self.adb("push", str(tops[0]), RECOGNISER_MODEL_DIR + "/", timeout=600, check=False)
-        listing = self.adb("shell", "ls", f"{RECOGNISER_MODEL_DIR}/{tops[0].name}", check=False)
+        listing = self.adb("shell", "ls", f"{RECOGNISER_MODEL_DIR}/{name}", check=False).split()
+        tries.append({"how": "push", "mkdir": str(mk).strip()[-160:], "push": str(out).strip()[-160:], "listing": listing[:8]})
+        if not ("am" in listing or "conf" in listing):
+            backing = RECOGNISER_MODEL_DIR.replace("/sdcard/", "/data/media/0/")
+            root = str(self.adb("root", timeout=60, check=False)).strip()
+            self.adb("wait-for-device", timeout=120, check=False)
+            time.sleep(3)
+            uid = str(self.adb("shell", "stat", "-c", "%u", f"/data/data/{rec_pkg}", check=False)).strip()
+            mk = self.adb("shell", "mkdir", "-p", backing, check=False)
+            out = self.adb("push", str(tops[0]), backing + "/", timeout=600, check=False)
+            own = self.adb("shell", "chown", "-R", f"{uid}:1078", backing.rsplit("/files/", 1)[0], check=False)
+            self.adb("shell", "chmod", "-R", "u+rwX,g+rwX", backing, check=False)
+            listing = self.adb("shell", "ls", f"{backing}/{name}", check=False).split()
+            tries.append({"how": "root, backing path", "adbd": root[-80:], "uid": uid, "mkdir": str(mk).strip()[-160:],
+                          "push": str(out).strip()[-160:], "chown": str(own).strip()[-160:], "listing": listing[:8]})
         self.wrist.home(60)
-        return {"placed": "am" in listing.split() or "conf" in listing.split(), "model": tops[0].name,
-                "push": str(out).strip()[-160:], "listing": listing.split()[:8]}
+        return {"placed": "am" in listing or "conf" in listing, "model": name, "tries": tries}
 
     def journey_aosp_platform(self) -> None:
         """D1b.a, D1b.b, E2.j: the aosp flavour on a plain Android image with no Google service on it.

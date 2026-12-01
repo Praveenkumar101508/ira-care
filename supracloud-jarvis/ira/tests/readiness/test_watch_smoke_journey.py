@@ -759,3 +759,15 @@ def test_the_emulator_recogniser_is_pinned_by_version_and_checksum():
     src = (Path(__file__).resolve().parents[4] / "scripts/emulator/watch_smoke.py").read_text()
     # The model step's own result must not carry an "ok" key into step() (run 46558750184 crashed on that).
     assert '"recogniser_model_placed", placed.pop("placed")' in src
+
+
+def test_the_speech_check_waits_for_a_sentence_still_in_flight(smoke):
+    """Run 46564842423: the last sentence had started when the log was read. The check now waits until that
+    sentence's own limit, plus a margin, has passed on the device; it never waits for ever."""
+    ev = smoke.speech_events(SPEECH_OK)
+    last = [e for e in ev if e["what"] == "start"][-1]
+    limit = int(last["limit_ms"]) / 1000
+    assert smoke.speech_settle_s(ev, last["t"] + 1) == pytest.approx(limit + 3 - 1)
+    assert smoke.speech_settle_s(ev, last["t"] + limit + 10) == 0
+    assert smoke.speech_settle_s(ev, last["t"] - 1000) == 35.0
+    assert smoke.speech_settle_s([], 0) == 0
