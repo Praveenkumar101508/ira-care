@@ -44,7 +44,7 @@ DEMO_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000", "http://localh
 async def lifespan(app: FastAPI):
     from utils.db import close_pool, init_pool
     from utils.redis_client import close_redis, init_redis
-    from worker.scheduler import build_scheduler
+    from care.scheduler import build_scheduler
     await init_pool()
     await init_redis()
     scheduler = build_scheduler()

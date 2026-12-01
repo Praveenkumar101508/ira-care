@@ -14,6 +14,17 @@ supracloud-jarvis/ira/editions
 supracloud-jarvis/ira/interview
 supracloud-jarvis/ira/research
 supracloud-jarvis/ira/skills
+# Unreachable since round 13 (care/scheduler.py, lazy core/connectors exports, LayerModel removed):
+supracloud-jarvis/ira/actions
+supracloud-jarvis/ira/agents
+supracloud-jarvis/ira/coding
+supracloud-jarvis/ira/cortex_bridge.py
+supracloud-jarvis/ira/reasoning
+supracloud-jarvis/ira/subagents
+supracloud-jarvis/ira/tasks
+supracloud-jarvis/ira/trust
+supracloud-jarvis/ira/voice
+supracloud-jarvis/ira/worker
 supracloud-jarvis/ira/main.py
 supracloud-jarvis/ira/owner_profile.py
 supracloud-jarvis/ira/router.py

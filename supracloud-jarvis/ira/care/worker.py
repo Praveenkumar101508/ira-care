@@ -2,7 +2,7 @@
 
     python -m care.worker
 
-Runs `worker/scheduler.py`'s scheduler with the jobs `IRA_WORKER_JOBS` names
+Runs `care/scheduler.py`'s scheduler (care jobs only) with the jobs `IRA_WORKER_JOBS` names
 (the deployment sets the four care jobs), against the same database and
 Redis as the server. Each pass writes a heartbeat (care/ops.py); the server's
 /health/jobs and the dashboard banner say when it stops.
@@ -23,7 +23,7 @@ async def _main() -> int:
     from core.runtime.logging_config import configure_logging
     from utils.db import close_pool, init_pool
     from utils.redis_client import close_redis, init_redis
-    from worker.scheduler import build_scheduler
+    from care.scheduler import build_scheduler
     configure_logging(service="ira-care-worker")
     await init_pool()
     await init_redis()
