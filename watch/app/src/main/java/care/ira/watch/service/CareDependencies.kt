@@ -67,6 +67,8 @@ data class WatchStatus(
     val reminderKind: String? = null,
     /** The wearer's own activity line (ActivityWearerText), or null when there is nothing to say. */
     val activityLine: String? = null,
+    /** What IRA is saying now, as a caption (CaptioningSpeaker), or null. */
+    val caption: String? = null,
 )
 
 /**
@@ -139,7 +141,12 @@ class CareDependencies private constructor(context: Context) {
     /** How IRA speaks to this person (pace, prompting, channels), from the server. */
     @Volatile var profile: ProfileDto = ProfileDto()
     private val json = Json { ignoreUnknownKeys = true }
-    val speaker: Speaker = AndroidSpeaker(context)
+    /** Every sentence spoken is also captioned on the face (CaptioningSpeaker; `status` is read when it speaks). */
+    val speaker: Speaker = care.ira.watch.voice.CaptioningSpeaker(
+        AndroidSpeaker(context),
+        { c -> status.value = status.value.copy(caption = c) },
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default),
+    )
     val listener: Listener = AndroidListener(context)
     val sync = Syncer(this)
     val status = MutableStateFlow(WatchStatus(pairing.isPaired, sensors.backgroundPermissionGranted()))

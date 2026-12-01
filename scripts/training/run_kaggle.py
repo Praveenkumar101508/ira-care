@@ -39,6 +39,10 @@ JOBS = {
     # The code goes up first as a private dataset (upload_code); the reports come back in parts.
     "gpu_eval": {"code": "kaggle_gpu_eval.py", "slug": "ira-care-gpu-eval", "title": "ira-care-gpu-eval",
                  "artefact": ("EVAL_PART", "gpu_eval_reports.json"), "datasets": ["ira-care-code"], "upload_code": True},
+    # G1.c (round 13): the GPU profile's model-server image run with udocker on Kaggle's GPU, and the conversation
+    # under load through it, the emergency judge off and in shadow mode. Same code dataset as gpu_eval.
+    "gpu_compose": {"code": "kaggle_gpu_compose.py", "slug": "ira-care-gpu-compose", "title": "ira-care-gpu-compose",
+                    "artefact": ("LOAD_PART", "gpu_compose_load.json"), "datasets": ["ira-care-code"], "upload_code": True},
     # F2.e-g: QLoRA on the versioned care-conversation dataset, judged against the base model (FINETUNE_CARD.md).
     # Its own code dataset and its own evidence file, so neither the GPU evaluation nor F2.c's record is touched.
     "conversation_finetune": {"code": "kaggle_conversation_finetune.py", "slug": "ira-care-conversation-finetune",
@@ -95,6 +99,9 @@ def upload_code(workdir: Path) -> None:
                 tar.add(child, arcname=f"ira/{child.name}", filter=keep)
         for rel in ("tests/__init__.py", "tests/care/__init__.py", "tests/care/eval"):
             tar.add(ira / rel, arcname=f"ira/{rel}", filter=keep)
+        # The load test and its helpers (round 13, gpu_compose), from the repository's scripts/eval.
+        for name in ("conversation_load.py", "redflag_metrics.py"):
+            tar.add(ROOT / "scripts" / "eval" / name, arcname=f"eval/{name}", filter=keep)
     meta = {"title": CODE_DATASET, "id": f"{user}/{CODE_DATASET}", "licenses": [{"name": "other"}]}
     (workdir / "dataset-metadata.json").write_text(json.dumps(meta, indent=2))
     out = subprocess.run(["kaggle", "datasets", "version", "-p", str(workdir), "-m", "code for the GPU evaluation"], capture_output=True, text=True, check=False)
@@ -175,7 +182,7 @@ def main() -> int:
         while time.time() < deadline:
             s = status(api, job["slug"])
             print(f"{dt.datetime.now(dt.UTC):%H:%M:%S} {s}", flush=True)
-            if s in ("complete", "error", "cancelacknowledged"):
+            if s in ("complete", "error") or "cancel" in s:   # Kaggle reports "cancel_acknowledged"
                 break
             time.sleep(60)
     files, lines = read_log(api, job["slug"])
