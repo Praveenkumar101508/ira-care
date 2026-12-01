@@ -48,6 +48,12 @@ def log(m):
     print(m, flush=True)
 
 
+def fail(msg):
+    """Stop, with the reason in the log run_kaggle.py reads (stdout); SystemExit's own message goes to stderr."""
+    log(f"FAILED {msg}")
+    raise SystemExit(msg)
+
+
 def sh(cmd, **kw):
     return subprocess.run(cmd, shell=True, capture_output=True, text=True, check=False, **kw)
 
@@ -73,13 +79,13 @@ log(f"pip rc={r.returncode} {r.stderr[-300:] if r.returncode else ''}")
 # ── The adapter, checked ──────────────────────────────────────────────────────
 found = glob.glob("/kaggle/input/**/adapter_model.safetensors", recursive=True)
 if not found:
-    raise SystemExit("run 2's adapter is not attached")
+    fail("run 2's adapter is not attached")
 adapter_sha = sha256(found[0])
 if adapter_sha != ADAPTER_SHA256:
-    raise SystemExit(f"the attached adapter is not run 2's: {adapter_sha}")
+    fail(f"the attached adapter is not run 2's: {adapter_sha}")
 acfg = json.load(open(os.path.join(os.path.dirname(found[0]), "adapter_config.json")))
 if acfg.get("use_dora") or acfg.get("rank_pattern") or acfg.get("alpha_pattern"):
-    raise SystemExit("the adapter is not a plain LoRA; this merge does not cover it")
+    fail("the adapter is not a plain LoRA; this merge does not cover it")
 SCALE = acfg["lora_alpha"] / (acfg["r"] ** 0.5 if acfg.get("use_rslora") else acfg["r"])
 log(f"adapter sha256 {adapter_sha}; r={acfg['r']} alpha={acfg['lora_alpha']} scale={SCALE}")
 
@@ -101,7 +107,7 @@ pairs = {}
 for k, v in lora.items():
     m = re.match(r"base_model\.model\.(.+)\.lora_([AB])\.weight$", k)
     if not m:
-        raise SystemExit(f"unexpected adapter tensor {k}")
+        fail(f"unexpected adapter tensor {k}")
     pairs.setdefault(m.group(1), {})[m.group(2)] = v
 log(f"{len(pairs)} LoRA pairs")
 
@@ -126,12 +132,12 @@ for shard in sorted(glob.glob(f"{FT_DIR}/*.safetensors")):
         if not hits:
             continue
         if len(hits) > 1:
-            raise SystemExit(f"{module} matches {hits}")
+            fail(f"{module} matches {hits}")
         k = hits[0]
         w = tensors[k]
         delta = (ab["B"].float() @ ab["A"].float()) * SCALE
         if tuple(delta.shape) != tuple(w.shape):
-            raise SystemExit(f"{module}: delta {tuple(delta.shape)} against {k} {tuple(w.shape)}")
+            fail(f"{module}: delta {tuple(delta.shape)} against {k} {tuple(w.shape)}")
         tensors[k] = (w.float() + delta).to(w.dtype).contiguous()
         landed.setdefault(module, []).append(k)
         changed = True
@@ -142,7 +148,7 @@ for shard in sorted(glob.glob(f"{FT_DIR}/*.safetensors")):
 missing = [m for m in pairs if m not in landed]
 doubled = [m for m, ks in landed.items() if len(ks) != 1]
 if missing or doubled:
-    raise SystemExit(f"merge incomplete: missing {missing[:5]} ({len(missing)}), doubled {doubled[:5]}")
+    fail(f"merge incomplete: missing {missing[:5]} ({len(missing)}), doubled {doubled[:5]}")
 log(f"merged {len(landed)} tensors in {round(time.time() - T0)} s")
 
 # ── 2. Ollama, and both models imported the same way ──────────────────────────
@@ -166,7 +172,10 @@ QUANT = (qm.group(1) if qm else "Q4_K_M").upper()
 if QUANT not in ("Q4_K_M", "Q4_K_S", "Q8_0"):
     QUANT = "Q4_K_M"
 library_modelfile = sh(f"ollama show --modelfile {LIBRARY}", env=env).stdout
-rest = "\n".join(l for l in library_modelfile.splitlines() if not l.startswith(("FROM ", "#")))
+# FROM is the model itself; DRAFT is the library's speculative-decoding draft model, a blob Ollama would try
+# to import as safetensors. Neither arm gets a draft model (greedy output does not depend on one).
+rest = "\n".join(l for l in library_modelfile.splitlines() if not l.startswith(("FROM ", "DRAFT ", "#")))
+log("library Modelfile directives: " + ", ".join(sorted({l.split()[0] for l in library_modelfile.splitlines() if l.strip() and not l.startswith("#")})))
 log(f"library {LIBRARY}: quantization {qm.group(1) if qm else '?'}; importing as {QUANT}")
 
 route = {}
@@ -193,15 +202,15 @@ def import_model(tag, src):
     q = f"{WORK}/{tag.replace(':', '_')}-{QUANT}.gguf"
     c = sh(f"{sys.executable} {lc}/convert_hf_to_gguf.py {src} --outtype f16 --outfile {f16}", timeout=5400)
     if c.returncode != 0:
-        raise SystemExit(f"{tag}: llama.cpp could not convert it: {c.stderr.strip()[-800:]}")
+        fail(f"{tag}: llama.cpp could not convert it: {c.stderr.strip()[-800:]}")
     qq = sh(f"{lc}/build/bin/llama-quantize {f16} {q} {QUANT}", timeout=5400)
     if qq.returncode != 0:
-        raise SystemExit(f"{tag}: quantise failed: {qq.stderr.strip()[-800:]}")
+        fail(f"{tag}: quantise failed: {qq.stderr.strip()[-800:]}")
     os.remove(f16)
     open(mf, "w").write(f"FROM {q}\n{rest}\n")
     r = sh(f"ollama create {tag} -f {mf}", env=env, timeout=5400)
     if r.returncode != 0:
-        raise SystemExit(f"{tag}: ollama could not load the GGUF: {r.stderr.strip()[-800:]}")
+        fail(f"{tag}: ollama could not load the GGUF: {r.stderr.strip()[-800:]}")
     route[tag] = f"llama.cpp GGUF {QUANT}, sha256 {sha256(q)}"
     log(f"{tag}: imported through llama.cpp in {round(time.time() - t)} s")
 
@@ -217,7 +226,7 @@ log(f"models: {sh('ollama list', env=env).stdout.strip()}")
 REPO = "/kaggle/working/repo"
 tars = [f for f in glob.glob("/kaggle/input/**/ira-finetune.tar.gz", recursive=True) if os.path.isfile(f)]
 if not tars:
-    raise SystemExit("the ira-care-finetune-code dataset is not attached")
+    fail("the ira-care-finetune-code dataset is not attached")
 with tarfile.open(tars[0]) as t:
     t.extractall(REPO, filter="data")
 IRA = f"{REPO}/supracloud-jarvis/ira"
