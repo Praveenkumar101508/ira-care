@@ -2074,6 +2074,13 @@ class Smoke:
             listing = self.adb("shell", "ls", f"{RECOGNISER_MODEL_DIR}/{name}", check=False).split() or listing
             # Setting the default again: the phone run read it back as another service after the model was placed.
             self.adb("shell", "settings", "put", "secure", "voice_recognition_service", RECOGNISERS[rec_pkg], check=False)
+        # Sayboard uses the models its settings screen has registered (ModelsSettingsUi.reloadModels -> modelsOrder),
+        # not a scan at listening time; that screen opened above, before the model was placed (phone run 46577762856:
+        # "NO_RECOGNIZERS_INSTALLED" with the model on disk). Open it now, then restart the recogniser.
+        reg = str(self.adb("shell", "am", "start", "-W", "-n", f"{rec_pkg}/.SettingsActivity", timeout=120, check=False))
+        time.sleep(5)
+        self.adb("shell", "am", "force-stop", rec_pkg, check=False)
+        tries.append({"how": "registered by Sayboard's settings screen", "ok": "Status: ok" in reg})
         self.wrist.home(60)
         return {"placed": "am" in listing or "conf" in listing, "model": name, "tries": tries,
                 "default": str(self.adb("shell", "settings", "get", "secure", "voice_recognition_service", check=False)).strip()}
