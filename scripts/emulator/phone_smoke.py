@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import time
@@ -703,7 +704,13 @@ class PhoneSmoke:
             models_tab = next((n for n in screen if (n.get("text") or n.get("content-desc") or "").strip().lower() == "models"), None)
             after = []
             if models_tab is not None:
-                self.adb("shell", "input", "tap", *map(str, centre(models_tab)))
+                # Run 46699054292: tapping the label's centre left the menu unchanged. Tap the clickable row that
+                # holds the label (Compose puts the click on the row, not on its text).
+                cx, cy = centre(models_tab)
+                rows = [n for n in screen if n.get("clickable") == "true" and n.get("bounds")
+                        and (lambda b: b[0] <= cx <= b[2] and b[1] <= cy <= b[3])(list(map(int, re.findall(r"\d+", n["bounds"]))))]
+                target = min(rows, key=lambda n: (lambda b: (b[2] - b[0]) * (b[3] - b[1]))(list(map(int, re.findall(r"\d+", n["bounds"]))))) if rows else models_tab
+                self.adb("shell", "input", "tap", *map(str, centre(target)))
                 time.sleep(3)
                 after = [n.get("text") or n.get("content-desc") for n in self.dump() if (n.get("text") or n.get("content-desc"))][:20]
             settings_screens.append({"models_tab": models_tab is not None,
