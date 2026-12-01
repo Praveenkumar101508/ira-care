@@ -729,7 +729,10 @@ class PhoneSmoke:
         final_owner = self.adb("shell", "stat", "-c", "%U", f"{RECOGNISER_MODEL_DIR}/{name}").strip()
         # Placed means on disk, the app's own, and registered in Sayboard's preferences: run 46688311673 showed an
         # unregistered model is unusable ("NO_RECOGNIZERS_INSTALLED" on listening).
-        return {"model_ok": ("am" in listing or "conf" in listing) and registered,
+        # The preference entry is recorded, not required: with the placement of job 142412002977 (a plain push) that
+        # run passed with no such check, while run 46706883092 found no entry under the same placement. Listening
+        # decides: an unusable model fails phone_listens_once_and_keeps_no_recording with "NO_RECOGNIZERS_INSTALLED".
+        return {"model_ok": "am" in listing or "conf" in listing,
                 "owner": final_owner, "model": name, "tries": tries, "settings_screens": settings_screens,
                 "registered_by_settings_screen": "Status: ok" in reg, "in_preferences": registered}
 
