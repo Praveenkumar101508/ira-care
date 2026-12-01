@@ -226,7 +226,7 @@ def test_negative_control_deployment_checks_widened_is_refused(mutate):
 
 
 AI_PATHS = {"scripts/eval/fall_umafall_eval.py", ".github/workflows/fall-umafall.yml", ".github/workflows/ai-checks.yml",
-            "scripts/eval/fall_v4_gate.py", "scripts/training/fall_v4_train.py"}
+            "scripts/eval/fall_v4_gate.py"}
 
 
 def ai_checks_problems(doc: dict) -> list[str]:

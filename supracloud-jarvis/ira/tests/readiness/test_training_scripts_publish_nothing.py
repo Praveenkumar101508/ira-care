@@ -86,7 +86,7 @@ SCRIPTS = sorted(TRAINING.glob("*.py"))
 
 def test_there_are_training_scripts_to_check():
     names = {p.name for p in SCRIPTS}
-    assert {"kaggle_fall_model.py", "run_kaggle.py", "kaggle_conversation_qlora.py"} <= names
+    assert {"run_kaggle.py", "kaggle_conversation_qlora.py", "kaggle_conversation_finetune.py"} <= names
 
 
 @pytest.mark.parametrize("path", SCRIPTS, ids=[p.name for p in SCRIPTS])
@@ -102,8 +102,9 @@ def test_the_check_notices_the_removed_fall_model_upload():
         "kagglehub.model_upload(handle, '.', license_name='Apache 2.0', version_notes='SisFall + UCI HAR')\n"
     )
     assert any("model_upload() publishes model weights" in p for p in problems(removed))
-    # Put it back into the real script and the check objects.
-    fall = (TRAINING / "kaggle_fall_model.py").read_text(encoding="utf-8")
+    # Put it into a real training script and the check objects. (The fall script it came from was removed on
+    # 1 December 2026: it downloaded an unofficial SisFall copy; docs/datasets/LICENCES.md.)
+    fall = (TRAINING / "kaggle_conversation_finetune.py").read_text(encoding="utf-8")
     assert problems(fall) == []
     assert problems(fall + "\n" + removed) != []
 

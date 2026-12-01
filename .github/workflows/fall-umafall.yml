@@ -18,6 +18,9 @@ permissions:
 
 jobs:
   umafall:
+    # Off since 1 December 2026: UMAFall is not licence-cleared (docs/datasets/LICENCES.md); nothing downloads it
+    # until its authors reply.
+    if: ${{ false }}
     name: Shipped fall pipeline on UMAFall v8
     runs-on: ubuntu-latest
     timeout-minutes: 40

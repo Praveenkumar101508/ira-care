@@ -99,6 +99,28 @@ android {
     }
 }
 
+// SisFall release gate (docs/datasets/LICENCES.md). SisFall's authors allow trained weights in the product, on
+// condition that they are told in writing before a release. A release build that carries a fall model trained on
+// SisFall (its spec's "trained_on" names it) fails unless SISFALL_RELEASE_NOTIFIED=true in gradle.properties,
+// which the owner sets only after writing to Prof. J. D. Lopez. Debug builds are not gated.
+val checkSisfallReleaseGate by tasks.registering {
+    description = "Refuses a release that carries a SisFall-trained fall model before the authors are notified."
+    val specs = fileTree("src") { include("*/assets/fall_model.json") }
+    val notified = (findProperty("SISFALL_RELEASE_NOTIFIED") as String?)?.trim()?.lowercase() == "true"
+    inputs.files(specs)
+    inputs.property("notified", notified)
+    doLast {
+        val trained = specs.files.filter { Regex("sis\\s*fall", RegexOption.IGNORE_CASE).containsMatchIn(it.readText()) }
+        if (trained.isNotEmpty() && !notified) {
+            throw GradleException("SisFall-trained fall model in ${trained.joinToString()}: set SISFALL_RELEASE_NOTIFIED=true " +
+                "in gradle.properties only after the SisFall authors have been told in writing (docs/datasets/LICENCES.md)")
+        }
+    }
+}
+tasks.matching { it.name.startsWith("pre") && it.name.endsWith("ReleaseBuild") }.configureEach {
+    dependsOn(checkSisfallReleaseGate)
+}
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)

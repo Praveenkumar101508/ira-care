@@ -4,13 +4,6 @@
   {
    "register": "DATASETS.md",
    "row": "SisFall",
-   "kind": "zenodo",
-   "url": "https://zenodo.org/api/records/22212281",
-   "expected": "cc-by-4.0"
-  },
-  {
-   "register": "DATASETS.md",
-   "row": "SisFall",
    "kind": "text",
    "url": "http://sistemic.udea.edu.co/en/investigacion/proyectos/english-falls/",
    "pattern": "licen[cs]e.{0,120}",

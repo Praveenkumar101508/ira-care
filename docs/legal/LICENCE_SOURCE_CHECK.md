@@ -8,11 +8,10 @@ compared the licence it found with the register. The machine-readable record is
 `LICENCE_SOURCE_CHECK.json`; `supracloud-jarvis/ira/tests/readiness/test_licence_source_check.py`
 fails if the record stops covering the list or ever records a disagreement.
 
-**Result: 45 sources agree with the register, 0 differ, 6 could not be reached** (re-read on 28 November 2026, with the Erciyes row added).
+**Result: 44 sources agree with the register, 0 differ, 6 could not be reached** (re-read on 28 November 2026, with the Erciyes row added; on 1 December 2026 the unofficial SisFall copy on Zenodo was taken off the list, since only the authors' release is used: `docs/datasets/LICENCES.md`).
 
 | Register | Row | Source read | Register says | Source says | Result |
 |---|---|---|---|---|---|
-| DATASETS.md | SisFall | <https://zenodo.org/api/records/22212281> | cc-by-4.0 | cc-by-4.0 | agrees |
 | DATASETS.md | SisFall | <http://sistemic.udea.edu.co/en/investigacion/proyectos/english-falls/> | cc-by-4.0 | — | unreachable (HTTP 503) |
 | DATASETS.md | BITS-2 Dataset for Fall Detection | <https://zenodo.org/api/records/10013090> | cc-by-4.0 | cc-by-4.0 | agrees |
 | DATASETS.md | BITS-2 Dataset for Fall Detection | <https://zenodo.org/api/records/8082667> | cc-by-4.0 | cc-by-4.0 | agrees |

@@ -1,8 +1,18 @@
-# Confirmation of the SisFall terms for a commercial care product (sent)
+# Confirmation of the SisFall terms for a commercial care product (sent, answered)
 
 **Sent on 26 November 2026 at about 13:39 UTC** from the founders' Gmail account, at the founders'
 instruction, to the corresponding author at the address printed in the *Sensors* 2017 paper, asking
-for it to be passed to the two co-authors. **Awaiting a reply.** This record is kept outside
+for it to be passed to the two co-authors.
+
+**Answered on 26 November 2026** by Prof. J. D. López, as the owner recorded on 1 December 2026:
+- the official release is CC BY 2.5 (the Zenodo copy is unofficial and is not used);
+- commercial training and deployment of trained weights are allowed;
+- cloud processing is allowed with team-only access;
+- there is no fee;
+- the conditions are to cite the paper and to inform the authors in writing (sent 1 December 2026);
+- only the authors may redistribute the data.
+
+Recorded in `docs/DATASETS.md` and `docs/datasets/LICENCES.md`. This record is kept outside
 `dataset_permission_requests/`, which holds only unsent drafts. The message as sent is the one in
 the founders' Gmail; the request below is its text. When a reply arrives, record it in
 `docs/DATASETS.md` (licence, date, who confirmed, any conditions) and keep the reply itself with the
