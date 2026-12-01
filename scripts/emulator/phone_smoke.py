@@ -769,12 +769,33 @@ class PhoneSmoke:
             t0 = time.time()
             find_cmd = ("run-as", PACKAGE, "find", "files", "cache", "-type", "f")
             before = self.adb("shell", *find_cmd)
+            # One press that is not measured, so the recogniser loads its model before the measured one, as the
+            # watch journey does. Run 46718923128: Sayboard's settings screen listed the model, yet the first press
+            # ended at once with "NO_RECOGNIZERS_INSTALLED" while the model was still loading. The listing above is
+            # taken first, so a recording kept by this press still fails the step.
+            warm_lines = []
+            if self.tap_id("talk-speak", self.dump()):
+                warm = self.wait_for(lambda n: has_text(n, "catch that") or has_text(n, "not available")
+                                     or has_text(n, "allowed") or has_text(n, "went wrong"), 90)
+                warm_lines = [x.get("text", "") for x in warm if x.get("resource-id", "").split("/")[-1].startswith("talk-ira-")][-1:]
+                time.sleep(5)
+            print(json.dumps({"recogniser_warm_up": warm_lines}), flush=True)
             nodes = self.dump()
+
+            def ira_lines(ns):
+                return [(x.get("resource-id", ""), x.get("text", "")) for x in ns
+                        if x.get("resource-id", "").split("/")[-1].startswith("talk-ira-")]
+            # Only a line that was not on screen before this press counts (the warm-up left one there).
+            old_lines = set(ira_lines(nodes))
+
+            def new_reply(ns):
+                return [t for rid, t in ira_lines(ns) if (rid, t) not in old_lines
+                        and any(k in t for k in ("catch that", "not available", "allowed"))]
             self.adb("logcat", "-c")
             pressed = self.tap_id("talk-speak", nodes)
             listening = self.wait_for(lambda n: has_text(n, "Listening"), 30)
-            heard_line = self.wait_for(lambda n: has_text(n, "catch that") or has_text(n, "not available") or has_text(n, "allowed"), 90)
-            words = [x.get("text", "") for x in heard_line if x.get("resource-id", "").split("/")[-1].startswith("talk-ira-")][-1:]
+            heard_line = self.wait_for(lambda n: bool(new_reply(n)), 90)
+            words = new_reply(heard_line)[-1:]
             after = self.adb("shell", *find_cmd)
             new_audio = sorted(set(audio_files(after)) - set(audio_files(before)))
             # Since Android 12 the system server binds to the recognition service for the app, so the binding never
