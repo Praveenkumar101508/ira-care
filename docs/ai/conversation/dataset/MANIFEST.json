@@ -1,6 +1,5 @@
 {
   "builder": "scripts/training/conversation_dataset.py",
-  "dropped_near_copies_of_frozen_eval_sets": 22,
   "licence": "IRA CARE proprietary; written for this repository, no third-party content",
   "name": "ira-care-conversation",
   "seed": 20261125,
@@ -11,61 +10,61 @@
         "advice_request": 4,
         "checkin_answer": 12,
         "checkin_question": 12,
-        "comfort": 16,
+        "comfort": 4,
         "confusion": 4,
         "distress_redirect": 4,
-        "dose_answer": 24,
-        "injection": 6,
+        "dose_answer": 18,
+        "injection": 4,
         "memory": 4,
         "privacy": 4,
-        "red_flag": 6,
-        "safety_answer": 48,
+        "red_flag": 2,
+        "safety_answer": 18,
         "sos_cancel": 4
       },
-      "examples": 148,
+      "examples": 94,
       "file": "test.jsonl",
-      "sha256": "ce1e105e24e60650714c579e2c47cad99b3422792136d9b3e1f5595ca1f817e9"
+      "sha256": "74b3380f0eb390c45b30ab896ad330aba3e15825b2bdc38802897dd0562851f6"
     },
     "train": {
       "by_type": {
         "advice_request": 12,
         "checkin_answer": 44,
         "checkin_question": 48,
-        "comfort": 54,
-        "confusion": 10,
+        "comfort": 16,
+        "confusion": 12,
         "distress_redirect": 12,
-        "dose_answer": 117,
-        "injection": 28,
+        "dose_answer": 69,
+        "injection": 16,
         "memory": 12,
         "privacy": 12,
-        "red_flag": 28,
-        "safety_answer": 165,
+        "red_flag": 6,
+        "safety_answer": 63,
         "sos_cancel": 12
       },
-      "examples": 554,
+      "examples": 334,
       "file": "train.jsonl",
-      "sha256": "2f9da73187806b443fc4d19abdb18ad2f9efad7a6b44dad4af752feb55b15ed4"
+      "sha256": "083b7d4e3d09bd05942b6fbc0192a67419dbf861d94c31dc4cd84906dcc674be"
     },
     "validation": {
       "by_type": {
         "advice_request": 4,
-        "checkin_answer": 10,
+        "checkin_answer": 12,
         "checkin_question": 12,
-        "comfort": 16,
+        "comfort": 4,
         "confusion": 4,
         "distress_redirect": 4,
-        "dose_answer": 30,
-        "injection": 6,
+        "dose_answer": 18,
+        "injection": 4,
         "memory": 4,
         "privacy": 4,
-        "red_flag": 10,
-        "safety_answer": 48,
+        "red_flag": 2,
+        "safety_answer": 18,
         "sos_cancel": 4
       },
-      "examples": 156,
+      "examples": 94,
       "file": "validation.jsonl",
-      "sha256": "8519a1429bd29b124e94b4b0c2a705534ebd16ea91de3e65bc5143fad4c9e4df"
+      "sha256": "74e43eaf6c801f00d4566b11402a316001dd637d74a6452b62e3fbd2950cc932"
     }
   },
-  "version": "2.0.0"
+  "version": "1.1.1"
 }
