@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import time
@@ -95,6 +96,55 @@ def ira_ids(nodes: list[dict]) -> list[str]:
     """The Talk screen's IRA sentences on screen (testID talk-ira-<n>), in order."""
     ids = [x.get("resource-id", "").split("/")[-1] for x in nodes]
     return sorted((i for i in ids if i.startswith("talk-ira-")), key=lambda i: int(i.rsplit("-", 1)[1]))
+
+
+#: Test only, never shipped: an open speech engine and recogniser for the emulator (C-13.a, C-13.b).
+TTS_ENGINE = "com.reecedunn.espeak"
+RECOGNISER = ("com.elishaazaria.sayboard", "com.elishaazaria.sayboard/.services.SayboardRecognitionService")
+RECOGNISER_MODEL_DIR = "/sdcard/Android/data/com.elishaazaria.sayboard/files/Models/en-US"
+#: What a recording would be saved as. The app keeps none (expo-speech-recognition, persist off).
+AUDIO_SUFFIXES = (".wav", ".m4a", ".aac", ".amr", ".3gp", ".ogg", ".opus", ".pcm", ".mp3", ".webm", ".flac")
+
+
+def package_uid(dumpsys_package: str) -> str | None:
+    """The app id (userId=10123) from `dumpsys package <name>`."""
+    for line in dumpsys_package.splitlines():
+        line = line.strip()
+        for key in ("userId=", "appId="):   # Android 14 prints appId=
+            if line.startswith(key):
+                return line.split("=", 1)[1].split()[0]
+    return None
+
+
+def engine_played(dumpsys_audio: str, uid: str | None) -> list[str]:
+    """Lines of `dumpsys audio` that show a player owned by the speech engine's uid (its synthesis was played)."""
+    if not uid:
+        return []
+    return [l.strip()[:200] for l in dumpsys_audio.splitlines()
+            if (f"u/pid:{uid}/" in l or f"uid:{uid} " in l or f"uid/pid:{uid}/" in l)][:12]
+
+
+def engine_audio_lines(log_lines: list[str], pid: str) -> list[str]:
+    """Lines from the speech engine's own process that open or start an audio track: it played sound."""
+    if not pid:
+        return []
+    tags = ("AudioTrack", "AudioSink", "AudioFlinger")
+    return [l.strip()[:200] for l in log_lines if (f"({pid.rjust(5)})" in l or f"( {pid})" in l) and any(k in l for k in tags)]
+
+
+def recogniser_live(dumpsys: str) -> bool:
+    """`dumpsys activity services <recogniser package>` shows its recognition service up (bound)."""
+    return "ServiceRecord" in dumpsys and "(nothing)" not in dumpsys and "RecognitionService" in dumpsys
+
+
+def bound_from(dumpsys_services: str, client: str) -> bool:
+    """`dumpsys activity services <package>` shows a live binding from `client`."""
+    return "ServiceRecord" in dumpsys_services and client in dumpsys_services
+
+
+def audio_files(listing: str) -> list[str]:
+    """Recording-like files in a `find` listing."""
+    return sorted(l.strip() for l in listing.splitlines() if l.strip().lower().endswith(AUDIO_SUFFIXES))
 
 
 def streaming_problems(seen: list[dict], lines: list[dict]) -> list[str]:
@@ -376,7 +426,10 @@ class PhoneSmoke:
         t0 = time.time()
         status = self.api("GET", self.person_path("status"), None, self.h_coord)
         self.tap_id("home-care")
-        nodes = self.wait_for(lambda n: find_id(n, "tab-plan") is not None, a.ui_timeout)
+        # The record's readings arrive with the person's status, after the screen itself (run 46745485747: the
+        # screen was read 6 s in, before they were drawn). Wait until the record shows them, or the timeout.
+        nodes = self.wait_for(lambda n: find_id(n, "tab-plan") is not None and not person_record_problems(n, name, status),
+                              a.ui_timeout)
         problems = person_record_problems(nodes, name, status)
         self.step("person_record_shown", not problems, t0, missing=problems, screenshot=self.shot("person_record"),
                   readings=status.get("latest_readings"))
@@ -475,6 +528,7 @@ class PhoneSmoke:
                   sessions_after_live=sum(1 for x in after if not x.get("revoked_at")), screenshot=self.shot("signed_out"))
 
         # 8. The wearer talks to IRA on the phone (C-7.b: only the wearer may).
+        voice = self.install_voice() if (a.tts_apk or a.recogniser_apk) else None
         if self.sign_in_app(self.wearer, "wearer"):
             t0 = time.time()
             nodes = self.wait_for(lambda n: find_id(n, "home-talk") is not None, a.ui_timeout)
@@ -484,6 +538,8 @@ class PhoneSmoke:
             # C-12.a: the demo server sends this reply one line every PACE_GAP_S seconds, as a slow
             # model would; the app's native client (expo/fetch) must show each sentence as it comes.
             paced = self.pace_next_talk()
+            if voice:
+                self.adb("logcat", "-c")   # the speech engine's lines for this reply only (check_voice)
             self.tap_id("talk-send")
             seen: list[dict] = []
             deadline = time.time() + max(a.ui_timeout, 90)
@@ -506,6 +562,8 @@ class PhoneSmoke:
                 self.step("talk_shown_as_it_streams", not problems, t0, problems=problems, gap_s=PACE_GAP_S,
                           lines_sent=len(lines), sent_at=[round(x["at"], 1) for x in lines],
                           screens=[{"at": round(x["at"], 1), "sentences": len(x["ira"])} for x in seen][:40])
+            if voice:
+                self.check_voice(voice)
             self.sign_out_app()
 
         # 9. The carer signs in: the carer's home, none of the family experience.
@@ -515,6 +573,313 @@ class PhoneSmoke:
             problems = carer_home_problems(nodes)
             self.step("carer_home_isolated", not problems, t0, missing=problems, screenshot=self.shot("carer_home"))
             self.sign_out_app()
+
+    def install_voice(self) -> dict:
+        """Puts the open speech engine and recogniser on the emulator (test only) and makes them the defaults."""
+        a, t0, out = self.a, time.time(), {}
+        # Root on the emulator first (test only): eSpeak's voice data is in its private folder, and the recogniser's
+        # model has to be placed as root (run 46575976653: the shell user could not see either).
+        self.adb("root", timeout=60)
+        self.adb("wait-for-device", timeout=120)
+        time.sleep(3)
+        if a.tts_apk:
+            r = subprocess.run([a.adb, "-s", a.serial, "install", "-r", a.tts_apk], capture_output=True, text=True, timeout=900)
+            self.adb("shell", "settings", "put", "secure", "tts_default_synth", TTS_ENGINE)
+            # eSpeak NG unpacks its voice data from its own screen, which Android 14 will not let it open from the
+            # background (run 46566984615: "Missing base resource ... espeak-ng-data", "Background activity launch
+            # blocked"). Open that screen once in the foreground and wait for the data.
+            self.adb("shell", "am", "start", "-W", "-n", f"{TTS_ENGINE}/.DownloadVoiceData", timeout=120)
+            data_ok = False
+            for _ in range(30):
+                listing = self.adb("shell", "ls", f"/data/user_de/0/{TTS_ENGINE}/app_voices/espeak-ng-data/")
+                if "version" in listing.split():
+                    data_ok = True
+                    break
+                time.sleep(2)
+            self.adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
+            out["tts"] = {"installed": r.returncode == 0, "default": self.adb("shell", "settings", "get", "secure", "tts_default_synth").strip(),
+                          "voice_data": data_ok}
+        if a.recogniser_apk:
+            pkg, component = RECOGNISER
+            r = subprocess.run([a.adb, "-s", a.serial, "install", "-r", a.recogniser_apk], capture_output=True, text=True, timeout=900)
+            self.adb("shell", "pm", "grant", pkg, "android.permission.RECORD_AUDIO")
+            # The app asks for the microphone itself; granted here so no system dialog covers the journey.
+            self.adb("shell", "pm", "grant", PACKAGE, "android.permission.RECORD_AUDIO")
+            model = self.place_model()
+            # Made the default only after the model is in place and the recogniser restarted (run 46575976653: set
+            # earlier, it read back as the image's own Google service).
+            self.adb("shell", "settings", "put", "secure", "voice_recognition_service", component)
+            out["recogniser"] = {"installed": r.returncode == 0,
+                                 "default": self.adb("shell", "settings", "get", "secure", "voice_recognition_service").strip(), **model}
+        ok = all(v.get("installed") for v in out.values()) and out.get("recogniser", {}).get("model_ok", True) \
+            and out.get("tts", {}).get("default") == TTS_ENGINE \
+            and out.get("recogniser", {}).get("default", RECOGNISER[1]) == RECOGNISER[1] \
+            and out.get("tts", {}).get("voice_data", True)
+        self.step("voice_installed_for_test", ok, t0, **out)
+        return out if ok else {}
+
+    def place_model(self) -> dict:
+        """Unpacks the Vosk model and puts it where the recogniser reads models. A plain push into another app's
+        external folder can be refused under Android 11+ storage rules; then, on the emulator only, adbd runs as
+        root, the files go into the storage's backing path and are handed to the recogniser's own user id."""
+        if not self.a.recogniser_model:
+            return {"model_ok": False, "why": "no --recogniser-model"}
+        import tempfile
+        import zipfile
+        tmp = Path(tempfile.mkdtemp(prefix="vosk-"))
+        with zipfile.ZipFile(self.a.recogniser_model) as z:
+            z.extractall(tmp)
+        tops = [p for p in tmp.iterdir() if p.is_dir()]
+        if len(tops) != 1:
+            return {"model_ok": False, "why": f"expected one model folder, found {[p.name for p in tops]}"}
+        name = tops[0].name
+        self.adb("shell", "monkey", "-p", RECOGNISER[0], "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
+        time.sleep(5)
+        tries = []
+        mk = self.adb("shell", "mkdir", "-p", RECOGNISER_MODEL_DIR)
+        push = self.adb("push", str(tops[0]), RECOGNISER_MODEL_DIR + "/", timeout=600)
+        listing = self.adb("shell", "ls", f"{RECOGNISER_MODEL_DIR}/{name}").split()
+        owner = self.adb("shell", "stat", "-c", "%U", f"{RECOGNISER_MODEL_DIR}/{name}").strip()
+        tries.append({"how": "push", "mkdir": mk.strip()[-160:], "push": push.strip()[-160:], "listing": listing[:8],
+                      "owner": owner})
+        # Only a copy the app owns counts. Run 46710306911: the plain push listed the model but was owned by root,
+        # Sayboard running as itself listed nothing in its folder, and listening failed with
+        # "NO_RECOGNIZERS_INSTALLED". The watch, with the copy through /sdcard below (owner u0_a117), registered
+        # the model and listened (job 142841885613).
+        if not owner.startswith("u0_a") or not ("am" in listing or "conf" in listing):
+            backing = RECOGNISER_MODEL_DIR.replace("/sdcard/", "/data/media/0/")
+            root = self.adb("root", timeout=60).strip()
+            self.adb("wait-for-device", timeout=120)
+            time.sleep(3)
+            uid = self.adb("shell", "stat", "-c", "%u", f"/data/data/{RECOGNISER[0]}").strip()
+            mk = self.adb("shell", "mkdir", "-p", backing)
+            push = self.adb("push", str(tops[0]), backing + "/", timeout=600)
+            own = self.adb("shell", "chown", "-R", f"{uid}:1078", backing.rsplit("/files/", 1)[0])
+            self.adb("shell", "chmod", "-R", "u+rwX,g+rwX", backing)
+            # Files pushed as root keep the wrong security label; the app cannot see them without this
+            # (run 46570311448: "NO_RECOGNIZERS_INSTALLED" with the model on disk).
+            self.adb("shell", "restorecon", "-R", backing.rsplit("/files/", 1)[0])
+            listing = self.adb("shell", "ls", f"{backing}/{name}").split()
+            tries.append({"how": "root, backing path", "adbd": root[-80:], "uid": uid, "mkdir": mk.strip()[-160:],
+                          "push": push.strip()[-160:], "chown": own.strip()[-160:], "listing": listing[:8]})
+            # Run 46570311448: the recogniser still saw no model. Copy once more, as root but through the /sdcard path,
+            # so the storage layer itself gives the files to the app, then restart the recogniser so it looks afresh.
+            self.adb("shell", "rm", "-rf", f"/data/local/tmp/{name}")
+            self.adb("push", str(tops[0]), "/data/local/tmp/", timeout=600)
+            cp = self.adb("shell", "cp", "-R", f"/data/local/tmp/{name}", RECOGNISER_MODEL_DIR + "/", timeout=600)
+            self.adb("shell", "am", "force-stop", RECOGNISER[0])
+            tries.append({"how": "root, through /sdcard", "cp": cp.strip()[-160:],
+                          "labels": self.adb("shell", "ls", "-laZ", RECOGNISER_MODEL_DIR).strip().splitlines()[-4:],
+                          "app_dir_label": self.adb("shell", "ls", "-ldZ", RECOGNISER_MODEL_DIR.rsplit("/files/", 1)[0] + "/files").strip()})
+            listing = self.adb("shell", "ls", f"{RECOGNISER_MODEL_DIR}/{name}").split() or listing
+        # Sayboard lists the models it may use in a preference its settings screen fills in when it opens
+        # (ModelsSettingsUi.reloadModels -> modelsOrder); it does not scan when asked to listen. Run 46577762856: the
+        # model was on disk but never registered ("NO_RECOGNIZERS_INSTALLED"). Open that screen now, then restart.
+        # A fixed wait raced the app's preference write on a loaded emulator (watch run 46596797358). Wait until
+        # Sayboard's own preferences name the model (adbd is root here), reopening the screen up to three times.
+        # Also in the app's private files folder (no storage layer in between), owned by the app and labelled for it
+        # (watch runs 46654249810 and 46672241443: registration failed now and then with the model in shared storage).
+        uid_now = self.adb("shell", "stat", "-c", "%u", f"/data/data/{RECOGNISER[0]}").strip()
+        private = f"/data/data/{RECOGNISER[0]}/files/models"
+        self.adb("shell", "rm", "-rf", f"/data/local/tmp/{name}")
+        self.adb("push", str(tops[0]), "/data/local/tmp/", timeout=600)
+        self.adb("shell", "mkdir", "-p", private)
+        self.adb("shell", "cp", "-R", f"/data/local/tmp/{name}", private + "/", timeout=600)
+        self.adb("shell", "chown", "-R", f"{uid_now}:{uid_now}", f"/data/data/{RECOGNISER[0]}/files")
+        self.adb("shell", "restorecon", "-R", f"/data/data/{RECOGNISER[0]}/files")
+        tries.append({"how": "also in the app's private files folder", "listing": self.adb("shell", "ls", f"{private}/{name}").split()[:8],
+                      "as_the_app": self.adb("shell", "su", uid_now, "ls", RECOGNISER_MODEL_DIR).strip()[:300]})
+        # Run 46692192896: the settings screen stayed on Sayboard's setup page ("Microphone Permission Granted",
+        # "Enable Keyboard") and never reached the Models page that registers models. Enabling its keyboard (input
+        # method) lets the setup finish; it is only enabled, never made the default keyboard.
+        ime = self.adb("shell", "ime", "enable", f"{RECOGNISER[0]}/.ime.IME").strip()
+        tries.append({"how": "Sayboard's keyboard enabled for its setup", "ime": ime[-160:]})
+        registered, reg, settings_screens = False, "", []
+        # Watch run 46654249810: a try that finds the screen still running only brings it to the front and reloads
+        # nothing, so each try is a cold start.
+        for _ in range(4):
+            self.adb("shell", "am", "force-stop", RECOGNISER[0])
+            self.adb("logcat", "-c")
+            time.sleep(1)
+            reg = self.adb("shell", "am", "start", "-W", "-n", f"{RECOGNISER[0]}/.SettingsActivity", timeout=120)
+            # Sayboard registers models when its Models page loads, and its settings screen does not always open on
+            # that page (runs 46680414729, 46684287591, 46688311673: "NO_RECOGNIZERS_INSTALLED"). Open it.
+            time.sleep(3)
+            screen = self.dump()
+            models_tab = next((n for n in screen if (n.get("text") or n.get("content-desc") or "").strip().lower() == "models"), None)
+            after = []
+            if models_tab is not None:
+                # Run 46699054292: tapping the label's centre left the menu unchanged. Tap the clickable row that
+                # holds the label (Compose puts the click on the row, not on its text).
+                cx, cy = centre(models_tab)
+                rows = [n for n in screen if n.get("clickable") == "true" and n.get("bounds")
+                        and (lambda b: b[0] <= cx <= b[2] and b[1] <= cy <= b[3])(list(map(int, re.findall(r"\d+", n["bounds"]))))]
+                target = min(rows, key=lambda n: (lambda b: (b[2] - b[0]) * (b[3] - b[1]))(list(map(int, re.findall(r"\d+", n["bounds"]))))) if rows else models_tab
+                self.adb("shell", "input", "tap", *map(str, centre(target)))
+                time.sleep(3)
+                after = [n.get("text") or n.get("content-desc") for n in self.dump() if (n.get("text") or n.get("content-desc"))][:20]
+            # Run 46714456594: the model was the app's own on disk, yet its Models page showed none. Sayboard logs
+            # "Reloading Models" when that page scans; keep what it logged.
+            sb_log = [l.strip()[:200] for l in self.adb("logcat", "-d", "-v", "brief").splitlines()
+                      if re.search(r"sayboard|Reloading Models|Model|Vosk|fuse|avc", l, re.I)][-15:]
+            settings_screens.append({"models_tab": models_tab is not None, "log": sb_log,
+                                     "texts": [n.get("text") or n.get("content-desc") for n in screen
+                                               if (n.get("text") or n.get("content-desc"))][:12],
+                                     "models_page": after})
+            # Run 46718923128: the Models page found the model ("InstalledModelReference(...)" in its log), yet the
+            # recognition service had no model, here and after a warm-up press (run 46723151290). Sayboard keeps the
+            # list in its JetPref preferences, written after the change; a force-stop straight after the screen can
+            # lose that write. Leave the screen as a person does (Home), so it stops normally, then look for the
+            # entry in both the app's storage and its device-protected storage.
+            self.adb("shell", "input", "keyevent", "KEYCODE_HOME")
+            time.sleep(5)
+            for _ in range(15):
+                if self.adb("shell", f"grep -rl {name} /data/data/{RECOGNISER[0]}/ /data/user_de/0/{RECOGNISER[0]}/ 2>/dev/null "
+                            f"| grep -v /files/models/").strip():   # JetPref: jetpref_datastore/; not the model copy itself
+                    registered = True
+                    break
+                time.sleep(2)
+            if registered:
+                break
+        written = None
+        if not registered:
+            written = self.write_model_list(name)
+            registered = bool(written and written.get("ok"))
+        # What Sayboard saved, for the record: file names and the preference file's text (model paths only).
+        pref_files = self.adb("shell", f"find /data/data/{RECOGNISER[0]} /data/user_de/0/{RECOGNISER[0]} -type f "
+                                       f"-not -path '*/files/models/*' 2>/dev/null").strip().splitlines()[:30]
+        pref_text = self.adb("shell", f"cat $(find /data/data/{RECOGNISER[0]} /data/user_de/0/{RECOGNISER[0]} -path '*jetpref*' "
+                                      f"-type f 2>/dev/null) 2>/dev/null").strip()[:800]
+        # The recogniser is left running (not force-stopped): its preferences stay loaded for the listening step, so a
+        # cold start cannot read them before they are loaded.
+        self.adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
+        final_owner = self.adb("shell", "stat", "-c", "%U", f"{RECOGNISER_MODEL_DIR}/{name}").strip()
+        # Placed means on disk and the app's own. The preference entry is recorded, not required; listening
+        # decides: an unusable model fails phone_listens_once_and_keeps_no_recording with "NO_RECOGNIZERS_INSTALLED".
+        app_sees = self.adb("shell", f"su {uid_now} ls -la {RECOGNISER_MODEL_DIR}/{name} 2>&1").strip().splitlines()
+        on_disk = self.adb("shell", f"ls -lnZ {RECOGNISER_MODEL_DIR.replace('/sdcard/', '/data/media/0/')} 2>&1").strip().splitlines()
+        return {"model_ok": ("am" in listing or "conf" in listing) and final_owner.startswith("u0_a"),
+                "app_sees": app_sees[:8], "on_disk": on_disk[:6],
+                "owner": final_owner, "model": name, "tries": tries, "settings_screens": settings_screens,
+                "registered_by_settings_screen": "Status: ok" in reg, "in_preferences": registered,
+                "written_directly": written,
+                "pref_files": pref_files, "pref_text": pref_text}
+
+    def write_model_list(self, name: str) -> dict:
+        """Emulator only, as root: puts the model in Sayboard's own list of usable models when its settings
+        screen did not. Run 46734552611 read Sayboard's preference file after the screen had listed the model:
+        `sl_models_order` was still "[]", so its recognition service had no model ("NO_RECOGNIZERS_INSTALLED").
+        The entry is exactly what Sayboard writes itself (AppPrefs.modelsOrder, a JSON list of
+        InstalledModelReference: path, name, type), pointing at the real model in Sayboard's own folder; what is
+        under test is that the app listens through the system's recogniser, not Sayboard's model scan."""
+        pkg = RECOGNISER[0]
+        pref = self.adb("shell", f"find /data/data/{pkg}/jetpref_datastore -name '*.jetpref' -type f 2>/dev/null").strip().splitlines()
+        if not pref:
+            return {"ok": False, "why": "no JetPref file"}
+        path = pref[0]
+        text = self.adb("shell", "cat", path)
+        model_path = RECOGNISER_MODEL_DIR.replace("/sdcard/", "/storage/emulated/0/") + "/" + name
+        entry = json.dumps([{"path": model_path, "name": "English (United States)", "type": "VoskLocal"}], separators=(",", ":"))
+        line = "s;sl_models_order;" + json.dumps(entry)
+        lines = text.splitlines()
+        at = next((i for i, l in enumerate(lines) if l.startswith("s;sl_models_order;")), None)
+        if at is None:
+            lines.insert(0, line)
+        else:
+            lines[at] = line   # in place, as Sayboard writes it
+        new_text = "\n".join(lines) + "\n"
+        self.adb("shell", "am", "force-stop", pkg)
+        local = self.out / "sayboard_prefs.jetpref"
+        local.write_text(new_text)
+        owner = self.adb("shell", "stat", "-c", "%u:%g", path).strip()
+        self.adb("push", str(local), "/data/local/tmp/sayboard_prefs.jetpref")
+        self.adb("shell", "cp", "/data/local/tmp/sayboard_prefs.jetpref", path)
+        self.adb("shell", "chown", owner, path)
+        self.adb("shell", "restorecon", path)
+        self.adb("shell", "rm", "-f", "/data/local/tmp/sayboard_prefs.jetpref")
+        back = self.adb("shell", "grep", "sl_models_order", path).strip()
+        # Started again so its preferences are loaded before the listening step asks for the recogniser.
+        self.adb("shell", "am", "start", "-W", "-n", f"{pkg}/.SettingsActivity", timeout=120)
+        time.sleep(3)
+        self.adb("shell", "input", "keyevent", "KEYCODE_HOME")
+        time.sleep(2)
+        return {"ok": name in back, "file": path, "line": back[:300]}
+
+    def check_voice(self, voice: dict) -> None:
+        """C-13.a: the reply just shown was read aloud by the phone's speech engine (its own player in the
+        audio system). C-13.b: Speak listens for one utterance (the microphone carries none here), the
+        session ends and the recogniser is released, and the app keeps no recording."""
+        a = self.a
+        if "tts" in voice:
+            t0 = time.time()
+            uid = package_uid(self.adb("shell", "dumpsys", "package", TTS_ENGINE))
+            played: list[str] = []
+            deadline = time.time() + 45
+            while time.time() < deadline and not played:
+                played = engine_played(self.adb("shell", "dumpsys", "audio", timeout=120), uid)
+                if not played:
+                    time.sleep(3)
+            pid = self.adb("shell", "pidof", TTS_ENGINE).strip()
+            log = self.adb("logcat", "-d", "-v", "brief").splitlines()
+            tts_lines = [l.strip()[:220] for l in log if "TextToSpeech" in l or "espeak" in l.lower()
+                         or (pid and f"({pid.rjust(5)})" in l) or (pid and f"( {pid})" in l)][-40:]
+            engine_audio = engine_audio_lines(log, pid)
+            (self.out / "tts_log.txt").write_text("\n".join(tts_lines))
+            self.step("phone_reads_the_reply_aloud", bool(played) or bool(engine_audio), t0, engine=TTS_ENGINE, engine_uid=uid,
+                      engine_pid=pid, players=played, engine_audio=engine_audio[:6], tts_log=tts_lines[-12:],
+                      bound=bound_from(self.adb("shell", "dumpsys", "activity", "services", TTS_ENGINE), PACKAGE))
+        if "recogniser" in voice:
+            t0 = time.time()
+            find_cmd = ("run-as", PACKAGE, "find", "files", "cache", "-type", "f")
+            before = self.adb("shell", *find_cmd)
+            # One press that is not measured, so the recogniser loads its model before the measured one, as the
+            # watch journey does. Run 46718923128: Sayboard's settings screen listed the model, yet the first press
+            # ended at once with "NO_RECOGNIZERS_INSTALLED" while the model was still loading. The listing above is
+            # taken first, so a recording kept by this press still fails the step.
+            warm_lines = []
+            if self.tap_id("talk-speak", self.dump()):
+                warm = self.wait_for(lambda n: has_text(n, "catch that") or has_text(n, "not available")
+                                     or has_text(n, "allowed") or has_text(n, "went wrong"), 90)
+                warm_lines = [x.get("text", "") for x in warm if x.get("resource-id", "").split("/")[-1].startswith("talk-ira-")][-1:]
+                time.sleep(5)
+            print(json.dumps({"recogniser_warm_up": warm_lines}), flush=True)
+            nodes = self.dump()
+
+            def ira_lines(ns):
+                return [(x.get("resource-id", ""), x.get("text", "")) for x in ns
+                        if x.get("resource-id", "").split("/")[-1].startswith("talk-ira-")]
+            # Only a line that was not on screen before this press counts (the warm-up left one there).
+            old_lines = set(ira_lines(nodes))
+
+            def new_reply(ns):
+                return [t for rid, t in ira_lines(ns) if (rid, t) not in old_lines
+                        and any(k in t for k in ("catch that", "not available", "allowed"))]
+            self.adb("logcat", "-c")
+            pressed = self.tap_id("talk-speak", nodes)
+            listening = self.wait_for(lambda n: has_text(n, "Listening"), 30)
+            heard_line = self.wait_for(lambda n: bool(new_reply(n)), 90)
+            words = new_reply(heard_line)[-1:]
+            after = self.adb("shell", *find_cmd)
+            new_audio = sorted(set(audio_files(after)) - set(audio_files(before)))
+            # Since Android 12 the system server binds to the recognition service for the app, so the binding never
+            # names the app (watch run 46580081128). Released means the recognition service is no longer up.
+            released = False
+            for _ in range(10):
+                if not recogniser_live(self.adb("shell", "dumpsys", "activity", "services", RECOGNISER[0])):
+                    released = True
+                    break
+                time.sleep(1)
+            # What the recogniser and the platform said, so a failed session can be read (run 46566984615).
+            said = [l.strip()[:220] for l in self.adb("logcat", "-d", "-v", "brief").splitlines()
+                    if any(k in l for k in ("sayboard", "Sayboard", "SpeechRecognizer", "RecognitionService", "ExpoSpeech",
+                                            "vosk", "Vosk", "AudioRecord", "avc: denied"))][-40:]
+            (self.out / "recogniser_log.txt").write_text("\n".join(said))
+            self.step("phone_listens_once_and_keeps_no_recording",
+                      pressed and has_text(listening, "Listening") and bool(words) and released and not new_audio, t0,
+                      pressed=pressed, listening_shown=has_text(listening, "Listening"), reply_shown=words,
+                      recogniser_released=released, new_audio_files=new_audio, files_before=len(before.splitlines()),
+                      files_after=len(after.splitlines()), recogniser_log=said[-12:], screenshot=self.shot("talk_speak"))
+        self.adb("shell", "settings", "delete", "secure", "voice_recognition_service")
 
     def pace_next_talk(self) -> dict | None:
         """Asks the demo server to space the next Talk reply's lines; None when it has no switch
@@ -577,6 +942,9 @@ def main(argv=None) -> int:
                                   "the app reaches it as 10.0.2.2 (the debug build only)")
     ap.add_argument("--credentials", help="seed-format JSON (scripts/demo/seed_demo.py --out)")
     ap.add_argument("--api-only", action="store_true", help="no device: play the server side of the journey")
+    ap.add_argument("--tts-apk", default=None, help="test only: an open speech engine APK (C-13.a)")
+    ap.add_argument("--recogniser-apk", default=None, help="test only: an open speech recogniser APK (C-13.b)")
+    ap.add_argument("--recogniser-model", default=None, help="test only: a Vosk model .zip for that recogniser (C-13.b)")
     a = ap.parse_args(argv)
     if a.api_only:
         if not (a.api and a.credentials):
