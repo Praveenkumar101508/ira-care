@@ -2333,3 +2333,27 @@ ordinary sentences that must stay ordinary are tested too.
 
 **Result.** On the frozen sets: four more emergencies caught, none lost, and one more ask-first question on
 ordinary talk ("I fainted once at a wedding fifty years ago"). That cost is accepted, as for "I fell asleep".
+
+## D-122 WEDA-FALL cleared for commercial training (authors' written reply, F1, 1 December 2026)
+
+**Context.** WEDA-FALL had been used once, to evaluate the shipped fall pipeline (F4.f). On 26 November
+2026 a browser review found no clear licence, so all further use was paused and the authors were asked
+(`docs/legal/WEDA_FALL_PERMISSION_REQUEST_2026-11-26.md`).
+
+**Reply (30 November 2026).** The first author confirmed in writing, with the co-author copied:
+- ODC-By v1.0 covers the whole dataset;
+- commercial evaluation and commercial training are allowed, and trained weights may be deployed;
+- the citation in use is fine;
+- there is no fee and no other condition.
+
+**Decision.** WEDA-FALL's commercial use is `yes` in `docs/DATASETS.md`, and the pause is lifted.
+
+**Limits that still apply to any model trained on it:**
+- Its falls are young volunteers falling onto a mattress. The 11 older adults recorded daily
+  activities only, so it gives no falls by older people.
+- Its participants already appear in the F4.f evaluation. A candidate trained on WEDA-FALL is
+  therefore judged on participants it never saw, kept apart by participant, and also on a set it
+  never touched.
+- IPqM-Fall is spent as a hold-out, so a fall v5 still needs a new independent set before any
+  promotion (V4_LIMITS.md).
+- Data copies stay outside the repository. Results carry the citation and the ODC-By notice.
