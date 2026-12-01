@@ -124,7 +124,7 @@ complete as accepted: a document, a CI run or a model card, with no end-to-end t
 | E4.g | external | Release, platform and verified-boot key custody decided | the owner's key-custody decision |
 | E6.d | external | Supplier access to the board support package | Qualcomm supplier access (NDA) |
 | F1.d | external | KFall permission granted | the KFall authors |
-| F1.e | external | FallAllD permission granted | the FallAllD authors |
+| F1.e | external | FallAllD permission granted | not the authors: the dataset's own IEEE DataPort page (doi:10.21227/bnya-mn34, read 1 December 2026) says 'Open Access' and 'License: Creative Commons Attribution', so the licence already grants use with attribution. What remains is the download: DataPort serves the files only to a logged-in free IEEE account, whose terms are the owner's to accept |
 | F1.f | external | SisFall terms confirmed by the authors (or the owner accepts the risk) | the SisFall authors, or the owner's risk decision |
 | G3.e | external | Live delivery through a real provider | provider credentials and a decision to pay |
 | G3.f | external | Monitoring-centre contract | a monitoring-centre contract |
@@ -151,7 +151,7 @@ complete as accepted: a document, a CI run or a model card, with no end-to-end t
 | E4.e | os | Rollback protection indexes configured and an older image refused on Cuttlefish | an AOSP build host (about 400 GB disk, 64 GB RAM) to build and boot Cuttlefish |
 | E4.f | os | Provisioning flow on Cuttlefish: device-owner policy and pairing at first boot | an AOSP build host (about 400 GB disk, 64 GB RAM) to build and boot Cuttlefish |
 | E6.c | os | Build steps run on a build host and every name marked uncertain resolved | an AOSP build host |
-| F3.d | ai | Learned candidate selection shipped in the product | a watch that gives the app raw PPG (the IRA watch's sensor HAL, E3.f): current Wear OS watches give the app finished heart-rate values only, so no product path carries the PPG the learned selector reads |
+| F3.d | ai | Learned candidate selection shipped in the product | a physical Samsung Galaxy Watch that the Samsung Health Sensor SDK supports (raw PPG to apps; the SDK does not run on emulators), the owner's acceptance of the SDK's licence terms (development needs developer mode, not partnership; distribution needs Samsung's partner approval), or the IRA watch's own sensor HAL (E3.f). Measurements are for wellness, not diagnosis |
 | F3.e | ai | Heart-rate accuracy on the IRA watch and on older adults against an ECG reference | recordings from the IRA watch with an ECG reference |
 | F4.g | ai | Fall detection on the IRA watch with simulated falls | a physical watch |
 | F7.k | ai | Battery cost of activity estimation measured on the IRA watch | a physical watch |

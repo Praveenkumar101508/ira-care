@@ -2747,7 +2747,7 @@
      "ref": "docs/legal/dataset_permission_requests/FALLALLD.md"
     }
    ],
-   "blocked_by": "the FallAllD authors"
+   "blocked_by": "not the authors: the dataset's own IEEE DataPort page (doi:10.21227/bnya-mn34, read 1 December 2026) says 'Open Access' and 'License: Creative Commons Attribution', so the licence already grants use with attribution. What remains is the download: DataPort serves the files only to a logged-in free IEEE account, whose terms are the owner's to accept"
   },
   {
    "id": "F1.f",
@@ -2990,7 +2990,7 @@
    "hardware_independent": true,
    "state": "blocked_external",
    "evidence": [],
-   "blocked_by": "a watch that gives the app raw PPG (the IRA watch's sensor HAL, E3.f): current Wear OS watches give the app finished heart-rate values only, so no product path carries the PPG the learned selector reads"
+   "blocked_by": "a physical Samsung Galaxy Watch that the Samsung Health Sensor SDK supports (raw PPG to apps; the SDK does not run on emulators), the owner's acceptance of the SDK's licence terms (development needs developer mode, not partnership; distribution needs Samsung's partner approval), or the IRA watch's own sensor HAL (E3.f). Measurements are for wellness, not diagnosis"
   },
   {
    "id": "F3.e",

@@ -378,7 +378,7 @@ the deterministic model the tests and CI use, and `off` means templates only. A 
 composed from the person's context (name, routines, medication due, earlier answers today,
 the rolling summary) in the person's language setting (default en-GB), one short warm
 question at a time. The template takes over whenever the model fails, its first sentence is
-slower than `IRA_CARE_MODEL_FIRST_SENTENCE_S` (default 4 seconds), or the reply fails the
+slower than `IRA_CARE_MODEL_FIRST_SENTENCE_S` (default 4 seconds when this was decided; 12 s now, `FIRST_SENTENCE_S` in `care/conversation.py`, after round 4 (D-073, `docs/MODEL_CHOICE.md`)), or the reply fails the
 guard; a composed medication question that does not name the medication is not used, because
 the answer is read against that name. `care_checkins.question_source` records which path
 asked. Model output is streamed and cut into sentences as they complete, so the watch speaks
