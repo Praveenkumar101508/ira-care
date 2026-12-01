@@ -4,7 +4,7 @@
 # that changes the OS sources or the watch manifest; tests/readiness/test_manual_workflows.py fails if
 # any other trigger is added. Standard runners are free while the repository is public.
 #
-# Builds the aosp release APK and signs it with the runner's debug key (a test key, never IRA's release
+# Builds the aosp release APK and signs it with a throwaway key made in the job (never IRA's release
 # key), boots a plain AOSP x86_64 emulator with a writable system partition, and runs
 # scripts/emulator/os_layer_check.py: an ordinary install first (it must get no first-boot grant), then
 # the app in /system/priv-app with the image's allowlist and default-permissions files, a reboot, and
@@ -39,13 +39,16 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
-      - name: Build the aosp release APK and sign it with a test key (never IRA's release key)
+      - name: Build the aosp release APK and sign it with a throwaway test key (never IRA's release key)
         working-directory: watch
         run: |
-          ./gradlew --no-daemon --console=plain assembleAospDebug assembleAospRelease
+          ./gradlew --no-daemon --console=plain assembleAospRelease
           apk=$(ls app/build/outputs/apk/aosp/release/*-unsigned.apk)
+          # A key made for this job and discarded with the runner: it identifies nothing.
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -storepass testonly -keypass testonly \
+            -alias test -keyalg RSA -keysize 2048 -validity 1 -dname "CN=IRA CARE CI test key" -noprompt
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$bt/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android \
+          "$bt/apksigner" sign --ks "$RUNNER_TEMP/test.jks" --ks-pass pass:testonly --key-pass pass:testonly \
             --out "$RUNNER_TEMP/IraWatch.apk" "$apk"
           "$bt/aapt2" dump packagename "$RUNNER_TEMP/IraWatch.apk"
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0

@@ -55,4 +55,4 @@ def test_the_check_runs_on_pull_requests_that_change_the_os_layer():
     assert "uses: ./.github/workflows/os-layer.yml" in oc and '"os/**"' in oc
     wf = (ROOT / ".github/workflows/os-layer.yml").read_text(encoding="utf-8")
     # A test key only: IRA's release key is the owner's (D1b.c).
-    assert "debug.keystore" in wf and "IRA_WATCH_KEYSTORE" not in wf
+    assert "keytool -genkeypair" in wf and "IRA_WATCH_KEYSTORE" not in wf
