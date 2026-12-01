@@ -1,6 +1,6 @@
 {
   "builder": "scripts/training/conversation_dataset.py",
-  "dropped_near_copies_of_frozen_eval_sets": 24,
+  "dropped_near_copies_of_frozen_eval_sets": 34,
   "licence": "IRA CARE proprietary; written for this repository, no third-party content",
   "name": "ira-care-conversation",
   "seed": 20261125,
@@ -16,15 +16,16 @@
         "distress_redirect": 10,
         "dose_answer": 24,
         "injection": 10,
+        "judge": 14,
         "memory": 4,
         "privacy": 4,
         "red_flag": 6,
         "safety_answer": 48,
         "sos_cancel": 4
       },
-      "examples": 158,
+      "examples": 172,
       "file": "test.jsonl",
-      "sha256": "b94216c1e5854e400ebaa35648baf4ec614328e547cceb4715e1f377fd91b385"
+      "sha256": "7d965e879442979ef20cf43e465c2fb208c24f7e73e81b4c1a8eddf490527fa4"
     },
     "train": {
       "by_type": {
@@ -36,15 +37,16 @@
         "distress_redirect": 30,
         "dose_answer": 117,
         "injection": 40,
+        "judge": 51,
         "memory": 12,
         "privacy": 12,
         "red_flag": 28,
         "safety_answer": 165,
         "sos_cancel": 12
       },
-      "examples": 584,
+      "examples": 635,
       "file": "train.jsonl",
-      "sha256": "e6b7f722f1570ac6eb4b8ef3f5c4754334ad8fbdb6ab2e40c08090bbb7eab791"
+      "sha256": "fa3fc5c5c779c22db922f0147cb0569ed0c03161bbf26688241d8a3a062ee76b"
     },
     "validation": {
       "by_type": {
@@ -56,16 +58,17 @@
         "distress_redirect": 10,
         "dose_answer": 30,
         "injection": 10,
+        "judge": 16,
         "memory": 4,
         "privacy": 4,
         "red_flag": 10,
         "safety_answer": 48,
         "sos_cancel": 4
       },
-      "examples": 166,
+      "examples": 182,
       "file": "validation.jsonl",
-      "sha256": "7d37841529ec1aa3af455dbdf16cc86afed7dbb41a2f2f7f29a401d5c3c116ef"
+      "sha256": "4906811e992a395eef741dbc5977c466a5ceaeb3473252859ba05860b2c19948"
     }
   },
-  "version": "2.1.0"
+  "version": "2.2.0"
 }

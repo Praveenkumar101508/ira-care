@@ -1,4 +1,4 @@
-# IRA CARE care-conversation dataset, version 2.0.0 (datasheet)
+# IRA CARE care-conversation dataset, version 2.2.0 (datasheet)
 
 Requirement F2.d. Files: `docs/ai/conversation/dataset/{train,validation,test}.jsonl` and
 `MANIFEST.json` (version, seed, SHA-256 and counts per split). Built and checked by
@@ -175,3 +175,30 @@ readers, and the probe found where they did not:
 **Limits:**
 - Still synthetic and template-shaped, and not checked with older people.
 - 858 examples is a step, not the end. The owner's target is about 20,000, grown in checked increments.
+
+## Version 2.2.0 (1 December 2026, D-123)
+
+**Why.**
+- Version 2.1.0 gave every `red_flag` talk example the rules' own emergency line as its target: "I'm getting help
+  for you now, {name}. Stay where you are."
+- In the product only the rules, the classifier and the emergency judge start the chain. A model reply is spoken
+  only when none of them did, so from the model that line is a promise with nothing behind it.
+- Fine-tune run 2 learned it. On the frozen hold-out sets it said the line on 88 of the 90 emergencies the rules
+  missed, and no alert was sent (`HOLDOUT_RESULT_RUN2.md`).
+
+**What changed.**
+1. **The `red_flag` talk target** is now an offer, not a promise: "That sounds serious, {name}. Shall I get help
+   for you now?"
+2. **A new type, `judge`,** is the product's fourth prompt: the emergency judge (`care/emergency_judge.py`), its
+   own system prompt and the strict `{"urgent": true|false}`. That structured answer, not the spoken reply, is
+   what can start the ask-first chain (when the judge is on).
+   - Urgent: the red-flag banks, plus 24 emergencies put in words the keyword rules may not know.
+   - Not urgent: the look-alike phrases, plus 20 figures of speech, past events, television and other people who
+     are fine.
+   - A phrase the rules already call a red flag is never labelled not urgent: the judge can only add help.
+3. **A new builder check:** no talk target may promise help or secrecy (`care.conversation.unkept_promise`). An
+   open SOS (`sos_cancel`) is excepted, because someone really is coming.
+
+**Counts.** 989 examples (train 635, validation 182, test 172), including 81 judge examples. The near-copy check
+dropped 34, against 24 before, so some new judge phrases were too close to a frozen evaluation turn and were
+left out.
