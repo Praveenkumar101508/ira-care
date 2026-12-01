@@ -2041,8 +2041,22 @@ class Smoke:
             listing = self.adb("shell", "ls", f"{backing}/{name}", check=False).split()
             tries.append({"how": "root, backing path", "adbd": root[-80:], "uid": uid, "mkdir": str(mk).strip()[-160:],
                           "push": str(out).strip()[-160:], "chown": str(own).strip()[-160:], "listing": listing[:8]})
+            # Runs 46573682514 (watch) and 46570311448 (phone): files written into the backing path stayed invisible
+            # to the recogniser ("error 13"). Copy once more as root through the /sdcard path, so the storage layer
+            # itself gives them to the app (the phone run showed owner u0_aNNN, ext_data_rw, fuse label), then
+            # restart the recogniser so it looks afresh.
+            self.adb("shell", "rm", "-rf", f"/data/local/tmp/{name}", check=False)
+            self.adb("push", str(tops[0]), "/data/local/tmp/", timeout=600, check=False)
+            cp = self.adb("shell", "cp", "-R", f"/data/local/tmp/{name}", RECOGNISER_MODEL_DIR + "/", timeout=600, check=False)
+            self.adb("shell", "am", "force-stop", rec_pkg, check=False)
+            tries.append({"how": "root, through /sdcard", "cp": str(cp).strip()[-160:],
+                          "labels": str(self.adb("shell", "ls", "-laZ", RECOGNISER_MODEL_DIR, check=False)).strip().splitlines()[-3:]})
+            listing = self.adb("shell", "ls", f"{RECOGNISER_MODEL_DIR}/{name}", check=False).split() or listing
+            # Setting the default again: the phone run read it back as another service after the model was placed.
+            self.adb("shell", "settings", "put", "secure", "voice_recognition_service", RECOGNISERS[rec_pkg], check=False)
         self.wrist.home(60)
-        return {"placed": "am" in listing or "conf" in listing, "model": name, "tries": tries}
+        return {"placed": "am" in listing or "conf" in listing, "model": name, "tries": tries,
+                "default": str(self.adb("shell", "settings", "get", "secure", "voice_recognition_service", check=False)).strip()}
 
     def journey_aosp_platform(self) -> None:
         """D1b.a, D1b.b, E2.j: the aosp flavour on a plain Android image with no Google service on it.
