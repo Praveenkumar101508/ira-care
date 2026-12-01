@@ -39,12 +39,28 @@ JOBS = {
     # The code goes up first as a private dataset (upload_code); the reports come back in parts.
     "gpu_eval": {"code": "kaggle_gpu_eval.py", "slug": "ira-care-gpu-eval", "title": "ira-care-gpu-eval",
                  "artefact": ("EVAL_PART", "gpu_eval_reports.json"), "datasets": ["ira-care-code"], "upload_code": True},
+    # G1.c (round 13): the GPU profile's model-server image run with udocker on Kaggle's GPU, and the conversation
+    # under load through it, the emergency judge off and in shadow mode. Same code dataset as gpu_eval.
+    "gpu_compose": {"code": "kaggle_gpu_compose.py", "slug": "ira-care-gpu-compose", "title": "ira-care-gpu-compose",
+                    "artefact": ("LOAD_PART", "gpu_compose_load.json"), "datasets": ["ira-care-code"], "upload_code": True},
     # F2.e-g: QLoRA on the versioned care-conversation dataset, judged against the base model (FINETUNE_CARD.md).
     # Its own code dataset and its own evidence file, so neither the GPU evaluation nor F2.c's record is touched.
     "conversation_finetune": {"code": "kaggle_conversation_finetune.py", "slug": "ira-care-conversation-finetune",
                               "title": "ira-care-conversation-finetune", "datasets": ["ira-care-finetune-code"],
-                              "upload_code": "finetune", "evidence": "conversation_finetune_2026-11-25.json",
-                              "artefact": ("EVAL_PART", "conversation_finetune_2026-11-25_results.json")},
+                              "upload_code": "finetune", "evidence": "conversation_finetune_2026-12-01_run3.json",
+                              "artefact": ("EVAL_PART", "conversation_finetune_2026-12-01_run3_results.json")},
+    # F2.i: run 2's adapter (the fine-tune kernel's output, attached) and the base model on every frozen hold-out set.
+    "conversation_holdouts": {"code": "kaggle_conversation_holdouts.py", "slug": "ira-care-conversation-holdouts",
+                              "title": "ira-care-conversation-holdouts", "datasets": ["ira-care-finetune-code"],
+                              "kernels": ["ira-care-conversation-finetune"],
+                              "evidence": "conversation_holdouts_2026-12-01.json",
+                              "artefact": ("HOLDOUT_PART", "conversation_holdouts_2026-12-01_reports.json")},
+    # F2.i: run 2 merged, imported into Ollama and quantised as the base is, then the product evaluation on every set.
+    "conversation_served": {"code": "kaggle_conversation_served.py", "slug": "ira-care-conversation-served",
+                            "title": "ira-care-conversation-served", "datasets": ["ira-care-finetune-code"],
+                            "kernels": ["ira-care-conversation-finetune"],
+                            "evidence": "conversation_served_2026-12-01.json",
+                            "artefact": ("SERVED_PART", "conversation_served_2026-12-01_reports.json")},
 }
 
 CODE_DATASET = "ira-care-code"
@@ -95,6 +111,9 @@ def upload_code(workdir: Path) -> None:
                 tar.add(child, arcname=f"ira/{child.name}", filter=keep)
         for rel in ("tests/__init__.py", "tests/care/__init__.py", "tests/care/eval"):
             tar.add(ira / rel, arcname=f"ira/{rel}", filter=keep)
+        # The load test and its helpers (round 13, gpu_compose), from the repository's scripts/eval.
+        for name in ("conversation_load.py", "redflag_metrics.py"):
+            tar.add(ROOT / "scripts" / "eval" / name, arcname=f"eval/{name}", filter=keep)
     meta = {"title": CODE_DATASET, "id": f"{user}/{CODE_DATASET}", "licenses": [{"name": "other"}]}
     (workdir / "dataset-metadata.json").write_text(json.dumps(meta, indent=2))
     out = subprocess.run(["kaggle", "datasets", "version", "-p", str(workdir), "-m", "code for the GPU evaluation"], capture_output=True, text=True, check=False)
@@ -124,7 +143,7 @@ def push(job: dict, workdir: Path) -> None:
     meta = {"id": f"{user}/{job['slug']}", "title": job["title"], "code_file": job["code"], "language": "python",
             "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": True,
             "dataset_sources": [f"{user}/{d}" for d in job.get("datasets", [])],
-            "competition_sources": [], "kernel_sources": [], "model_sources": []}
+            "competition_sources": [], "kernel_sources": [f"{user}/{k}" for k in job.get("kernels", [])], "model_sources": []}
     (workdir / "kernel-metadata.json").write_text(json.dumps(meta, indent=2))
     out = subprocess.run(["kaggle", "kernels", "push", "-p", str(workdir)], capture_output=True, text=True)
     print(out.stdout.strip() or out.stderr.strip())
@@ -175,7 +194,7 @@ def main() -> int:
         while time.time() < deadline:
             s = status(api, job["slug"])
             print(f"{dt.datetime.now(dt.UTC):%H:%M:%S} {s}", flush=True)
-            if s in ("complete", "error", "cancelacknowledged"):
+            if s in ("complete", "error") or "cancel" in s:   # Kaggle reports "cancel_acknowledged"
                 break
             time.sleep(60)
     files, lines = read_log(api, job["slug"])
@@ -202,7 +221,7 @@ def main() -> int:
     run = {"job": args.job, "kernel": f"{os.environ['KAGGLE_USERNAME']}/{job['slug']}", "status": status(api, job["slug"]),
            "pushed_at": started.isoformat(timespec="seconds"), "fetched_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
            "output_files": files, "gpu_seconds_reported_by_script": (metrics or {}).get("seconds"), "metrics": metrics,
-           "log_tail": [ln for ln in lines if not ln.startswith(("TFLITE_B64", "HEADS", "EVAL_PART"))][-40:]}
+           "log_tail": [ln for ln in lines if not ln.startswith(("TFLITE_B64", "HEADS", "EVAL_PART", "HOLDOUT_PART", "SERVED_PART"))][-40:]}
     (EVIDENCE / job.get("evidence", f"{args.job}.json")).write_text(json.dumps(run, indent=2) + "\n")
     print(json.dumps({k: v for k, v in run.items() if k not in ("metrics", "log_tail")}, indent=2))
     if metrics:

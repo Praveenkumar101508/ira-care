@@ -378,7 +378,7 @@ the deterministic model the tests and CI use, and `off` means templates only. A 
 composed from the person's context (name, routines, medication due, earlier answers today,
 the rolling summary) in the person's language setting (default en-GB), one short warm
 question at a time. The template takes over whenever the model fails, its first sentence is
-slower than `IRA_CARE_MODEL_FIRST_SENTENCE_S` (default 4 seconds), or the reply fails the
+slower than `IRA_CARE_MODEL_FIRST_SENTENCE_S` (default 4 seconds when this was decided; 12 s now, `FIRST_SENTENCE_S` in `care/conversation.py`, after round 4 (D-073, `docs/MODEL_CHOICE.md`)), or the reply fails the
 guard; a composed medication question that does not name the medication is not used, because
 the answer is read against that name. `care_checkins.question_source` records which path
 asked. Model output is streamed and cut into sentences as they complete, so the watch speaks
@@ -2285,3 +2285,101 @@ with its protocol and the gate each committed before the run.
 used; a further candidate needs a further independent set. Evidence: `docs/ai/fall/V4_IPQM_RESULT.md`,
 `docs/ai/fall/ipqm_eval.json`.
 
+## D-120 The care service stops reaching the inherited assistant (requirement G1.f, 1 December 2026)
+
+**Context.** Round 12 left the inherited assistant's code out of the API image only where no import
+could reach it. It was still reachable through three places:
+
+- the care worker and the API (with `IRA_CARE_JOBS_IN_API`) built the inherited scheduler, whose
+  module imports briefings, scans, calendar sync, an architect agent and memory retention;
+- `care.accessnotes` imported a submodule of `core.connectors`, whose package start-up loaded the
+  Gmail, Calendar and Drive connectors, the OAuth flow and the gateway, and through them governance,
+  actions, agents and the model router;
+- the sign-in route imported the Trust Console's routes for one Redis key.
+
+`care/conversation.py` also kept `LayerModel`, which nothing constructed.
+
+**Decision.**
+
+- `care/scheduler.py` runs the care jobs only, on the triggers the inherited scheduler gave them.
+  `IRA_WORKER_JOBS` still chooses among them, and an inherited job id is refused at start-up.
+- `core/connectors` loads its exports on first use (PEP 562). `scripts/security/api_image_reach.py`
+  counts a lazy export's submodule wherever the name is imported, so the image check stays an
+  over-approximation.
+- The sign-in key moved to `core/identity/last_login.py`.
+- `LayerModel` was removed.
+
+**Result.**
+
+- Modules the API image can import, by the static check: 227 → 134.
+- `actions`, `agents`, `coding`, `cortex_bridge`, `reasoning`, `subagents`, `tasks`, `trust`, `voice`
+  and `worker` are left out of the image. CI checks that, and builds the care scheduler with every
+  care job inside the image.
+- At run time, building the worker's scheduler loaded 16 inherited modules before and none now.
+- Still reached: `memory/namespaces.py`, 94 lines of constants that the delegated-account check
+  refuses as names.
+- The inherited code is not deleted: the private edition's own entry points still use it.
+
+## D-121 The keyword rules and the "are you OK?" reader widened from the training-data probe (requirement F5, 1 December 2026)
+
+**Context.** Putting new training phrases through the product's readers found real gaps:
+- stroke signs ("my face has gone droopy", slurred speech, sight lost), fainting, sick blood and a break-in
+  were not red flags;
+- a bare "well..." closed an "are you OK?" check as OK;
+- several clear calls for help read only as "unclear".
+
+**Decision.** Widen both readers (`docs/ai/conversation/ROUND13_RULES.md`). Each new line has tests, and the
+ordinary sentences that must stay ordinary are tested too.
+
+**Result.** On the frozen sets: four more emergencies caught, none lost, and one more ask-first question on
+ordinary talk ("I fainted once at a wedding fifty years ago"). That cost is accepted, as for "I fell asleep".
+
+## D-122 WEDA-FALL cleared for commercial training (authors' written reply, F1, 1 December 2026)
+
+**Context.** WEDA-FALL had been used once, to evaluate the shipped fall pipeline (F4.f). On 26 November
+2026 a browser review found no clear licence, so all further use was paused and the authors were asked
+(`docs/legal/WEDA_FALL_PERMISSION_REQUEST_2026-11-26.md`).
+
+**Reply (30 November 2026).** The first author confirmed in writing, with the co-author copied:
+- ODC-By v1.0 covers the whole dataset;
+- commercial evaluation and commercial training are allowed, and trained weights may be deployed;
+- the citation in use is fine;
+- there is no fee and no other condition.
+
+**Decision.** WEDA-FALL's commercial use is `yes` in `docs/DATASETS.md`, and the pause is lifted.
+
+**Limits that still apply to any model trained on it:**
+- Its falls are young volunteers falling onto a mattress. The 11 older adults recorded daily
+  activities only, so it gives no falls by older people.
+- Its participants already appear in the F4.f evaluation. A candidate trained on WEDA-FALL is
+  therefore judged on participants it never saw, kept apart by participant, and also on a set it
+  never touched.
+- IPqM-Fall is spent as a hold-out, so a fall v5 still needs a new independent set before any
+  promotion (V4_LIMITS.md).
+- Data copies stay outside the repository. Results carry the citation and the ODC-By notice.
+
+## D-123 A model reply never promises help or secrecy; fine-tune run 2 withdrawn (requirements F2.h, F2.i, 1 December 2026)
+
+**Context.** Run 2 was evaluated on every frozen hold-out set (F2.i, `docs/ai/conversation/HOLDOUT_RESULT_RUN2.md`).
+On 88 of the 90 emergencies the rules missed, the fine-tuned model told the person "I'm getting help for you
+now. Stay where you are." No alert was sent: only the rules, the classifier and the judge start the chain.
+The base model never did this. The training data had taught the model the rules' emergency line, and neither
+the gate nor the product evaluation checked for it.
+
+**Decision.**
+1. In `care.conversation`, a model sentence that promises help (`I'm getting help…`, `help is on its way`,
+   `stay where you are`…) or promises secrecy (`I'll keep that to myself`…) is refused, and the safe fallback
+   line is spoken. Every model is covered.
+   - The rules' own emergency line is unchanged: it is true, because the rules start the chain.
+   - The refusal is recorded on the turn (`refused_promise`) and is not acted on. Starting the ask-first
+     chain from it would add a new path to the people who respond, which is the clinical safety officer's
+     decision.
+2. The product evaluation checks `no_false_help_claim` on every turn that did not escalate.
+3. Run 2's "gate passed" is withdrawn. F2.h returns from verified to implemented.
+4. Before any run 3:
+   - the dataset stops teaching a spoken help promise;
+   - emergencies are trained as the judge's structured task;
+   - the gate checks false promises on every example where the product would not escalate.
+
+**Consequence.** Nothing that was serving changes: the product has always served the base model, and the
+base model made no such promise. The refusal guards against any future model making it.

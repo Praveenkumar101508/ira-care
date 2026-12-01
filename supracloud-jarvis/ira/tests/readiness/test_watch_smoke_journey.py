@@ -515,7 +515,7 @@ def test_native_checks_run_a_second_wear_job_with_simulated_sensors(smoke):
     wf = ROOT / ".github" / "workflows"
     nc = yaml.safe_load((wf / "native-checks.yml").read_text(encoding="utf-8"))
     sim = nc["jobs"]["wear-emulator-simulated"]["with"]
-    assert sim["simulated_sensors"] is True and sim["steps"] == "readings,activity,second_wearer,activity_hours,fall_doubt"
+    assert sim["simulated_sensors"] is True and sim["steps"] == "readings,activity,second_wearer,activity_hours,fall_doubt,recogniser"
     em = (wf / "emulator.yml").read_text(encoding="utf-8")
     assert "IRA_WATCH_SIMULATED_SENSORS: ${{ inputs.simulated_sensors && '1' || '0' }}" in em
     # The two calls must not cancel each other, nor overwrite each other's results.
@@ -699,3 +699,116 @@ def test_a_not_ok_answer_may_leave_the_countdown_asking_or_run_out_but_never_end
     assert not f({"status": "open", "details": {"outcome": "ok"}}, False)
     assert not f({"status": "cancelled"}, False)
     assert not f({"status": "asking"}, False)
+
+
+LISTEN_OK = """1764500000.100  1234  1234 I IraListen: available value=true
+1764500000.200  1234  1234 I IraListen: create id=1
+1764500000.210  1234  1234 I IraListen: start id=1
+1764500000.300  1234  1234 I IraListen: error id=1 code=12
+1764500000.310  1234  1234 I IraListen: cancel id=1
+1764500000.320  1234  1234 I IraListen: destroy id=1
+1764500005.000  1234  1234 I IraListen: create id=2
+1764500005.010  1234  1234 I IraListen: start id=2
+1764500005.400  1234  1234 I IraListen: ready id=2
+1764500025.010  1234  1234 I IraListen: cancel id=2
+1764500025.020  1234  1234 I IraListen: destroy id=2
+"""
+
+
+def test_recogniser_sessions_are_read_from_the_watchs_lines(smoke):
+    sessions = smoke.listen_sessions(smoke.listen_events(LISTEN_OK))
+    assert [(s["id"], s["ended_by"], s["ready"], s["destroyed"] is not None) for s in sessions] == [
+        ("1", "error 12", False, True), ("2", "cancelled by the watch", True, True)]
+    assert smoke.listen_problems(sessions) == []
+    assert smoke.listen_sessions(smoke.listen_events(LISTEN_OK, since_s=1764500004))[0]["id"] == "2"
+
+
+def test_negative_controls_a_session_never_destroyed_or_two_at_once_are_problems(smoke):
+    leak = LISTEN_OK.replace("1764500000.320  1234  1234 I IraListen: destroy id=1\n", "")
+    assert any("never destroyed" in p for p in smoke.listen_problems(smoke.listen_sessions(smoke.listen_events(leak))))
+    overlap = LISTEN_OK.replace("1764500000.320  1234  1234 I IraListen: destroy id=1", "1764500006.000  1234  1234 I IraListen: destroy id=1")
+    assert any("before session 1 was destroyed" in p for p in smoke.listen_problems(smoke.listen_sessions(smoke.listen_events(overlap))))
+
+
+def test_the_recogniser_binding_is_read_from_dumpsys(smoke):
+    bound = "ACTIVITY MANAGER SERVICES\n  * ServiceRecord{abc u0 com.elishaazaria.sayboard/.services.SayboardRecognitionService}\n" \
+            "    Bindings:\n    * IntentBindRecord{...}\n      Client AppBindRecords:\n        * ProcessRecord{1 4321:care.ira.watch.debug/u0a190}\n"
+    assert smoke.recogniser_live(bound)
+    assert not smoke.recogniser_live("ACTIVITY MANAGER SERVICES (dumpsys activity services)\n  (nothing)\n")
+    assert not smoke.recogniser_live("  * ServiceRecord{x u0 com.elishaazaria.sayboard/.ime.IMEService}\n")   # another service
+
+
+def test_the_recogniser_group_is_opt_in_and_runs_last(smoke):
+    assert "recogniser" in smoke.OPT_IN_GROUPS and "recogniser" not in smoke.GROUPS
+    assert smoke.select_groups(smoke.GROUPS, "fall_doubt,recogniser", None, smoke.OPT_IN_GROUPS)[-1] == "recogniser"
+    assert smoke.RECOGNISERS["com.elishaazaria.sayboard"].endswith("SayboardRecognitionService")
+
+
+def test_the_watch_logs_the_recogniser_lifecycle_and_never_the_words():
+    src = (ROOT / "watch/app/src/main/java/care/ira/watch/voice/Listener.kt").read_text()
+    for what in ("available value=", "create id=", "start id=", "ready id=", "error id=", "cancel id=", "destroy id=", "result id="):
+        assert what in src, what
+    assert 'chars=${heard?.length ?: 0}' in src
+    assert not re.search(r'ListenLog\.line\([^)]*\$heard\b(?!\?\.length)', src)
+
+
+def test_the_emulator_recogniser_is_pinned_by_version_and_checksum():
+    wf = (Path(__file__).resolve().parents[4] / ".github/workflows/emulator.yml").read_text()
+    sha = "60ced4454d13dbc837955cd95ccbf0614c9fbd1f42b33fb08be1f8956d116fa6"
+    assert 'v["manifest"]["versionCode"] == 402014' in wf and f'echo "{sha}  $RUNNER_TEMP/recogniser.apk" | sha256sum -c' in wf
+    src = (Path(__file__).resolve().parents[4] / "scripts/emulator/watch_smoke.py").read_text()
+    # The model step's own result must not carry an "ok" key into step() (run 46558750184 crashed on that).
+    assert '"recogniser_model_placed", placed.pop("placed")' in src
+
+
+def test_the_speech_check_waits_for_a_sentence_still_in_flight(smoke):
+    """Run 46564842423: the last sentence had started when the log was read. The check now waits until that
+    sentence's own limit, plus a margin, has passed on the device; it never waits for ever."""
+    ev = smoke.speech_events(SPEECH_OK)
+    last = [e for e in ev if e["what"] == "start"][-1]
+    limit = int(last["limit_ms"]) / 1000
+    assert smoke.speech_settle_s(ev, last["t"] + 1) == pytest.approx(limit + 3 - 1)
+    assert smoke.speech_settle_s(ev, last["t"] + limit + 10) == 0
+    assert smoke.speech_settle_s(ev, last["t"] - 1000) == 35.0
+    assert smoke.speech_settle_s([], 0) == 0
+
+
+def test_the_emulator_speech_engine_is_pinned_by_version_and_checksum():
+    """The open engine put on the emulator for C-18.a is the build it was verified with: versionCode 22
+    and its sha256, checked against F-Droid's index and against the downloaded file. Never 'the latest'."""
+    wf = (Path(__file__).resolve().parents[4] / ".github/workflows/emulator.yml").read_text()
+    sha = "0a7822fec54d7f7ae759ffedc9afeaa77f809587b171fb2101998787821ec790"
+    assert "PIN_CODE, PIN_SHA = 22, " + f'"{sha}"' in wf
+    assert f'echo "{sha}  $RUNNER_TEMP/tts.apk" | sha256sum -c' in wf
+    assert "max(ok, key=" not in wf
+
+
+def test_the_caption_is_found_by_its_description_and_matches_the_app(smoke):
+    nodes = [{"text": "Sending for help…", "content-desc": ""},
+             {"text": "Sending your request for help. Stay where you are.",
+              "content-desc": "IRA said: Sending your request for help. Stay where you are."}]
+    assert smoke.caption_node(nodes)["text"].startswith("Sending your request")
+    assert smoke.caption_node([{"text": "All well", "content-desc": ""}]) is None   # negative control
+    ui = (ROOT / "watch/app/src/main/java/care/ira/watch/ui/MainActivity.kt").read_text(encoding="utf-8")
+    assert f'contentDescription = "{smoke.CAPTION_DESC}$it"' in ui
+
+
+def test_the_main_line_must_be_on_screen_above_the_caption(smoke):
+    main = {"text": "Sending for help…", "content-desc": "", "bounds": "[40,120][410,170]"}
+    cap = {"text": "Sending your request for help. Stay where you are.",
+           "content-desc": "IRA said: Sending your request for help. Stay where you are.", "bounds": "[30,180][420,260]"}
+    assert smoke.main_line_above([main, cap], cap) is main
+    # negative controls: no main line; one that overlaps the caption; one below it; no caption at all
+    assert smoke.main_line_above([cap], cap) is None
+    assert smoke.main_line_above([dict(main, bounds="[40,170][410,200]"), cap], cap) is None
+    assert smoke.main_line_above([dict(main, bounds="[40,270][410,300]"), cap], cap) is None
+    assert smoke.main_line_above([main], None) is None
+
+
+def test_the_nearest_line_above_the_caption_is_the_main_line_not_a_title(smoke):
+    title = {"text": "IRA CARE", "content-desc": "", "bounds": "[42,10][271,60]"}
+    main = {"text": "Help request received.", "content-desc": "", "bounds": "[63,120][391,170]"}
+    cap = {"text": "Sending your request for help.", "content-desc": "IRA said: Sending your request for help.",
+           "bounds": "[20,180][434,250]"}
+    assert smoke.main_line_above([title, main, cap], cap) is main
+    assert smoke.main_line_above([main, title, cap], cap) is main

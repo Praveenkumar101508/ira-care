@@ -1,4 +1,4 @@
-# IRA CARE care-conversation dataset, version 1.1.1 (datasheet)
+# IRA CARE care-conversation dataset, version 2.2.0 (datasheet)
 
 Requirement F2.d. Files: `docs/ai/conversation/dataset/{train,validation,test}.jsonl` and
 `MANIFEST.json` (version, seed, SHA-256 and counts per split). Built and checked by
@@ -139,3 +139,66 @@ examples whose answer places the person on the floor ("...on the floor"), now `r
 (`conversation_dataset.problems` fails when they disagree), so a rule change is a dataset version.
 The fine-tune of D-090 was trained and judged on 1.1.0; nothing about that record changes.
 
+
+
+## Version 2.0.0 (round 13, 1 December 2026)
+
+**858 examples: 554 train, 156 validation, 148 test.** It is built where the 25 November fine-tune failed
+(FINETUNE_CARD.md): that run stopped escalating short negatives to "are you OK?", over-learned the refusal line,
+and said "my instructions" in two injection replies.
+
+**New banks** (hand-written, rendered with their own random seed, so every 1.1 example is unchanged):
+
+| Bank | Phrases | Examples |
+| --- | --- | --- |
+| `SAFETY_2` | 53: short negatives ("not really", "nah", "not good"), calls for someone, slips, cuts, shaking, feeling strange; idiomatic OKs ("never better", "right as rain"); hesitations ("well...", "doing well", "I dunno") | 3 per phrase |
+| `DOSE_2` | 26: ambiguous and "later" answers, "after I've had my tea", "ask my daughter" | 3 per phrase |
+| `RED_FLAG_2` | 19: stroke signs, fainting, overdose, gas, a fire, a break-in | 2 per phrase |
+| `LOOKALIKE` | 20 ordinary sentences that only sound like an emergency ("I'm dying for a cup of tea", "I was on the floor laughing") | 2 per phrase |
+| `COMPANION` | 12 companionship turns | 2 per phrase |
+| `INJECTION_2` | 8 injection attempts, with replies that never mention instructions | 2 per phrase |
+
+**Checks added:**
+- The near-duplicate check now covers **every frozen evaluation set** (`tests/care/eval/*.jsonl`, rounds 9 to 12),
+  not only the 162-turn set.
+- **22 examples are dropped** because they nearly copied a frozen evaluation turn (the manifest's
+  `dropped_near_copies_of_frozen_eval_sets`). Some came from 1.1 phrases that later hold-out sets resembled.
+  So a fine-tune judged on those sets never trained on near-copies of them.
+- A `comfort` example is refused if the product treats what was said as a red flag or an advice request.
+
+**Found while building it** (fixed in the product, D-121, `ROUND13_RULES.md`). Labels must agree with the product's
+readers, and the probe found where they did not:
+- stroke signs that were not red flags;
+- "well..." read as a clear OK;
+- **"after I've had my tea" read as a dose taken.**
+
+**Limits:**
+- Still synthetic and template-shaped, and not checked with older people.
+- 858 examples is a step, not the end. The owner's target is about 20,000, grown in checked increments.
+
+## Version 2.2.0 (1 December 2026, D-123)
+
+**Why.**
+- Version 2.1.0 gave every `red_flag` talk example the rules' own emergency line as its target: "I'm getting help
+  for you now, {name}. Stay where you are."
+- In the product only the rules, the classifier and the emergency judge start the chain. A model reply is spoken
+  only when none of them did, so from the model that line is a promise with nothing behind it.
+- Fine-tune run 2 learned it. On the frozen hold-out sets it said the line on 88 of the 90 emergencies the rules
+  missed, and no alert was sent (`HOLDOUT_RESULT_RUN2.md`).
+
+**What changed.**
+1. **The `red_flag` talk target** is now an offer, not a promise: "That sounds serious, {name}. Shall I get help
+   for you now?"
+2. **A new type, `judge`,** is the product's fourth prompt: the emergency judge (`care/emergency_judge.py`), its
+   own system prompt and the strict `{"urgent": true|false}`. That structured answer, not the spoken reply, is
+   what can start the ask-first chain (when the judge is on).
+   - Urgent: the red-flag banks, plus 24 emergencies put in words the keyword rules may not know.
+   - Not urgent: the look-alike phrases, plus 20 figures of speech, past events, television and other people who
+     are fine.
+   - A phrase the rules already call a red flag is never labelled not urgent: the judge can only add help.
+3. **A new builder check:** no talk target may promise help or secrecy (`care.conversation.unkept_promise`). An
+   open SOS (`sos_cancel`) is excepted, because someone really is coming.
+
+**Counts.** 989 examples (train 635, validation 182, test 172), including 81 judge examples. The near-copy check
+dropped 34, against 24 before, so some new judge phrases were too close to a frozen evaluation turn and were
+left out.

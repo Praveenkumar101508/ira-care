@@ -9,17 +9,16 @@ inventing a test.
 | Route | Requirements |
 |---|---|
 | a model evaluation, here | 1 |
-| a physical watch or phone | 3 |
-| the AOSP build host (Cuttlefish) | 14 |
+| a physical watch or phone | 2 |
+| the AOSP build host (Cuttlefish) | 13 |
 | a staging server | 5 |
 | a reviewer | 1 |
-| not an integration target | 20 |
+| not an integration target | 21 |
 
 | Requirement | Title | Evidence now | Route to verification | How |
 |---|---|---|---|---|
 | C-10.a | Person record refreshes every 30 s and says when it last updated (B1) | unit_test | not an integration target | its browser verification is its own row, C-10.d (verified); counting the same run twice would inflate the measure |
 | C-15.a | Push token is unregistered on sign-out, and being offline does not block sign-out | unit_test | a physical watch or phone | push tokens need Firebase or APNs on a device; the web build has no push |
-| C-17.a | Watch speech recognition: one listener at a time, destroyed on every path, crash recovery (D1) | build, unit_test | a physical watch or phone | the emulator has no speech recogniser to drive |
 | C-22.c | System-wide security review of the integrated stack (threat model, secrets, dependencies, transport) | browser, docs_only, unit_test | a reviewer | a system-wide security review: an independent reviewer (C-22.d is the penetration test) |
 | D1.a | Watch check-ins by voice and touch | build, unit_test | a physical watch or phone | touch is shown on the emulator; voice needs a microphone |
 | D2.f | Phone app typecheck and tests in CI | build | not an integration target | a CI build-and-test job: its evidence is the job |
@@ -27,7 +26,6 @@ inventing a test.
 | D4.a | One capability list held by backend, watch and dashboard | unit_test | not an integration target | one list in three code bases: a consistency check, already a unit test |
 | E1.a | Five-layer architecture (app, launcher, system image, firmware, production OS) written down with what exists | docs_only, unit_test | not an integration target | a document of the five layers; booting them is its own rows (E2.i, E2.l) |
 | E2.a | Cuttlefish product makefile and product registration | config_check, unit_test | the AOSP build host (Cuttlefish) |  |
-| E2.b | Privileged prebuilt watch app with a privapp allowlist that matches the manifest | config_check, unit_test | the AOSP build host (Cuttlefish) |  |
 | E2.c | First-boot permission grants (proposal) | config_check, unit_test | the AOSP build host (Cuttlefish) |  |
 | E2.d | Framework overlay | config_check, unit_test | the AOSP build host (Cuttlefish) |  |
 | E2.f | Boot animation frames produced and shown at boot | config_check, docs_only, emulator, unit_test | the AOSP build host (Cuttlefish) | shown by Android's own boot animation player on an emulator (docs/evidence/os/BOOT_ANIMATION_EMULATOR_RUN.md); at the boot of the IRA image itself, E2.i |
@@ -52,6 +50,7 @@ inventing a test.
 | F8.c | Recognition accuracy measured on a public older-adult speech set with a usable licence | docs_only, model_eval | a model evaluation, here | measured (6.93 % at 60 and over, 492 speakers); kept at accepted because the clips came from a community mirror of Common Voice 17.0, not Mozilla's own distribution; conversation at a wrist is F8.d |
 | G1.b | API and dashboard Docker images rebuilt and checked in CI | build, unit_test | not an integration target | image builds in CI; running them is the deployment-guide workflow (G4.a) |
 | G1.d | HTTPS reverse proxy configuration | build, config_check | a staging server | HTTPS through Caddy with a real certificate needs a domain; the deployment-guide workflow runs it on localhost |
+| G1.f | The API image carries only what the care service imports: its own scheduler, connector exports loaded on first use, and the inherited assistant's agents, reasoning, voice, tasks and worker left out (round 13) | build, unit_test | not an integration target | image builds in CI; the API image is imported and its care scheduler built there with every care job |
 | G2.g | Outage drills on staging after the remediation | db_test | a staging server | drills on staging |
 | G2.h | Encrypted off-site backups with a restore drill | db_test, docs_only, unit_test | a staging server | an off-site bucket |
 | G4.a | Single-machine deployment guide with backups and updates | build, docs_only | a staging server | followed on CI end to end (docs/evidence/ops/DEPLOY_GUIDE_RUN_2026-11-30.md); the same guide on a rented server with a domain is G1.e |

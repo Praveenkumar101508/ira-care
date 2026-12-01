@@ -38,14 +38,15 @@ jobs:
   # activity estimate summarised and sent only under the activity-sharing consent (F7.f); a fall
   # countdown answered by voice with "no", a doubt and trouble, which never end it (C-5.a). The watch's
   # speech (C-18.a) is checked from its own lines where the image has an engine; the Wear OS emulator
-  # image has none, and the journey records that as not checked.
+  # image has none, and the journey records that as not checked. Then an open speech recogniser is put on the
+  # image and the watch's recogniser sessions are checked against it (C-17.a), and removed again.
   wear-emulator-simulated:
     uses: ./.github/workflows/emulator.yml
     with:
       journey: care-journey
       api_level: "34"
       instrumented: false
-      steps: readings,activity,second_wearer,activity_hours,fall_doubt
+      steps: readings,activity,second_wearer,activity_hours,fall_doubt,recogniser
       simulated_sensors: true
   # The aosp flavour (IRA CARE OS's build of the app) on a plain Android image with no Google service
   # on it (D1b.a, D1b.b): the core journey (pairing, Help, the alert on the server), then the HOME

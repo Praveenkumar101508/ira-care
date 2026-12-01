@@ -291,5 +291,15 @@
  "L.c": {
   "route_group": "not an integration target",
   "route": "a generated index"
+ },
+ "G1.f": {
+  "route_group": "not an integration target",
+  "route": "image builds in CI; the API image is imported and its care scheduler built there with every care job"
+ },
+ "F2.i": {
+  "missing": "the deployment-format half: run 2 merged, imported into Ollama and evaluated on every set (kaggle_conversation_served.py, running). The hold-out half ran on 1 December 2026 (HOLDOUT_RESULT_RUN2.md)"
+ },
+ "F2.h": {
+  "missing": "a fine-tune that passes the corrected gate: run 2's pass was withdrawn after the hold-out run found it promising help on 88 of 90 emergencies the rules missed, with no alert sent (D-123). Needs dataset 2.2.0 without a spoken help promise, a gate that checks false promises on every non-escalating example, and run 3"
  }
 }

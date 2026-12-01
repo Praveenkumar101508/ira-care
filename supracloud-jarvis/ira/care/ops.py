@@ -100,7 +100,7 @@ async def delivery_health(conn, now: dt.datetime) -> dict:
 
 
 def model_name() -> str:
-    """Which conversation model is configured: "layer" (IRA's model layer), "fake" or "off"."""
+    """Which conversation model is configured: the Ollama chain's name, "fake" or "off"."""
     from . import conversation
     m = conversation.configured_model()
     return m.name if m is not None else "off"

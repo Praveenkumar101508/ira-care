@@ -12,6 +12,10 @@ on:
       - "os/**"
       - "scripts/emulator/boot_animation_check.py"
       - ".github/workflows/boot-animation.yml"
+      - "scripts/emulator/os_layer_check.py"
+      - ".github/workflows/os-layer.yml"
+      - "watch/app/src/main/AndroidManifest.xml"
+      - "watch/app/src/aosp/**"
       - ".github/workflows/os-checks.yml"
 
 permissions:
@@ -20,3 +24,5 @@ permissions:
 jobs:
   boot-animation:
     uses: ./.github/workflows/boot-animation.yml
+  os-layer:
+    uses: ./.github/workflows/os-layer.yml

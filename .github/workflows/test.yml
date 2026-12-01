@@ -225,8 +225,17 @@ jobs:
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsS -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
-          sudo apt-get update -qq >/dev/null
-          sudo apt-get install -y -q postgresql-client-16 >/dev/null
+          # Only the PostgreSQL list is refreshed: a third-party list on the runner image answering an error
+          # (run 45980167244: packages.microsoft.com, 403) fails a full update, and run 46642260288 stopped
+          # here with its output discarded. Three tries, and the error is shown when the last one fails.
+          ok=0
+          for i in 1 2 3; do
+            if sudo apt-get update -qq -o Dir::Etc::sourcelist=sources.list.d/pgdg.list -o Dir::Etc::sourceparts=- \
+                 -o APT::Get::List-Cleanup=0 >/tmp/apt.log 2>&1 \
+               && sudo apt-get install -y -q postgresql-client-16 >>/tmp/apt.log 2>&1; then ok=1; break; fi
+            echo "apt try $i failed"; sleep $((i * 15))
+          done
+          [ "$ok" = 1 ] || { tail -40 /tmp/apt.log; exit 1; }
           export PATH=/usr/lib/postgresql/16/bin:$PATH
           pg_dump --version
           # Under the stock umask on purpose: the files must be private whatever the host's default
@@ -426,10 +435,10 @@ jobs:
         run: |
           docker run --rm --network none -e IRA_SECRET_KEY=ci-placeholder -e IRA_ADMIN_PASSWORD=ci-placeholder \
             -e POSTGRES_PASSWORD=ci-placeholder -e REDIS_PASSWORD=ci-placeholder \
-            --entrypoint python ira-care/api:ci -c "import care.server, care.worker"
+            --entrypoint python ira-care/api:ci -c "import care.server, care.worker, care.scheduler as s, care.accessnotes, core.connectors.care_access_notes; s.build_scheduler(s.CARE_JOBS)"
       - name: The API image leaves out what it never imports (.dockerignore, scripts/security/api_image_reach.py)
         run: |
-          docker run --rm --network none --entrypoint python ira-care/api:ci -c "import os, sys; gone = ['tests', 'docs', 'armory', 'channels', 'cognition', 'commands', 'editions', 'interview', 'research', 'skills', 'main.py', 'owner_profile.py', 'router.py']; left = [g for g in gone if os.path.exists('/app/' + g)]; sys.exit(f'still in the image: {left}' if left else 0)"
+          docker run --rm --network none --entrypoint python ira-care/api:ci -c "import os, sys; gone = ['tests', 'docs', 'armory', 'channels', 'cognition', 'commands', 'editions', 'interview', 'research', 'skills', 'main.py', 'owner_profile.py', 'router.py', 'actions', 'agents', 'coding', 'cortex_bridge.py', 'reasoning', 'subagents', 'tasks', 'trust', 'voice', 'worker']; left = [g for g in gone if os.path.exists('/app/' + g)]; sys.exit(f'still in the image: {left}' if left else 0)"
       - name: What the images contain, against the licence policy (docs/security/sbom/)
         run: |
           mkdir -p sbom-out

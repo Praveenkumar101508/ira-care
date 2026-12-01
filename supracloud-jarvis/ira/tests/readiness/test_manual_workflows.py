@@ -27,7 +27,8 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 # soak.yml: 355, just under the 6-hour job limit of a standard runner (5.5-hour soak).
 # watch-device-test.yml: 340, up to 5 hours of service for the stand-in watch plus start-up, under 6 hours.
 MANUAL = {"emulator.yml": 60, "ios-simulator.yml": 150, "phone-emulator.yml": 60, "soak.yml": 355, "deploy-guide.yml": 60,
-          "dataset-provenance.yml": 30, "watch-device-test.yml": 340, "fall-umafall.yml": 40, "boot-animation.yml": 45}
+          "dataset-provenance.yml": 30, "watch-device-test.yml": 340, "fall-umafall.yml": 40, "boot-animation.yml": 45,
+          "os-layer.yml": 60}
 PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
 
 
@@ -260,12 +261,14 @@ def test_negative_control_ai_checks_widened_is_refused(mutate):
 
 
 OS_PATHS = {"os/**", "scripts/emulator/boot_animation_check.py", ".github/workflows/boot-animation.yml",
-            ".github/workflows/os-checks.yml"}
+            ".github/workflows/os-checks.yml", "scripts/emulator/os_layer_check.py", ".github/workflows/os-layer.yml",
+            # The privileged-app check (E2.b) reads the app's merged manifest, so a manifest change re-runs it.
+            "watch/app/src/main/AndroidManifest.xml", "watch/app/src/aosp/**"}
 
 
 def os_checks_problems(doc: dict) -> list[str]:
     """os-checks.yml: on pull requests only, path-filtered to the OS sources, calling exactly the
-    boot animation workflow (E2.f)."""
+    boot animation workflow (E2.f) and the privileged-app and first-boot grant workflow (E2.b, E2.c)."""
     problems = []
     on = doc.get("on", doc.get(True)) or {}
     if set(on) != {"pull_request"}:
@@ -274,8 +277,8 @@ def os_checks_problems(doc: dict) -> list[str]:
     if not paths or not paths <= OS_PATHS:
         problems.append(f"os-checks needs a path filter limited to the OS sources, found {sorted(paths)}")
     called = {job.get("uses") for job in (doc.get("jobs") or {}).values()}
-    if called != {"./.github/workflows/boot-animation.yml"}:
-        problems.append(f"os-checks must call exactly the boot animation workflow, found {sorted(map(str, called))}")
+    if called != {"./.github/workflows/boot-animation.yml", "./.github/workflows/os-layer.yml"}:
+        problems.append(f"os-checks must call exactly the two OS workflows, found {sorted(map(str, called))}")
     return problems
 
 
@@ -427,3 +430,13 @@ def test_phone_smoke_answers_another_apps_not_responding_dialog():
     # The first recovery waits; a launcher still hung after that is closed (it is never our app).
     assert mod.anr_answer(1) == "Wait"
     assert [mod.anr_answer(n) for n in (2, 3)] == ["Close app", "Close app"]
+
+
+def test_the_deployment_guide_also_runs_with_the_conversation_models():
+    """Round 13: the guide followed with the model chain, and talk turns through the deployed code and model."""
+    jobs = _load("deploy-guide.yml")["jobs"]
+    model = jobs["deploy-guide-model"]
+    text = "\n".join(s.get("run", "") for s in model["steps"])
+    assert "compose.nomodel.yml" not in text and "ollama-pull" in text
+    assert "deployed_model_turns.py" in text and "IRA_CARE_EMERGENCY_JUDGE=shadow" in text
+    assert (ROOT / "scripts" / "ops" / "deployed_model_turns.py").exists()
