@@ -13,7 +13,7 @@ inventing a test.
 | the AOSP build host (Cuttlefish) | 14 |
 | a staging server | 5 |
 | a reviewer | 1 |
-| not an integration target | 20 |
+| not an integration target | 21 |
 
 | Requirement | Title | Evidence now | Route to verification | How |
 |---|---|---|---|---|
@@ -54,6 +54,7 @@ inventing a test.
 | F8.c | Recognition accuracy measured on a public older-adult speech set with a usable licence | docs_only, model_eval | a model evaluation, here | measured (6.93 % at 60 and over, 492 speakers); kept at accepted because the clips came from a community mirror of Common Voice 17.0, not Mozilla's own distribution; conversation at a wrist is F8.d |
 | G1.b | API and dashboard Docker images rebuilt and checked in CI | build, unit_test | not an integration target | image builds in CI; running them is the deployment-guide workflow (G4.a) |
 | G1.d | HTTPS reverse proxy configuration | build, config_check | a staging server | HTTPS through Caddy with a real certificate needs a domain; the deployment-guide workflow runs it on localhost |
+| G1.f | The API image carries only what the care service imports: its own scheduler, connector exports loaded on first use, and the inherited assistant's agents, reasoning, voice, tasks and worker left out (round 13) | build, unit_test | not an integration target | image builds in CI; the API image is imported and its care scheduler built there with every care job |
 | G2.g | Outage drills on staging after the remediation | db_test | a staging server | drills on staging |
 | G2.h | Encrypted off-site backups with a restore drill | db_test, docs_only, unit_test | a staging server | an off-site bucket |
 | G4.a | Single-machine deployment guide with backups and updates | build, docs_only | a staging server | followed on CI end to end (docs/evidence/ops/DEPLOY_GUIDE_RUN_2026-11-30.md); the same guide on a rented server with a domain is G1.e |

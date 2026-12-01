@@ -1,0 +1,1211 @@
+{
+ "what": "shipped pipeline and frozen v4 candidate on IPqM-Fall, wrists, by the frozen protocol; run once",
+ "data_sha256": "59841bdc7c4170291b1b811944f5dbeba1c5f38f907d484de58feae7171859d4",
+ "protocol": "docs/ai/fall/IPQM_FALL_FROZEN_PROTOCOL.json",
+ "gate": {
+  "features": [
+   "post_sd_g",
+   "turn_deg",
+   "impacts",
+   "pre_sd_g",
+   "peak_g",
+   "post_offset_g"
+  ],
+  "mean": [
+   0.6905238055106666,
+   60.25786463018777,
+   7.763888888888889,
+   0.31714508450952256,
+   6.132393471068806,
+   0.29722560611036086
+  ],
+  "std": [
+   0.38598635267497977,
+   44.26177392826464,
+   5.089458211511529,
+   0.3184224589055581,
+   2.5141155644531357,
+   0.23816112213298068
+  ],
+  "weights": [
+   -0.045235266669843184,
+   0.4275001680013958,
+   -2.7722017585132024,
+   -0.8607184390287228,
+   -0.21025555928013853,
+   -0.0999284886126117
+  ],
+  "bias": -1.7908544157198991,
+  "threshold": 0.45197673342359285,
+  "hard_rule": "post_sd_g < 0.15: always kept"
+ },
+ "model": {
+  "tflite_sha256": "2cab7c9bcbf60de51d7c42f5690ad549bcbf4f13eb6266c35bf5d0a59b063278",
+  "runtime": "ai-edge-litert"
+ },
+ "shipped": {
+  "fall_recordings": 1131,
+  "falls_caught": 1023,
+  "adl_recordings": 1495,
+  "adl_false_alarms": 25,
+  "adl_false_alarms_per_hour": 2.24,
+  "mo_recordings": 605,
+  "mo_false_alarms": 171
+ },
+ "v4": {
+  "fall_recordings": 1131,
+  "falls_caught": 1014,
+  "adl_recordings": 1495,
+  "adl_false_alarms": 21,
+  "adl_false_alarms_per_hour": 1.88,
+  "mo_recordings": 605,
+  "mo_false_alarms": 149
+ },
+ "falls_lost_by_v4": [
+  {
+   "participant": 10,
+   "wrist": "LEFT",
+   "code": "FALL1"
+  },
+  {
+   "participant": 12,
+   "wrist": "LEFT",
+   "code": "FALL3"
+  },
+  {
+   "participant": 2,
+   "wrist": "LEFT",
+   "code": "FALL4"
+  },
+  {
+   "participant": 6,
+   "wrist": "LEFT",
+   "code": "FALL1"
+  },
+  {
+   "participant": 6,
+   "wrist": "LEFT",
+   "code": "FALL3"
+  },
+  {
+   "participant": 6,
+   "wrist": "RIGHT",
+   "code": "FALL1"
+  },
+  {
+   "participant": 6,
+   "wrist": "RIGHT",
+   "code": "FALL1"
+  },
+  {
+   "participant": 6,
+   "wrist": "RIGHT",
+   "code": "FALL3"
+  },
+  {
+   "participant": 8,
+   "wrist": "LEFT",
+   "code": "FALL1"
+  }
+ ],
+ "promotion_gate": {
+  "no_fall_lost": false,
+  "fewer_adl_false_alarms": true,
+  "passed": false
+ },
+ "per_wrist": {
+  "LEFT": {
+   "shipped": {
+    "fall_recordings": 562,
+    "falls_caught": 499,
+    "adl_recordings": 747,
+    "adl_false_alarms": 15,
+    "adl_false_alarms_per_hour": 2.7,
+    "mo_recordings": 303,
+    "mo_false_alarms": 122
+   },
+   "v4": {
+    "fall_recordings": 562,
+    "falls_caught": 493,
+    "adl_recordings": 747,
+    "adl_false_alarms": 14,
+    "adl_false_alarms_per_hour": 2.52,
+    "mo_recordings": 303,
+    "mo_false_alarms": 109
+   }
+  },
+  "RIGHT": {
+   "shipped": {
+    "fall_recordings": 569,
+    "falls_caught": 524,
+    "adl_recordings": 748,
+    "adl_false_alarms": 10,
+    "adl_false_alarms_per_hour": 1.78,
+    "mo_recordings": 302,
+    "mo_false_alarms": 49
+   },
+   "v4": {
+    "fall_recordings": 569,
+    "falls_caught": 521,
+    "adl_recordings": 748,
+    "adl_false_alarms": 7,
+    "adl_false_alarms_per_hour": 1.24,
+    "mo_recordings": 302,
+    "mo_false_alarms": 40
+   }
+  }
+ },
+ "per_code": {
+  "ADL1": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 28,
+    "adl_false_alarms": 10,
+    "adl_false_alarms_per_hour": 6.6,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 28,
+    "adl_false_alarms": 10,
+    "adl_false_alarms_per_hour": 6.6,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "ADL10": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 84,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 84,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "ADL10R": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 78,
+    "adl_false_alarms": 1,
+    "adl_false_alarms_per_hour": 2.1,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 78,
+    "adl_false_alarms": 1,
+    "adl_false_alarms_per_hour": 2.1,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "ADL11": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 84,
+    "adl_false_alarms": 1,
+    "adl_false_alarms_per_hour": 2.68,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 84,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "ADL12": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 83,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 83,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "ADL13": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 64,
+    "adl_false_alarms": 4,
+    "adl_false_alarms_per_hour": 14.07,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 64,
+    "adl_false_alarms": 2,
+    "adl_false_alarms_per_hour": 7.03,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "ADL1R": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 26,
+    "adl_false_alarms": 2,
+    "adl_false_alarms_per_hour": 1.53,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 26,
+    "adl_false_alarms": 2,
+    "adl_false_alarms_per_hour": 1.53,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "ADL2": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 28,
+    "adl_false_alarms": 1,
+    "adl_false_alarms_per_hour": 0.71,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 28,
+    "adl_false_alarms": 1,
+    "adl_false_alarms_per_hour": 0.71,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "ADL3": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 83,
+    "adl_false_alarms": 1,
+    "adl_false_alarms_per_hour": 1.4,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 83,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "ADL4": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 84,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 84,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "ADL4R": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 77,
+    "adl_false_alarms": 1,
+    "adl_false_alarms_per_hour": 1.49,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 77,
+    "adl_false_alarms": 1,
+    "adl_false_alarms_per_hour": 1.49,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "ADL5": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 78,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 78,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "ADL5R": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 63,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 63,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "ADL6": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 68,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 68,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "ADL6R": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 72,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 72,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "ADL7": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 166,
+    "adl_false_alarms": 2,
+    "adl_false_alarms_per_hour": 7.26,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 166,
+    "adl_false_alarms": 2,
+    "adl_false_alarms_per_hour": 7.26,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "ADL8": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 168,
+    "adl_false_alarms": 1,
+    "adl_false_alarms_per_hour": 3.58,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 168,
+    "adl_false_alarms": 1,
+    "adl_false_alarms_per_hour": 3.58,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "ADL9": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 83,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 83,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "ADL9R": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 78,
+    "adl_false_alarms": 1,
+    "adl_false_alarms_per_hour": 2.14,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 78,
+    "adl_false_alarms": 1,
+    "adl_false_alarms_per_hour": 2.14,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "FALL1": {
+   "shipped": {
+    "fall_recordings": 155,
+    "falls_caught": 148,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 155,
+    "falls_caught": 143,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "FALL1R": {
+   "shipped": {
+    "fall_recordings": 166,
+    "falls_caught": 138,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 166,
+    "falls_caught": 138,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "FALL2": {
+   "shipped": {
+    "fall_recordings": 174,
+    "falls_caught": 173,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 174,
+    "falls_caught": 173,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "FALL3": {
+   "shipped": {
+    "fall_recordings": 174,
+    "falls_caught": 161,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 174,
+    "falls_caught": 158,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "FALL3R": {
+   "shipped": {
+    "fall_recordings": 164,
+    "falls_caught": 124,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 164,
+    "falls_caught": 124,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "FALL4": {
+   "shipped": {
+    "fall_recordings": 120,
+    "falls_caught": 119,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 120,
+    "falls_caught": 118,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "FALL4R": {
+   "shipped": {
+    "fall_recordings": 142,
+    "falls_caught": 128,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 142,
+    "falls_caught": 128,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "FALL5": {
+   "shipped": {
+    "fall_recordings": 36,
+    "falls_caught": 32,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 36,
+    "falls_caught": 32,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 0,
+    "mo_false_alarms": 0
+   }
+  },
+  "MO1R": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 28,
+    "mo_false_alarms": 4
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 28,
+    "mo_false_alarms": 3
+   }
+  },
+  "MO2R": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 82,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 82,
+    "mo_false_alarms": 0
+   }
+  },
+  "MO3R": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 84,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 84,
+    "mo_false_alarms": 0
+   }
+  },
+  "MO4R": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 84,
+    "mo_false_alarms": 5
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 84,
+    "mo_false_alarms": 5
+   }
+  },
+  "MO5R": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 53,
+    "mo_false_alarms": 0
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 53,
+    "mo_false_alarms": 0
+   }
+  },
+  "MO6R": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 83,
+    "mo_false_alarms": 32
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 83,
+    "mo_false_alarms": 32
+   }
+  },
+  "MO7R": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 83,
+    "mo_false_alarms": 47
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 83,
+    "mo_false_alarms": 46
+   }
+  },
+  "MO8R": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 73,
+    "mo_false_alarms": 48
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 73,
+    "mo_false_alarms": 44
+   }
+  },
+  "MO9": {
+   "shipped": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 35,
+    "mo_false_alarms": 35
+   },
+   "v4": {
+    "fall_recordings": 0,
+    "falls_caught": 0,
+    "adl_recordings": 0,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 35,
+    "mo_false_alarms": 19
+   }
+  }
+ },
+ "per_participant": {
+  "1": {
+   "shipped": {
+    "fall_recordings": 81,
+    "falls_caught": 80,
+    "adl_recordings": 115,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 42,
+    "mo_false_alarms": 20
+   },
+   "v4": {
+    "fall_recordings": 81,
+    "falls_caught": 80,
+    "adl_recordings": 115,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 42,
+    "mo_false_alarms": 16
+   }
+  },
+  "10": {
+   "shipped": {
+    "fall_recordings": 78,
+    "falls_caught": 72,
+    "adl_recordings": 114,
+    "adl_false_alarms": 1,
+    "adl_false_alarms_per_hour": 1.13,
+    "mo_recordings": 48,
+    "mo_false_alarms": 15
+   },
+   "v4": {
+    "fall_recordings": 78,
+    "falls_caught": 71,
+    "adl_recordings": 114,
+    "adl_false_alarms": 1,
+    "adl_false_alarms_per_hour": 1.13,
+    "mo_recordings": 48,
+    "mo_false_alarms": 13
+   }
+  },
+  "11": {
+   "shipped": {
+    "fall_recordings": 79,
+    "falls_caught": 76,
+    "adl_recordings": 111,
+    "adl_false_alarms": 4,
+    "adl_false_alarms_per_hour": 4.86,
+    "mo_recordings": 46,
+    "mo_false_alarms": 15
+   },
+   "v4": {
+    "fall_recordings": 79,
+    "falls_caught": 76,
+    "adl_recordings": 111,
+    "adl_false_alarms": 4,
+    "adl_false_alarms_per_hour": 4.86,
+    "mo_recordings": 46,
+    "mo_false_alarms": 12
+   }
+  },
+  "12": {
+   "shipped": {
+    "fall_recordings": 80,
+    "falls_caught": 70,
+    "adl_recordings": 114,
+    "adl_false_alarms": 2,
+    "adl_false_alarms_per_hour": 2.44,
+    "mo_recordings": 47,
+    "mo_false_alarms": 14
+   },
+   "v4": {
+    "fall_recordings": 80,
+    "falls_caught": 69,
+    "adl_recordings": 114,
+    "adl_false_alarms": 2,
+    "adl_false_alarms_per_hour": 2.44,
+    "mo_recordings": 47,
+    "mo_false_alarms": 12
+   }
+  },
+  "13": {
+   "shipped": {
+    "fall_recordings": 86,
+    "falls_caught": 82,
+    "adl_recordings": 112,
+    "adl_false_alarms": 2,
+    "adl_false_alarms_per_hour": 2.45,
+    "mo_recordings": 47,
+    "mo_false_alarms": 13
+   },
+   "v4": {
+    "fall_recordings": 86,
+    "falls_caught": 82,
+    "adl_recordings": 112,
+    "adl_false_alarms": 2,
+    "adl_false_alarms_per_hour": 2.45,
+    "mo_recordings": 47,
+    "mo_false_alarms": 10
+   }
+  },
+  "14": {
+   "shipped": {
+    "fall_recordings": 86,
+    "falls_caught": 86,
+    "adl_recordings": 112,
+    "adl_false_alarms": 2,
+    "adl_false_alarms_per_hour": 2.31,
+    "mo_recordings": 47,
+    "mo_false_alarms": 6
+   },
+   "v4": {
+    "fall_recordings": 86,
+    "falls_caught": 86,
+    "adl_recordings": 112,
+    "adl_false_alarms": 1,
+    "adl_false_alarms_per_hour": 1.16,
+    "mo_recordings": 47,
+    "mo_false_alarms": 3
+   }
+  },
+  "15": {
+   "shipped": {
+    "fall_recordings": 86,
+    "falls_caught": 86,
+    "adl_recordings": 83,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 36,
+    "mo_false_alarms": 9
+   },
+   "v4": {
+    "fall_recordings": 86,
+    "falls_caught": 86,
+    "adl_recordings": 83,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 36,
+    "mo_false_alarms": 6
+   }
+  },
+  "2": {
+   "shipped": {
+    "fall_recordings": 83,
+    "falls_caught": 71,
+    "adl_recordings": 106,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 40,
+    "mo_false_alarms": 16
+   },
+   "v4": {
+    "fall_recordings": 83,
+    "falls_caught": 70,
+    "adl_recordings": 106,
+    "adl_false_alarms": 0,
+    "adl_false_alarms_per_hour": 0.0,
+    "mo_recordings": 40,
+    "mo_false_alarms": 15
+   }
+  },
+  "3": {
+   "shipped": {
+    "fall_recordings": 79,
+    "falls_caught": 70,
+    "adl_recordings": 113,
+    "adl_false_alarms": 3,
+    "adl_false_alarms_per_hour": 3.65,
+    "mo_recordings": 42,
+    "mo_false_alarms": 16
+   },
+   "v4": {
+    "fall_recordings": 79,
+    "falls_caught": 70,
+    "adl_recordings": 113,
+    "adl_false_alarms": 1,
+    "adl_false_alarms_per_hour": 1.22,
+    "mo_recordings": 42,
+    "mo_false_alarms": 16
+   }
+  },
+  "4": {
+   "shipped": {
+    "fall_recordings": 80,
+    "falls_caught": 77,
+    "adl_recordings": 78,
+    "adl_false_alarms": 4,
+    "adl_false_alarms_per_hour": 7.24,
+    "mo_recordings": 38,
+    "mo_false_alarms": 9
+   },
+   "v4": {
+    "fall_recordings": 80,
+    "falls_caught": 77,
+    "adl_recordings": 78,
+    "adl_false_alarms": 3,
+    "adl_false_alarms_per_hour": 5.43,
+    "mo_recordings": 38,
+    "mo_false_alarms": 8
+   }
+  },
+  "6": {
+   "shipped": {
+    "fall_recordings": 77,
+    "falls_caught": 64,
+    "adl_recordings": 112,
+    "adl_false_alarms": 3,
+    "adl_false_alarms_per_hour": 3.69,
+    "mo_recordings": 42,
+    "mo_false_alarms": 8
+   },
+   "v4": {
+    "fall_recordings": 77,
+    "falls_caught": 59,
+    "adl_recordings": 112,
+    "adl_false_alarms": 3,
+    "adl_false_alarms_per_hour": 3.69,
+    "mo_recordings": 42,
+    "mo_false_alarms": 8
+   }
+  },
+  "7": {
+   "shipped": {
+    "fall_recordings": 80,
+    "falls_caught": 76,
+    "adl_recordings": 107,
+    "adl_false_alarms": 2,
+    "adl_false_alarms_per_hour": 2.52,
+    "mo_recordings": 43,
+    "mo_false_alarms": 10
+   },
+   "v4": {
+    "fall_recordings": 80,
+    "falls_caught": 76,
+    "adl_recordings": 107,
+    "adl_false_alarms": 2,
+    "adl_false_alarms_per_hour": 2.52,
+    "mo_recordings": 43,
+    "mo_false_alarms": 10
+   }
+  },
+  "8": {
+   "shipped": {
+    "fall_recordings": 76,
+    "falls_caught": 36,
+    "adl_recordings": 111,
+    "adl_false_alarms": 1,
+    "adl_false_alarms_per_hour": 1.24,
+    "mo_recordings": 44,
+    "mo_false_alarms": 10
+   },
+   "v4": {
+    "fall_recordings": 76,
+    "falls_caught": 35,
+    "adl_recordings": 111,
+    "adl_false_alarms": 1,
+    "adl_false_alarms_per_hour": 1.24,
+    "mo_recordings": 44,
+    "mo_false_alarms": 10
+   }
+  },
+  "9": {
+   "shipped": {
+    "fall_recordings": 80,
+    "falls_caught": 77,
+    "adl_recordings": 107,
+    "adl_false_alarms": 1,
+    "adl_false_alarms_per_hour": 1.26,
+    "mo_recordings": 43,
+    "mo_false_alarms": 10
+   },
+   "v4": {
+    "fall_recordings": 80,
+    "falls_caught": 77,
+    "adl_recordings": 107,
+    "adl_false_alarms": 1,
+    "adl_false_alarms_per_hour": 1.26,
+    "mo_recordings": 43,
+    "mo_false_alarms": 10
+   }
+  }
+ },
+ "armed": {
+  "False": {
+   "shipped": {
+    "fall_recordings": 659,
+    "falls_caught": 633,
+    "adl_recordings": 1101,
+    "adl_false_alarms": 20,
+    "adl_false_alarms_per_hour": 2.55,
+    "mo_recordings": 35,
+    "mo_false_alarms": 35
+   },
+   "v4": {
+    "fall_recordings": 659,
+    "falls_caught": 624,
+    "adl_recordings": 1101,
+    "adl_false_alarms": 16,
+    "adl_false_alarms_per_hour": 2.04,
+    "mo_recordings": 35,
+    "mo_false_alarms": 19
+   }
+  },
+  "True": {
+   "shipped": {
+    "fall_recordings": 472,
+    "falls_caught": 390,
+    "adl_recordings": 394,
+    "adl_false_alarms": 5,
+    "adl_false_alarms_per_hour": 1.5,
+    "mo_recordings": 570,
+    "mo_false_alarms": 136
+   },
+   "v4": {
+    "fall_recordings": 472,
+    "falls_caught": 390,
+    "adl_recordings": 394,
+    "adl_false_alarms": 5,
+    "adl_false_alarms_per_hour": 1.5,
+    "mo_recordings": 570,
+    "mo_false_alarms": 130
+   }
+  }
+ },
+ "limits": [
+  "15 young military personnel, not older adults: no elderly-care validation is claimed",
+  "falls performed on purpose in a test setting",
+  "90 Hz resampled to 50 Hz without an anti-alias filter"
+ ],
+ "recordings": 3231,
+ "seconds_to_run": 22.7
+}
