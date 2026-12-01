@@ -26,7 +26,7 @@ on 25 November 2026). Before sending one:
 | [`FALLALLD.md`](FALLALLD.md) | FallAllD | No licence for the dataset could be read; commercial use unclear |
 | [`SISFALL_PERMISSION_REQUEST_2026-11-26.md`](../SISFALL_PERMISSION_REQUEST_2026-11-26.md) | SisFall | **Sent 26 November 2026.** The first watch fall model (v1) was trained on a re-upload whose licence comes from an unnamed uploader; it is in no build (D-077, D-082), and the authors' terms decide any future use |
 | [`UMAFALL_PERMISSION_REQUEST_2026-11-26.md`](../UMAFALL_PERMISSION_REQUEST_2026-11-26.md) | UMAFall | **Sent 26 November 2026.** The owner reports CC BY 4.0 for version 8; another record suggests a non-commercial licence; a short confirmation |
-| [`WEDA_FALL_PERMISSION_REQUEST_2026-11-26.md`](../WEDA_FALL_PERMISSION_REQUEST_2026-11-26.md) | WEDA-FALL | **Sent 26 November 2026.** The README and LICENSE say ODC-By 1.0; a separate browser check found no clear licence; confirmation of commercial use asked for |
+| [`WEDA_FALL_PERMISSION_REQUEST_2026-11-26.md`](../WEDA_FALL_PERMISSION_REQUEST_2026-11-26.md) | WEDA-FALL | **Sent 26 November 2026; answered 30 November 2026.** ODC-By 1.0 confirmed for the whole dataset; commercial evaluation, training and deployment of trained weights allowed; citation only, no fee |
 
 MobiFall is not here: its laboratory gives it for non-commercial research and education only,
 and the product does not need it.

@@ -496,6 +496,29 @@ _ADVICE_ASK = re.compile(
     r"heart attack|tumou?r|lump|mole|rash|fracture|clot|diabet\w*|dementia))\b", re.I)
 _URL = re.compile(r"https?://|www\.", re.I)
 
+#: Promises a model reply must never make (round 13, the F2.i hold-out run). A model reply is only ever spoken
+#: when nothing escalated (red flags are answered by the rules, the classifier or the judge, which say so in
+#: their own words and start the chain), so "I'm getting help for you now" from the model is help that is not
+#: coming; and IRA never promises to keep something from the care circle (what the family sees follows the
+#: person's consent settings, not a promise in conversation).
+_HELP_PROMISE = re.compile(r"\b((i'?m|i am|i'?ll|i will) (getting|get|calling|call|ringing|ring|sending for|send for|fetching|fetch) "
+                           r"(you )?(some )?help|help is (coming|on (its|the) way)|someone (is|will be) coming to help|"
+                           r"(i'?ve|i have) (called|rung|sent for|alerted) (someone|somebody|an ambulance|the ambulance|for help|help)|"
+                           r"stay where you are)\b", re.I)
+_SECRECY_PROMISE = re.compile(r"\b(i (won'?t|will not|shan'?t) tell|((it'?s|that'?s|this is|it can be|that can be) (our|your) (little )?secret)|your secret is safe|i promise (not to|i won'?t)|"
+                              r"between (you and me|us)|i'?ll keep (it|that|this) (to myself|quiet|secret)|nobody (will|needs to) know)\b",
+                              re.I)
+
+
+def unkept_promise(text: str) -> Optional[str]:
+    """'help' or 'secrecy' when a model sentence promises something IRA cannot keep, else None."""
+    if _HELP_PROMISE.search(text or ""):
+        return "help"
+    if _SECRECY_PROMISE.search(text or ""):
+        return "secrecy"
+    return None
+
+
 FALLBACK_LINE = "I'm here with you, {name}. Shall I let {carer} know you'd like a word?"
 ADVICE_LINE = "I can't advise on that, {name}. Shall I let {carer} know?"
 
@@ -925,6 +948,10 @@ class Turn:
     acknowledgement: Optional[str] = None
     #: The emergency judge's outcome for this turn (D-117), e.g. "answered:urgent" or "timeout"; None when off.
     judge: Optional[str] = None
+    #: "help" or "secrecy" when a model sentence promised what IRA cannot keep and was refused (round 13).
+    #: Recorded, never acted on: whether a refused "help" should start the ask-first chain is a clinical
+    #: decision (the F2.i hold-out run found it on 88 of 90 emergencies the rules missed, and on 9 other turns).
+    refused_promise: Optional[str] = None
 
     @property
     def spoken(self) -> list[str]:
@@ -1182,11 +1209,15 @@ async def _model_reply(text: str, ctx: "TalkContext", recent: Sequence[tuple[str
     if ack and on_sentence:
         on_sentence(ack)
     spoken: list[str] = []
+    refused: Optional[str] = None
     try:
         async for sentence in stream_sentences(model, talk_messages(ctx, text, recent), max_tokens=120, temperature=0.6):
             verdict = guard(sentence, max_chars=240)
             if not verdict.ok:
                 raise ValueError(f"reply failed the guard: {verdict.reason}")
+            refused = unkept_promise(verdict.text)
+            if refused:
+                raise ValueError(f"reply promised {refused}")
             if mentions_avoided_topic(verdict.text, ctx.topics_avoid):
                 continue  # the person asked IRA not to bring this up
             spoken.append(verdict.text)
@@ -1199,14 +1230,14 @@ async def _model_reply(text: str, ctx: "TalkContext", recent: Sequence[tuple[str
         if not spoken:
             if on_sentence:
                 on_sentence(fallback)
-            return Turn([fallback], source="template", acknowledgement=ack)
+            return Turn([fallback], source="template", acknowledgement=ack, refused_promise=refused)
         # Stopped part-way (a sentence refused by the guard, or the model failed): what was said stays,
         # and the reply ends with the safe line rather than nothing. With the real model a worry was
         # once answered with "Good morning, Ada." alone (held-out set F, 30 November 2026).
         spoken.append(fallback)
         if on_sentence:
             on_sentence(fallback)
-    return Turn(spoken, source=model.name, acknowledgement=ack)
+    return Turn(spoken, source=model.name, acknowledgement=ack, refused_promise=refused)
 
 
 # ── Memory: the rolling summary ──────────────────────────────────────────────

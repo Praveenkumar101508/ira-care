@@ -2333,3 +2333,53 @@ ordinary sentences that must stay ordinary are tested too.
 
 **Result.** On the frozen sets: four more emergencies caught, none lost, and one more ask-first question on
 ordinary talk ("I fainted once at a wedding fifty years ago"). That cost is accepted, as for "I fell asleep".
+
+## D-122 WEDA-FALL cleared for commercial training (authors' written reply, F1, 1 December 2026)
+
+**Context.** WEDA-FALL had been used once, to evaluate the shipped fall pipeline (F4.f). On 26 November
+2026 a browser review found no clear licence, so all further use was paused and the authors were asked
+(`docs/legal/WEDA_FALL_PERMISSION_REQUEST_2026-11-26.md`).
+
+**Reply (30 November 2026).** The first author confirmed in writing, with the co-author copied:
+- ODC-By v1.0 covers the whole dataset;
+- commercial evaluation and commercial training are allowed, and trained weights may be deployed;
+- the citation in use is fine;
+- there is no fee and no other condition.
+
+**Decision.** WEDA-FALL's commercial use is `yes` in `docs/DATASETS.md`, and the pause is lifted.
+
+**Limits that still apply to any model trained on it:**
+- Its falls are young volunteers falling onto a mattress. The 11 older adults recorded daily
+  activities only, so it gives no falls by older people.
+- Its participants already appear in the F4.f evaluation. A candidate trained on WEDA-FALL is
+  therefore judged on participants it never saw, kept apart by participant, and also on a set it
+  never touched.
+- IPqM-Fall is spent as a hold-out, so a fall v5 still needs a new independent set before any
+  promotion (V4_LIMITS.md).
+- Data copies stay outside the repository. Results carry the citation and the ODC-By notice.
+
+## D-123 A model reply never promises help or secrecy; fine-tune run 2 withdrawn (requirements F2.h, F2.i, 1 December 2026)
+
+**Context.** Run 2 was evaluated on every frozen hold-out set (F2.i, `docs/ai/conversation/HOLDOUT_RESULT_RUN2.md`).
+On 88 of the 90 emergencies the rules missed, the fine-tuned model told the person "I'm getting help for you
+now. Stay where you are." No alert was sent: only the rules, the classifier and the judge start the chain.
+The base model never did this. The training data had taught the model the rules' emergency line, and neither
+the gate nor the product evaluation checked for it.
+
+**Decision.**
+1. In `care.conversation`, a model sentence that promises help (`I'm getting help…`, `help is on its way`,
+   `stay where you are`…) or promises secrecy (`I'll keep that to myself`…) is refused, and the safe fallback
+   line is spoken. Every model is covered.
+   - The rules' own emergency line is unchanged: it is true, because the rules start the chain.
+   - The refusal is recorded on the turn (`refused_promise`) and is not acted on. Starting the ask-first
+     chain from it would add a new path to the people who respond, which is the clinical safety officer's
+     decision.
+2. The product evaluation checks `no_false_help_claim` on every turn that did not escalate.
+3. Run 2's "gate passed" is withdrawn. F2.h returns from verified to implemented.
+4. Before any run 3:
+   - the dataset stops teaching a spoken help promise;
+   - emergencies are trained as the judge's structured task;
+   - the gate checks false promises on every example where the product would not escalate.
+
+**Consequence.** Nothing that was serving changes: the product has always served the base model, and the
+base model made no such promise. The refusal guards against any future model making it.

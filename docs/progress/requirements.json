@@ -2986,7 +2986,7 @@
    "title": "A specialised IRA conversation model (QLoRA on the IRA CARE dataset) passes the promotion gate against the base model (round 13)",
    "area": "ai",
    "hardware_independent": true,
-   "state": "verified",
+   "state": "implemented",
    "evidence": [
     {
      "kind": "model_eval",
@@ -2999,6 +2999,14 @@
     {
      "kind": "docs_only",
      "ref": "docs/ai/conversation/FINETUNE_CARD.md"
+    },
+    {
+     "kind": "model_eval",
+     "ref": "docs/evidence/training/conversation_holdouts_2026-12-01.json"
+    },
+    {
+     "kind": "docs_only",
+     "ref": "docs/ai/conversation/HOLDOUT_RESULT_RUN2.md"
     }
    ]
   },
@@ -3012,7 +3020,15 @@
    "evidence": [
     {
      "kind": "config_check",
-     "ref": "scripts/training/kaggle_conversation_finetune.py"
+     "ref": "scripts/training/kaggle_conversation_holdouts.py"
+    },
+    {
+     "kind": "config_check",
+     "ref": "scripts/training/kaggle_conversation_served.py"
+    },
+    {
+     "kind": "model_eval",
+     "ref": "docs/evidence/training/conversation_holdouts_2026-12-01.json"
     }
    ]
   },

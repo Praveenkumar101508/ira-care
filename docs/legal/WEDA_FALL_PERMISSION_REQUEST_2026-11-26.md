@@ -1,4 +1,4 @@
-# WEDA-FALL: permission request (sent)
+# WEDA-FALL: permission request (sent, answered)
 
 This is a record of a request that was sent, kept outside `dataset_permission_requests/`, which holds
 only unsent drafts.
@@ -7,8 +7,12 @@ only unsent drafts.
 the address the dataset's README gives for questions ("Any questions you
 may have, feel free to contact…"), asking for it to be passed to the co-author, Dr Plinio Moreno. The
 publishers' pages (MDPI, PubMed Central) could not be read from the build environment, so the
-co-author's own address was not used. **Awaiting a reply.** Until one is recorded in
-`docs/DATASETS.md`, WEDA-FALL is not used again (training or evaluation) and is not redistributed.
+co-author's own address was not used.
+
+**Answered on 30 November 2026** by the first author, with the co-author copied: ODC-By v1.0 covers the whole
+dataset, including the older participants' recordings; commercial evaluation, commercial training and
+deployment of trained weights are allowed; the citation in use is fine; no other conditions and no fee.
+Recorded in `docs/DATASETS.md` on 1 December 2026. The reply is kept with the company's legal records.
 
 Subject: *WEDA-FALL: confirming the ODC-By licence for use by a commercial fall-detection project*
 

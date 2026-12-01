@@ -175,26 +175,25 @@ library_modelfile = sh(f"ollama show --modelfile {LIBRARY}", env=env).stdout
 # FROM is the model itself; DRAFT is the library's speculative-decoding draft model, a blob Ollama would try
 # to import as safetensors. Neither arm gets a draft model (greedy output does not depend on one).
 rest = "\n".join(l for l in library_modelfile.splitlines() if not l.startswith(("FROM ", "DRAFT ", "#")))
-log("library Modelfile directives: " + ", ".join(sorted({l.split()[0] for l in library_modelfile.splitlines() if l.strip() and not l.startswith("#")})))
 log(f"library {LIBRARY}: quantization {qm.group(1) if qm else '?'}; importing as {QUANT}")
 
 route = {}
 
 
 def import_model(tag, src):
+    """llama.cpp converts the safetensors to GGUF and quantises them as the library model is (Q4_K_M), then
+    Ollama loads the GGUF. Ollama's own safetensors import was tried first on 1 December 2026: it makes only
+    its own quantisations, and those need the MLX runtime, which Linux builds lack."""
     mf = f"{WORK}/{tag.replace(':', '_')}.Modelfile"
-    open(mf, "w").write(f"FROM {src}\n{rest}\n")
     t = time.time()
-    r = sh(f"ollama create {tag} -q {QUANT.lower()} -f {mf}", env=env, timeout=5400)
-    if r.returncode == 0:
-        route[tag] = "ollama create from safetensors"
-        log(f"{tag}: imported from safetensors in {round(time.time() - t)} s")
-        return
-    log(f"{tag}: ollama could not import the safetensors ({r.stderr.strip()[-500:]}); trying llama.cpp")
     lc = f"{WORK}/llama.cpp"
     if not os.path.isdir(lc):
         sh(f"git clone -q --depth 1 https://github.com/ggml-org/llama.cpp {lc}")
         sh(f"{sys.executable} -m pip install -q -r {lc}/requirements/requirements-convert_hf_to_gguf.txt")
+        # Its pinned transformers cannot read Gemma 4's tokenizer settings (run of 1 December 2026); the
+        # version the fine-tune was trained with can.
+        r = sh(f"{sys.executable} -m pip install -q transformers==5.24.1 sentencepiece protobuf {lc}/gguf-py")
+        log(f"converter deps rc={r.returncode} {r.stderr[-300:] if r.returncode else ''}")
         b = sh(f"cmake -S {lc} -B {lc}/build -DGGML_CUDA=OFF -DLLAMA_CURL=OFF >/dev/null && "
                f"cmake --build {lc}/build --target llama-quantize -j 4 >/dev/null", timeout=3600)
         log(f"llama.cpp {sh(f'git -C {lc} rev-parse HEAD').stdout.strip()} build rc={b.returncode}")
@@ -244,7 +243,7 @@ for label, tag, sets in RUNS:
         out = f"/kaggle/working/{label}-{name}.json"
         t = time.time()
         r = sh(f"{sys.executable} -m scripts.eval_care_model --model ollama:{tag} --set {s} --quiet "
-               f"--label '{label}, {name}, Ollama {QUANT}, Kaggle' --out {out}", cwd=IRA, env=evenv, timeout=7200)
+               f"--label '{label}, {name}, Ollama ({route.get(tag, "library " + QUANT)}), Kaggle' --out {out}", cwd=IRA, env=evenv, timeout=7200)
         if os.path.exists(out):
             reports[label][name] = json.load(open(out))
             rep = reports[label][name]
