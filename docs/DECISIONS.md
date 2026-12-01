@@ -378,7 +378,7 @@ the deterministic model the tests and CI use, and `off` means templates only. A 
 composed from the person's context (name, routines, medication due, earlier answers today,
 the rolling summary) in the person's language setting (default en-GB), one short warm
 question at a time. The template takes over whenever the model fails, its first sentence is
-slower than `IRA_CARE_MODEL_FIRST_SENTENCE_S` (default 4 seconds), or the reply fails the
+slower than `IRA_CARE_MODEL_FIRST_SENTENCE_S` (default 4 seconds when this was decided; 12 s now, `FIRST_SENTENCE_S` in `care/conversation.py`, after round 4 (D-073, `docs/MODEL_CHOICE.md`)), or the reply fails the
 guard; a composed medication question that does not name the medication is not used, because
 the answer is read against that name. `care_checkins.question_source` records which path
 asked. Model output is streamed and cut into sentences as they complete, so the watch speaks
@@ -2319,3 +2319,17 @@ could reach it. It was still reachable through three places:
 - Still reached: `memory/namespaces.py`, 94 lines of constants that the delegated-account check
   refuses as names.
 - The inherited code is not deleted: the private edition's own entry points still use it.
+
+## D-121 The keyword rules and the "are you OK?" reader widened from the training-data probe (requirement F5, 1 December 2026)
+
+**Context.** Putting new training phrases through the product's readers found real gaps:
+- stroke signs ("my face has gone droopy", slurred speech, sight lost), fainting, sick blood and a break-in
+  were not red flags;
+- a bare "well..." closed an "are you OK?" check as OK;
+- several clear calls for help read only as "unclear".
+
+**Decision.** Widen both readers (`docs/ai/conversation/ROUND13_RULES.md`). Each new line has tests, and the
+ordinary sentences that must stay ordinary are tested too.
+
+**Result.** On the frozen sets: four more emergencies caught, none lost, and one more ask-first question on
+ordinary talk ("I fainted once at a wedding fifty years ago"). That cost is accepted, as for "I fell asleep".

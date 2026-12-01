@@ -704,7 +704,7 @@
    "title": "Watch speech recognition: one listener at a time, destroyed on every path, crash recovery (D1)",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
@@ -717,6 +717,14 @@
     {
      "kind": "unit_test",
      "ref": "#48"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WATCH_RECOGNISER_EMULATOR_RUN.md"
+    },
+    {
+     "kind": "emulator",
+     "ref": "scripts/emulator/watch_smoke.py"
     }
    ]
   },
@@ -2053,7 +2061,7 @@
    "title": "Privileged prebuilt watch app with a privapp allowlist that matches the manifest",
    "area": "os",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "config_check",
@@ -2070,6 +2078,18 @@
     {
      "kind": "unit_test",
      "ref": "supracloud-jarvis/ira/tests/readiness/test_os_product_layer.py::test_privileged_allowlist_matches_the_merged_aosp_manifest"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/os/OS_LAYER_EMULATOR_RUN.md"
+    },
+    {
+     "kind": "emulator",
+     "ref": "scripts/emulator/os_layer_check.py"
+    },
+    {
+     "kind": "build",
+     "ref": ".github/workflows/os-layer.yml"
     }
    ]
   },
@@ -2775,7 +2795,7 @@
      "ref": "docs/legal/dataset_permission_requests/FALLALLD.md"
     }
    ],
-   "blocked_by": "the FallAllD authors"
+   "blocked_by": "not the authors: the dataset's own IEEE DataPort page (doi:10.21227/bnya-mn34, read 1 December 2026) says 'Open Access' and 'License: Creative Commons Attribution', so the licence already grants use with attribution. What remains is the download: DataPort serves the files only to a logged-in free IEEE account, whose terms are the owner's to accept"
   },
   {
    "id": "F1.f",
@@ -3018,7 +3038,7 @@
    "hardware_independent": true,
    "state": "blocked_external",
    "evidence": [],
-   "blocked_by": "a watch that gives the app raw PPG (the IRA watch's sensor HAL, E3.f): current Wear OS watches give the app finished heart-rate values only, so no product path carries the PPG the learned selector reads"
+   "blocked_by": "a physical Samsung Galaxy Watch that the Samsung Health Sensor SDK supports (raw PPG to apps; the SDK does not run on emulators), the owner's acceptance of the SDK's licence terms (development needs developer mode, not partnership; distribution needs Samsung's partner approval), or the IRA watch's own sensor HAL (E3.f). Measurements are for wellness, not diagnosis"
   },
   {
    "id": "F3.e",
@@ -3311,6 +3331,14 @@
     {
      "kind": "model_eval",
      "ref": "docs/evidence/eval/round9/set162_after_fake.json"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "supracloud-jarvis/ira/tests/care/test_care_round13_rules.py"
+    },
+    {
+     "kind": "model_eval",
+     "ref": "docs/evidence/eval/round13/rules_after.json"
     }
    ]
   },

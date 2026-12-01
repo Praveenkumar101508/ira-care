@@ -9,8 +9,8 @@ inventing a test.
 | Route | Requirements |
 |---|---|
 | a model evaluation, here | 1 |
-| a physical watch or phone | 5 |
-| the AOSP build host (Cuttlefish) | 14 |
+| a physical watch or phone | 4 |
+| the AOSP build host (Cuttlefish) | 13 |
 | a staging server | 5 |
 | a reviewer | 1 |
 | not an integration target | 21 |
@@ -21,7 +21,6 @@ inventing a test.
 | C-13.a | Phone speaks IRA's answer (speech out) | unit_test | a physical watch or phone | text-to-speech on a phone |
 | C-13.b | Phone listens for one utterance and keeps no recording (speech in) | unit_test | a physical watch or phone | a microphone on a phone |
 | C-15.a | Push token is unregistered on sign-out, and being offline does not block sign-out | unit_test | a physical watch or phone | push tokens need Firebase or APNs on a device; the web build has no push |
-| C-17.a | Watch speech recognition: one listener at a time, destroyed on every path, crash recovery (D1) | build, unit_test | a physical watch or phone | the emulator has no speech recogniser to drive |
 | C-22.c | System-wide security review of the integrated stack (threat model, secrets, dependencies, transport) | browser, docs_only, unit_test | a reviewer | a system-wide security review: an independent reviewer (C-22.d is the penetration test) |
 | D1.a | Watch check-ins by voice and touch | build, unit_test | a physical watch or phone | touch is shown on the emulator; voice needs a microphone |
 | D2.f | Phone app typecheck and tests in CI | build | not an integration target | a CI build-and-test job: its evidence is the job |
@@ -29,7 +28,6 @@ inventing a test.
 | D4.a | One capability list held by backend, watch and dashboard | unit_test | not an integration target | one list in three code bases: a consistency check, already a unit test |
 | E1.a | Five-layer architecture (app, launcher, system image, firmware, production OS) written down with what exists | docs_only, unit_test | not an integration target | a document of the five layers; booting them is its own rows (E2.i, E2.l) |
 | E2.a | Cuttlefish product makefile and product registration | config_check, unit_test | the AOSP build host (Cuttlefish) |  |
-| E2.b | Privileged prebuilt watch app with a privapp allowlist that matches the manifest | config_check, unit_test | the AOSP build host (Cuttlefish) |  |
 | E2.c | First-boot permission grants (proposal) | config_check, unit_test | the AOSP build host (Cuttlefish) |  |
 | E2.d | Framework overlay | config_check, unit_test | the AOSP build host (Cuttlefish) |  |
 | E2.f | Boot animation frames produced and shown at boot | config_check, docs_only, emulator, unit_test | the AOSP build host (Cuttlefish) | shown by Android's own boot animation player on an emulator (docs/evidence/os/BOOT_ANIMATION_EMULATOR_RUN.md); at the boot of the IRA image itself, E2.i |
