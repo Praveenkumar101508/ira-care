@@ -376,7 +376,10 @@ class PhoneSmoke:
         t0 = time.time()
         status = self.api("GET", self.person_path("status"), None, self.h_coord)
         self.tap_id("home-care")
-        nodes = self.wait_for(lambda n: find_id(n, "tab-plan") is not None, a.ui_timeout)
+        # The record's readings arrive with the person's status, after the screen itself (run 46745485747: the
+        # screen was read 6 s in, before they were drawn). Wait until the record shows them, or the timeout.
+        nodes = self.wait_for(lambda n: find_id(n, "tab-plan") is not None and not person_record_problems(n, name, status),
+                              a.ui_timeout)
         problems = person_record_problems(nodes, name, status)
         self.step("person_record_shown", not problems, t0, missing=problems, screenshot=self.shot("person_record"),
                   readings=status.get("latest_readings"))
