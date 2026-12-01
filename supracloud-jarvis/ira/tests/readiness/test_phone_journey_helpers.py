@@ -251,3 +251,11 @@ def test_audio_from_the_speech_engines_own_process_is_found_and_no_other():
            "I/TextToSpeech( 7001): Sucessfully bound to com.reecedunn.espeak"]
     assert p.engine_audio_lines(log, "8123") == ["D/AudioTrack( 8123): start(): track 0x7a stream 3"]
     assert p.engine_audio_lines(log, "") == [] and p.engine_audio_lines(log, "9999") == []
+
+
+def test_the_recogniser_is_up_or_released_by_its_own_service_record():
+    p = _phone_voice()
+    up = "  * ServiceRecord{ab u0 com.elishaazaria.sayboard/.services.SayboardRecognitionService}\n    app=ProcessRecord{...}\n"
+    assert p.recogniser_live(up)
+    assert not p.recogniser_live("ACTIVITY MANAGER SERVICES (dumpsys activity services)\n  (nothing)\n")
+    assert not p.recogniser_live("  * ServiceRecord{x u0 com.elishaazaria.sayboard/.ime.IMEService}\n")

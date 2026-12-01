@@ -131,6 +131,11 @@ def engine_audio_lines(log_lines: list[str], pid: str) -> list[str]:
     return [l.strip()[:200] for l in log_lines if (f"({pid.rjust(5)})" in l or f"( {pid})" in l) and any(k in l for k in tags)]
 
 
+def recogniser_live(dumpsys: str) -> bool:
+    """`dumpsys activity services <recogniser package>` shows its recognition service up (bound)."""
+    return "ServiceRecord" in dumpsys and "(nothing)" not in dumpsys and "RecognitionService" in dumpsys
+
+
 def bound_from(dumpsys_services: str, client: str) -> bool:
     """`dumpsys activity services <package>` shows a live binding from `client`."""
     return "ServiceRecord" in dumpsys_services and client in dumpsys_services
@@ -702,7 +707,14 @@ class PhoneSmoke:
             words = [x.get("text", "") for x in heard_line if x.get("resource-id", "").split("/")[-1].startswith("talk-ira-")][-1:]
             after = self.adb("shell", *find_cmd)
             new_audio = sorted(set(audio_files(after)) - set(audio_files(before)))
-            released = not bound_from(self.adb("shell", "dumpsys", "activity", "services", RECOGNISER[0]), PACKAGE)
+            # Since Android 12 the system server binds to the recognition service for the app, so the binding never
+            # names the app (watch run 46580081128). Released means the recognition service is no longer up.
+            released = False
+            for _ in range(10):
+                if not recogniser_live(self.adb("shell", "dumpsys", "activity", "services", RECOGNISER[0])):
+                    released = True
+                    break
+                time.sleep(1)
             # What the recogniser and the platform said, so a failed session can be read (run 46566984615).
             said = [l.strip()[:220] for l in self.adb("logcat", "-d", "-v", "brief").splitlines()
                     if any(k in l for k in ("sayboard", "Sayboard", "SpeechRecognizer", "RecognitionService", "ExpoSpeech",
