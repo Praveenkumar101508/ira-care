@@ -724,7 +724,7 @@ class PhoneSmoke:
                                                if (n.get("text") or n.get("content-desc"))][:12],
                                      "models_page": after})
             # Run 46718923128: the Models page found the model ("InstalledModelReference(...)" in its log), yet the
-            # recognition service had no model, here and after a warm-up press (run 46721930120). Sayboard keeps the
+            # recognition service had no model, here and after a warm-up press (run 46723151290). Sayboard keeps the
             # list in its JetPref preferences, written after the change; a force-stop straight after the screen can
             # lose that write. Leave the screen as a person does (Home), so it stops normally, then look for the
             # entry in both the app's storage and its device-protected storage.
