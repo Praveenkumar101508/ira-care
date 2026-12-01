@@ -78,7 +78,8 @@ SENSITIVE_KEYS = ("location", "note", "text", "latitude", "longitude", "accuracy
 #: "second_wearer" needs readings on the watch to have something to keep apart (C-21.a).
 #: "fall_doubt" (C-5.a, C-18.a) runs in the shorter simulated-sensor job: the full journey is near its hour.
 #: "aosp_platform" needs the aosp flavour on a plain Android image (D1b, E2.j).
-OPT_IN_GROUPS = ("readings", "activity", "second_wearer", "activity_hours", "fall_doubt", "aosp_platform")
+#: "recogniser" (C-17.a) installs an open recogniser, so it runs last, in the simulated-sensor job.
+OPT_IN_GROUPS = ("readings", "activity", "second_wearer", "activity_hours", "fall_doubt", "aosp_platform", "recogniser")
 #: The carer in the visit group (a fictional first name).
 VISIT_CARER = "Uday"
 
@@ -390,6 +391,80 @@ def speech_events(logcat: str, since_s: float = 0.0) -> list[dict]:
         kv = dict(re.findall(r"(\w+)=(\S+)", msg))
         out.append({"t": t, "what": msg.split()[0] if msg else "", **kv})
     return out
+
+
+_LISTEN = re.compile(r"^\s*(\d+(?:\.\d+)?)\s.*?IraListen\s*:\s*(.*)$")
+
+
+def listen_events(logcat: str, since_s: float = 0.0) -> list[dict]:
+    """The watch's IraListen lines (voice/Listener.kt) from `logcat -v epoch`, at or after `since_s`."""
+    out = []
+    for line in logcat.splitlines():
+        m = _LISTEN.match(line)
+        if not m or float(m.group(1)) < since_s:
+            continue
+        msg = m.group(2).strip()
+        out.append({"t": float(m.group(1)), "what": msg.split()[0] if msg else "", **dict(re.findall(r"(\w+)=(\S+)", msg))})
+    return out
+
+
+def listen_sessions(events: list[dict]) -> list[dict]:
+    """One row per recogniser the watch created: when, how it ended, whether it was destroyed."""
+    sessions: dict[str, dict] = {}
+    for e in events:
+        sid = e.get("id")
+        if sid is None:
+            continue
+        s = sessions.setdefault(sid, {"id": sid, "created": None, "started": False, "ready": False, "ended_by": None,
+                                      "destroyed": None})
+        if e["what"] == "create":
+            s["created"] = e["t"]
+        elif e["what"] == "start":
+            s["started"] = True
+        elif e["what"] == "ready":
+            s["ready"] = True
+        elif e["what"] == "error" and s["ended_by"] is None:
+            s["ended_by"] = f"error {e.get('code')}"
+        elif e["what"] == "result" and s["ended_by"] is None:
+            s["ended_by"] = "result"
+        elif e["what"] == "cancel" and s["ended_by"] is None:
+            s["ended_by"] = "cancelled by the watch"
+        elif e["what"] == "destroy":
+            s["destroyed"] = e["t"]
+    return sorted(sessions.values(), key=lambda s: (s["created"] is None, s["created"] or 0))
+
+
+def listen_problems(sessions: list[dict]) -> list[str]:
+    """C-17.a from the watch's own lines: every recogniser created was started and destroyed, and the
+    next one was created only after the previous one was destroyed (one at a time)."""
+    problems = []
+    for s in sessions:
+        if s["created"] is None:
+            problems.append(f"session {s['id']}: events without a create")
+        if not s["started"]:
+            problems.append(f"session {s['id']}: never started")
+        if s["destroyed"] is None:
+            problems.append(f"session {s['id']}: never destroyed")
+    for a, b in zip(sessions, sessions[1:]):
+        if a["destroyed"] is not None and b["created"] is not None and b["created"] < a["destroyed"]:
+            problems.append(f"session {b['id']} was created before session {a['id']} was destroyed")
+    return problems
+
+
+def recogniser_bound(dumpsys: str, client: str) -> bool:
+    """`dumpsys activity services <recogniser package>` shows a live binding from `client`."""
+    if "(nothing)" in dumpsys or "ServiceRecord" not in dumpsys:
+        return False
+    return client in dumpsys
+
+
+#: Open speech recognisers the journey may install on an image without one (test only, never shipped):
+#: package -> its RecognitionService component.
+RECOGNISERS = {"com.elishaazaria.sayboard": "com.elishaazaria.sayboard/.services.SayboardRecognitionService"}
+#: Where the Sayboard build reads Vosk models from (its Constants.getModelsDirectory, per locale).
+RECOGNISER_MODEL_DIR = "/sdcard/Android/data/com.elishaazaria.sayboard/files/Models/en-US"
+#: The Talk button's description (MainActivity).
+TALK_DESC = "Talk to IRA"
 
 
 #: Open text-to-speech engines the journey may install on an image without one (test only, never shipped).
@@ -1800,6 +1875,138 @@ class Smoke:
                   ends=sorted({e.get("how") for e in events if e["what"] == "end"} - {None}),
                   volume_changes=[(e.get("from"), e.get("to")) for e in events if e["what"] == "volume"][:12])
 
+    def listen_session(self, label: str, since: float, *, kill_after_ready: bool = False, timeout_s: float = 60) -> dict:
+        """Presses Talk once and follows the recogniser session it opens, from the watch's IraListen lines
+        and from outside (whether the recogniser still holds a binding from the watch). With
+        `kill_after_ready`, the recogniser's process is stopped while it is listening."""
+        w, pkg = self.wrist, self.a.package
+        rec_pkg = next(iter(RECOGNISERS))
+        before = {s["id"] for s in listen_sessions(listen_events(
+            self.adb("logcat", "-d", "-v", "epoch", "-s", "IraListen:I", timeout=60, check=False), since))}
+        pressed = w.tap(TALK_DESC)
+        bound_while_listening = None
+        killed = None
+        deadline = time.time() + timeout_s
+        sessions: list[dict] = []
+        while time.time() < deadline:
+            log = self.adb("logcat", "-d", "-v", "epoch", "-s", "IraListen:I", timeout=60, check=False)
+            sessions = [s for s in listen_sessions(listen_events(log, since)) if s["created"] is not None]
+            fresh = [s for s in sessions if s["id"] not in before]
+            current = fresh[-1] if fresh else None
+            if current and current["ready"] and bound_while_listening is None:
+                bound_while_listening = recogniser_bound(self.adb("shell", "dumpsys", "activity", "services", rec_pkg,
+                                                                  timeout=60, check=False), pkg)
+                if kill_after_ready and killed is None:
+                    self.adb("shell", "am", "force-stop", rec_pkg, timeout=60, check=False)
+                    killed = time.time()
+            if current and current["destroyed"] is not None:
+                break
+            time.sleep(1)
+        # The watch's talk turn ends after it says it did not catch that; wait for the button to come back.
+        # The button keeps its description while disabled; its label reads "Talking…" until the turn ends.
+        self.wait_until(lambda: not any("Talking" in v for v in w.visible()) or None, 40, every=3)
+        after = self.adb("shell", "dumpsys", "activity", "services", rec_pkg, timeout=60, check=False)
+        snap = w.snapshot(label)
+        return {"pressed": pressed, "sessions": sessions, "new_session": current is not None, "bound_while_listening": bound_while_listening,
+                "bound_after": recogniser_bound(after, pkg), "killed": killed is not None, **snap}
+
+    def journey_recogniser(self) -> None:
+        """C-17.a against a real recogniser on the emulator: an open one (test only, never shipped) is put on the
+        image and made the default, and the watch's Talk button is pressed. Each session must be started,
+        destroyed and released (no binding from the watch left on the recogniser), one at a time, on every
+        path the emulator can produce:
+          1. the recogniser refuses at once (no language model installed): three times, nothing left behind;
+          2. a model installed, the emulator's microphone silent: the recogniser listens until the watch's own
+             time limit ends the session (cancel, destroy);
+          3. the recogniser's process is killed while it is listening: the watch is told, destroys the session,
+             does not crash, and the next press listens again.
+        A recognised answer needs speech into the emulator's microphone; that path stays with the unit tests
+        (SpeechCoreTest) and is recorded as not checked here."""
+        if self.a.api_only:
+            print(json.dumps({"skipped": "recogniser", "why": "needs the emulator (adb)"}), flush=True)
+            return
+        if not self.a.recogniser_apk:
+            print(json.dumps({"not_checked": "recogniser", "why": "no recogniser APK given (--recogniser-apk)"}), flush=True)
+            return
+        pkg = self.a.package
+        rec_pkg, component = next(iter(RECOGNISERS.items()))
+        t0 = time.time()
+        r = subprocess.run([self.a.adb, "-s", self.a.serial, "install", "-r", self.a.recogniser_apk], capture_output=True, text=True, timeout=900)
+        self.adb("shell", "pm", "grant", rec_pkg, "android.permission.RECORD_AUDIO", check=False)
+        self.adb("shell", "settings", "put", "secure", "voice_recognition_service", component, check=False)
+        chosen = self.adb("shell", "settings", "get", "secure", "voice_recognition_service", check=False).strip()
+        services = self.adb("shell", "cmd", "package", "query-services", "-a", "android.speech.RecognitionService", check=False)
+        if not self.step("recogniser_installed", r.returncode == 0 and chosen == component and rec_pkg in services, t0,
+                         recogniser=component, default=chosen, output=(r.stdout + r.stderr).strip()[-200:],
+                         services=[l.strip() for l in services.splitlines() if "/" in l][:4]):
+            return
+        try:
+            # 1. Refused at once: no model.
+            t0 = time.time()
+            since = float(self.adb("shell", "date", "+%s", timeout=30, check=False).strip() or 0)
+            runs = [self.listen_session(f"recogniser_refused_{i}", since) for i in (1, 2, 3)]
+            sessions = runs[-1]["sessions"]
+            problems = listen_problems(sessions)
+            self.step("recogniser_refused_sessions_destroyed_one_at_a_time",
+                      len(sessions) == 3 and not problems and all(s["ended_by"] and s["ended_by"].startswith("error") for s in sessions)
+                      and not any(x["bound_after"] for x in runs), t0, problems=problems, sessions=sessions,
+                      bound_after=[x["bound_after"] for x in runs], pressed=[x["pressed"] for x in runs])
+            # 2. Listening, silent microphone, ended by the watch's own limit.
+            t0 = time.time()
+            placed = self.place_recogniser_model()
+            if not self.step("recogniser_model_placed", placed["ok"], t0, **placed):
+                return
+            t0 = time.time()
+            since = float(self.adb("shell", "date", "+%s", timeout=30, check=False).strip() or 0)
+            run = self.listen_session("recogniser_listening_timeout", since, timeout_s=90)
+            s = run["sessions"][-1] if run["sessions"] else {}
+            problems = listen_problems(run["sessions"])
+            self.step("recogniser_listening_session_ends_and_is_released",
+                      len(run["sessions"]) == 1 and s.get("ready") and not problems and run["bound_while_listening"] is True
+                      and run["bound_after"] is False, t0, problems=problems, sessions=run["sessions"],
+                      bound_while_listening=run["bound_while_listening"], bound_after=run["bound_after"])
+            # 3. Killed while listening, then listening again.
+            t0 = time.time()
+            since = float(self.adb("shell", "date", "+%s", timeout=30, check=False).strip() or 0)
+            killed = self.listen_session("recogniser_killed", since, kill_after_ready=True, timeout_s=90)
+            again = self.listen_session("recogniser_after_kill", since, timeout_s=90)
+            sessions = again["sessions"]
+            problems = listen_problems(sessions)
+            crash = app_crashes(self.adb("logcat", "-d", "-b", "crash", timeout=60, check=False), pkg)
+            first = sessions[0] if sessions else {}
+            self.step("recogniser_killed_mid_listen_watch_recovers",
+                      killed["killed"] and len(sessions) == 2 and not problems and first.get("ended_by", "").startswith("error")
+                      and sessions[1].get("ready") and not killed["bound_after"] and not again["bound_after"] and not crash, t0,
+                      problems=problems, sessions=sessions, crashes=crash[:3])
+            print(json.dumps({"not_checked": "recogniser_result_path",
+                              "why": "the emulator's microphone carries no speech; a recognised answer is covered by SpeechCoreTest"}), flush=True)
+        finally:
+            (self.out / "listen_log.txt").write_text(self.adb("logcat", "-d", "-v", "epoch", "-s", "IraListen:I", timeout=60, check=False)[-100_000:])
+            self.adb("shell", "settings", "delete", "secure", "voice_recognition_service", check=False)
+            self.adb("uninstall", rec_pkg, timeout=300, check=False)
+
+    def place_recogniser_model(self) -> dict:
+        """Unpacks the Vosk model archive (--recogniser-model) and pushes it where the recogniser reads models."""
+        if not self.a.recogniser_model:
+            return {"ok": False, "why": "no model archive given (--recogniser-model)"}
+        import tempfile
+        import zipfile
+        tmp = Path(tempfile.mkdtemp(prefix="vosk-"))
+        with zipfile.ZipFile(self.a.recogniser_model) as z:
+            z.extractall(tmp)
+        tops = [p for p in tmp.iterdir() if p.is_dir()]
+        if len(tops) != 1:
+            return {"ok": False, "why": f"expected one model folder in the archive, found {[p.name for p in tops]}"}
+        # The app makes its external files folder at its first start; make it here too, then push.
+        self.adb("shell", "monkey", "-p", next(iter(RECOGNISERS)), "-c", "android.intent.category.LAUNCHER", "1", timeout=120, check=False)
+        time.sleep(5)
+        self.adb("shell", "mkdir", "-p", RECOGNISER_MODEL_DIR, check=False)
+        out = self.adb("push", str(tops[0]), RECOGNISER_MODEL_DIR + "/", timeout=600, check=False)
+        listing = self.adb("shell", "ls", f"{RECOGNISER_MODEL_DIR}/{tops[0].name}", check=False)
+        self.wrist.home(60)
+        return {"ok": "am" in listing.split() or "conf" in listing.split(), "model": tops[0].name,
+                "push": str(out).strip()[-160:], "listing": listing.split()[:8]}
+
     def journey_aosp_platform(self) -> None:
         """D1b.a, D1b.b, E2.j: the aosp flavour on a plain Android image with no Google service on it.
         The core journey above (pairing, permissions, Help, the alert on the server) ran on this image;
@@ -2520,6 +2727,8 @@ def main(argv=None) -> int:
     ap.add_argument("--package", default="care.ira.watch.debug")
     ap.add_argument("--skip-install", action="store_true", help="the APK is already installed (a re-run)")
     ap.add_argument("--tts-apk", default=None, help="test only: an open text-to-speech engine APK to install first (C-18.a)")
+    ap.add_argument("--recogniser-apk", default=None, help="test only: an open speech recogniser APK for the recogniser group (C-17.a)")
+    ap.add_argument("--recogniser-model", default=None, help="test only: a Vosk model .zip for that recogniser (C-17.a)")
     ap.add_argument("--ui-timeout", type=float, default=300.0)
     ap.add_argument("--api", default=None, help="the backend on host port 8000, e.g. http://127.0.0.1:8000")
     ap.add_argument("--credentials", default=None, help="seed-format JSON (scripts/demo/seed_demo.py --out)")

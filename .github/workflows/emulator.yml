@@ -50,7 +50,7 @@ on:
         type: boolean
         default: false
       steps:
-        description: "Extended journey groups after the eleven core steps (care-journey only): all, or a comma list of medication, checkin, fall, help_during_fall, offline, reboot, server_errors, permission, visit, storage, crash, unpair, accessibility; or readings, activity, second_wearer, activity_hours (simulated-sensor build only)"
+        description: "Extended journey groups after the eleven core steps (care-journey only): all, or a comma list of medication, checkin, fall, help_during_fall, offline, reboot, server_errors, permission, visit, storage, crash, unpair, accessibility; or readings, activity, second_wearer, activity_hours (simulated-sensor build only); or fall_doubt, recogniser"
         type: string
         default: all
       simulated_sensors:
@@ -195,6 +195,31 @@ jobs:
           echo "eSpeak NG from F-Droid: $name, versionCode $code, sha256 $sum"
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/tts.apk" "https://f-droid.org/repo/$name"
           echo "$sum  $RUNNER_TEMP/tts.apk" | sha256sum -c
+      - name: Fetch an open speech recogniser and a model for it (test only, C-17.a)
+        # The Wear OS emulator image has no speech recogniser. Sayboard (GPL-3.0, F-Droid; Vosk, Apache-2.0)
+        # is installed on the emulator for the recogniser group only, then removed; never shipped. Its x86_64
+        # build is taken from F-Droid's index and its sha256 checked against the index. The Vosk small English
+        # model (Apache-2.0) comes from alphacephei.com and must match the pinned sha256, which is also the
+        # one a Hugging Face mirror of the same archive publishes, so two sources agree.
+        if: ${{ contains(inputs.steps, 'recogniser') && inputs.flavour != 'aosp' }}
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/fdroid-index-rec.json" https://f-droid.org/repo/index-v2.json
+          python3 - "$RUNNER_TEMP/fdroid-index-rec.json" > "$RUNNER_TEMP/rec.txt" <<'PY'
+          import json, sys
+          idx = json.load(open(sys.argv[1]))
+          versions = idx["packages"]["com.elishaazaria.sayboard"]["versions"].values()
+          x86 = [v for v in versions if "x86_64" in (v["manifest"].get("nativecode") or [])]
+          if not x86:
+              sys.exit("no x86_64 build of Sayboard in F-Droid's index")
+          best = max(x86, key=lambda v: v["manifest"]["versionCode"])
+          print(best["file"]["name"].lstrip("/"), best["file"]["sha256"], best["manifest"]["versionCode"])
+          PY
+          read -r name sum code < "$RUNNER_TEMP/rec.txt"
+          echo "Sayboard from F-Droid: $name, versionCode $code, sha256 $sum"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/recogniser.apk" "https://f-droid.org/repo/$name"
+          echo "$sum  $RUNNER_TEMP/recogniser.apk" | sha256sum -c
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/vosk-model.zip" https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
+          echo "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498  $RUNNER_TEMP/vosk-model.zip" | sha256sum -c
       - name: Boot the Wear OS emulator and run the smoke journey
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -206,7 +231,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: python3 scripts/emulator/watch_smoke.py --apk watch/app/build/outputs/apk/${{ inputs.flavour || 'wearos' }}/debug/app-${{ inputs.flavour || 'wearos' }}-debug.apk --out build/emulator-smoke ${{ contains(inputs.steps, 'fall_doubt') && inputs.flavour != 'aosp' && format('--tts-apk {0}/tts.apk', runner.temp) || '' }} ${{ inputs.journey == 'care-journey' && format('--api http://127.0.0.1:8000 --credentials {0}/seed.json --steps "{1}"', runner.temp, inputs.steps) || '' }} && if [ "${{ inputs.instrumented }}" = "true" ] && [ -d watch/app/src/androidTest ]; then (cd watch && ./gradlew --no-daemon --console=plain connectedWearosDebugAndroidTest); fi
+          script: python3 scripts/emulator/watch_smoke.py --apk watch/app/build/outputs/apk/${{ inputs.flavour || 'wearos' }}/debug/app-${{ inputs.flavour || 'wearos' }}-debug.apk --out build/emulator-smoke ${{ contains(inputs.steps, 'fall_doubt') && inputs.flavour != 'aosp' && format('--tts-apk {0}/tts.apk', runner.temp) || '' }} ${{ contains(inputs.steps, 'recogniser') && inputs.flavour != 'aosp' && format('--recogniser-apk {0}/recogniser.apk --recogniser-model {0}/vosk-model.zip', runner.temp) || '' }} ${{ inputs.journey == 'care-journey' && format('--api http://127.0.0.1:8000 --credentials {0}/seed.json --steps "{1}"', runner.temp, inputs.steps) || '' }} && if [ "${{ inputs.instrumented }}" = "true" ] && [ -d watch/app/src/androidTest ]; then (cd watch && ./gradlew --no-daemon --console=plain connectedWearosDebugAndroidTest); fi
 
       - name: Show the end of the demo API log (on failure)
         if: failure() && inputs.journey == 'care-journey'
