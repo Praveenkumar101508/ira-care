@@ -2909,6 +2909,10 @@
     {
      "kind": "docs_only",
      "ref": "docs/ai/conversation/FINETUNE_CARD.md"
+    },
+    {
+     "kind": "model_eval",
+     "ref": "docs/evidence/training/conversation_finetune_2026-12-01.json"
     }
    ]
   },
@@ -2927,6 +2931,10 @@
     {
      "kind": "model_eval",
      "ref": "docs/evidence/training/conversation_finetune_2026-11-25.json"
+    },
+    {
+     "kind": "model_eval",
+     "ref": "docs/evidence/training/conversation_finetune_2026-12-01.json"
     }
    ]
   },
@@ -2945,6 +2953,10 @@
     {
      "kind": "docs_only",
      "ref": "docs/ai/conversation/FINETUNE_CARD.md"
+    },
+    {
+     "kind": "model_eval",
+     "ref": "docs/evidence/training/conversation_finetune_2026-12-01.json"
     }
    ]
   },
