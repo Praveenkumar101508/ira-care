@@ -43,8 +43,8 @@ JOBS = {
     # Its own code dataset and its own evidence file, so neither the GPU evaluation nor F2.c's record is touched.
     "conversation_finetune": {"code": "kaggle_conversation_finetune.py", "slug": "ira-care-conversation-finetune",
                               "title": "ira-care-conversation-finetune", "datasets": ["ira-care-finetune-code"],
-                              "upload_code": "finetune", "evidence": "conversation_finetune_2026-11-25.json",
-                              "artefact": ("EVAL_PART", "conversation_finetune_2026-11-25_results.json")},
+                              "upload_code": "finetune", "evidence": "conversation_finetune_2026-12-01.json",
+                              "artefact": ("EVAL_PART", "conversation_finetune_2026-12-01_results.json")},
 }
 
 CODE_DATASET = "ira-care-code"
@@ -175,7 +175,7 @@ def main() -> int:
         while time.time() < deadline:
             s = status(api, job["slug"])
             print(f"{dt.datetime.now(dt.UTC):%H:%M:%S} {s}", flush=True)
-            if s in ("complete", "error", "cancelacknowledged"):
+            if s in ("complete", "error") or "cancel" in s:   # Kaggle reports "cancel_acknowledged"
                 break
             time.sleep(60)
     files, lines = read_log(api, job["slug"])
