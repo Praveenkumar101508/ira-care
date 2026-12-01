@@ -1,0 +1,39 @@
+menu "IRA CARE bench prototype"
+
+config IRA_BASE_URL
+    string "Care server address (https only)"
+    default ""
+    help
+        The test server's address, for example the one the "watch device test server" workflow prints.
+        Never commit a real address or token into sdkconfig.
+
+config IRA_PAIRING_CODE
+    string "Pairing code (works once, for 15 minutes)"
+    default ""
+    help
+        Created on the dashboard (the person, Health and wellbeing, Create a pairing code). Used once at
+        first start; the device token the server returns is kept in flash, never printed.
+
+config IRA_PIN_I2C_SDA
+    int "IMU I2C SDA pin"
+    default 8
+config IRA_PIN_I2C_SCL
+    int "IMU I2C SCL pin"
+    default 9
+config IRA_PIN_MODEM_TX
+    int "Modem UART TX pin (to the modem's RX)"
+    default 17
+config IRA_PIN_MODEM_RX
+    int "Modem UART RX pin (from the modem's TX)"
+    default 18
+config IRA_PIN_BUTTON
+    int "SOS button pin (to ground when pressed)"
+    default 4
+config IRA_PIN_BUZZER
+    int "Buzzer pin"
+    default 5
+config IRA_STREAM_IMU
+    bool "Print every 50 Hz IMU row on the USB serial port (for the TRL 3 logs)"
+    default y
+
+endmenu
