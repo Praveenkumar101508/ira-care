@@ -701,11 +701,15 @@ class PhoneSmoke:
             time.sleep(3)
             screen = self.dump()
             models_tab = next((n for n in screen if (n.get("text") or n.get("content-desc") or "").strip().lower() == "models"), None)
+            after = []
             if models_tab is not None:
                 self.adb("shell", "input", "tap", *map(str, centre(models_tab)))
+                time.sleep(3)
+                after = [n.get("text") or n.get("content-desc") for n in self.dump() if (n.get("text") or n.get("content-desc"))][:20]
             settings_screens.append({"models_tab": models_tab is not None,
                                      "texts": [n.get("text") or n.get("content-desc") for n in screen
-                                               if (n.get("text") or n.get("content-desc"))][:12]})
+                                               if (n.get("text") or n.get("content-desc"))][:12],
+                                     "models_page": after})
             for _ in range(15):
                 if self.adb("shell", "grep", "-rl", name, f"/data/data/{RECOGNISER[0]}/").strip():   # JetPref: jetpref_datastore/
                     registered = True
