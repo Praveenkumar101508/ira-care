@@ -699,3 +699,13 @@ def test_a_not_ok_answer_may_leave_the_countdown_asking_or_run_out_but_never_end
     assert not f({"status": "open", "details": {"outcome": "ok"}}, False)
     assert not f({"status": "cancelled"}, False)
     assert not f({"status": "asking"}, False)
+
+
+def test_the_caption_is_found_by_its_description_and_matches_the_app(smoke):
+    nodes = [{"text": "Sending for help…", "content-desc": ""},
+             {"text": "Sending your request for help. Stay where you are.",
+              "content-desc": "IRA said: Sending your request for help. Stay where you are."}]
+    assert smoke.caption_node(nodes)["text"].startswith("Sending your request")
+    assert smoke.caption_node([{"text": "All well", "content-desc": ""}]) is None   # negative control
+    ui = (ROOT / "watch/app/src/main/java/care/ira/watch/ui/MainActivity.kt").read_text(encoding="utf-8")
+    assert f'contentDescription = "{smoke.CAPTION_DESC}$it"' in ui
