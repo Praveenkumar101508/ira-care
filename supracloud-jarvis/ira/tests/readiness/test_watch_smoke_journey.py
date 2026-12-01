@@ -771,3 +771,13 @@ def test_the_speech_check_waits_for_a_sentence_still_in_flight(smoke):
     assert smoke.speech_settle_s(ev, last["t"] + limit + 10) == 0
     assert smoke.speech_settle_s(ev, last["t"] - 1000) == 35.0
     assert smoke.speech_settle_s([], 0) == 0
+
+
+def test_the_caption_is_found_by_its_description_and_matches_the_app(smoke):
+    nodes = [{"text": "Sending for help…", "content-desc": ""},
+             {"text": "Sending your request for help. Stay where you are.",
+              "content-desc": "IRA said: Sending your request for help. Stay where you are."}]
+    assert smoke.caption_node(nodes)["text"].startswith("Sending your request")
+    assert smoke.caption_node([{"text": "All well", "content-desc": ""}]) is None   # negative control
+    ui = (ROOT / "watch/app/src/main/java/care/ira/watch/ui/MainActivity.kt").read_text(encoding="utf-8")
+    assert f'contentDescription = "{smoke.CAPTION_DESC}$it"' in ui

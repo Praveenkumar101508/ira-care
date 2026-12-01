@@ -1,5 +1,5 @@
 {
- "version": "1.10.0",
+ "version": "1.11.0",
  "methodology": "A fixed, versioned list of atomic requirements for the owner's master directive. Each item is one measurable deliverable with one state. States: not_started; implemented (code or document merged); accepted (functional evidence: unit_test, db_test, build, browser, emulator, model_eval or device; docs_only and config_check never count); verified (integration-level evidence: db_test, browser, emulator, model_eval or device); device_validated (device evidence); blocked_external (cannot progress without something outside the software; blocked_by says what). Every file ref must exist and a PR ref must be #44 or later; acceptance and verification need a qualifying evidence item that names a file, not only a PR. Items are never removed to raise a percentage: blocked and not-started items stay in every denominator. A requirement that changes scope gets a new id and the version is raised. scripts/completion_summary.py enforces these rules and computes the seven measures.",
  "requirements": [
   {
@@ -4225,6 +4225,10 @@
     {
      "kind": "build",
      "ref": "docs/evidence/ops/DEPLOY_GUIDE_RUN_2026-11-30.md"
+    },
+    {
+     "kind": "build",
+     "ref": "docs/evidence/ops/DEPLOY_GUIDE_MODEL_RUN_2026-12-01.md"
     }
    ]
   },
@@ -5001,6 +5005,25 @@
      "ref": "scripts/evidence_index.py"
     }
    ]
+  },
+  {
+   "id": "C-25.a",
+   "parent": "C-25",
+   "title": "Captions of IRA's speech on the watch face, never hiding the main line (hearing accessibility; round 13 product audit)",
+   "area": "software",
+   "hardware_independent": true,
+   "state": "implemented",
+   "evidence": [
+    {
+     "kind": "config_check",
+     "ref": "watch/app/src/main/java/care/ira/watch/voice/CaptioningSpeaker.kt"
+    },
+    {
+     "kind": "config_check",
+     "ref": "watch/app/src/main/java/care/ira/watch/ui/FaceText.kt"
+    }
+   ],
+   "note": "Added in round 13 from the product-vision audit (PRODUCT_VISION_RECONCILIATION.md, 'new scope'). Raises the register to 259 requirements and the hardware-independent software denominator by one."
   }
  ]
 }

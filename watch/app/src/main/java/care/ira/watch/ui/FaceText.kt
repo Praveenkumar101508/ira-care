@@ -21,4 +21,18 @@ object FaceText {
         visitText != null -> visitText
         else -> ALL_WELL
     }
+
+    /** At most this many characters of a caption are drawn; the rest is cut with an ellipsis. */
+    const val CAPTION_MAX = 160
+
+    /**
+     * The caption line under the main line (CaptioningSpeaker): what IRA is saying, or null. It is a
+     * separate, smaller line, so the main line (a countdown, the SOS state, a question) is never hidden
+     * by it; it is left out when it would only repeat the main line.
+     */
+    fun caption(caption: String?, mainLine: String): String? {
+        val c = caption?.trim()?.replace(Regex("\\s+"), " ")
+        if (c.isNullOrEmpty() || mainLine.contains(c) || c == mainLine.trim()) return null
+        return if (c.length <= CAPTION_MAX) c else c.take(CAPTION_MAX - 1).trimEnd() + "…"
+    }
 }

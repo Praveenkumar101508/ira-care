@@ -477,6 +477,14 @@ def tts_package(pm_list: str) -> str | None:
     return next((p for p in TTS_ENGINES if p in installed), None)
 
 
+CAPTION_DESC = "IRA said: "
+
+
+def caption_node(nodes: list[dict]) -> dict | None:
+    """The caption of IRA's speech on the face (FaceText.caption, MainActivity), or None."""
+    return next((n for n in nodes if (n.get("content-desc") or "").startswith(CAPTION_DESC)), None)
+
+
 def not_ended_as_ok(alert: dict, countdown_shown: bool) -> bool:
     """C-5.a: an answer that is a negative, a doubt or trouble never ends the fall countdown as OK. Either
     the countdown is still asking, or it has run out into the alert (outcome no_answer). With a speech
@@ -1414,6 +1422,18 @@ class Smoke:
             time.sleep(2)
         self.geo_replies = geo_replies
         self.adb("shell", "input", "tap", *map(str, centre(help_btn)))
+        # Captions (round 13): what IRA says is also shown as text, under the main line and never instead
+        # of it. Help speaks "Sending your request for help..."; its caption is set before the engine is
+        # asked and stays up for at least its reading time (CaptioningSpeaker.readingMs), so this holds on
+        # an image with no speech engine too. The stock AOSP image found that it did not, at first.
+        t_cap = time.time()
+        caption = None
+        while time.time() - t_cap < 10 and caption is None:
+            caption = caption_node(self.dump())
+            if caption is None:
+                time.sleep(0.5)
+        self.step("speech_caption_shown", caption is not None, t_cap,
+                  caption=(caption or {}).get("content-desc"), main_line_kept=caption is not None)
         received = None
         deadline = time.time() + a.ui_timeout
         while time.time() < deadline:
