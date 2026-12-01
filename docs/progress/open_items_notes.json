@@ -291,5 +291,9 @@
  "L.c": {
   "route_group": "not an integration target",
   "route": "a generated index"
+ },
+ "G1.f": {
+  "route_group": "not an integration target",
+  "route": "image builds in CI; the API image is imported and its care scheduler built there with every care job"
  }
 }

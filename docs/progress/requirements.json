@@ -3852,6 +3852,28 @@
    "blocked_by": "the owner's approval to spend on a server"
   },
   {
+   "id": "G1.f",
+   "parent": "G1",
+   "title": "The API image carries only what the care service imports: its own scheduler, connector exports loaded on first use, and the inherited assistant's agents, reasoning, voice, tasks and worker left out (round 13)",
+   "area": "software",
+   "hardware_independent": true,
+   "state": "accepted",
+   "evidence": [
+    {
+     "kind": "build",
+     "ref": ".github/workflows/test.yml::images"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "supracloud-jarvis/ira/tests/readiness/test_api_image_scope.py"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "supracloud-jarvis/ira/tests/care/test_care_scheduler.py"
+    }
+   ]
+  },
+  {
    "id": "G2.a",
    "parent": "G2",
    "title": "Backup files are private",

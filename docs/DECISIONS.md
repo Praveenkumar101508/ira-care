@@ -2270,3 +2270,38 @@ and treating every timeout as urgent would raise most turns. The keyword rules s
 
 **Not decided here.** Switching it on is the clinical safety officer's decision (I.j), with its own
 capacity in place.
+
+## D-120 The care service stops reaching the inherited assistant (requirement G1.f, 1 December 2026)
+
+**Context.** Round 12 left the inherited assistant's code out of the API image only where no import
+could reach it. It was still reachable through three places:
+
+- the care worker and the API (with `IRA_CARE_JOBS_IN_API`) built the inherited scheduler, whose
+  module imports briefings, scans, calendar sync, an architect agent and memory retention;
+- `care.accessnotes` imported a submodule of `core.connectors`, whose package start-up loaded the
+  Gmail, Calendar and Drive connectors, the OAuth flow and the gateway, and through them governance,
+  actions, agents and the model router;
+- the sign-in route imported the Trust Console's routes for one Redis key.
+
+`care/conversation.py` also kept `LayerModel`, which nothing constructed.
+
+**Decision.**
+
+- `care/scheduler.py` runs the care jobs only, on the triggers the inherited scheduler gave them.
+  `IRA_WORKER_JOBS` still chooses among them, and an inherited job id is refused at start-up.
+- `core/connectors` loads its exports on first use (PEP 562). `scripts/security/api_image_reach.py`
+  counts a lazy export's submodule wherever the name is imported, so the image check stays an
+  over-approximation.
+- The sign-in key moved to `core/identity/last_login.py`.
+- `LayerModel` was removed.
+
+**Result.**
+
+- Modules the API image can import, by the static check: 227 → 134.
+- `actions`, `agents`, `coding`, `cortex_bridge`, `reasoning`, `subagents`, `tasks`, `trust`, `voice`
+  and `worker` are left out of the image. CI checks that, and builds the care scheduler with every
+  care job inside the image.
+- At run time, building the worker's scheduler loaded 16 inherited modules before and none now.
+- Still reached: `memory/namespaces.py`, 94 lines of constants that the delegated-account check
+  refuses as names.
+- The inherited code is not deleted: the private edition's own entry points still use it.
