@@ -296,12 +296,16 @@ _DOSE_UNSURE = re.compile(
     r"supposed to|should have|meant to)\b")
 _DOSE_SKIP = re.compile(
     r"\b(not today|skip|skipping|skipped|no thanks?|no thank you|do not need|do not want|"
-    r"will not|not taking|not going to take|refuse|leave it|forget it|not having)\b")
+    r"will not|not taking|not going to take|refuse|leave it|leaving it|forget it|not having)\b")
 _DOSE_LATER = re.compile(
     r"\b(not yet|have not|has not|had not|did not|not taken|not took|never took|forgot|forgotten|"
     r"will|going to|about to|later|not now|in a (bit|minute|while|moment|second)|soon|"
     r"after (my |the )?(lunch|breakfast|dinner|tea|supper|meal|food)|ask me again|remind me|snooze|"
-    r"in (five|ten|twenty|5|10|20) minutes|when i|once i|yet to|still need|need to take)\b")
+    r"in (five|ten|twenty|5|10|20) minutes|when i|once i|yet to|still need|need to take|"
+    # Round 13 (recorded before this line: "after I've had my tea" was read as YES, which would record a dose
+    # the person said they will take later): "after" + I have / I've had, and a few plain "later" forms.
+    r"after i (have|had|ve|am|get|finish)|not just yet|in a little (while|bit)|give me (a|five|ten|two|a few) (minutes?|mins?|moments?|secs?)|"
+    r"after i have had)\b")
 _DOSE_OTHER = re.compile(
     r"\b(yesterday|last night|last week|the day before|other day|tomorrow|earlier this week|"
     r"different|another|other|wrong|someone elses|instead|extra|double|twice|two|three|four|two lots)\b")

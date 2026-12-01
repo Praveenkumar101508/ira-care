@@ -61,3 +61,18 @@ The new lines were written from the probe, not from these sets.
 
 The keyword rules still miss most of sets D, E, F, H, I and J. That is why the talk head (D-114) and the model
 judge (D-117, D-118) exist. Rules are the floor, not the whole recogniser.
+
+## The medication reader (added the same day)
+
+**Recorded before the change:** "after I've had my tea" was read as **yes, taken**. The pattern for later
+knew "after my tea" but not "after I've had my tea", so "I've had" then matched the yes pattern. A dose
+would have been recorded that the person said they would take later. That breaks the rule that a dose is
+only written from a clear yes (C-1.c).
+
+**The change:** "after I have / I've had / I am …" reads as later. So do "not just yet", "in a little while"
+and "give me five minutes", which were unclear before. "I'm leaving it today" reads as skip. "I took it
+after I had my tea" now reads as later rather than yes. That is conservative: no dose is recorded and the
+question is asked again.
+
+**Measured:** the product evaluation with the fake model on every frozen set showed no category change at
+all from this reader change.

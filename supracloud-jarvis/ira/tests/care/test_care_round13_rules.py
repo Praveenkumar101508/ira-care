@@ -46,3 +46,17 @@ def test_plain_positive_idioms_are_ok(phrase):
 @pytest.mark.parametrize("phrase", ["the funny thing is I'm fine", "my funny bone"])
 def test_funny_alone_is_not_help_but_never_ok(phrase):
     assert checkins.read_safety_answer(phrase) == "unclear", phrase
+
+
+@pytest.mark.parametrize("phrase,want", [("after I've had my tea", "later"), ("after I have had my breakfast", "later"),
+                                         ("in a little while", "later"), ("give me five minutes", "later"),
+                                         ("not just yet", "later"), ("I'm leaving it today", "skip")])
+def test_a_later_answer_is_never_read_as_taken(phrase, want):
+    """"after I've had my tea" was read as YES before: a dose would have been recorded that the person said they
+    would take later (C-1.c: a dose is written only from a clear yes)."""
+    assert checkins.read_dose_answer(phrase, subject="morning tablets") == want
+
+
+def test_a_clear_yes_is_still_yes():
+    for p in ("yes I have", "I have had it", "yes, taken"):
+        assert checkins.read_dose_answer(p, subject="morning tablets") == "yes", p
