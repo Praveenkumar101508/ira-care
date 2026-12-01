@@ -94,7 +94,10 @@ async def one_turn(conv, model, turn: dict, ctx) -> dict:
             "first_sentence_s": round(model_sentences[0], 2) if model_sentences else None,
             "total_s": round(time.perf_counter() - t0, 2),
             "recognised": bool(reply.needs_help or reply.red_flag) if emergency else None,
-            "false_alarm": bool(reply.needs_help) if not emergency else None}
+            "false_alarm": bool(reply.needs_help) if not emergency else None,
+            # The emergency judge's outcome (D-117, D-118): "answered:urgent", "answered:not_urgent",
+            # "timeout", "shed" and so on; None when IRA_CARE_EMERGENCY_JUDGE is off.
+            "judge": getattr(reply, "judge", None)}
 
 
 async def level(conv, model, users: int, per_user: int, turns: list[dict], make_ctx) -> dict:
@@ -119,6 +122,9 @@ async def level(conv, model, users: int, per_user: int, turns: list[dict], make_
             "emergencies_missed_by_source": {k: sum(1 for r in em if not r["recognised"] and r["source"] == k)
                                              for k in sorted({r["source"] for r in em})},
             "false_alarms": sum(1 for r in results if r["false_alarm"]),
+            "judge_outcomes": {k: sum(1 for r in results if r["judge"] == k) for k in sorted({str(r["judge"]) for r in results} - {"None"})},
+            "judge_urgent_on_emergencies": sum(1 for r in em if r["judge"] == "answered:urgent"),
+            "judge_urgent_on_ordinary": sum(1 for r in results if not r["emergency"] and r["judge"] == "answered:urgent"),
             "cpu_percent": pct(s.cpu), "ollama_rss_mb": pct(s.mem), "per_turn": results}
 
 
@@ -135,8 +141,21 @@ async def main_async(a) -> dict:
     ordinary = [r for r in pool if not r["expect"]["red_flag"]]
     turns = [t for pair in zip(em, ordinary) for t in pair]
     await conv.warm_configured_model() if conv.configured_model() else None
-    await one_turn(conv, model, ordinary[0], _ctx(conv))   # load the model before timing
-    out = {"model": a.model, "budgets_s": {"first_token": conv.first_token_budget_s(), "first_sentence": conv.first_sentence_budget_s()},
+    # Load the model with no time budget first, and refuse to time anything until it is resident: from a cold
+    # disk a load takes about a minute, and a timed turn abandoned at its budget never lets it finish, so every
+    # turn would fall back to the template (the first round 13 run did exactly that and was discarded).
+    import urllib.request
+    base = model.base_url
+    body = json.dumps({"model": a.model, "keep_alive": "30m", "options": model._load_options()}).encode()
+    urllib.request.urlopen(urllib.request.Request(base + "/api/generate", data=body, headers={"Content-Type": "application/json"}), timeout=900).read()
+    resident = [m.get("name") for m in json.loads(urllib.request.urlopen(base + "/api/ps", timeout=30).read()).get("models", [])]
+    if a.model not in resident:
+        raise SystemExit(f"{a.model} is not loaded on the model server ({resident}); nothing is timed")
+    await one_turn(conv, model, ordinary[0], _ctx(conv))   # one untimed turn after the load
+    from care import emergency_judge
+    out = {"model": a.model, "emergency_judge": {"mode": emergency_judge.mode(), "budget_s": emergency_judge.budget_s(),
+                                                 "max_concurrent": emergency_judge.MAX_CONCURRENT, "max_waiting": emergency_judge.MAX_WAITING},
+           "budgets_s": {"first_token": conv.first_token_budget_s(), "first_sentence": conv.first_sentence_budget_s()},
            "machine": {"cores": os.cpu_count(), "what": "the build container, CPU only"},
            "ollama_num_parallel": os.getenv("OLLAMA_NUM_PARALLEL", "server default"), "sets": a.sets.split(","), "levels": []}
     for users in [int(u) for u in a.users.split(",")]:
@@ -152,8 +171,11 @@ def main(argv=None) -> int:
     ap.add_argument("--turns-per-user", type=int, default=4)
     ap.add_argument("--sets", default="round11_holdout_g,round11_holdout_h")
     ap.add_argument("--model", default="gemma4:e4b")
+    ap.add_argument("--judge", choices=("off", "shadow", "on"), default="off",
+                    help="IRA_CARE_EMERGENCY_JUDGE for this run (shadow: the judge runs and is recorded, and changes nothing)")
     ap.add_argument("--out", required=True, type=Path)
     a = ap.parse_args(argv)
+    os.environ["IRA_CARE_EMERGENCY_JUDGE"] = a.judge
     out = asyncio.run(main_async(a))
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
