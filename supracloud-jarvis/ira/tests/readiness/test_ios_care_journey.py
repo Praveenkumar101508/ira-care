@@ -146,15 +146,33 @@ def _sign_in_screen(password_text):
 HOME = [{"resource-id": "tab-home", "text": "Home"}]
 
 
-@pytest.mark.parametrize("password_text, retyped", [("•" * 20, False), ("Password", True)])
-def test_a_sign_in_that_did_not_take_is_tried_once_more(j, password_text, retyped):
-    # Runs 46142872577 (password left as the placeholder) and 46150368809 (both filled, the tap did not take).
-    stuck = _sign_in_screen(password_text)
-    jr = _sign_in_journey(j, [stuck, stuck, stuck, stuck, HOME])
+def test_a_sign_in_tap_that_did_not_take_is_tried_once_more(j):
+    # Run 46150368809: both fields filled, the tap did not take.
+    filled = _sign_in_screen("•" * 20)
+    jr = _sign_in_journey(j, [filled, filled, filled, filled, HOME])
     assert jr.sign_in(LOGIN, "family") is True
     retry = jr.ran[-1]
     assert {"tap": "sign-in", "up": True} in retry
-    assert ({"type": ["password", LOGIN["password"]], "slow": True} in retry) is retyped
+    assert {"type": ["password", LOGIN["password"]], "slow": True} not in retry
+
+
+def test_a_password_that_did_not_land_is_typed_again_before_sign_in(j):
+    # Runs 46142872577 and 46619199250: the password field still read "Password" after typing.
+    empty, filled = _sign_in_screen("Password"), _sign_in_screen("•" * 20)
+    jr = _sign_in_journey(j, [filled, filled, filled, empty, filled, HOME])   # sheet, form, username, password x2, home
+    assert jr.sign_in(LOGIN, "family") is True
+    typed = [s for steps in jr.ran for s in steps if s.get("type", [None])[0] == "password"]
+    assert typed == [{"type": ["password", LOGIN["password"]], "slow": False},
+                     {"type": ["password", LOGIN["password"]], "slow": True}]
+    first_tap = next(i for i, steps in enumerate(jr.ran) if {"tap": "sign-in", "up": True} in steps)
+    assert first_tap > max(i for i, steps in enumerate(jr.ran) if any(s.get("type", [None])[0] == "password" for s in steps))
+
+
+def test_a_password_that_never_lands_fails_without_signing_in(j):
+    empty = _sign_in_screen("Password")
+    jr = _sign_in_journey(j, [_sign_in_screen("Password")] * 2 + [empty])
+    assert jr.sign_in(LOGIN, "family") is False and jr.steps_seen[-1] == ("family_signed_in", False)
+    assert not any({"tap": "sign-in", "up": True} in steps for steps in jr.ran)
 
 
 def test_a_sign_in_that_never_takes_still_fails(j):

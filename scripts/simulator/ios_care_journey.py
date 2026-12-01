@@ -307,7 +307,22 @@ class Journey:
             return self.step(f"{label}_signed_in", False, t0, reason="Simulator did not enter the seeded username",
                              typing_attempts=attempts, screenshot=self.shot(f"{label}_username_mismatch"))
 
-        steps = [{"type": ["password", login["password"]]}]
+        # The password the same way (run 46619199250: after the sign-in tap and its one retry the field still
+        # read "Password"): typed, then seen to be filled (bullets, not the placeholder) before Sign in is tapped,
+        # one key at a time if the first try did not land.
+        pw_attempts = []
+        for slow in (False, True, True):
+            typed = self.run([{"type": ["password", login["password"]], "slow": slow}])
+            nodes = self.wait_for(lambda n: not password_missing(find_id(n, "password")), 10)
+            filled = not password_missing(find_id(nodes, "password"))
+            pw_attempts.append({"slow": slow, "flow_ok": typed, "filled": filled})
+            if typed and filled:
+                break
+        else:
+            return self.step(f"{label}_signed_in", False, t0, reason="Simulator did not enter the password",
+                             typing_attempts=pw_attempts, screenshot=self.shot(f"{label}_password_missing"))
+
+        steps: list[dict] = []
         # The test build's default server is this one (the workflow sets it, as the Android test build's
         # is the emulator's host), so the server field is typed only when it holds something else.
         # Typed only with --type-server: on iOS the field could not be cleared reliably (run 46064671882
