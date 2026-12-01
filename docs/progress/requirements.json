@@ -914,6 +914,10 @@
     {
      "kind": "db_test",
      "ref": "supracloud-jarvis/ira/tests/tenancy/test_care_watch_unpair_db.py"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "supracloud-jarvis/ira/tests/care/test_care_device_routes_guarded.py"
     }
    ]
   },
@@ -1695,6 +1699,14 @@
     {
      "kind": "unit_test",
      "ref": "dashboard/src/__tests__/view.test.ts"
+    },
+    {
+     "kind": "browser",
+     "ref": "e2e/journey.spec.ts"
+    },
+    {
+     "kind": "browser",
+     "ref": "docs/evidence/staging/e2e_results.json"
     }
    ]
   },
@@ -1713,6 +1725,10 @@
     {
      "kind": "browser",
      "ref": "e2e/journey.spec.ts"
+    },
+    {
+     "kind": "browser",
+     "ref": "docs/evidence/staging/e2e_results.json"
     }
    ]
   },
@@ -1731,6 +1747,14 @@
     {
      "kind": "unit_test",
      "ref": "dashboard/src/__tests__/alertcard.test.tsx"
+    },
+    {
+     "kind": "browser",
+     "ref": "e2e/journey.spec.ts"
+    },
+    {
+     "kind": "browser",
+     "ref": "docs/evidence/staging/e2e_results.json"
     }
    ]
   },
@@ -1875,6 +1899,10 @@
     {
      "kind": "unit_test",
      "ref": "dashboard/src/__tests__/care_plan.test.tsx"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "dashboard/src/__tests__/person_roles.test.tsx"
     }
    ]
   },
@@ -4057,6 +4085,10 @@
     {
      "kind": "docs_only",
      "ref": "docs/evidence/soak/MEMORY_INVESTIGATION_ROUND9.md"
+    },
+    {
+     "kind": "docs_only",
+     "ref": "docs/evidence/soak/wallclock_1h_round9_summary.json"
     }
    ]
   },
