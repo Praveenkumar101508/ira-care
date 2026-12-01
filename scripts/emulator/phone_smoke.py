@@ -568,6 +568,11 @@ class PhoneSmoke:
     def install_voice(self) -> dict:
         """Puts the open speech engine and recogniser on the emulator (test only) and makes them the defaults."""
         a, t0, out = self.a, time.time(), {}
+        # Root on the emulator first (test only): eSpeak's voice data is in its private folder, and the recogniser's
+        # model has to be placed as root (run 46575976653: the shell user could not see either).
+        self.adb("root", timeout=60)
+        self.adb("wait-for-device", timeout=120)
+        time.sleep(3)
         if a.tts_apk:
             r = subprocess.run([a.adb, "-s", a.serial, "install", "-r", a.tts_apk], capture_output=True, text=True, timeout=900)
             self.adb("shell", "settings", "put", "secure", "tts_default_synth", TTS_ENGINE)
@@ -591,11 +596,15 @@ class PhoneSmoke:
             self.adb("shell", "pm", "grant", pkg, "android.permission.RECORD_AUDIO")
             # The app asks for the microphone itself; granted here so no system dialog covers the journey.
             self.adb("shell", "pm", "grant", PACKAGE, "android.permission.RECORD_AUDIO")
-            self.adb("shell", "settings", "put", "secure", "voice_recognition_service", component)
             model = self.place_model()
+            # Made the default only after the model is in place and the recogniser restarted (run 46575976653: set
+            # earlier, it read back as the image's own Google service).
+            self.adb("shell", "settings", "put", "secure", "voice_recognition_service", component)
             out["recogniser"] = {"installed": r.returncode == 0,
                                  "default": self.adb("shell", "settings", "get", "secure", "voice_recognition_service").strip(), **model}
-        ok = all(v.get("installed") and v.get("default") for v in out.values()) and out.get("recogniser", {}).get("model_ok", True) \
+        ok = all(v.get("installed") for v in out.values()) and out.get("recogniser", {}).get("model_ok", True) \
+            and out.get("tts", {}).get("default") == TTS_ENGINE \
+            and out.get("recogniser", {}).get("default", RECOGNISER[1]) == RECOGNISER[1] \
             and out.get("tts", {}).get("voice_data", True)
         self.step("voice_installed_for_test", ok, t0, **out)
         return out if ok else {}
