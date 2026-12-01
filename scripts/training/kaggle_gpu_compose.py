@@ -1,5 +1,10 @@
 # IRA CARE: the GPU profile's own model-server image on a GPU, and the conversation under load (round 13, G1.c).
 #
+# OUTCOME, 1 December 2026: Kaggle cancelled both runs (kernel versions 2 and 3) within about a minute, at the
+# udocker install step, before any image was pulled. It looks like the platform stopping a container runtime in a
+# kernel, so it is not retried or worked around. See docs/evidence/COMPUTE_RESOURCES.md, "Round 13". Kept as the
+# record of what was tried.
+#
 # Runs as a private Kaggle script kernel (scripts/training/run_kaggle.py gpu_compose; GPU and internet on, no
 # token anywhere). Kaggle has a GPU but no Docker daemon, so the image deploy/docker-compose.yml names for the
 # model server (ollama/ollama:0.40.18) is run with udocker (Apache-2.0), which runs Docker images without a
