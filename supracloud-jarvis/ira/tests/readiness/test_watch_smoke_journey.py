@@ -709,3 +709,13 @@ def test_the_emulator_speech_engine_is_pinned_by_version_and_checksum():
     assert "PIN_CODE, PIN_SHA = 22, " + f'"{sha}"' in wf
     assert f'echo "{sha}  $RUNNER_TEMP/tts.apk" | sha256sum -c' in wf
     assert "max(ok, key=" not in wf
+
+
+def test_the_caption_is_found_by_its_description_and_matches_the_app(smoke):
+    nodes = [{"text": "Sending for help…", "content-desc": ""},
+             {"text": "Sending your request for help. Stay where you are.",
+              "content-desc": "IRA said: Sending your request for help. Stay where you are."}]
+    assert smoke.caption_node(nodes)["text"].startswith("Sending your request")
+    assert smoke.caption_node([{"text": "All well", "content-desc": ""}]) is None   # negative control
+    ui = (ROOT / "watch/app/src/main/java/care/ira/watch/ui/MainActivity.kt").read_text(encoding="utf-8")
+    assert f'contentDescription = "{smoke.CAPTION_DESC}$it"' in ui
