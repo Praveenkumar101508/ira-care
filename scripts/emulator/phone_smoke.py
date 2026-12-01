@@ -635,8 +635,13 @@ class PhoneSmoke:
         mk = self.adb("shell", "mkdir", "-p", RECOGNISER_MODEL_DIR)
         push = self.adb("push", str(tops[0]), RECOGNISER_MODEL_DIR + "/", timeout=600)
         listing = self.adb("shell", "ls", f"{RECOGNISER_MODEL_DIR}/{name}").split()
-        tries.append({"how": "push", "mkdir": mk.strip()[-160:], "push": push.strip()[-160:], "listing": listing[:8]})
-        if not ("am" in listing or "conf" in listing):
+        owner = self.adb("shell", "stat", "-c", "%U", f"{RECOGNISER_MODEL_DIR}/{name}").strip()
+        tries.append({"how": "push", "mkdir": mk.strip()[-160:], "push": push.strip()[-160:], "listing": listing[:8],
+                      "owner": owner})
+        # Run 46680414729 (as watch run 46625539108): the push listed the files but they were root's, the app could not
+        # read them and never registered the model. Only a model folder owned by the app (u0_aNNN) counts as placed.
+        if (not ("am" in listing or "conf" in listing)) or not owner.startswith("u0_a"):
+            self.adb("shell", "rm", "-rf", f"{RECOGNISER_MODEL_DIR}/{name}")
             backing = RECOGNISER_MODEL_DIR.replace("/sdcard/", "/data/media/0/")
             root = self.adb("root", timeout=60).strip()
             self.adb("wait-for-device", timeout=120)
@@ -667,6 +672,18 @@ class PhoneSmoke:
         # model was on disk but never registered ("NO_RECOGNIZERS_INSTALLED"). Open that screen now, then restart.
         # A fixed wait raced the app's preference write on a loaded emulator (watch run 46596797358). Wait until
         # Sayboard's own preferences name the model (adbd is root here), reopening the screen up to three times.
+        # Also in the app's private files folder (no storage layer in between), owned by the app and labelled for it
+        # (watch runs 46654249810 and 46672241443: registration failed now and then with the model in shared storage).
+        uid_now = self.adb("shell", "stat", "-c", "%u", f"/data/data/{RECOGNISER[0]}").strip()
+        private = f"/data/data/{RECOGNISER[0]}/files/models"
+        self.adb("shell", "rm", "-rf", f"/data/local/tmp/{name}")
+        self.adb("push", str(tops[0]), "/data/local/tmp/", timeout=600)
+        self.adb("shell", "mkdir", "-p", private)
+        self.adb("shell", "cp", "-R", f"/data/local/tmp/{name}", private + "/", timeout=600)
+        self.adb("shell", "chown", "-R", f"{uid_now}:{uid_now}", f"/data/data/{RECOGNISER[0]}/files")
+        self.adb("shell", "restorecon", "-R", f"/data/data/{RECOGNISER[0]}/files")
+        tries.append({"how": "also in the app's private files folder", "listing": self.adb("shell", "ls", f"{private}/{name}").split()[:8],
+                      "as_the_app": self.adb("shell", "su", uid_now, "ls", RECOGNISER_MODEL_DIR).strip()[:300]})
         registered, reg = False, ""
         # Watch run 46654249810: a try that finds the screen still running only brings it to the front and reloads
         # nothing, so each try is a cold start.
@@ -683,7 +700,8 @@ class PhoneSmoke:
                 break
         self.adb("shell", "am", "force-stop", RECOGNISER[0])
         self.adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
-        return {"model_ok": ("am" in listing or "conf" in listing) and registered, "model": name, "tries": tries,
+        final_owner = self.adb("shell", "stat", "-c", "%U", f"{RECOGNISER_MODEL_DIR}/{name}").strip()
+        return {"model_ok": ("am" in listing or "conf" in listing) and registered, "owner": final_owner, "model": name, "tries": tries,
                 "registered_by_settings_screen": "Status: ok" in reg, "in_preferences": registered}
 
     def check_voice(self, voice: dict) -> None:
