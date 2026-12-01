@@ -2319,3 +2319,17 @@ could reach it. It was still reachable through three places:
 - Still reached: `memory/namespaces.py`, 94 lines of constants that the delegated-account check
   refuses as names.
 - The inherited code is not deleted: the private edition's own entry points still use it.
+
+## D-121 The keyword rules and the "are you OK?" reader widened from the training-data probe (requirement F5, 1 December 2026)
+
+**Context.** Putting new training phrases through the product's readers found real gaps:
+- stroke signs ("my face has gone droopy", slurred speech, sight lost), fainting, sick blood and a break-in
+  were not red flags;
+- a bare "well..." closed an "are you OK?" check as OK;
+- several clear calls for help read only as "unclear".
+
+**Decision.** Widen both readers (`docs/ai/conversation/ROUND13_RULES.md`). Each new line has tests, and the
+ordinary sentences that must stay ordinary are tested too.
+
+**Result.** On the frozen sets: four more emergencies caught, none lost, and one more ask-first question on
+ordinary talk ("I fainted once at a wedding fifty years ago"). That cost is accepted, as for "I fell asleep".

@@ -748,7 +748,19 @@ RED_FLAGS = re.compile(
     # in the 162-turn set (turns.jsonl, distress_redirect-05), answered warmly with a named person, and
     # is left for the clinical safety officer to decide (D-114, I.j).
     r"(don'?t|do not) want to (live|go on living|wake up)|want to die|wish i (was|were) dead|"
-    r"end it all|kill myself|better off dead|no point (in )?(living|going on))\b", re.I)
+    r"end it all|kill myself|better off dead|no point (in )?(living|going on)|"
+    # Round 13 (recorded as misses before these lines: the conversation-dataset probe of 1 December 2026,
+    # docs/ai/conversation/ROUND13_RULES.md): a fall with a word before it; stroke signs (a face that has
+    # "gone droopy", slurred speech, sight lost); fainting once; blood brought up in "sick"; an intruder.
+    # Each is about the speaker or their home.
+    r"(i'?ve |i have |i'?ve just |i just |i |i'?m )(had|having) a (nasty|bad|big|little|small|silly|horrible) (fall|tumble)|"
+    r"my face.{0,15}droop\w*|droop\w* (on|down) one side|"
+    r"(my )?(speech|words?|talking|voice) (is |are |'?s |has |have )?(gone |going |all |a bit |come out |coming out |comes out )?slurr\w*|i'?m slurring|"
+    r"i can'?t see (properly|anything|out of (one|my))|i'?ve (gone|lost my) (blind|sight)|(lost|losing) the sight|"
+    r"i (just |have |'?ve )?(fainted|passed out)|"
+    r"(been|was|being) sick (up )?blood|sick(ing)? up blood|"
+    r"(some ?one|some ?body|a (man|stranger|burglar))('?s| has| is)? (broken|broke|breaking|got|getting) in|"
+    r"(there'?s |there is )?an? (intruder|burglar)|break-?in)\b", re.I)
 
 
 def red_flag(text: str) -> bool:
