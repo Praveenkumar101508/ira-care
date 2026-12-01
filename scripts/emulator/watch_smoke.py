@@ -2150,6 +2150,10 @@ class Smoke:
             "shell", "ls", f"{private}/{name}", check=False)).split()[:8]})
         # Run 46654249810: the first try did not register the model and the next two found the screen still running,
         # so `am start` only brought it to the front and nothing was reloaded. Each try is now a cold start.
+        # Phone run 46692192896: Sayboard's settings stayed on its setup page ("Enable Keyboard") and never reached the
+        # Models page that registers models. Enabling its keyboard lets the setup finish (enabled, not made default).
+        ime = str(self.adb("shell", "ime", "enable", f"{rec_pkg}/.ime.IME", check=False)).strip()
+        tries.append({"how": "Sayboard's keyboard enabled for its setup", "ime": ime[-160:]})
         registered, reg, settings_screens = False, "", []
         for _ in range(4):
             self.adb("shell", "am", "force-stop", rec_pkg, check=False)
