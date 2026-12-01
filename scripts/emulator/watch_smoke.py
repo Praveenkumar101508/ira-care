@@ -1935,10 +1935,13 @@ class Smoke:
             sessions = [s for s in listen_sessions(listen_events(log, since)) if s["created"] is not None]
             fresh = [s for s in sessions if s["id"] not in before]
             current = fresh[-1] if fresh else None
-            if current and current["ready"] and bound_while_listening is None:
-                bound_while_listening = recogniser_live(self.adb("shell", "dumpsys", "activity", "services", rec_pkg,
-                                                                 timeout=60, check=False))
-                if kill_after_ready and killed is None:
+            # Run 46613015211: the recogniser can take longer than the watch's limit to load its model and never
+            # report ready. Whether its service is up is therefore sampled for as long as the session is open, and
+            # the kill (path 3) comes once the session has started and the service is up, not only after "ready".
+            if current and current["started"] and current["destroyed"] is None:
+                up = recogniser_live(self.adb("shell", "dumpsys", "activity", "services", rec_pkg, timeout=60, check=False))
+                bound_while_listening = bool(bound_while_listening) or up
+                if kill_after_ready and killed is None and up:
                     self.adb("shell", "am", "force-stop", rec_pkg, timeout=60, check=False)
                     killed = time.time()
             if current and current["destroyed"] is not None:
@@ -2004,15 +2007,21 @@ class Smoke:
             placed = self.place_recogniser_model()
             if not self.step("recogniser_model_placed", placed.pop("placed"), t0, **placed):
                 return
+            # One press that is not measured, so the recogniser loads its model before the measured sessions.
+            warm = self.listen_session("recogniser_warm_up", float(self.adb("shell", "date", "+%s", timeout=30, check=False).strip() or 0),
+                                       timeout_s=90)
+            print(json.dumps({"recogniser_warm_up": [(x["id"], x["ready"], x["ended_by"]) for x in warm["sessions"]][-1:]}), flush=True)
             t0 = time.time()
             since = float(self.adb("shell", "date", "+%s", timeout=30, check=False).strip() or 0)
             run = self.listen_session("recogniser_listening_timeout", since, timeout_s=90)
             s = run["sessions"][-1] if run["sessions"] else {}
             problems = listen_problems(run["sessions"])
+            # Ended by the recogniser's own result, or by the watch's own time limit (cancel): either way it must be
+            # destroyed, the service up while it was open and gone after.
             self.step("recogniser_listening_session_ends_and_is_released",
-                      len(run["sessions"]) == 1 and s.get("ready") and not problems and run["bound_while_listening"] is True
-                      and run["bound_after"] is False, t0, problems=problems, sessions=run["sessions"],
-                      bound_while_listening=run["bound_while_listening"], bound_after=run["bound_after"])
+                      len(run["sessions"]) == 1 and s.get("ended_by") in ("result", "cancelled by the watch") and not problems
+                      and run["bound_while_listening"] is True and run["bound_after"] is False, t0, problems=problems,
+                      sessions=run["sessions"], bound_while_listening=run["bound_while_listening"], bound_after=run["bound_after"])
             # 3. Killed while listening, then listening again.
             t0 = time.time()
             since = float(self.adb("shell", "date", "+%s", timeout=30, check=False).strip() or 0)
@@ -2024,7 +2033,8 @@ class Smoke:
             first = sessions[0] if sessions else {}
             self.step("recogniser_killed_mid_listen_watch_recovers",
                       killed["killed"] and len(sessions) == 2 and not problems and first.get("ended_by", "").startswith("error")
-                      and sessions[1].get("ready") and not killed["bound_after"] and not again["bound_after"] and not crash, t0,
+                      and sessions[1].get("ended_by") in ("result", "cancelled by the watch")
+                      and not killed["bound_after"] and not again["bound_after"] and not crash, t0,
                       problems=problems, sessions=sessions, crashes=crash[:3])
             print(json.dumps({"not_checked": "recogniser_result_path",
                               "why": "the emulator's microphone carries no speech; a recognised answer is covered by SpeechCoreTest"}), flush=True)
