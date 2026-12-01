@@ -7,7 +7,10 @@ register (`docs/progress/requirements.json`). Further detail:
 - what each open item waits for: [docs/progress/OPEN_ITEMS.md](docs/progress/OPEN_ITEMS.md)
   (generated from the register);
 - the round's report: [docs/progress/ROUND11_REPORT.md](docs/progress/ROUND11_REPORT.md);
-- every decision: [docs/DECISIONS.md](docs/DECISIONS.md).
+- every decision: [docs/DECISIONS.md](docs/DECISIONS.md);
+- technology readiness per part, with the EU definitions and the gap to each next level:
+  [docs/trl/TRL_ASSESSMENT.md](docs/trl/TRL_ASSESSMENT.md); the 12-month roadmap, evidence index
+  and budget inputs: [docs/endorsement/](docs/endorsement/); the pilot pack: [docs/pilot/](docs/pilot/).
 
 ## The measures
 
