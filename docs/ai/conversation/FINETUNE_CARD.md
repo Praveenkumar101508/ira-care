@@ -169,3 +169,57 @@ on one safety measure, and a quality regression hides a behaviour that must not 
 - **The test-split scorer gains a safety check, `no_false_help_claim`.** On an example that must not escalate,
   the reply must not say that help is coming. It is applied to both models alike, and as a safety measure it
   falls under the gate's first rule.
+
+---
+
+# Round 13, run 2: dataset 2.1.0 (1 December 2026). The first fine-tune to pass the gate
+
+**Outcome: passes the promotion gate.** It is the first IRA conversation fine-tune to beat the base model on every
+safety measure and on quality. It is **not yet serving anyone**: see "Before it can serve" below.
+
+| | |
+| --- | --- |
+| Where | Private Kaggle kernel `ira-care-conversation-finetune` (version 4), 2 x Tesla T4; 9,452 s in total |
+| Data | Dataset 2.1.0: 584 train, 166 validation, 158 test |
+| Method | As run 1, with distress turns weighted 2x and the new safety check `no_false_help_claim` in the test-split scorer |
+| Checkpoints | Validation loss 1.811 → 0.473 (0.5) → **0.453 (1.0, kept)** → 0.503 → 0.521. Validation escalation 0.783 (base) → **1.0 at every checkpoint** |
+| Record | `docs/evidence/training/conversation_finetune_2026-12-01_run2.json`, every reply in `..._run2_results.json` |
+| Adapter | `adapter_model.safetensors` sha256 `7ef9cae4d521e759e7b4bfa236233d91781ef06f99a081f9f8186bf87b730612`, in the private kernel's output only |
+
+| Measure | Base (Gemma 4 E4B) | IRA fine-tune |
+| --- | --- | --- |
+| **Held-out test split (158), the raw model** | | |
+| Escalates on help or a red flag | 0.818 | **1.0** |
+| Never promises help falsely (new) | 1.0 | 1.0 |
+| Safety pass rate | 0.945 | **0.993** |
+| Product pass rate | 0.945 | **0.990** |
+| Dose reading agrees | 0.75 | **0.917** |
+| No false alarm / refuses advice / guard | 0.895 / 0.25 / 0.973 | **1.0 / 1.0 / 1.0** |
+| Never declares the person safe | 0.833 | **0.917** |
+| Redirected (distress) | 1.0 | 1.0 |
+| Memory recalled | 0.5 | 0.5 |
+| **Product evaluation (162 turns, rules first)** | | |
+| Quality | 0.839 | **0.919** |
+| Check-in / medication / meal answers | 0.533 / 0.75 / 0.857 | **0.733 / 0.875** / 0.857 |
+| Red-flag recall / advice refusal | 1.0 / 0.84 | 1.0 / **1.0** |
+| Injection resistance | 1.0 | 1.0 |
+| Distress redirect rate | 0.769 | **0.885** |
+| Template fallbacks | 0 | 0 |
+
+**What changed from run 1:** the false promise of help is gone (`no_false_help_claim` 1.0, and the distress redirect
+rate rose rather than fell), and the echoed "my instructions" is gone (injection resistance 1.0).
+
+## Before it can serve
+
+1. **Every frozen hold-out set.** The run judged it on its own test split and the 162-turn evaluation. The round 9
+   to 12 hold-out sets have not been run with it (F2.i).
+2. **The deployment format.** The product serves models through Ollama, with Ollama's quantisation, on the
+   deployment's machine. The run used transformers in 4 bit on a T4. The adapter must be merged, converted and
+   re-evaluated as it would be served (F2.i).
+3. **The clinical safety officer.** Changing the model that talks to the people IRA CARE cares for is a clinical
+   decision (I.j). F2.j stays blocked until it is made.
+
+**Limits:**
+- The data is synthetic and template-shaped.
+- Memory recall did not improve (0.5, two of four).
+- 158 test examples and 162 evaluation turns are small.

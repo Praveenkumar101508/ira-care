@@ -1,5 +1,5 @@
 {
- "version": "1.10.0",
+ "version": "1.11.0",
  "methodology": "A fixed, versioned list of atomic requirements for the owner's master directive. Each item is one measurable deliverable with one state. States: not_started; implemented (code or document merged); accepted (functional evidence: unit_test, db_test, build, browser, emulator, model_eval or device; docs_only and config_check never count); verified (integration-level evidence: db_test, browser, emulator, model_eval or device); device_validated (device evidence); blocked_external (cannot progress without something outside the software; blocked_by says what). Every file ref must exist and a PR ref must be #44 or later; acceptance and verification need a qualifying evidence item that names a file, not only a PR. Items are never removed to raise a percentage: blocked and not-started items stay in every denominator. A requirement that changes scope gets a new id and the version is raised. scripts/completion_summary.py enforces these rules and computes the seven measures.",
  "requirements": [
   {
@@ -2959,6 +2959,52 @@
      "ref": "docs/evidence/training/conversation_finetune_2026-12-01.json"
     }
    ]
+  },
+  {
+   "id": "F2.h",
+   "parent": "F2",
+   "title": "A specialised IRA conversation model (QLoRA on the IRA CARE dataset) passes the promotion gate against the base model (round 13)",
+   "area": "ai",
+   "hardware_independent": true,
+   "state": "verified",
+   "evidence": [
+    {
+     "kind": "model_eval",
+     "ref": "docs/evidence/training/conversation_finetune_2026-12-01_run2.json"
+    },
+    {
+     "kind": "model_eval",
+     "ref": "docs/evidence/training/conversation_finetune_2026-12-01_run2_results.json"
+    },
+    {
+     "kind": "docs_only",
+     "ref": "docs/ai/conversation/FINETUNE_CARD.md"
+    }
+   ]
+  },
+  {
+   "id": "F2.i",
+   "parent": "F2",
+   "title": "The gate-passing specialised model evaluated on every frozen hold-out set and in the deployment format (merged, quantised, served by Ollama)",
+   "area": "ai",
+   "hardware_independent": true,
+   "state": "implemented",
+   "evidence": [
+    {
+     "kind": "config_check",
+     "ref": "scripts/training/kaggle_conversation_finetune.py"
+    }
+   ]
+  },
+  {
+   "id": "F2.j",
+   "parent": "F2",
+   "title": "The specialised conversation model served by the product",
+   "area": "ai",
+   "hardware_independent": true,
+   "state": "blocked_external",
+   "blocked_by": "the clinical safety officer's decision to change the model that talks to the people IRA CARE cares for (I.j), after F2.i",
+   "evidence": []
   },
   {
    "id": "F3.a",

@@ -60,7 +60,7 @@ def test_the_list_is_versioned_explained_and_atomic():
     doc = _doc()
     assert re.fullmatch(r"\d+\.\d+\.\d+", doc["version"])
     assert "docs_only" in doc["methodology"] and "denominator" in doc["methodology"]
-    assert 120 <= len(doc["requirements"]) <= 260
+    assert 120 <= len(doc["requirements"]) <= 280   # 258 original + round 13 added scope (G1.f, C-25.a, F2.h-j)
     for area in cs.AREAS:
         assert any(r["area"] == area for r in doc["requirements"]), f"no {area} requirement"
 
