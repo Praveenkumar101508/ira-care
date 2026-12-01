@@ -427,3 +427,13 @@ def test_phone_smoke_answers_another_apps_not_responding_dialog():
     # The first recovery waits; a launcher still hung after that is closed (it is never our app).
     assert mod.anr_answer(1) == "Wait"
     assert [mod.anr_answer(n) for n in (2, 3)] == ["Close app", "Close app"]
+
+
+def test_the_deployment_guide_also_runs_with_the_conversation_models():
+    """Round 13: the guide followed with the model chain, and talk turns through the deployed code and model."""
+    jobs = _load("deploy-guide.yml")["jobs"]
+    model = jobs["deploy-guide-model"]
+    text = "\n".join(s.get("run", "") for s in model["steps"])
+    assert "compose.nomodel.yml" not in text and "ollama-pull" in text
+    assert "deployed_model_turns.py" in text and "IRA_CARE_EMERGENCY_JUDGE=shadow" in text
+    assert (ROOT / "scripts" / "ops" / "deployed_model_turns.py").exists()
