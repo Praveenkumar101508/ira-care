@@ -668,7 +668,11 @@ class PhoneSmoke:
         # A fixed wait raced the app's preference write on a loaded emulator (watch run 46596797358). Wait until
         # Sayboard's own preferences name the model (adbd is root here), reopening the screen up to three times.
         registered, reg = False, ""
-        for _ in range(3):
+        # Watch run 46654249810: a try that finds the screen still running only brings it to the front and reloads
+        # nothing, so each try is a cold start.
+        for _ in range(4):
+            self.adb("shell", "am", "force-stop", RECOGNISER[0])
+            time.sleep(1)
             reg = self.adb("shell", "am", "start", "-W", "-n", f"{RECOGNISER[0]}/.SettingsActivity", timeout=120)
             for _ in range(15):
                 if self.adb("shell", "grep", "-rl", name, f"/data/data/{RECOGNISER[0]}/").strip():   # JetPref: jetpref_datastore/
