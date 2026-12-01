@@ -2087,7 +2087,7 @@
    "title": "Boot animation specification",
    "area": "os",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "docs_only",
@@ -2104,8 +2104,17 @@
     {
      "kind": "unit_test",
      "ref": "supracloud-jarvis/ira/tests/readiness/test_os_product_layer.py::test_the_boot_animation_zip_follows_the_platform_format"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/os/BOOT_ANIMATION_EMULATOR_RUN.md"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "supracloud-jarvis/ira/tests/readiness/test_boot_animation_check.py"
     }
-   ]
+   ],
+   "note": "Verified: the specification (desc.txt, os/scripts/make_bootanimation.py) produced a zip that Android's own bootanimation service loaded and drew during a real boot of a plain AOSP emulator, all 7 captures matching an IRA frame, the home screen afterwards not (run 46343479580). This is the specification's whole title; showing the animation at IRA CARE OS's own boot is E2.f and E2.i."
   },
   {
    "id": "E2.f",
@@ -2129,7 +2138,7 @@
     },
     {
      "kind": "emulator",
-     "ref": "scripts/emulator/boot_animation_check.py"
+     "ref": "supracloud-jarvis/ira/tests/readiness/test_boot_animation_check.py"
     },
     {
      "kind": "docs_only",
