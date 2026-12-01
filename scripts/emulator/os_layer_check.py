@@ -39,6 +39,8 @@ PRIVAPP = PERMS / "privapp-permissions-care.ira.watch.xml"
 DEFAULTS = PERMS / "default-permissions-care.ira.watch.xml"
 PACKAGE = "care.ira.watch"
 FIXED = ("SYSTEM_FIXED", "POLICY_FIXED")
+#: Where Android 13 and later keep user 0's runtime permissions (the permission module's APEX data).
+RUNTIME_PERMISSIONS = "/data/misc_de/0/apexdata/com.android.permission/runtime-permissions.xml"
 
 
 def default_grants(path: Path = DEFAULTS, package: str = PACKAGE) -> list[str]:
@@ -144,7 +146,24 @@ def main(argv=None) -> int:
         perms = runtime_permissions(dump)
         problems = grant_problems(perms, wanted)
         applied_by = "pm reset-permissions (the default-permission policy re-run)"
+    if problems:
+        # Android runs the default-permission policy on a first boot and after a system update, which
+        # it detects by the build fingerprint stored with the runtime permissions. Changing that stored
+        # fingerprint and rebooting takes the system-update path, as a device does after an OTA.
+        f = RUNTIME_PERMISSIONS
+        stored = adb("shell", f"grep -o 'fingerprint=\"[^\"]*\"' {f} | head -1", timeout=60, check=False).strip()
+        result["runtime_permissions_file"] = {"path": f, "stored_fingerprint": stored or "(file or attribute not found)"}
+        adb("shell", f"sed -i 's/fingerprint=\"[^\"]*\"/fingerprint=\"ira-ci-update\"/' {f}", timeout=60, check=False)
+        adb("reboot", check=False)
+        time.sleep(10)
+        wait_booted()
+        dump = adb("shell", "dumpsys", "package", PACKAGE, timeout=60, check=False)
+        (a.out / "dumpsys_package_after_update.txt").write_text(dump)
+        perms = runtime_permissions(dump)
+        problems = grant_problems(perms, wanted)
+        applied_by = "a reboot taken as a system update (the stored build fingerprint changed)"
     step("first_boot_grants_applied_and_revocable", not problems, problems=problems, applied_by=applied_by,
+         runtime_permissions_file=result.get("runtime_permissions_file"),
          grants={p: perms.get(p) for p in wanted})
 
     result["ok"] = all(s["ok"] for s in result["steps"])
