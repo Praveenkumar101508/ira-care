@@ -144,7 +144,12 @@ jobs:
         working-directory: watch
         env:
           IRA_WATCH_SIMULATED_SENSORS: ${{ inputs.simulated_sensors && '1' || '0' }}
-        run: ./gradlew --no-daemon --console=plain ${{ inputs.flavour == 'aosp' && 'assembleAospDebug' || 'assembleWearosDebug' }}
+        # One more try after a pause if the first fails: run 46566984615 got HTTP 429 (Too Many Requests) from
+        # Maven Central for the Kotlin jars while several pull requests built at once. A code error fails both.
+        run: |
+          task=${{ inputs.flavour == 'aosp' && 'assembleAospDebug' || 'assembleWearosDebug' }}
+          ./gradlew --no-daemon --console=plain "$task" \
+            || { echo "build failed; trying once more in 90 s"; sleep 90; ./gradlew --no-daemon --console=plain "$task"; }
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         if: inputs.journey == 'care-journey'
