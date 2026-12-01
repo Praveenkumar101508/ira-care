@@ -204,3 +204,41 @@ def test_the_phone_workflow_turns_the_demo_switch_on():
     assert "IRA_DEMO_FAULTS=1 IRA_CARE_DEMO_PORT=8000" in wf
     text = (ROOT / "scripts" / "emulator" / "phone_smoke.py").read_text(encoding="utf-8")
     assert '"talk_shown_as_it_streams"' in text and '"/_demo/pace"' in text
+
+
+def _phone_voice():
+    import importlib.util as iu
+    spec = iu.spec_from_file_location("phone_smoke_voice", ROOT / "scripts" / "emulator" / "phone_smoke.py")
+    mod = iu.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_the_speech_engines_playback_is_found_by_its_uid_only():
+    p = _phone_voice()
+    assert p.package_uid("Packages:\n  Package [com.reecedunn.espeak] (abc):\n    userId=10187\n    pkg=Package{...}\n") == "10187"
+    audio = ("  players:\n  AudioPlaybackConfiguration piid:31 deviceIds:[2] u/pid:10187/5521 type:android.media.AudioTrack state:started\n"
+             "  AudioPlaybackConfiguration piid:32 deviceIds:[2] u/pid:10190/6001 type:android.media.AudioTrack state:started\n")
+    assert len(p.engine_played(audio, "10187")) == 1
+    # Negative controls: another app's player, or no uid, is not the engine speaking.
+    assert p.engine_played(audio, "10999") == [] and p.engine_played(audio, None) == []
+
+
+def test_a_new_recording_file_is_found_and_other_files_are_not():
+    p = _phone_voice()
+    before = "files/settings.json\ncache/http-cache/abc\n"
+    after = before + "cache/ExpoSpeechRecognition/recording-1.wav\n"
+    assert sorted(set(p.audio_files(after)) - set(p.audio_files(before))) == ["cache/ExpoSpeechRecognition/recording-1.wav"]
+    assert p.audio_files(before) == []
+    assert p.bound_from("  * ServiceRecord{x u0 com.elishaazaria.sayboard/.services.SayboardRecognitionService}\n    client care.ira.family", "care.ira.family")
+    assert not p.bound_from("ACTIVITY MANAGER SERVICES\n  (nothing)\n", "care.ira.family")
+
+
+def test_the_phone_journey_installs_test_only_voice_pinned_and_checks_both_directions():
+    wf = (ROOT / ".github" / "workflows" / "phone-emulator.yml").read_text(encoding="utf-8")
+    assert '0a7822fec54d7f7ae759ffedc9afeaa77f809587b171fb2101998787821ec790  $RUNNER_TEMP/tts.apk' in wf
+    assert '30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498  $RUNNER_TEMP/vosk-model.zip' in wf
+    assert '60ced4454d13dbc837955cd95ccbf0614c9fbd1f42b33fb08be1f8956d116fa6  $RUNNER_TEMP/recogniser.apk' in wf
+    assert "--tts-apk" in wf and "--recogniser-apk" in wf and "--recogniser-model" in wf
+    src = (ROOT / "scripts" / "emulator" / "phone_smoke.py").read_text(encoding="utf-8")
+    assert '"phone_reads_the_reply_aloud"' in src and '"phone_listens_once_and_keeps_no_recording"' in src

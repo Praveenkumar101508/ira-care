@@ -97,6 +97,41 @@ def ira_ids(nodes: list[dict]) -> list[str]:
     return sorted((i for i in ids if i.startswith("talk-ira-")), key=lambda i: int(i.rsplit("-", 1)[1]))
 
 
+#: Test only, never shipped: an open speech engine and recogniser for the emulator (C-13.a, C-13.b).
+TTS_ENGINE = "com.reecedunn.espeak"
+RECOGNISER = ("com.elishaazaria.sayboard", "com.elishaazaria.sayboard/.services.SayboardRecognitionService")
+RECOGNISER_MODEL_DIR = "/sdcard/Android/data/com.elishaazaria.sayboard/files/Models/en-US"
+#: What a recording would be saved as. The app keeps none (expo-speech-recognition, persist off).
+AUDIO_SUFFIXES = (".wav", ".m4a", ".aac", ".amr", ".3gp", ".ogg", ".opus", ".pcm", ".mp3", ".webm", ".flac")
+
+
+def package_uid(dumpsys_package: str) -> str | None:
+    """The app id (userId=10123) from `dumpsys package <name>`."""
+    for line in dumpsys_package.splitlines():
+        line = line.strip()
+        if line.startswith("userId="):
+            return line.split("=", 1)[1].split()[0]
+    return None
+
+
+def engine_played(dumpsys_audio: str, uid: str | None) -> list[str]:
+    """Lines of `dumpsys audio` that show a player owned by the speech engine's uid (its synthesis was played)."""
+    if not uid:
+        return []
+    return [l.strip()[:200] for l in dumpsys_audio.splitlines()
+            if (f"u/pid:{uid}/" in l or f"uid:{uid} " in l or f"uid/pid:{uid}/" in l)][:12]
+
+
+def bound_from(dumpsys_services: str, client: str) -> bool:
+    """`dumpsys activity services <package>` shows a live binding from `client`."""
+    return "ServiceRecord" in dumpsys_services and client in dumpsys_services
+
+
+def audio_files(listing: str) -> list[str]:
+    """Recording-like files in a `find` listing."""
+    return sorted(l.strip() for l in listing.splitlines() if l.strip().lower().endswith(AUDIO_SUFFIXES))
+
+
 def streaming_problems(seen: list[dict], lines: list[dict]) -> list[str]:
     """C-12.a: the first sentence was on screen before the server sent the reply's last line, with
     fewer sentences than the reply has; and in the end every sentence was shown. `seen` holds each
@@ -475,6 +510,7 @@ class PhoneSmoke:
                   sessions_after_live=sum(1 for x in after if not x.get("revoked_at")), screenshot=self.shot("signed_out"))
 
         # 8. The wearer talks to IRA on the phone (C-7.b: only the wearer may).
+        voice = self.install_voice() if (a.tts_apk or a.recogniser_apk) else None
         if self.sign_in_app(self.wearer, "wearer"):
             t0 = time.time()
             nodes = self.wait_for(lambda n: find_id(n, "home-talk") is not None, a.ui_timeout)
@@ -506,6 +542,8 @@ class PhoneSmoke:
                 self.step("talk_shown_as_it_streams", not problems, t0, problems=problems, gap_s=PACE_GAP_S,
                           lines_sent=len(lines), sent_at=[round(x["at"], 1) for x in lines],
                           screens=[{"at": round(x["at"], 1), "sentences": len(x["ira"])} for x in seen][:40])
+            if voice:
+                self.check_voice(voice)
             self.sign_out_app()
 
         # 9. The carer signs in: the carer's home, none of the family experience.
@@ -515,6 +553,79 @@ class PhoneSmoke:
             problems = carer_home_problems(nodes)
             self.step("carer_home_isolated", not problems, t0, missing=problems, screenshot=self.shot("carer_home"))
             self.sign_out_app()
+
+    def install_voice(self) -> dict:
+        """Puts the open speech engine and recogniser on the emulator (test only) and makes them the defaults."""
+        a, t0, out = self.a, time.time(), {}
+        if a.tts_apk:
+            r = subprocess.run([a.adb, "-s", a.serial, "install", "-r", a.tts_apk], capture_output=True, text=True, timeout=900)
+            self.adb("shell", "settings", "put", "secure", "tts_default_synth", TTS_ENGINE)
+            out["tts"] = {"installed": r.returncode == 0, "default": self.adb("shell", "settings", "get", "secure", "tts_default_synth").strip()}
+        if a.recogniser_apk:
+            pkg, component = RECOGNISER
+            r = subprocess.run([a.adb, "-s", a.serial, "install", "-r", a.recogniser_apk], capture_output=True, text=True, timeout=900)
+            self.adb("shell", "pm", "grant", pkg, "android.permission.RECORD_AUDIO")
+            # The app asks for the microphone itself; granted here so no system dialog covers the journey.
+            self.adb("shell", "pm", "grant", PACKAGE, "android.permission.RECORD_AUDIO")
+            self.adb("shell", "settings", "put", "secure", "voice_recognition_service", component)
+            model = self.place_model()
+            out["recogniser"] = {"installed": r.returncode == 0,
+                                 "default": self.adb("shell", "settings", "get", "secure", "voice_recognition_service").strip(), **model}
+        ok = all(v.get("installed") and v.get("default") for v in out.values()) and out.get("recogniser", {}).get("model_ok", True)
+        self.step("voice_installed_for_test", ok, t0, **out)
+        return out if ok else {}
+
+    def place_model(self) -> dict:
+        if not self.a.recogniser_model:
+            return {"model_ok": False, "why": "no --recogniser-model"}
+        import tempfile
+        import zipfile
+        tmp = Path(tempfile.mkdtemp(prefix="vosk-"))
+        with zipfile.ZipFile(self.a.recogniser_model) as z:
+            z.extractall(tmp)
+        tops = [p for p in tmp.iterdir() if p.is_dir()]
+        self.adb("shell", "monkey", "-p", RECOGNISER[0], "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
+        time.sleep(5)
+        self.adb("shell", "mkdir", "-p", RECOGNISER_MODEL_DIR)
+        self.adb("push", str(tops[0]), RECOGNISER_MODEL_DIR + "/", timeout=600)
+        listing = self.adb("shell", "ls", f"{RECOGNISER_MODEL_DIR}/{tops[0].name}").split()
+        self.adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
+        return {"model_ok": "am" in listing or "conf" in listing, "model": tops[0].name, "listing": listing[:8]}
+
+    def check_voice(self, voice: dict) -> None:
+        """C-13.a: the reply just shown was read aloud by the phone's speech engine (its own player in the
+        audio system). C-13.b: Speak listens for one utterance (the microphone carries none here), the
+        session ends and the recogniser is released, and the app keeps no recording."""
+        a = self.a
+        if "tts" in voice:
+            t0 = time.time()
+            uid = package_uid(self.adb("shell", "dumpsys", "package", TTS_ENGINE))
+            played: list[str] = []
+            deadline = time.time() + 45
+            while time.time() < deadline and not played:
+                played = engine_played(self.adb("shell", "dumpsys", "audio", timeout=120), uid)
+                if not played:
+                    time.sleep(3)
+            self.step("phone_reads_the_reply_aloud", bool(played), t0, engine=TTS_ENGINE, engine_uid=uid, players=played,
+                      bound=bound_from(self.adb("shell", "dumpsys", "activity", "services", TTS_ENGINE), PACKAGE))
+        if "recogniser" in voice:
+            t0 = time.time()
+            find_cmd = ("run-as", PACKAGE, "find", "files", "cache", "-type", "f")
+            before = self.adb("shell", *find_cmd)
+            nodes = self.dump()
+            pressed = self.tap_id("talk-speak", nodes)
+            listening = self.wait_for(lambda n: has_text(n, "Listening"), 30)
+            heard_line = self.wait_for(lambda n: has_text(n, "catch that") or has_text(n, "not available") or has_text(n, "allowed"), 90)
+            words = [x.get("text", "") for x in heard_line if x.get("resource-id", "").split("/")[-1].startswith("talk-ira-")][-1:]
+            after = self.adb("shell", *find_cmd)
+            new_audio = sorted(set(audio_files(after)) - set(audio_files(before)))
+            released = not bound_from(self.adb("shell", "dumpsys", "activity", "services", RECOGNISER[0]), PACKAGE)
+            self.step("phone_listens_once_and_keeps_no_recording",
+                      pressed and has_text(listening, "Listening") and bool(words) and released and not new_audio, t0,
+                      pressed=pressed, listening_shown=has_text(listening, "Listening"), reply_shown=words,
+                      recogniser_released=released, new_audio_files=new_audio, files_before=len(before.splitlines()),
+                      files_after=len(after.splitlines()), screenshot=self.shot("talk_speak"))
+        self.adb("shell", "settings", "delete", "secure", "voice_recognition_service")
 
     def pace_next_talk(self) -> dict | None:
         """Asks the demo server to space the next Talk reply's lines; None when it has no switch
@@ -577,6 +688,9 @@ def main(argv=None) -> int:
                                   "the app reaches it as 10.0.2.2 (the debug build only)")
     ap.add_argument("--credentials", help="seed-format JSON (scripts/demo/seed_demo.py --out)")
     ap.add_argument("--api-only", action="store_true", help="no device: play the server side of the journey")
+    ap.add_argument("--tts-apk", default=None, help="test only: an open speech engine APK (C-13.a)")
+    ap.add_argument("--recogniser-apk", default=None, help="test only: an open speech recogniser APK (C-13.b)")
+    ap.add_argument("--recogniser-model", default=None, help="test only: a Vosk model .zip for that recogniser (C-13.b)")
     a = ap.parse_args(argv)
     if a.api_only:
         if not (a.api and a.credentials):
