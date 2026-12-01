@@ -246,7 +246,9 @@ async def _get_token_version(username: str, uid: str | None = None) -> int:
         return await token_versions.current(
             await token_versions.resolve_user_id(username, uid))
     except (token_versions.UnknownAccount, token_versions.TokenVersionUnavailable) as e:
-        logger.warning("token-version check refused for %r: %s", username, e)
+        # The exception's text is redacted from logs; its cause's class name is not, and says which failure it was.
+        logger.warning("token-version check refused for %r: %s (cause %s)", username, e,
+                       type(e.__cause__).__name__ if e.__cause__ is not None else "none")
         raise _version_error(e) from e
 
 

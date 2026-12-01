@@ -29,6 +29,7 @@ restored-snapshot gap again. Redis is read once per start, by
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import uuid
 from contextlib import asynccontextmanager
@@ -152,13 +153,26 @@ async def resolve_user_id(sub: str, uid: str | None = None) -> uuid.UUID:
     return found
 
 
+#: A read that fails for a transient reason (the 2 s query budget, a busy pool, a dropped connection) is tried once
+#: more before the request is refused. CI saw single reads fail under load (runs 46664512478 and one earlier in round
+#: 13), answering 503 to a request that a second read served. Still fails closed: two failures are a 503.
+READ_ATTEMPTS = 2
+RETRY_PAUSE_S = 0.2
+
+
 async def current(user_id: uuid.UUID) -> int:
-    """The account's version: 0 if never bumped. One primary-key read."""
-    try:
-        async with _account_bound(user_id) as conn:
-            row = await conn.fetchrow(_CURRENT_SQL, user_id, timeout=QUERY_TIMEOUT_S)
-    except Exception as exc:  # noqa: BLE001
-        raise TokenVersionUnavailable("could not read the token version") from exc
+    """The account's version: 0 if never bumped. One primary-key read (a second on a transient failure)."""
+    for attempt in range(1, READ_ATTEMPTS + 1):
+        try:
+            async with _account_bound(user_id) as conn:
+                row = await conn.fetchrow(_CURRENT_SQL, user_id, timeout=QUERY_TIMEOUT_S)
+            break
+        except Exception as exc:  # noqa: BLE001
+            if attempt == READ_ATTEMPTS:
+                raise TokenVersionUnavailable(
+                    f"could not read the token version ({type(exc).__name__}, {attempt} attempts)") from exc
+            logger.warning("token-version read failed (%s); trying once more", type(exc).__name__)
+            await asyncio.sleep(RETRY_PAUSE_S)
     return _version_of(row, user_id)
 
 
