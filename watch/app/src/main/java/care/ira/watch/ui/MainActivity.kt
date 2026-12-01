@@ -106,6 +106,7 @@ class MainActivity : ComponentActivity() {
                         onTalk = { CareForegroundService.send(this, CareForegroundService.ACTION_TALK) },
                         talking = status.talking,
                         activityLine = status.activityLine,
+                        caption = status.caption,
                         reminderChoices = ReminderButtons.visible(status.reminderKind, status.fallCountdown,
                             status.sos !is SosState.Idle && status.sos !is SosState.Closed),
                         onChoice = { CareForegroundService.sendChoice(this, it) },
@@ -287,18 +288,26 @@ fun HomeScreen(
     onAbout: () -> Unit = {},
     reminderChoices: List<ReminderChoice> = emptyList(), onChoice: (ReminderChoice) -> Unit = {},
     activityLine: String? = null,
+    caption: String? = null,
 ) {
+    val mainLine = FaceText.main(fallCountdown, sos.text(), question, lastAnswer, visit.text(), online)
     Column(
         modifier = Modifier.fillMaxSize().padding(10.dp),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             // The SOS line is the server's word, never the watch's guess (SosState.text).
-            text = FaceText.main(fallCountdown, sos.text(), question, lastAnswer, visit.text(), online),
+            text = mainLine,
             fontSize = 16.sp, textAlign = TextAlign.Center,
             // Read aloud by a screen reader as it changes: the question, the countdown, "help is on its way".
             modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Assertive },
         )
+        // IRA's words as a caption, under the main line and smaller: it never replaces the main line.
+        // Not a live region: the sentence is already being spoken, so a screen reader would say it twice.
+        FaceText.caption(caption, mainLine)?.let {
+            Text(it, fontSize = 13.sp, textAlign = TextAlign.Center, color = Color(0xFFE3F2FD), maxLines = 4,
+                modifier = Modifier.semantics { contentDescription = "IRA said: $it" })
+        }
         if (listening) Text("Listening…", fontSize = 12.sp, color = Color(0xFF9FD3A0))
         if (!online) Text("Offline: saving for later", fontSize = 10.sp, color = Color(0xFFE0C068))
         // The wearer's own activity estimate: small, only when nothing else is happening, and said to be an estimate.

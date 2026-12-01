@@ -137,6 +137,7 @@ Pull requests #63 to #113, rounds 5 to 7, are listed with what each delivers in
 | C-22 | Backend and person-level authorisation review; system security review | integration tested | #51 · REMEDIATION E1 (D-076). #72 · security review (`docs/security/REVIEW.md`): rate limits on the open routes, dashboard headers, patched dependencies, each with a test. #89 · STRIDE threat model (`docs/security/THREAT_MODEL.md`), every named control checked by `test_threat_model_traceability.py`. Independent penetration test: **needs external** (a contracted tester) |
 | C-23 | Accessibility and interface consistency | unit tested | Automated accessibility checks from round 4; #54 · C5 (dark-mode and high-contrast colour review, measured). A screen-reader pass on real devices: **needs external** |
 | C-24 | Full-system outage and recovery tests | integration tested | #51 · REMEDIATION E2–E5 |
+| C-25 | Captions of IRA's speech on the watch face (hearing accessibility; round 13 product audit) | implemented | round 13 · `CaptioningSpeaker.kt`, `FaceText.caption` |
 
 ## D. The software platform
 

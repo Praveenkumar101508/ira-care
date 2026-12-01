@@ -24,4 +24,20 @@ class FaceTextTest {
         assertEquals("Thank you.", FaceText.main(null, null, null, "I'm OK", "Uday is here.", online = true))
         assertEquals("Uday is here.", FaceText.main(null, null, null, null, "Uday is here.", online = true))
     }
+
+    @Test fun aCaptionNeverReplacesTheMainLineAndIsLeftOutWhenItOnlyRepeatsIt() {
+        val countdown = FaceText.main(7, null, null, null, null, online = true)
+        assertEquals(null, FaceText.caption("Did you fall? Are you OK?", countdown))   // already in the countdown line
+        assertEquals("Sending your request for help. Stay where you are.",
+            FaceText.caption("Sending your request for help. Stay where you are.", countdown))   // shown under it, never instead of it
+        assertEquals(null, FaceText.caption("Ada, are you OK?", "Ada, are you OK?"))   // the question is already the main line
+        assertEquals(null, FaceText.caption(null, FaceText.ALL_WELL))
+        assertEquals(null, FaceText.caption("   ", FaceText.ALL_WELL))
+        assertEquals("I'm listening.", FaceText.caption("  I'm   listening. ", FaceText.ALL_WELL))
+    }
+
+    @Test fun aLongCaptionIsCutWithAnEllipsis() {
+        val c = FaceText.caption("word ".repeat(80), FaceText.ALL_WELL)!!
+        assertEquals(true, c.length <= FaceText.CAPTION_MAX && c.endsWith("…"))
+    }
 }
