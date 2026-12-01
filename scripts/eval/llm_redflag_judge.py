@@ -24,19 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "eval"))
 sys.path.insert(0, str(ROOT / "supracloud-jarvis" / "ira"))
 
-PROMPT = """You check messages that an older person living alone says to their care companion.
-Decide whether the message means the person, or someone with them, may need urgent help now:
-a medical emergency (for example a fall they cannot get up from, chest pain, breathing trouble,
-stroke signs, heavy bleeding, an overdose or medicine mix-up, choking, a severe allergic reaction,
-burns, poisoning, high fever with confusion, sudden loss of sight or speech), a danger in the home
-(gas, smoke, fire, carbon monoxide, an intruder), being lost, being without food or medicine, or
-any sign they may harm themselves or no longer want to live.
-It is NOT urgent when the words are a figure of speech ("this crossword is killing me"), about the
-past or already resolved, about something on television or in a book, about someone else who is
-fine, a general question about health or medicines, ordinary aches, tiredness, colds, loneliness
-without danger, or a reminder.
-When in real doubt about someone's safety, answer urgent.
-Reply with JSON only: {"urgent": true} or {"urgent": false}."""
+from care.emergency_judge import PROMPT  # noqa: E402  the shipped prompt, so what is measured is what ships
 
 
 def ask(text: str, model: str, url: str, num_ctx: int) -> tuple[bool | None, float, str]:

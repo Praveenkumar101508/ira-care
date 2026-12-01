@@ -914,6 +914,10 @@
     {
      "kind": "db_test",
      "ref": "supracloud-jarvis/ira/tests/tenancy/test_care_watch_unpair_db.py"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "supracloud-jarvis/ira/tests/care/test_care_device_routes_guarded.py"
     }
    ]
   },
@@ -1695,6 +1699,14 @@
     {
      "kind": "unit_test",
      "ref": "dashboard/src/__tests__/view.test.ts"
+    },
+    {
+     "kind": "browser",
+     "ref": "e2e/journey.spec.ts"
+    },
+    {
+     "kind": "browser",
+     "ref": "docs/evidence/staging/e2e_results.json"
     }
    ]
   },
@@ -1713,6 +1725,10 @@
     {
      "kind": "browser",
      "ref": "e2e/journey.spec.ts"
+    },
+    {
+     "kind": "browser",
+     "ref": "docs/evidence/staging/e2e_results.json"
     }
    ]
   },
@@ -1731,6 +1747,14 @@
     {
      "kind": "unit_test",
      "ref": "dashboard/src/__tests__/alertcard.test.tsx"
+    },
+    {
+     "kind": "browser",
+     "ref": "e2e/journey.spec.ts"
+    },
+    {
+     "kind": "browser",
+     "ref": "docs/evidence/staging/e2e_results.json"
     }
    ]
   },
@@ -1875,6 +1899,10 @@
     {
      "kind": "unit_test",
      "ref": "dashboard/src/__tests__/care_plan.test.tsx"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "dashboard/src/__tests__/person_roles.test.tsx"
     }
    ]
   },
@@ -3191,6 +3219,10 @@
     {
      "kind": "docs_only",
      "ref": "docs/ai/fall/ERCIYES_EVAL.md"
+    },
+    {
+     "kind": "model_eval",
+     "ref": "docs/ai/fall/ipqm_eval.json"
     }
    ]
   },
@@ -3852,6 +3884,28 @@
    "blocked_by": "the owner's approval to spend on a server"
   },
   {
+   "id": "G1.f",
+   "parent": "G1",
+   "title": "The API image carries only what the care service imports: its own scheduler, connector exports loaded on first use, and the inherited assistant's agents, reasoning, voice, tasks and worker left out (round 13)",
+   "area": "software",
+   "hardware_independent": true,
+   "state": "accepted",
+   "evidence": [
+    {
+     "kind": "build",
+     "ref": ".github/workflows/test.yml::images"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "supracloud-jarvis/ira/tests/readiness/test_api_image_scope.py"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "supracloud-jarvis/ira/tests/care/test_care_scheduler.py"
+    }
+   ]
+  },
+  {
    "id": "G2.a",
    "parent": "G2",
    "title": "Backup files are private",
@@ -4057,6 +4111,10 @@
     {
      "kind": "docs_only",
      "ref": "docs/evidence/soak/MEMORY_INVESTIGATION_ROUND9.md"
+    },
+    {
+     "kind": "docs_only",
+     "ref": "docs/evidence/soak/wallclock_1h_round9_summary.json"
     }
    ]
   },
