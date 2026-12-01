@@ -300,5 +300,8 @@
  "G1.f": {
   "route_group": "not an integration target",
   "route": "image builds in CI; the API image is imported and its care scheduler built there with every care job"
+ },
+ "F2.i": {
+  "missing": "the run 2 adapter evaluated on the round 9 to 12 hold-out sets, and merged, converted to GGUF and served by Ollama for the product evaluation (a further Kaggle run)"
  }
 }

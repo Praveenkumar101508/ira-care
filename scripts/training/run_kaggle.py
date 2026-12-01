@@ -47,8 +47,20 @@ JOBS = {
     # Its own code dataset and its own evidence file, so neither the GPU evaluation nor F2.c's record is touched.
     "conversation_finetune": {"code": "kaggle_conversation_finetune.py", "slug": "ira-care-conversation-finetune",
                               "title": "ira-care-conversation-finetune", "datasets": ["ira-care-finetune-code"],
-                              "upload_code": "finetune", "evidence": "conversation_finetune_2026-11-25.json",
-                              "artefact": ("EVAL_PART", "conversation_finetune_2026-11-25_results.json")},
+                              "upload_code": "finetune", "evidence": "conversation_finetune_2026-12-01_run2.json",
+                              "artefact": ("EVAL_PART", "conversation_finetune_2026-12-01_run2_results.json")},
+    # F2.i: run 2's adapter (the fine-tune kernel's output, attached) and the base model on every frozen hold-out set.
+    "conversation_holdouts": {"code": "kaggle_conversation_holdouts.py", "slug": "ira-care-conversation-holdouts",
+                              "title": "ira-care-conversation-holdouts", "datasets": ["ira-care-finetune-code"],
+                              "kernels": ["ira-care-conversation-finetune"],
+                              "evidence": "conversation_holdouts_2026-12-01.json",
+                              "artefact": ("HOLDOUT_PART", "conversation_holdouts_2026-12-01_reports.json")},
+    # F2.i: run 2 merged, imported into Ollama and quantised as the base is, then the product evaluation on every set.
+    "conversation_served": {"code": "kaggle_conversation_served.py", "slug": "ira-care-conversation-served",
+                            "title": "ira-care-conversation-served", "datasets": ["ira-care-finetune-code"],
+                            "kernels": ["ira-care-conversation-finetune"],
+                            "evidence": "conversation_served_2026-12-01.json",
+                            "artefact": ("SERVED_PART", "conversation_served_2026-12-01_reports.json")},
 }
 
 CODE_DATASET = "ira-care-code"
@@ -131,7 +143,7 @@ def push(job: dict, workdir: Path) -> None:
     meta = {"id": f"{user}/{job['slug']}", "title": job["title"], "code_file": job["code"], "language": "python",
             "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": True,
             "dataset_sources": [f"{user}/{d}" for d in job.get("datasets", [])],
-            "competition_sources": [], "kernel_sources": [], "model_sources": []}
+            "competition_sources": [], "kernel_sources": [f"{user}/{k}" for k in job.get("kernels", [])], "model_sources": []}
     (workdir / "kernel-metadata.json").write_text(json.dumps(meta, indent=2))
     out = subprocess.run(["kaggle", "kernels", "push", "-p", str(workdir)], capture_output=True, text=True)
     print(out.stdout.strip() or out.stderr.strip())
@@ -209,7 +221,7 @@ def main() -> int:
     run = {"job": args.job, "kernel": f"{os.environ['KAGGLE_USERNAME']}/{job['slug']}", "status": status(api, job["slug"]),
            "pushed_at": started.isoformat(timespec="seconds"), "fetched_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
            "output_files": files, "gpu_seconds_reported_by_script": (metrics or {}).get("seconds"), "metrics": metrics,
-           "log_tail": [ln for ln in lines if not ln.startswith(("TFLITE_B64", "HEADS", "EVAL_PART"))][-40:]}
+           "log_tail": [ln for ln in lines if not ln.startswith(("TFLITE_B64", "HEADS", "EVAL_PART", "HOLDOUT_PART", "SERVED_PART"))][-40:]}
     (EVIDENCE / job.get("evidence", f"{args.job}.json")).write_text(json.dumps(run, indent=2) + "\n")
     print(json.dumps({k: v for k, v in run.items() if k not in ("metrics", "log_tail")}, indent=2))
     if metrics:

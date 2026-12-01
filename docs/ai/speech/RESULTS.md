@@ -132,3 +132,24 @@ is no evidence that the recogniser serves older people as well as anyone else in
 self-reported. It is not conversation, not speech at a wrist, and not speech from people with the
 conditions IRA CARE's users may have. F8.d (consented recordings of older people) and F8.e
 (listening sessions) remain the measure of that.
+
+## Would fine-tuning the recogniser help older users? (round 13, 1 December 2026)
+
+The owner asked whether fine-tuning speech recognition would measurably help IRA CARE's older users. The
+answer from the evidence so far is **not yet**, for three reasons:
+
+1. **Where recognition runs.** IRA CARE's speech is recognised on the device: the watch uses Android's
+   recogniser and the phone uses the platform's. Neither can be fine-tuned by us. faster-whisper (`voice/`) is
+   in the inherited code, which round 13 took out of the API image (D-120). A fine-tuned Whisper would help
+   only if IRA CARE first chose to run its own recogniser.
+2. **No gap to close on read speech.** The 30 November measurement above found older speakers' word error rate
+   *lower* than the comparison group's (6.9 % against 9.3 %, 492 speakers aged 60 and over). Fine-tuning on read
+   older speech has no measured gap to close.
+3. **The data that would show a gap does not exist yet.** That is conversational speech from older people at a
+   wrist, in a home, including people with conditions that change speech. It needs consented recordings (F8.d)
+   and listening sessions (F8.e), which require people and consent, not compute. No public, commercially usable
+   set of that kind was found.
+
+**What would change this:** consented recordings showing a gap, or a decision to run IRA CARE's own recogniser.
+Then the existing harness (`scripts/eval/speech_wer.py --by-age`) is the measure, before and after any
+fine-tune.
