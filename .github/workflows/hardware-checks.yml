@@ -1,0 +1,87 @@
+# Bench prototype firmware checks (docs/hardware/BENCH_PROTOTYPE.md), on pull requests that change it.
+#
+#   host-tests     the firmware core on the runner, with AddressSanitizer and UBSan: the fall model
+#                  against TensorFlow Lite, the watch's detection scenarios, the modem's AT
+#                  conversation against a scripted fake module, the IMU driver, the device end to end;
+#   model-export   the C weights still match the watch's shipped model (a change to the model on the
+#                  watch must be exported again, never left behind);
+#   esp32-build    the firmware compiles for the ESP32-S3 with ESP-IDF in Espressif's own image;
+#   probe-app      the route A sensor probe (hardware/reference-probe, Android 8.1 and later) builds,
+#                  its unit tests pass, and its debug APK is kept as an artifact to side-load.
+# No hardware is needed for any of it; the bench run itself is docs/hardware/TRL3_TEST_PROTOCOL.md.
+# Free GitHub-hosted Linux runners (public repository).
+name: hardware checks
+
+on:
+  pull_request:
+    paths:
+      - "hardware/**"
+      - "watch/app/src/main/assets/fall_model.tflite"
+      - "watch/app/src/main/assets/fall_model.json"
+      - ".github/workflows/hardware-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    name: Bench firmware host tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Build and run
+        run: |
+          cmake -S hardware/bench-prototype/tests -B build/bench-tests
+          cmake --build build/bench-tests
+          ctest --test-dir build/bench-tests --output-on-failure
+
+  model-export:
+    name: Bench firmware model matches the watch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Export check
+        run: |
+          python -m pip install "ai-edge-litert==2.4.1" "numpy>=2,<3"
+          python -I hardware/bench-prototype/tools/export_fall_model.py --check
+
+  esp32-build:
+    name: Bench firmware builds for the ESP32-S3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container: espressif/idf:v5.2.2
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: idf.py build
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          cd hardware/bench-prototype/firmware/esp32
+          idf.py set-target esp32s3
+          idf.py build
+          python "$IDF_PATH/tools/idf_size.py" build/ira_bench_prototype.map | tail -20
+
+  probe-app:
+    name: Sensor probe app builds and its tests pass
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+      - name: Build and test
+        run: watch/gradlew --no-daemon -p hardware/reference-probe testDebugUnitTest assembleDebug
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ira-sensor-probe-apk
+          path: hardware/reference-probe/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
