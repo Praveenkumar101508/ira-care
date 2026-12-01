@@ -731,3 +731,12 @@ def test_the_main_line_must_be_on_screen_above_the_caption(smoke):
     assert smoke.main_line_above([dict(main, bounds="[40,170][410,200]"), cap], cap) is None
     assert smoke.main_line_above([dict(main, bounds="[40,270][410,300]"), cap], cap) is None
     assert smoke.main_line_above([main], None) is None
+
+
+def test_the_nearest_line_above_the_caption_is_the_main_line_not_a_title(smoke):
+    title = {"text": "IRA CARE", "content-desc": "", "bounds": "[42,10][271,60]"}
+    main = {"text": "Help request received.", "content-desc": "", "bounds": "[63,120][391,170]"}
+    cap = {"text": "Sending your request for help.", "content-desc": "IRA said: Sending your request for help.",
+           "bounds": "[20,180][434,250]"}
+    assert smoke.main_line_above([title, main, cap], cap) is main
+    assert smoke.main_line_above([main, title, cap], cap) is main

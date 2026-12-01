@@ -416,14 +416,17 @@ def main_line_above(nodes: list[dict], caption: dict | None) -> dict | None:
     cb = bounds_of(caption) if caption else None
     if cb is None:
         return None
+    above = []
     for n in nodes:
         b = bounds_of(n)
         text = (n.get("text") or "").strip()
         if n is caption or b is None or not text or text == (caption.get("text") or "").strip():
             continue
         if b[3] <= cb[1] and b[0] < cb[2] and cb[0] < b[2]:   # wholly above, sharing columns
-            return n
-    return None
+            above.append((cb[1] - b[3], n))
+    # The nearest such line, so a title further up the screen is not taken for the main line (run 46624329025,
+    # AOSP image: the first line above was "IRA CARE"). The face draws the caption directly under the main line.
+    return min(above, key=lambda x: x[0])[1] if above else None
 
 
 def not_ended_as_ok(alert: dict, countdown_shown: bool) -> bool:
