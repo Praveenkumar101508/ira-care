@@ -733,9 +733,9 @@ def test_negative_controls_a_session_never_destroyed_or_two_at_once_are_problems
 def test_the_recogniser_binding_is_read_from_dumpsys(smoke):
     bound = "ACTIVITY MANAGER SERVICES\n  * ServiceRecord{abc u0 com.elishaazaria.sayboard/.services.SayboardRecognitionService}\n" \
             "    Bindings:\n    * IntentBindRecord{...}\n      Client AppBindRecords:\n        * ProcessRecord{1 4321:care.ira.watch.debug/u0a190}\n"
-    assert smoke.recogniser_bound(bound, "care.ira.watch.debug")
-    assert not smoke.recogniser_bound("ACTIVITY MANAGER SERVICES (dumpsys activity services)\n  (nothing)\n", "care.ira.watch.debug")
-    assert not smoke.recogniser_bound(bound.replace("care.ira.watch.debug", "com.other"), "care.ira.watch.debug")
+    assert smoke.recogniser_live(bound)
+    assert not smoke.recogniser_live("ACTIVITY MANAGER SERVICES (dumpsys activity services)\n  (nothing)\n")
+    assert not smoke.recogniser_live("  * ServiceRecord{x u0 com.elishaazaria.sayboard/.ime.IMEService}\n")   # another service
 
 
 def test_the_recogniser_group_is_opt_in_and_runs_last(smoke):

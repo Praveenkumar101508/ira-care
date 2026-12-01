@@ -451,11 +451,16 @@ def listen_problems(sessions: list[dict]) -> list[str]:
     return problems
 
 
-def recogniser_bound(dumpsys: str, client: str) -> bool:
-    """`dumpsys activity services <recogniser package>` shows a live binding from `client`."""
+def recogniser_live(dumpsys: str) -> bool:
+    """`dumpsys activity services <recogniser package>` shows the recognition service running (bound).
+
+    Since Android 12 the system server binds to the recognition service on the app's behalf
+    (SpeechRecognitionManagerService), so the binding names the system, not the watch app (run 46580081128).
+    What the journey can see from outside is whether the service is up while the watch listens and gone
+    after the watch destroys its recogniser."""
     if "(nothing)" in dumpsys or "ServiceRecord" not in dumpsys:
         return False
-    return client in dumpsys
+    return "RecognitionService" in dumpsys
 
 
 #: Open speech recognisers the journey may install on an image without one (test only, never shipped):
@@ -1931,8 +1936,8 @@ class Smoke:
             fresh = [s for s in sessions if s["id"] not in before]
             current = fresh[-1] if fresh else None
             if current and current["ready"] and bound_while_listening is None:
-                bound_while_listening = recogniser_bound(self.adb("shell", "dumpsys", "activity", "services", rec_pkg,
-                                                                  timeout=60, check=False), pkg)
+                bound_while_listening = recogniser_live(self.adb("shell", "dumpsys", "activity", "services", rec_pkg,
+                                                                 timeout=60, check=False))
                 if kill_after_ready and killed is None:
                     self.adb("shell", "am", "force-stop", rec_pkg, timeout=60, check=False)
                     killed = time.time()
@@ -1942,10 +1947,16 @@ class Smoke:
         # The watch's talk turn ends after it says it did not catch that; wait for the button to come back.
         # The button keeps its description while disabled; its label reads "Talking…" until the turn ends.
         self.wait_until(lambda: not any("Talking" in v for v in w.visible()) or None, 40, every=3)
+        # The system unbinds a moment after the watch destroys its recogniser: allow it ten seconds.
         after = self.adb("shell", "dumpsys", "activity", "services", rec_pkg, timeout=60, check=False)
+        for _ in range(10):
+            if not recogniser_live(after):
+                break
+            time.sleep(1)
+            after = self.adb("shell", "dumpsys", "activity", "services", rec_pkg, timeout=60, check=False)
         snap = w.snapshot(label)
         return {"pressed": pressed, "sessions": sessions, "new_session": current is not None, "bound_while_listening": bound_while_listening,
-                "bound_after": recogniser_bound(after, pkg), "killed": killed is not None, **snap}
+                "bound_after": recogniser_live(after), "killed": killed is not None, **snap}
 
     def journey_recogniser(self) -> None:
         """C-17.a against a real recogniser on the emulator: an open one (test only, never shipped) is put on the
