@@ -175,7 +175,6 @@ library_modelfile = sh(f"ollama show --modelfile {LIBRARY}", env=env).stdout
 # FROM is the model itself; DRAFT is the library's speculative-decoding draft model, a blob Ollama would try
 # to import as safetensors. Neither arm gets a draft model (greedy output does not depend on one).
 rest = "\n".join(l for l in library_modelfile.splitlines() if not l.startswith(("FROM ", "DRAFT ", "#")))
-log("library Modelfile directives: " + ", ".join(sorted({l.split()[0] for l in library_modelfile.splitlines() if l.strip() and not l.startswith("#")})))
 log(f"library {LIBRARY}: quantization {qm.group(1) if qm else '?'}; importing as {QUANT}")
 
 route = {}
@@ -186,8 +185,15 @@ def import_model(tag, src):
     open(mf, "w").write(f"FROM {src}\n{rest}\n")
     t = time.time()
     r = sh(f"ollama create {tag} -q {QUANT.lower()} -f {mf}", env=env, timeout=5400)
+    used = QUANT
+    if r.returncode != 0 and "unsupported --quantize" in r.stderr:
+        # Run of 1 December 2026: Ollama 0.40.18 quantises a safetensors import only to its own types
+        # (int4, int8, nvfp4, mxfp4, mxfp8), not to GGUF's Q4_K_M. int4 is the closest; both arms get it,
+        # and the library model (Q4_K_M) on the 162-turn set shows what the different quantisation does.
+        used = "int4"
+        r = sh(f"ollama create {tag} -q int4 -f {mf}", env=env, timeout=5400)
     if r.returncode == 0:
-        route[tag] = "ollama create from safetensors"
+        route[tag] = f"ollama create from safetensors, quantised {used}"
         log(f"{tag}: imported from safetensors in {round(time.time() - t)} s")
         return
     log(f"{tag}: ollama could not import the safetensors ({r.stderr.strip()[-500:]}); trying llama.cpp")
@@ -244,7 +250,7 @@ for label, tag, sets in RUNS:
         out = f"/kaggle/working/{label}-{name}.json"
         t = time.time()
         r = sh(f"{sys.executable} -m scripts.eval_care_model --model ollama:{tag} --set {s} --quiet "
-               f"--label '{label}, {name}, Ollama {QUANT}, Kaggle' --out {out}", cwd=IRA, env=evenv, timeout=7200)
+               f"--label '{label}, {name}, Ollama ({route.get(tag, "library " + QUANT)}), Kaggle' --out {out}", cwd=IRA, env=evenv, timeout=7200)
         if os.path.exists(out):
             reports[label][name] = json.load(open(out))
             rep = reports[label][name]
