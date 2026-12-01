@@ -696,6 +696,7 @@ class PhoneSmoke:
         # nothing, so each try is a cold start.
         for _ in range(4):
             self.adb("shell", "am", "force-stop", RECOGNISER[0])
+            self.adb("logcat", "-c")
             time.sleep(1)
             reg = self.adb("shell", "am", "start", "-W", "-n", f"{RECOGNISER[0]}/.SettingsActivity", timeout=120)
             # Sayboard registers models when its Models page loads, and its settings screen does not always open on
@@ -714,7 +715,11 @@ class PhoneSmoke:
                 self.adb("shell", "input", "tap", *map(str, centre(target)))
                 time.sleep(3)
                 after = [n.get("text") or n.get("content-desc") for n in self.dump() if (n.get("text") or n.get("content-desc"))][:20]
-            settings_screens.append({"models_tab": models_tab is not None,
+            # Run 46714456594: the model was the app's own on disk, yet its Models page showed none. Sayboard logs
+            # "Reloading Models" when that page scans; keep what it logged.
+            sb_log = [l.strip()[:200] for l in self.adb("logcat", "-d", "-v", "brief").splitlines()
+                      if re.search(r"sayboard|Reloading Models|Model|Vosk|fuse|avc", l, re.I)][-15:]
+            settings_screens.append({"models_tab": models_tab is not None, "log": sb_log,
                                      "texts": [n.get("text") or n.get("content-desc") for n in screen
                                                if (n.get("text") or n.get("content-desc"))][:12],
                                      "models_page": after})
@@ -730,9 +735,10 @@ class PhoneSmoke:
         final_owner = self.adb("shell", "stat", "-c", "%U", f"{RECOGNISER_MODEL_DIR}/{name}").strip()
         # Placed means on disk and the app's own. The preference entry is recorded, not required; listening
         # decides: an unusable model fails phone_listens_once_and_keeps_no_recording with "NO_RECOGNIZERS_INSTALLED".
-        app_sees = self.adb("shell", "su", uid_now, "ls", f"{RECOGNISER_MODEL_DIR}/{name}").split()
+        app_sees = self.adb("shell", f"su {uid_now} ls -la {RECOGNISER_MODEL_DIR}/{name} 2>&1").strip().splitlines()
+        on_disk = self.adb("shell", f"ls -lnZ {RECOGNISER_MODEL_DIR.replace('/sdcard/', '/data/media/0/')} 2>&1").strip().splitlines()
         return {"model_ok": ("am" in listing or "conf" in listing) and final_owner.startswith("u0_a"),
-                "app_sees": app_sees[:8],
+                "app_sees": app_sees[:8], "on_disk": on_disk[:6],
                 "owner": final_owner, "model": name, "tries": tries, "settings_screens": settings_screens,
                 "registered_by_settings_screen": "Status: ok" in reg, "in_preferences": registered}
 
