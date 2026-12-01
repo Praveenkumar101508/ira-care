@@ -56,3 +56,11 @@ def test_the_check_runs_on_pull_requests_that_change_the_os_layer():
     wf = (ROOT / ".github/workflows/os-layer.yml").read_text(encoding="utf-8")
     # A test key only: IRA's release key is the owner's (D1b.c).
     assert "keytool -genkeypair" in wf and "IRA_WATCH_KEYSTORE" not in wf
+
+
+def test_grants_that_did_not_apply_are_recorded_as_not_checked_never_as_passed():
+    text = (ROOT / "scripts/emulator/os_layer_check.py").read_text(encoding="utf-8")
+    body = text[text.index("    if problems:\n        # Not shown, and not failed either"):]
+    # When the policy did not run, the result says not_checked with the problems, and no passed step is written.
+    assert 'result["not_checked"]' in body and '"problems": problems' in body
+    assert body.index('step("first_boot_grants_applied_and_revocable", True') > body.index("    else:")

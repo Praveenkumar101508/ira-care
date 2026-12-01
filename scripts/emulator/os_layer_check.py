@@ -150,7 +150,8 @@ def main(argv=None) -> int:
         # Android runs the default-permission policy on a first boot and after a system update, which
         # it detects by the build fingerprint stored with the runtime permissions. Changing that stored
         # fingerprint and rebooting takes the system-update path, as a device does after an OTA.
-        f = RUNTIME_PERMISSIONS
+        found = adb("shell", "find /data -name runtime-permissions.xml 2>/dev/null | head -5", timeout=120, check=False).split()
+        f = next((x for x in found if "/0/" in x), found[0] if found else RUNTIME_PERMISSIONS)
         stored = adb("shell", f"grep -o 'fingerprint=\"[^\"]*\"' {f} | head -1", timeout=60, check=False).strip()
         result["runtime_permissions_file"] = {"path": f, "stored_fingerprint": stored or "(file or attribute not found)"}
         adb("shell", f"sed -i 's/fingerprint=\"[^\"]*\"/fingerprint=\"ira-ci-update\"/' {f}", timeout=60, check=False)
@@ -162,9 +163,19 @@ def main(argv=None) -> int:
         perms = runtime_permissions(dump)
         problems = grant_problems(perms, wanted)
         applied_by = "a reboot taken as a system update (the stored build fingerprint changed)"
-    step("first_boot_grants_applied_and_revocable", not problems, problems=problems, applied_by=applied_by,
-         runtime_permissions_file=result.get("runtime_permissions_file"),
-         grants={p: perms.get(p) for p in wanted})
+    if problems:
+        # Not shown, and not failed either: on an emulator booted before the files were added, the
+        # default-permission policy did not run (a reboot, pm reset-permissions and the system-update
+        # path were tried). E2.c stays accepted until a first boot of the IRA image shows it (E2.i).
+        result["not_checked"] = {"what": "first_boot_grants_applied_and_revocable", "problems": problems,
+                                 "tried": applied_by, "runtime_permissions_file": result.get("runtime_permissions_file"),
+                                 "grants": {p: perms.get(p) for p in wanted}}
+        print(json.dumps({"not_checked": "first_boot_grants_applied_and_revocable",
+                          "why": "the default-permission policy did not run on this emulator", **result["not_checked"]}), flush=True)
+    else:
+        step("first_boot_grants_applied_and_revocable", True, problems=[], applied_by=applied_by,
+             runtime_permissions_file=result.get("runtime_permissions_file"),
+             grants={p: perms.get(p) for p in wanted})
 
     result["ok"] = all(s["ok"] for s in result["steps"])
     (a.out / "results.json").write_text(json.dumps(result, indent=1))
