@@ -243,3 +243,11 @@ def test_the_phone_journey_installs_test_only_voice_pinned_and_checks_both_direc
     assert "--tts-apk" in wf and "--recogniser-apk" in wf and "--recogniser-model" in wf
     src = (ROOT / "scripts" / "emulator" / "phone_smoke.py").read_text(encoding="utf-8")
     assert '"phone_reads_the_reply_aloud"' in src and '"phone_listens_once_and_keeps_no_recording"' in src
+
+
+def test_audio_from_the_speech_engines_own_process_is_found_and_no_other():
+    p = _phone_voice()
+    log = ["D/AudioTrack( 8123): start(): track 0x7a stream 3", "D/AudioTrack( 7001): start(): track 0x1 stream 3",
+           "I/TextToSpeech( 7001): Sucessfully bound to com.reecedunn.espeak"]
+    assert p.engine_audio_lines(log, "8123") == ["D/AudioTrack( 8123): start(): track 0x7a stream 3"]
+    assert p.engine_audio_lines(log, "") == [] and p.engine_audio_lines(log, "9999") == []

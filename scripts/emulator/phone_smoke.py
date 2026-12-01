@@ -123,6 +123,14 @@ def engine_played(dumpsys_audio: str, uid: str | None) -> list[str]:
             if (f"u/pid:{uid}/" in l or f"uid:{uid} " in l or f"uid/pid:{uid}/" in l)][:12]
 
 
+def engine_audio_lines(log_lines: list[str], pid: str) -> list[str]:
+    """Lines from the speech engine's own process that open or start an audio track: it played sound."""
+    if not pid:
+        return []
+    tags = ("AudioTrack", "AudioSink", "AudioFlinger")
+    return [l.strip()[:200] for l in log_lines if (f"({pid.rjust(5)})" in l or f"( {pid})" in l) and any(k in l for k in tags)]
+
+
 def bound_from(dumpsys_services: str, client: str) -> bool:
     """`dumpsys activity services <package>` shows a live binding from `client`."""
     return "ServiceRecord" in dumpsys_services and client in dumpsys_services
@@ -521,6 +529,8 @@ class PhoneSmoke:
             # C-12.a: the demo server sends this reply one line every PACE_GAP_S seconds, as a slow
             # model would; the app's native client (expo/fetch) must show each sentence as it comes.
             paced = self.pace_next_talk()
+            if voice:
+                self.adb("logcat", "-c")   # the speech engine's lines for this reply only (check_voice)
             self.tap_id("talk-send")
             seen: list[dict] = []
             deadline = time.time() + max(a.ui_timeout, 90)
@@ -608,6 +618,9 @@ class PhoneSmoke:
             push = self.adb("push", str(tops[0]), backing + "/", timeout=600)
             own = self.adb("shell", "chown", "-R", f"{uid}:1078", backing.rsplit("/files/", 1)[0])
             self.adb("shell", "chmod", "-R", "u+rwX,g+rwX", backing)
+            # Files pushed as root keep the wrong security label; the app cannot see them without this
+            # (run 46570311448: "NO_RECOGNIZERS_INSTALLED" with the model on disk).
+            self.adb("shell", "restorecon", "-R", backing.rsplit("/files/", 1)[0])
             listing = self.adb("shell", "ls", f"{backing}/{name}").split()
             tries.append({"how": "root, backing path", "adbd": root[-80:], "uid": uid, "mkdir": mk.strip()[-160:],
                           "push": push.strip()[-160:], "chown": own.strip()[-160:], "listing": listing[:8]})
@@ -628,7 +641,14 @@ class PhoneSmoke:
                 played = engine_played(self.adb("shell", "dumpsys", "audio", timeout=120), uid)
                 if not played:
                     time.sleep(3)
-            self.step("phone_reads_the_reply_aloud", bool(played), t0, engine=TTS_ENGINE, engine_uid=uid, players=played,
+            pid = self.adb("shell", "pidof", TTS_ENGINE).strip()
+            log = self.adb("logcat", "-d", "-v", "brief").splitlines()
+            tts_lines = [l.strip()[:220] for l in log if "TextToSpeech" in l or "espeak" in l.lower()
+                         or (pid and f"({pid.rjust(5)})" in l) or (pid and f"( {pid})" in l)][-40:]
+            engine_audio = engine_audio_lines(log, pid)
+            (self.out / "tts_log.txt").write_text("\n".join(tts_lines))
+            self.step("phone_reads_the_reply_aloud", bool(played) or bool(engine_audio), t0, engine=TTS_ENGINE, engine_uid=uid,
+                      engine_pid=pid, players=played, engine_audio=engine_audio[:6], tts_log=tts_lines[-12:],
                       bound=bound_from(self.adb("shell", "dumpsys", "activity", "services", TTS_ENGINE), PACKAGE))
         if "recogniser" in voice:
             t0 = time.time()
