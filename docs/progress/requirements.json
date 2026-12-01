@@ -3191,6 +3191,10 @@
     {
      "kind": "docs_only",
      "ref": "docs/ai/fall/ERCIYES_EVAL.md"
+    },
+    {
+     "kind": "model_eval",
+     "ref": "docs/ai/fall/ipqm_eval.json"
     }
    ]
   },
