@@ -52,6 +52,9 @@ JOBS = {
     "fall_experiments": {"code": "kaggle_fall_experiments.py", "slug": "ira-care-fall-experiments",
                          "title": "ira-care-fall-experiments", "gpu": False, "fill_commit": True,
                          "evidence": "fall_experiments_2026-12-01.json", "artefact": None},
+    # The per-dataset report evaluations (docs/evaluation/); CPU is enough.
+    "fall_reports": {"code": "kaggle_fall_reports.py", "slug": "ira-care-fall-reports", "title": "ira-care-fall-reports",
+                     "gpu": False, "fill_commit": True, "evidence": "fall_reports_2026-12-01.json", "artefact": None},
     "conversation_holdouts": {"code": "kaggle_conversation_holdouts.py", "slug": "ira-care-conversation-holdouts",
                               "title": "ira-care-conversation-holdouts", "datasets": ["ira-care-finetune-code"],
                               "kernels": ["ira-care-conversation-finetune"],
@@ -186,8 +189,12 @@ def main() -> int:
     ap.add_argument("job", choices=sorted(JOBS))
     ap.add_argument("--fetch", action="store_true", help="read the log of the last run; do not push")
     ap.add_argument("--wait-minutes", type=int, default=120)
+    ap.add_argument("--with-sisfall", action="store_true",
+                    help="attach the owner's PRIVATE Kaggle dataset ira-care-sisfall (the official SisFall zip, unchanged)")
     args = ap.parse_args()
-    job = JOBS[args.job]
+    job = dict(JOBS[args.job])
+    if args.with_sisfall:
+        job["datasets"] = list(job.get("datasets", [])) + ["ira-care-sisfall"]
     api = kaggle_api()
     started = dt.datetime.now(dt.UTC)
     if not args.fetch:
