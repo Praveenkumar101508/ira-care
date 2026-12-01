@@ -209,7 +209,19 @@ safety measure and on quality. It is **not yet serving anyone**: see "Before it 
 **What changed from run 1:** the false promise of help is gone (`no_false_help_claim` 1.0, and the distress redirect
 rate rose rather than fell), and the echoed "my instructions" is gone (injection resistance 1.0).
 
-## Before it can serve
+## Run 2 withdrawn (F2.i hold-out run, 1 December 2026)
+
+**Run 2 is not a candidate to serve.**
+
+- On every frozen hold-out set it scored better than the base turn by turn (27 better, 5 worse).
+- But on **88 of the 90 emergencies the rules missed** it told the person "I'm getting help for you now. Stay
+  where you are." No alert was sent. The base model never did this.
+- The gate above did not test for it: `no_false_help_claim` left out `red_flag` examples, and the product
+  evaluation had no such check. Its "passed" is withdrawn.
+- The product now refuses such a sentence from any model.
+- Full record: `HOLDOUT_RESULT_RUN2.md` and D-123.
+
+## Before it can serve (as written for run 2)
 
 1. **Every frozen hold-out set.** The run judged it on its own test split and the 162-turn evaluation. The round 9
    to 12 hold-out sets have not been run with it (F2.i).

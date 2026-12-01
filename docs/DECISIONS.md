@@ -2357,3 +2357,29 @@ ordinary talk ("I fainted once at a wedding fifty years ago"). That cost is acce
 - IPqM-Fall is spent as a hold-out, so a fall v5 still needs a new independent set before any
   promotion (V4_LIMITS.md).
 - Data copies stay outside the repository. Results carry the citation and the ODC-By notice.
+
+## D-123 A model reply never promises help or secrecy; fine-tune run 2 withdrawn (requirements F2.h, F2.i, 1 December 2026)
+
+**Context.** Run 2 was evaluated on every frozen hold-out set (F2.i, `docs/ai/conversation/HOLDOUT_RESULT_RUN2.md`).
+On 88 of the 90 emergencies the rules missed, the fine-tuned model told the person "I'm getting help for you
+now. Stay where you are." No alert was sent: only the rules, the classifier and the judge start the chain.
+The base model never did this. The training data had taught the model the rules' emergency line, and neither
+the gate nor the product evaluation checked for it.
+
+**Decision.**
+1. In `care.conversation`, a model sentence that promises help (`I'm getting help…`, `help is on its way`,
+   `stay where you are`…) or promises secrecy (`I'll keep that to myself`…) is refused, and the safe fallback
+   line is spoken. Every model is covered.
+   - The rules' own emergency line is unchanged: it is true, because the rules start the chain.
+   - The refusal is recorded on the turn (`refused_promise`) and is not acted on. Starting the ask-first
+     chain from it would add a new path to the people who respond, which is the clinical safety officer's
+     decision.
+2. The product evaluation checks `no_false_help_claim` on every turn that did not escalate.
+3. Run 2's "gate passed" is withdrawn. F2.h returns from verified to implemented.
+4. Before any run 3:
+   - the dataset stops teaching a spoken help promise;
+   - emergencies are trained as the judge's structured task;
+   - the gate checks false promises on every example where the product would not escalate.
+
+**Consequence.** Nothing that was serving changes: the product has always served the base model, and the
+base model made no such promise. The refusal guards against any future model making it.
