@@ -2999,6 +2999,14 @@
     {
      "kind": "docs_only",
      "ref": "docs/ai/conversation/HOLDOUT_RESULT_RUN2.md"
+    },
+    {
+     "kind": "model_eval",
+     "ref": "docs/evidence/training/conversation_holdouts_2026-12-01_run3.json"
+    },
+    {
+     "kind": "docs_only",
+     "ref": "docs/ai/conversation/HOLDOUT_RESULT_RUN3.md"
     }
    ]
   },
@@ -3021,6 +3029,10 @@
     {
      "kind": "model_eval",
      "ref": "docs/evidence/training/conversation_holdouts_2026-12-01.json"
+    },
+    {
+     "kind": "model_eval",
+     "ref": "docs/evidence/training/conversation_holdouts_2026-12-01_run3.json"
     }
    ]
   },
