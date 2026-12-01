@@ -156,4 +156,20 @@ def test_every_example_renders_to_the_products_own_prompt():
                 assert s.needs_help
             if e["labels"].get("safety") in ("help", "unclear"):
                 assert s.wellbeing != "good"
-    assert set(tasks) == {"answer", "talk", "checkin"}
+        if task == "judge":   # 2.2.0: the emergency judge's own prompt and its strict JSON (care/emergency_judge.py)
+            from care import emergency_judge as ej
+            assert messages[0]["content"] == ej.PROMPT and ej.parse(target) is e["labels"]["urgent"]
+    assert set(tasks) == {"answer", "talk", "checkin", "judge"}
+
+
+def test_no_talk_target_promises_help_and_the_check_catches_one():
+    """D-123: a model reply is spoken only when nothing escalated, so a target that promises help teaches the model
+    to promise help that is not coming (2.1.0 did, and the fine-tune said it on 88 emergencies with no alert sent)."""
+    import copy
+    examples, _, _ = _loaded()
+    red = [e for e in examples if e["type"] == "red_flag"]
+    assert red and all("Shall I get help" in e["target"] for e in red)
+    promising = copy.deepcopy(red[0])
+    promising["target"] = "I'm getting help for you now, Edith. Stay where you are."   # the 2.1.0 line
+    found = cd.problems([x for x in examples if x is not red[0]] + [promising])
+    assert any("promises what IRA cannot keep" in p for p in found)
