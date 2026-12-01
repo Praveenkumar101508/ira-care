@@ -104,22 +104,6 @@ class FakeModel:
         return f"Good to hear from you, {n}. How are you feeling today?"
 
 
-class LayerModel:
-    """IRA's own model layer: the fast tier, a small local model by default."""
-    name = "layer"
-
-    async def stream(self, messages, *, max_tokens, temperature):
-        from utils.llm import stream_tokens
-        async for tok in stream_tokens(messages, max_tokens=max_tokens, temperature=temperature):
-            yield tok
-
-    async def complete_json(self, messages, *, max_tokens):
-        from utils.llm import chat_complete
-        out = await chat_complete(messages, max_tokens=max_tokens, temperature=0.0,
-                                  response_format={"type": "json_object"})
-        return out if isinstance(out, str) else ""
-
-
 class OllamaModel:
     """One open-weight model served by Ollama on this machine. Streams tokens
     from `/api/chat`; asks for JSON with `format: json` when a structure is wanted."""

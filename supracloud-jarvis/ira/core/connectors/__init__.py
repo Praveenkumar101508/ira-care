@@ -44,54 +44,51 @@ the environment is. Both limits are stated in CONNECTOR_MODEL.md.
 """
 from __future__ import annotations
 
-from core.connectors.gateway import (
-    OPERATION_ACCESS,
-    OPERATION_POLICY,
-    ConnectedAccount,
-    ConnectorRefused,
-    IRAConnectorGateway,
-    build_gateway,
-)
-from core.connectors.google import (
-    GmailConnector,
-    GoogleCalendarConnector,
-    GoogleDriveConnector,
-    HttpxTransport,
-    Transport,
-    all_connectors,
-)
-from core.connectors.oauth import (
-    CONNECTORS,
-    OPERATION_SCOPES,
-    REFUSED_SCOPES,
-    InvalidState,
-    OAuthError,
-    OAuthNotConfigured,
-    PendingAuthorisation,
-    ScopeRefused,
-    StoredState,
-    begin,
-    is_available,
-    scopes_for,
-    verify_callback,
-)
-from core.connectors.secrets import (
-    CredentialTampered,
-    MissingEncryptionKey,
-    SealedSecret,
-    seal,
-    use_secret,
-    use_secret_async,
-)
-from core.connectors.taint import (
-    EMPTY_INFLUENCES,
-    Influences,
-    Provenance,
-    TaintedText,
-    clamp_for_taint,
-    influences_of,
-    tainted,
-)
+import importlib
+
+#: Each exported name and the submodule it lives in. Loaded on first use (PEP 562), so importing one
+#: submodule (the care service imports only `care_access_notes`, which needs only `secrets`) no longer
+#: loads the Gmail, Calendar and Drive connectors, the OAuth flow and the gateway (round 13).
+_EXPORTS: dict[str, str] = {
+    "CONNECTORS": "core.connectors.oauth",
+    "ConnectedAccount": "core.connectors.gateway",
+    "ConnectorRefused": "core.connectors.gateway",
+    "CredentialTampered": "core.connectors.secrets",
+    "EMPTY_INFLUENCES": "core.connectors.taint",
+    "GmailConnector": "core.connectors.google",
+    "GoogleCalendarConnector": "core.connectors.google",
+    "GoogleDriveConnector": "core.connectors.google",
+    "HttpxTransport": "core.connectors.google",
+    "IRAConnectorGateway": "core.connectors.gateway",
+    "Influences": "core.connectors.taint",
+    "InvalidState": "core.connectors.oauth",
+    "MissingEncryptionKey": "core.connectors.secrets",
+    "OAuthError": "core.connectors.oauth",
+    "OAuthNotConfigured": "core.connectors.oauth",
+    "OPERATION_ACCESS": "core.connectors.gateway",
+    "OPERATION_POLICY": "core.connectors.gateway",
+    "OPERATION_SCOPES": "core.connectors.oauth",
+    "PendingAuthorisation": "core.connectors.oauth",
+    "Provenance": "core.connectors.taint",
+    "REFUSED_SCOPES": "core.connectors.oauth",
+    "ScopeRefused": "core.connectors.oauth",
+    "SealedSecret": "core.connectors.secrets",
+    "StoredState": "core.connectors.oauth",
+    "TaintedText": "core.connectors.taint",
+    "Transport": "core.connectors.google",
+    "all_connectors": "core.connectors.google",
+    "begin": "core.connectors.oauth",
+    "build_gateway": "core.connectors.gateway",
+    "clamp_for_taint": "core.connectors.taint",
+    "influences_of": "core.connectors.taint",
+    "is_available": "core.connectors.oauth",
+    "scopes_for": "core.connectors.oauth",
+    "seal": "core.connectors.secrets",
+    "tainted": "core.connectors.taint",
+    "use_secret": "core.connectors.secrets",
+    "use_secret_async": "core.connectors.secrets",
+    "verify_callback": "core.connectors.oauth",
+}
 
 __all__ = [
     "CONNECTORS",
@@ -133,3 +130,16 @@ __all__ = [
     "use_secret_async",
     "verify_callback",
 ]
+
+
+def __getattr__(name: str):
+    module = _EXPORTS.get(name)
+    if module is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    value = getattr(importlib.import_module(module), name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(_EXPORTS))

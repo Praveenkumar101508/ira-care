@@ -56,3 +56,30 @@ def test_negative_control_a_new_import_of_an_excluded_package_is_seen(reach, tmp
     (tmp_path / "skills").mkdir()
     (tmp_path / "skills" / "__init__.py").write_text("")
     assert reach.unreachable(tmp_path, ("care.server",)) == ["skills"]
+
+
+def test_the_inherited_assistant_is_out_of_the_image(reach):
+    """Round 13: the care service runs its own scheduler (care/scheduler.py) and loads connector exports
+    on first use, so the inherited assistant's agents, reasoning, voice, tasks and worker are never
+    imported by the image's entry points. Only memory/namespaces.py (constants the delegated-account
+    check refuses) is still reached."""
+    out = set(reach.unreachable())
+    assert {"actions", "agents", "coding", "reasoning", "subagents", "tasks", "trust", "voice", "worker"} <= out
+    memory = {m for m in reach.reachable() if m.split(".")[0] == "memory"}
+    assert memory <= {"memory", "memory.namespaces"}
+
+
+def test_a_lazy_export_counts_its_submodule_as_imported(reach, tmp_path):
+    (tmp_path / "care").mkdir()
+    (tmp_path / "care" / "__init__.py").write_text("")
+    (tmp_path / "care" / "server.py").write_text("from pkg import thing\n")
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "__init__.py").write_text('_EXPORTS: dict[str, str] = {"thing": "pkg.inner", "other": "pkg.far"}\n')
+    (tmp_path / "pkg" / "inner.py").write_text("from deep import x\n")
+    (tmp_path / "pkg" / "far.py").write_text("")
+    (tmp_path / "deep").mkdir()
+    (tmp_path / "deep" / "__init__.py").write_text("")
+    got = reach.reachable(tmp_path, ("care.server",))
+    assert {"pkg.inner", "deep"} <= got and "pkg.far" not in got
+    (tmp_path / "care" / "server.py").write_text("import pkg\n")
+    assert "pkg.far" in reach.reachable(tmp_path, ("care.server",))
