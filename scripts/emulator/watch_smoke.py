@@ -2533,8 +2533,18 @@ class Smoke:
         # 46335730946, 46335670286 and 46355932382 fell short with three rounds, 96 s).
         replay = self.replay_walking(console, walk, rounds=ACTIVITY_LINE_ROUNDS)
         shown = w.wait_text("On the move today", 60)
+        answered = None
+        if shown is None:
+            # Run 46664341685: the server's check-in cycle put "How are you feeling today?" on the face during the
+            # replay, and the face (rightly) hides the activity line while a question waits. Answer it as the
+            # wearer would, then look again; the answer is recorded with the step.
+            question = next((t for t in w.visible()[:2] if t.rstrip().endswith("?")), None)
+            if question and w.tap("I'm OK"):
+                answered = question
+                shown = w.wait_text("On the move today", 60)
         snap = w.snapshot("activity_line")
-        self.step("activity_estimate_shown", shown is not None, t0, **replay, line=(shown or {}).get("text"), **snap)
+        self.step("activity_estimate_shown", shown is not None, t0, **replay, line=(shown or {}).get("text"),
+                  question_answered_first=answered, **snap)
 
     def walking_recording(self) -> tuple[list, str | None]:
         """UCI HAR walking (accelerometer and gyroscope, 50 Hz), fetched with its pin; ([], why) on failure."""
