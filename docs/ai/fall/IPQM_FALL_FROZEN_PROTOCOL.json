@@ -1,0 +1,43 @@
+{
+ "what": "the frozen evaluation protocol for IPqM-Fall, written before any IRA CARE detector was run on it (round 13)",
+ "dataset": {
+  "name": "IPqM-Fall: Multi-Sensor Wearable Dataset for Military Activities and Falls",
+  "publisher": "Zenodo; Navy Research Institute (IPqM), Brazil, with CEFET-RJ; creators Torkst, Soares, Bezerra, Rangel, Brandão, Venturini, Oliveira",
+  "record": "https://zenodo.org/records/20431609",
+  "doi": "10.5281/zenodo.20431609",
+  "concept_record": "12760390 (first version 12760391, v1.0, 2024-07-17)",
+  "version_used": "the record of 2026-06-01, the latest at 1 December 2026",
+  "licence": "CC BY 4.0 (Zenodo metadata, read 1 December 2026)",
+  "file": "IPqM-Fall.zip, 781,235,575 bytes",
+  "md5": "1ba43281b40ccabb3bc053798be37b0e (matches Zenodo's published checksum)",
+  "sha256": "59841bdc7c4170291b1b811944f5dbeba1c5f38f907d484de58feae7171859d4",
+  "kept": "outside the repository; never committed",
+  "ethics": "Ethics Committee of the Naval Hospital Marcílio Dias, CAAE 75570623.3.0000.5256; written informed consent (Zenodo description)"
+ },
+ "what_the_data_is": {
+  "participants": "15 military personnel, about 23 years old for ID1 (per-participant README); not older adults, so no claim of elderly-care validation is made from it",
+  "devices": "Samsung Galaxy Watch 4 on each wrist (LEFT, RIGHT folders); LG Velvet phone in the chest pocket (CHEST, not used)",
+  "signal": "ax, ay, az in m/s², resampled by the authors to a uniform 90 Hz (median interval measured: 90.9 Hz)",
+  "gravity": "INCLUDED, despite the description's 'Linear Acceleration': the median |a| over 216 sampled wrist files is 9.84 m/s² (1 g); a resting linear acceleration would be about 0",
+  "labels": "folder codes per recording: FALL1 to FALL5 (falls; the authors' mapping names backward, frontal, lateral left, lateral right), ADL1 to ADL13 (daily activities), MO1 to MO9 (military operations: sweeps, crawling, dropping from a run to prone); a trailing R is read as the armed (rifle) variant",
+  "units_of_evaluation": "one recording (a parquet file), per wrist"
+ },
+ "preprocessing": [
+  "wrist files only (LEFT and RIGHT); CHEST is not a watch",
+  "ax, ay, az divided by 9.80665 to give g (the watch pipeline's unit); Android sensor axes, as the IRA watch's, so no axis change",
+  "timestamps to seconds from the first sample; resampled to 50 Hz by linear interpolation (as the UMAFall evaluation does), no other filter",
+  "every recording is evaluated whole; nothing is cut, segmented or refined"
+ ],
+ "scoring": {
+  "fall_recording": "caught when the pipeline raises at least once",
+  "non_fall_recording": "a false alarm when the pipeline raises at all; ADL and MO reported separately, and false alarms per hour of each",
+  "breakdowns": ["per wrist", "per fall code", "per participant", "armed (R) and unarmed", "falls the shipped detector caught that the candidate lost"]
+ },
+ "promotion_gate_for_v4": {
+  "1": "on IPqM wrist falls, the candidate loses no fall recording the shipped detector catches",
+  "2": "on IPqM ADL recordings, the candidate's false-alarm rate is lower than the shipped detector's",
+  "3": "on UMAFall (its development data), the same two in leave-one-subject-out cross-validation",
+  "note": "IPqM is scored once for the shipped detector and the frozen candidate together; no threshold or feature is changed on it afterwards. If the candidate fails, a further candidate needs a further independent set"
+ },
+ "frozen": "2026-12-01"
+}

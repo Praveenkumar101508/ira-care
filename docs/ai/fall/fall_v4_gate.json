@@ -1,0 +1,53 @@
+{
+ "features": [
+  "post_sd_g",
+  "turn_deg",
+  "impacts",
+  "pre_sd_g",
+  "peak_g",
+  "post_offset_g"
+ ],
+ "mean": [
+  0.6905238055106666,
+  60.25786463018777,
+  7.763888888888889,
+  0.31714508450952256,
+  6.132393471068806,
+  0.29722560611036086
+ ],
+ "std": [
+  0.38598635267497977,
+  44.26177392826464,
+  5.089458211511529,
+  0.3184224589055581,
+  2.5141155644531357,
+  0.23816112213298068
+ ],
+ "weights": [
+  -0.045235266669843184,
+  0.4275001680013958,
+  -2.7722017585132024,
+  -0.8607184390287228,
+  -0.21025555928013853,
+  -0.0999284886126117
+ ],
+ "bias": -1.7908544157198991,
+ "threshold": 0.45197673342359285,
+ "hard_rule": "post_sd_g < 0.15: always kept",
+ "frozen": {
+  "from": "fall-umafall CI job 142325411293 on e76e8d7, scripts/training/fall_v4_train.py",
+  "margin_chosen": 0.2,
+  "dev_loso": {
+   "shipped": {
+    "falls_caught": "200/208",
+    "adl_alarms": "52/538"
+   },
+   "v4": {
+    "falls_caught": "200/208",
+    "adl_alarms": "31/538"
+   },
+   "falls_lost": []
+  },
+  "rule": "committed before the gate is run on IPqM-Fall; nothing in it changes afterwards"
+ }
+}
