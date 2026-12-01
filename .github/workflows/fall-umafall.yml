@@ -55,6 +55,8 @@ jobs:
           find "$RUNNER_TEMP/umafall" -name '*.csv' | wc -l
       - name: Evaluate the shipped pipeline
         run: python3 scripts/eval/fall_umafall_eval.py --data-dir "$RUNNER_TEMP/umafall" --out umafall_eval.json
+      - name: Train the v4 gate on UMAFall, leave-one-subject-out (development data; IPqM-Fall is not read)
+        run: python3 scripts/training/fall_v4_train.py --data-dir "$RUNNER_TEMP/umafall" --out fall_v4_dev.json
       - name: Delete the data
         if: always()
         run: rm -rf "$RUNNER_TEMP/umafall"
@@ -62,6 +64,8 @@ jobs:
         if: always()
         with:
           name: umafall-eval
-          path: umafall_eval.json
+          path: |
+            umafall_eval.json
+            fall_v4_dev.json
           if-no-files-found: warn
           retention-days: 90

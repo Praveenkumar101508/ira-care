@@ -2270,3 +2270,18 @@ and treating every timeout as urgent would raise most turns. The keyword rules s
 
 **Not decided here.** Switching it on is the clinical safety officer's decision (I.j), with its own
 capacity in place.
+
+## D-119 Fall v4 rejected on the IPqM-Fall hold-out; the shipped fall pipeline is unchanged (requirement F4, 1 December 2026)
+
+**Context.** v4 is a learned gate behind the shipped detector, meant to drop raises whose wrist kept
+moving. It was trained on UMAFall, where in leave-one-subject-out cross-validation it lost no fall and
+cut daily-activity alarms from 52 to 31. IPqM-Fall (Zenodo 20431609, CC BY 4.0) was the hold-out,
+with its protocol and the gate each committed before the run.
+
+**Result.** Run once: v4 caught 1014 of 1131 wrist fall recordings against the shipped pipeline's
+1023, losing 9; daily-activity false alarms 21 against 25. The gate requires no lost fall.
+
+**Decision.** v4 is rejected and ships nowhere. The shipped pipeline is unchanged. IPqM-Fall is now
+used; a further candidate needs a further independent set. Evidence: `docs/ai/fall/V4_IPQM_RESULT.md`,
+`docs/ai/fall/ipqm_eval.json`.
+
