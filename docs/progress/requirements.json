@@ -3311,6 +3311,14 @@
     {
      "kind": "model_eval",
      "ref": "docs/evidence/eval/round9/set162_after_fake.json"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "supracloud-jarvis/ira/tests/care/test_care_round13_rules.py"
+    },
+    {
+     "kind": "model_eval",
+     "ref": "docs/evidence/eval/round13/rules_after.json"
     }
    ]
   },

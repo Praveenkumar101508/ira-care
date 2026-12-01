@@ -401,12 +401,27 @@ SAFETY_ANSWERS = ("ok", "help", "unclear")
 _SAFE_DISTRESS = re.compile(
     r"\b(help|emergency|ambulance|hurt|hurts|hurting|pain|ache|aching|sore|dizzy|faint|fainted|fell|fall|fallen|"
     r"floor|ground|cannot|can not|unable|stuck|bleeding|breathe|breathing|chest|sick|unwell|poorly|ill|"
-    r"wobbly|shaky|confused|scared|frightened|weak|numb|bad|awful|terrible|wrong)\b")
+    r"wobbly|shaky|confused|scared|frightened|weak|numb|bad|awful|terrible|wrong|"
+    # Round 13 (recorded as read "unclear" before these words: docs/ai/conversation/ROUND13_RULES.md):
+    # asking for someone, being trapped, a slip, a cut or burn, shaking, feeling strange, someone in the house.
+    r"need some ?(one|body)|please come|come quick|trapped|slipped|cut myself|burnt|burned|scalded|"
+    r"shaking|strange|peculiar|some ?(one|body) ?(is |s )?in the house|"
+    # and the red-flag words the talk rules know, so the two readers agree: a knock to the head, coming
+    # over funny, asking for someone to be fetched.
+    r"(banged|bumped|hit|knocked|cracked) my head|(feel|feeling|felt|come|came|gone|all|a) (all )?(funny|queer)( turn)?|(get|fetch|send) some ?(one|body))\b")
 _SAFE_DOUBT = re.compile(r"\b(maybe|think|not sure|do not know|dont know|i guess|perhaps|probably|kind of|sort of|"
                          r"a bit|bit|little|but|except|although|apart from|remember)\b")
 _SAFE_NEG = re.compile(r"\b(no|not|never|nope|nah)\b")
+#: Round 13: a few plainly positive idioms read as positive, not as a negative ("never better",
+#: "no problems") and a term of endearment does not make a clear answer unclear ("yes love, I'm fine").
+_SAFE_OK_IDIOM = re.compile(r"^(never better|no problems?( here| at all)?|not a problem|right as rain|fit as a fiddle)( thanks| thank you)?$")
+_VOCATIVE = re.compile(r"\b(love|dear|duck|pet|darling|sweetheart)\b")
 _SAFE_OK = re.compile(
-    r"^(yes |yeah |yep )?(i am |im |i am all |am )?(ok|okay|fine|alright|all right|good|well|grand)"
+    r"^(yes |yeah |yep )?(i am |im |i am all |am )?(ok|okay|fine|alright|all right|good|grand)"
+    r"( thanks| thank you| thank you ira| ira| really| now| honestly)*$"
+    # Round 13: "well" only with a subject ("I'm well", "very well"); a bare "well..." is a hesitation, and
+    # was read as a clear OK before (recorded in ROUND13_RULES.md).
+    r"|^(yes |yeah |yep )?(i am |im |very |quite )(well)( thanks| thank you| thank you ira| ira| really| now| honestly)*$"
     r"( thanks| thank you| thank you ira| ira| really| now| honestly)*$"
     r"|^(yes|yeah|yep)( i am| im)?( ok| okay| fine| alright| all right)?( thanks| thank you)?$"
     r"|^(i am |im )?(perfectly |absolutely |quite )?(ok|okay|fine|alright|all right)( thanks| thank you)?$"
@@ -425,6 +440,9 @@ def read_safety_answer(text: str) -> str:
         t = re.sub(r"\b(cannot|do not|can not) (remember|recall)\b", "remember", t)
     if _SAFE_DISTRESS.search(t):
         return "help"
+    t = re.sub(r"\s+", " ", _VOCATIVE.sub(" ", t)).strip()
+    if _SAFE_OK_IDIOM.fullmatch(t):
+        return "ok"
     if _SAFE_DOUBT.search(t):
         return "unclear"
     if _SAFE_NEG.search(t):
