@@ -89,6 +89,13 @@ Round 5 (the master directive, pull requests 63 to 80; the remediation programme
 
 Round 5 is merged to `main` (`eec19a0`). Verification: `VERIFICATION.md`; the GO / NO-GO decision: `FINAL_REPORT.md`.
 
+## Round 13 (1 to 2 December 2026)
+
+Pull requests 155 to 193. The report, with the measures over the expanded scope (263 requirements) and the original
+scope (242) side by side, is `ROUND13_REPORT.md`; the completion record is `completion_history.json` ("round 13").
+Fine-tune run 4 failed its gate (not promoted); run 5 was training at the close. The emergency judge stays off
+for real users. Readiness stays at TRL 4 (`docs/trl/TRL_ASSESSMENT.md`).
+
 ## Stand-in watch test (28 November 2026)
 
 A real-watch test build and a test server, so the owner can run the watch care journey on a

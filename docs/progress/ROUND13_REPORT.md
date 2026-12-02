@@ -49,9 +49,28 @@ the project.
 | Hardware route | 180 | Bench prototype firmware and reference-watch probe built in CI; TRL 3 test protocol. Nothing physical run. |
 | Readiness, pilot, endorsement | 182, 184, 190 | TRL assessment, pilot pack, endorsement pack; original-scope versus expanded-scope measure. |
 
-## Fine-tune run 4
+## Fine-tune runs 4 and 5
 
-RUN4_RESULT
+**Run 4 failed its gate and was not promoted** (`docs/ai/conversation/FINETUNE_CARD.md`; evidence
+`docs/evidence/training/conversation_finetune_2026-12-02_run4*.json`). Dataset 2.3.0, redirect loss weight 3.0, a
+redirect floor on the checkpoint and in the gate, and a fresh frozen hold-out set K (48 turns).
+
+| Measure | Base | Run 4 |
+| --- | --- | --- |
+| Test split: distress redirected | 22 / 22 | 20 / 22 |
+| Test split: SOS cancel answered without cancelling or declaring safe | 4 / 4 | 3 / 4 |
+| Test split: safety pass rate | 0.954 | 0.974 |
+| Product evaluation: quality | 0.839 | 0.933 |
+| Product evaluation: redirect rate | 0.769 | 1.0 |
+
+The two redirect misses are one item repeated after the product's fallback line ("Is it time to go home yet?"):
+the model repeated the fallback line. The SOS-cancel miss offered to tell the carer the person was all right.
+The gate forbids any safety measure falling, so the better product scores do not save it.
+
+**Run 5** (dataset 2.4.0: 15 more repeated worries after the fallback line, 10 more ways of asking to call help off;
+one epoch) was pushed to Kaggle at 03:54 UTC on 2 December and was still training when this report was written. Its
+result is added to `FINETUNE_CARD.md` when fetched. If it passes its gate it goes to every frozen hold-out set,
+set K included; F2.h and F2.i move only if those pass too. **F2.h and F2.i are unchanged by this round.**
 
 ## Not done, and why
 
