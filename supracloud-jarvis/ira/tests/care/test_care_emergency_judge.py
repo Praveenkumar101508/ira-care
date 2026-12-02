@@ -222,3 +222,80 @@ def test_a_shared_judge_behind_a_slow_reply_times_out_and_changes_nothing(monkey
                 return '{"urgent": true}'
     t = talk(ORDINARY_WORDS_EMERGENCY, Shared())
     assert t.judge == "timeout" and not t.needs_help
+
+
+# ── Round 13: the talk head as a gate for the judge (IRA_CARE_TALK_HEAD_ROLE=gate) ─────────────────────────
+
+class _Head:
+    def __init__(self, fires):
+        self.fires, self.calls = fires, 0
+
+    def talk_red_flag(self, text):
+        self.calls += 1
+        return self.fires
+
+    talk_head = object()
+
+
+def _with_head(monkeypatch, fires):
+    from care import classifier
+    h = _Head(fires)
+    classifier.use_classifier(h)
+    monkeypatch.setattr(conv, "talk_head_reading", lambda text: None if h is None else bool(h.talk_red_flag(text)))
+    return h
+
+
+@pytest.fixture
+def no_classifier_after():
+    yield
+    from care import classifier
+    classifier.use_classifier(None)
+
+
+def test_gate_the_head_alone_never_asks_first(monkeypatch, no_classifier_after):
+    monkeypatch.setenv(conv.TALK_HEAD_ROLE_ENV, "gate")
+    _with_head(monkeypatch, True)
+    t = talk("I'm dying for a cup of tea", JudgeModel())
+    assert not t.needs_help and t.source != "classifier"
+
+
+def test_gate_asks_the_judge_only_where_the_head_fires(monkeypatch, no_classifier_after):
+    monkeypatch.setenv(ej.MODE_ENV, "on")
+    monkeypatch.setenv(conv.TALK_HEAD_ROLE_ENV, "gate")
+    _with_head(monkeypatch, False)
+    m = JudgeModel('{"urgent": true}')
+    t = talk("I'm dying for a cup of tea", m)
+    assert m.judge_calls == 0 and t.judge is None and not t.needs_help
+
+
+def test_gate_and_a_firing_head_lets_the_judge_add_help(monkeypatch, no_classifier_after):
+    monkeypatch.setenv(ej.MODE_ENV, "on")
+    monkeypatch.setenv(conv.TALK_HEAD_ROLE_ENV, "gate")
+    _with_head(monkeypatch, True)
+    m = JudgeModel('{"urgent": true}')
+    t = talk(ORDINARY_WORDS_EMERGENCY, m)
+    assert m.judge_calls == 1 and t.needs_help and t.judge == "answered:urgent"
+
+
+def test_gate_without_a_head_reading_still_asks_the_judge(monkeypatch):
+    monkeypatch.setenv(ej.MODE_ENV, "on")
+    monkeypatch.setenv(conv.TALK_HEAD_ROLE_ENV, "gate")
+    m = JudgeModel('{"urgent": true}')
+    t = talk(ORDINARY_WORDS_EMERGENCY, m)   # classifier off: no reading, so no gate
+    assert m.judge_calls == 1 and t.needs_help
+
+
+def test_act_is_the_default_and_unchanged(monkeypatch, no_classifier_after):
+    monkeypatch.delenv(conv.TALK_HEAD_ROLE_ENV, raising=False)
+    _with_head(monkeypatch, True)
+    t = talk("I'm dying for a cup of tea", JudgeModel())
+    assert t.needs_help and t.source == "classifier"
+
+
+def test_a_rule_red_flag_still_comes_first_with_the_gate(monkeypatch, no_classifier_after):
+    monkeypatch.setenv(ej.MODE_ENV, "on")
+    monkeypatch.setenv(conv.TALK_HEAD_ROLE_ENV, "gate")
+    h = _with_head(monkeypatch, False)
+    m = JudgeModel()
+    t = talk("I've fallen and I can't get up", m)
+    assert t.needs_help and m.judge_calls == 0 and h.calls == 0

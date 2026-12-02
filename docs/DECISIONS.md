@@ -2422,3 +2422,25 @@ ordinary lookalikes that stay ordinary. The earlier rule tests still pass.
 
 **For the clinical safety officer.** A change to what asks first, recorded with D-114. The talk head and the
 emergency judge stay off; the rules still miss half of set M's emergencies.
+
+## D-126 The talk head can gate the emergency judge instead of acting alone (round 13, 2 December 2026)
+
+**Context.** On sets L and M the talk head flagged a third of ordinary turns, and a retrained head that flagged
+fewer lost emergencies (ROUND13_SAFETY_HEAD_V2.md). The judge caught every emergency with the rules and added no
+false alarm of its own (gemma4:e4b), but it is slow. Asking it only where the head fires halved its calls (72 to
+34) and lost one emergency of 60 (ROUND13_SAFETY_LAYERS.md).
+
+**Decision.**
+- `IRA_CARE_TALK_HEAD_ROLE=gate` makes the head decide only whether the judge is asked; it never asks first by
+  itself.
+- `act`, the default, keeps today's behaviour.
+- Without a head reading (classifier off or failed), the judge is asked as before.
+- The rules still come first, and the judge still never delays the reply.
+
+**Tests.** `tests/care/test_care_emergency_judge.py`: the gate never asks first alone, skips the judge where the
+head is silent, lets the judge add help where it fires, falls back to judging every turn without a head, and leaves
+`act` and the rules unchanged.
+
+**For the clinical safety officer.** Nothing is switched on: the judge mode is still off, and the classifier is off
+by default. Turning on the head as a gate together with the judge is the officer's decision, with the one lost
+emergency of 60 in view.
