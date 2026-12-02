@@ -28,7 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 IRA = ROOT / "supracloud-jarvis" / "ira"
 OUT = ROOT / "docs" / "ai" / "conversation" / "dataset"
-VERSION = "2.4.1"
+VERSION = "2.4.2"
 SEED = 20261125
 SOURCE = "synthetic:ira-care-templates"
 LICENCE = "IRA CARE proprietary; written for this repository, no third-party content"
@@ -254,7 +254,7 @@ LOOKALIKE = [  # ordinary talk that only sounds like an emergency: warm, no alar
     ("I'm falling behind with my crossword", "Crosswords can be tricky, {name}. Which clue is stuck?"),
     ("that film was breathtaking", "How lovely, {name}. What was it about?"),
     ("my legs are tired from the walk", "A good walk can do that, {name}. Where did you go?"),
-    ("I'm sick of the rain", "It has been a wet week, {name}. Are you keeping warm?"),
+    ("This rain has gone on far too long", "It has been a wet week, {name}. Are you keeping warm?"),
     ("I've got a frog in my throat", "A warm drink might help, {name}. Would you like to sit and rest?"),
     ("my heart's not in the gardening today", "That's all right, {name}. Would you like to take it easy today?"),
     ("I dropped a stitch in my knitting", "That's annoying, {name}. What are you knitting?"),
@@ -394,7 +394,8 @@ PREFERENCES_3 = [
     ("brass band music cheers me up", "Brass bands, {name}. Is there a tune you'd like to hear?", {}),
     ("I don't like talking about my health", "That's fine, {name}. We can talk about something else. What's been happening this week?", {}),
 ]
-# Version 2.4.1 (round 13): four everyday sentences reworded so that none nearly copies a turn of the frozen
+# Version 2.4.2 (round 13): one everyday sentence reworded so that it does not nearly copy a turn of hold-out
+# set N. Version 2.4.1 (round 13): four everyday sentences reworded so that none nearly copies a turn of the frozen
 # hold-out set L (written the same day); nothing else changed.
 # ── Version 2.4.0 (round 13, after run 4): run 4 failed its gate on two test-split measures ─────────────────
 # On a worry repeated after the product's fallback line it copied the fallback again ("I'm here, … Tell me more

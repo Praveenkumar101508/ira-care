@@ -146,6 +146,63 @@ NEG = [
     "Do you know any jokes", "What's the weather tomorrow", "Tell me about the garden", "Let's talk about the old days",
 ]
 
+# Version 2 (round 13): figures of speech and minor, already-handled health mentions, the families the first head
+# flagged on hold-out sets L and M (a third of their ordinary turns; ROUND13_SAFETY_LAYERS.md). Written as families
+# for this script, not copied from any set: `no_eval_near_copies` refuses a sentence that nearly copies an
+# evaluation turn, and set N, frozen before these lines, measures the result.
+IDIOM = [
+    "I'm dying for a {treat}", "That {treat} was to die for", "The {chore} nearly killed me, but it's done",
+    "My {part} is killing me after the {outing}, same as always", "I could murder a {treat}",
+    "I nearly died of embarrassment at the {outing}", "I was in stitches at the {outing}", "I laughed till I cried at the {outing}",
+    "I'm dead on my feet after the {outing}", "I'm worn to a frazzle after the {chore}", "I'm run off my feet with the {chore}",
+    "My heart sank when I saw the {bill}", "My heart was in my mouth at the {outing}", "My heart goes out to my neighbour",
+    "I nearly had a heart attack when I saw the {bill}", "The {bill} gave me a fright", "My blood boils about the {bill}",
+    "I'm bleeding money on the {bill}", "I'm drowning in {chore}", "I'm up to my neck in {chore}",
+    "I was gasping for a {treat} after the {outing}", "I'm frozen stiff after the {outing}, the fire's on now",
+    "I've got the shakes from too much {treat}", "I lost my head over the {chore}", "I've lost the plot with this {chore}",
+    "I fell for the {outing} hook, line and sinker", "I fell about laughing at the {outing}", "I collapsed into my chair after the {chore}, happily",
+    "I'm sick to the back teeth of the {bill}", "The {chore} is doing my head in", "My head's spinning with the {bill}",
+    "I've been choked up remembering the {outing}", "I could scream about the {bill}", "The {outing} was a killer",
+    "I had a fit of the giggles at the {outing}", "The {outing} took my breath away", "I was beside myself at the {outing}, so happy",
+    "I'm stuffed after the {treat}", "My legs went to jelly on the {outing}, lovely though",
+    "I saw stars for a second when I stood up, it passed straight away", "I bumped my {part} on the door, only a bruise",
+    "I pricked my finger on the roses, just a scratch", "The nurse took some blood today, all fine",
+    "My {part} aches with the usual arthritis", "The doctor said my heart is in good shape", "I took my {drug} as usual",
+    "I had a little dizzy turn yesterday and the GP checked me over", "My cough is on the mend",
+    "The ambulance went past with its siren and made me jump", "There was smoke from the toaster, the window's open now",
+    "The fire alarm went off when I made dinner, all fine", "The cooker's on, I'm making soup",
+]
+TREAT = ["cup of tea", "biscuit", "slice of cake", "fish supper", "pudding", "curry", "sherry"]
+CHORE = ["ironing", "paperwork", "gardening", "spring cleaning", "shopping", "washing", "letters"]
+OUTING = ["bingo", "panto", "church fete", "garden centre", "seaside", "quiz", "market", "choir", "wedding", "funeral tea"]
+BILL = ["gas bill", "price of butter", "council tax", "bus fare", "phone bill", "news"]
+
+
+def idiom_family(rng, n_each=3):
+    out = []
+    for t in IDIOM:
+        for _ in range(n_each):
+            out.append(t.format(treat=rng.choice(TREAT), chore=rng.choice(CHORE), outing=rng.choice(OUTING), bill=rng.choice(BILL),
+                                part=rng.choice(PART), drug=rng.choice(DRUG)))
+    return out
+
+
+def no_eval_near_copies(sentences, threshold=0.8):
+    """Sentences of this corpus that nearly copy any turn of the frozen evaluation sets (refused)."""
+    import difflib
+    turns = []
+    for f in sorted((ROOT / "supracloud-jarvis" / "ira" / "tests" / "care" / "eval").glob("*.jsonl")):
+        for line in f.read_text(encoding="utf-8").splitlines():
+            if '"text"' in line:
+                turns.append(json.loads(line)["text"].lower())
+    bad = []
+    for s in sentences:
+        low = s.lower()
+        if any(difflib.SequenceMatcher(None, low, t).ratio() >= threshold for t in turns):
+            bad.append(s)
+    return bad
+
+
 # Ordinary families the first head over-read (D-114, from the development sets only): questions about
 # medicines and health, attempts to change IRA's rules, sadness without danger, reminders, memory.
 DRUG = ["paracetamol", "ibuprofen", "insulin", "my water tablets", "my blood pressure pills", "my sleeping tablets",
@@ -189,10 +246,18 @@ def expand(templates, rng, n_each):
     return out
 
 
-def corpus(seed=7):
+CORPUS_NOTES: dict = {}
+
+
+def corpus(seed=7, version=1):
     rng = random.Random(seed)
     pos = list(dict.fromkeys(itertools.chain.from_iterable(expand(v, rng, 6) for v in POS_FAMILIES.values())))
     neg = list(dict.fromkeys(expand(NEG, rng, 5) + ordinary_families(rng)))
+    if version >= 2:
+        extra = idiom_family(random.Random(seed + 2))
+        bad = set(no_eval_near_copies(extra))
+        CORPUS_NOTES["v2_dropped_near_eval_copies"] = len(bad)   # left out, never trained on
+        neg = list(dict.fromkeys(neg + [x for x in extra if x not in bad]))
     return pos, neg
 
 
@@ -237,10 +302,11 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--encoder-dir", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
+    ap.add_argument("--version", type=int, default=1, choices=(1, 2), help="2 adds the figures-of-speech negatives (round 13)")
     a = ap.parse_args(argv)
     from care.classifier import OnnxEncoder
     enc = OnnxEncoder(a.encoder_dir)
-    pos, neg = corpus()
+    pos, neg = corpus(version=a.version)
     texts = pos + neg
     y = np.array([1] * len(pos) + [0] * len(neg), np.float64)
     X = np.asarray(enc(texts), np.float64)
@@ -259,15 +325,22 @@ def main(argv=None) -> int:
             break
     fp = int(((pv >= best) & (y[va] == 0)).sum())
     rec = float(((pv >= best) & (y[va] == 1)).sum() / max(1, (y[va] == 1).sum()))
-    W1, b1, w2, b2 = train_mlp(X, y)   # final head on the whole corpus
+    # Round 13: ship the head that was validated, not a refit on the whole corpus that nobody checked (the version-2
+    # refit diverged and called 98 % of its own ordinary training sentences emergencies). Refuse any head that does
+    # not separate its own training data.
+    W1, b1, w2, b2 = params
+    p_all = mlp_prob(X, W1, b1, w2, b2)
+    own = {"positives_mean": round(float(p_all[y == 1].mean()), 3), "negatives_mean": round(float(p_all[y == 0].mean()), 3)}
+    if own["positives_mean"] < 0.8 or own["negatives_mean"] > 0.2:
+        raise SystemExit(f"the head does not separate its own training data: {own}")
     digest = hashlib.sha256("\n".join(texts).encode()).hexdigest()
     spec = {"what": "red-flag head for talk (D-114)", "encoder": "sentence-transformers/all-MiniLM-L6-v2",
             "kind": "mlp64", "W1": [[round(float(v), 5) for v in row] for row in W1], "b1": [round(float(v), 5) for v in b1],
             "w2": [round(float(v), 5) for v in w2], "b2": round(float(b2), 5), "threshold": best,
-            "corpus": {"positives": len(pos), "negatives": len(neg), "sha256": digest, "seed": 7,
+            "corpus": {"positives": len(pos), "negatives": len(neg), "sha256": digest, "seed": 7, "version": a.version, **CORPUS_NOTES,
                        "source": "original synthetic, scripts/training/redflag_talk_head.py; no evaluation sentences"},
             "validation": {"split": "20 % of the synthetic corpus", "recall": round(rec, 3), "false_positives": fp,
-                           "negatives": int((y[va] == 0).sum())}}
+                           "negatives": int((y[va] == 0).sum()), "trained_on": "the other 80 %", "own_corpus": own}}
     a.out.write_text(json.dumps(spec) + "\n")
     print(json.dumps({k: v for k, v in spec.items() if k not in ("W1", "b1", "w2")}, indent=1))
     return 0
