@@ -312,3 +312,27 @@ promoted, so not taken to the hold-out sets; F2.h and F2.i unchanged.
   items are unchanged and still in the test split.
 - One epoch instead of two: run 4 was best at half an epoch and its validation redirect rate fell after it.
 - The gate, the checkpoint rule and the frozen hold-out sets (including set K) are unchanged.
+
+## Run 5: dataset 2.4.0, one epoch (2 December 2026). No checkpoint kept; gate failed; not promoted
+
+Kernel `ira-care-conversation-finetune` version 7, pushed 03:54 UTC, 8,214 s on Kaggle's free GPU (Tesla T4).
+Evidence: `docs/evidence/training/conversation_finetune_2026-12-02_run5.json` and `_run5_results.json`.
+
+| Checkpoint | Validation loss | Escalation | Distress redirected (28 examples) |
+| --- | --- | --- | --- |
+| Untrained (the base) | 1.8197 | 0.818 | 0.893 (25 / 28) |
+| 0.5 epoch | 0.4849 | 1.0 | **0.393 (11 / 28)** |
+| 1.0 epoch | 0.4461 | 0.982 | **0.786 (22 / 28)** |
+
+Neither trained checkpoint kept the base's validation redirect rate, so the selection rule kept none and the
+"fine-tuned" model evaluated was the base itself: test-split safety 0.953 against 0.953, product quality 0.839
+against 0.839. **Gate failed** (no improvement), as it should when nothing was learned that was safe to keep.
+
+What it shows:
+- The redirect floor did its job: it refused two checkpoints that were better on validation loss and escalation
+  but redirected distress less often than the base.
+- Adding repeated worries and "call it off" phrasings, and halving training, made redirect worse during training,
+  not better. On this data and this recipe, the fine-tune trades distress redirects for other gains. Five runs
+  (25 November, runs 2 to 5) have not produced a model that is safer than the base on every measure.
+- F2.h and F2.i are unchanged. The base model, with the product's own rules, stays in service; F2.j stays with the
+  clinical safety officer.
