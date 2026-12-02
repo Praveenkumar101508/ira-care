@@ -89,6 +89,20 @@ Round 5 (the master directive, pull requests 63 to 80; the remediation programme
 
 Round 5 is merged to `main` (`eec19a0`). Verification: `VERIFICATION.md`; the GO / NO-GO decision: `FINAL_REPORT.md`.
 
+## Engineering completion report (2 December 2026, evening)
+
+`COMPLETION_REPORT_2026-12-02.md` covers:
+- the measures over the original 242, the round 12 258 and the current 263 requirements;
+- the 19 hardware-independent requirements still open, each with its exact dependency;
+- the seven intelligence components and fine-tune runs 1 to 6 (none promoted).
+
+Since the round 13 close:
+- D1.a verified on the emulator (verification 142 of 215);
+- red-flag rules widened from fresh set L (D-125);
+- the head as a gate for the judge, off by default (D-126);
+- head v2 rejected;
+- dependency audit.
+
 ## Round 13 (1 to 2 December 2026)
 
 Pull requests 155 to 193. The report, with the measures over the expanded scope (263 requirements) and the original

@@ -37,6 +37,10 @@ build container, or a remote server.
 5. **The AOSP build host** (E2.h onwards): 64 GB of memory, 400 GB of disk, x86-64 and KVM.
 6. **Datasets, devices, keys, accounts and reviewers:** `docs/progress/RESOURCE_REQUESTS.md`.
 
+**Next engineering step for the conversation model** (`COMPLETION_REPORT_2026-12-02.md`, section 4): a change of
+method, not more data. Separate adapters for talk and for the structured safety tasks, or preference pairs that
+reward the named-person offer. It needs its own frozen evaluation and the same gate.
+
 To continue in a new session: read `STATUS.md`, this file, `docs/BUILD_RULES.md` and
 `docs/DECISIONS.md`, then carry on with the same rules.
 

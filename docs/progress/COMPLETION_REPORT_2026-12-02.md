@@ -37,7 +37,7 @@ For each: what is missing, what exists, what was tried here, and the one thing t
 
 | ID | Missing deliverable | What exists and was tried | Why it stops here | What moves it (who) |
 | --- | --- | --- | --- | --- |
-| F2.h | A fine-tuned conversation model that passes the gate and its hold-outs | Six QLoRA runs, each recorded in `docs/ai/conversation/FINETUNE_CARD.md`: <br>• run 2 passed and was withdrawn (D-123); <br>• run 3 passed and lost distress redirects on the hold-outs; <br>• run 4 failed the gate (redirect 20/22, SOS cancel 3/4); <br>• run 5 kept no checkpoint; <br>• run 6, at half the learning rate: see section 4 | No candidate yet safer than the base model on every measure | A different method, not a repeat (section 4); the project's own work |
+| F2.h | A fine-tuned conversation model that passes the gate and its hold-outs | Six QLoRA runs, each recorded in `docs/ai/conversation/FINETUNE_CARD.md`: <br>• run 2 passed and was withdrawn (D-123); <br>• run 3 passed and lost distress redirects on the hold-outs; <br>• run 4 failed the gate (redirect 20/22, SOS cancel 3/4); <br>• run 5 kept no checkpoint; <br>• run 6 came closest, failing on distress redirects alone (26/28 to 23/28) | No candidate yet safer than the base model on every measure | A different method, not a repeat (section 4); the project's own work |
 | F2.i | The gate-passing candidate on every frozen hold-out set and in the served format | Hold-out and served kernels built and exercised on runs 2 and 3 | Needs a candidate that passes F2.h | F2.h first |
 | F2.j | A fine-tuned model served by the product | The serving path exists; the base model serves today | A change to the model that talks to the people IRA CARE cares for | The clinical safety officer |
 | F3.d | Learned heart-rate candidate selection in the product | Raw-PPG provider, windowing, quality checks and consent gate (pull request 160); the learned selector exported and validated (F3.f) | Raw PPG reaches apps only through Samsung's Health Sensor SDK on a supported watch; its terms are binding | The owner: accept the SDK terms, and a supported Galaxy Watch |
@@ -72,7 +72,7 @@ section 4. Everything else needs one of the resources named in the last column.
 | 3 | Dataset 2.2.0, corrected gate | Passed the gate; lost distress redirects on the hold-outs (43 to 34 of 53) |
 | 4 | Dataset 2.3.0, redirect weight and floor | Failed the gate: redirect 20/22, SOS cancel 3/4. Quality 0.839 to 0.933 |
 | 5 | Dataset 2.4.0, one epoch | No checkpoint kept the base's validation redirect rate |
-| 6 | Dataset 2.4.0, half the learning rate, two epochs | RUN6 |
+| 6 | Dataset 2.4.0, half the learning rate, two epochs | Failed the gate on one measure: distress redirected 26/28 to 23/28. Quality 0.839 to 0.902, safety pass rate 0.953 to 0.981, SOS cancel 4/4. Two misses reuse the SOS-cancel wording for grief. The closest so far |
 
 After run 6, repeating QLoRA with more data is not justified. Runs 4 and 5 show training trades distress redirects
 for other gains. The next bounded experiment is a different method: a separate adapter for structured safety
@@ -85,7 +85,7 @@ same gate. The base model stays in service until a candidate passes every gate.
 | --- | --- |
 | Backend care suite (local) | 872 passed, 1 expected failure |
 | Readiness suite (local) | 905 passed, 11 skipped |
-| Every pull request merged this session (#185 to #201) | All required checks passed before merging |
+| Every pull request merged this session (#185 to #203) | All required checks passed before merging |
 | A failed check this session | iOS simulator on #199, a tap not registered in a journey the PR did not touch. A re-run was refused by GitHub; the next push passed every check |
 | Dependency audit (#203) | API image: none. Dashboard: none. pytest (test tool) and the phone app's Expo build tooling: recorded with upgrade routes |
 
