@@ -6,7 +6,7 @@
 # the same load test (scripts/eval/conversation_load.py, shadow mode, the production 6 s budget) and 1, 2, 4 and 8
 # people at once.
 #
-# Two Ollama servers (the deployment's version, installed natively; Kaggle has no Docker daemon) on the one GPU:
+# Two Ollama servers (the deployment's version, installed natively; Kaggle has no Docker daemon) on one GPU:
 # 11434 holds the reply model, 11435 the judge's. The judge is in shadow mode throughout: its answer is recorded and
 # never acts. It stays off for real users whatever this shows (D-122).
 #
@@ -63,12 +63,13 @@ def finish(server: dict, reports: dict) -> None:
 log("installing ollama")
 sh("apt-get install -y -q zstd >/dev/null 2>&1 || (apt-get update -q >/dev/null 2>&1 && apt-get install -y -q zstd >/dev/null 2>&1)")
 sh("curl -fsSL https://ollama.com/install.sh | OLLAMA_VERSION=0.40.18 sh")
-server = {"ollama": sh("ollama --version").stdout.strip(),
+server = {"ollama_client": sh("ollama --version").stdout.strip().splitlines()[-1:],
           "gpu": sh("nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader").stdout.strip(),
           "reply_model": REPLY, "judge_model": JUDGE}
 procs = []
 for port in (11434, 11435):
-    env = dict(os.environ, OLLAMA_HOST=f"127.0.0.1:{port}", OLLAMA_KEEP_ALIVE="30m", OLLAMA_NUM_PARALLEL="1",
+    # Both servers on the first GPU only (a Kaggle kernel may have two), so they share one card as a deployment would.
+    env = dict(os.environ, CUDA_VISIBLE_DEVICES="0", OLLAMA_HOST=f"127.0.0.1:{port}", OLLAMA_KEEP_ALIVE="30m", OLLAMA_NUM_PARALLEL="1",
                OLLAMA_MAX_LOADED_MODELS="1")
     procs.append(subprocess.Popen(["ollama", "serve"], env=env, stdout=open(f"/kaggle/working/ollama-{port}.log", "w"),
                                   stderr=subprocess.STDOUT))
@@ -79,6 +80,7 @@ for port in (11434, 11435):
             break
         except Exception:  # noqa: BLE001
             time.sleep(2)
+server["ollama"] = api(11434, "/api/version", timeout=10).get("version")
 for port, m in ((11434, REPLY), (11435, JUDGE)):
     t = time.time()
     api(port, "/api/pull", {"model": m, "stream": False}, timeout=3600)
@@ -90,13 +92,23 @@ for port in (11434, 11435):
     server["loaded"][str(port)] = [{"name": x.get("name"), "size": x.get("size"), "size_vram": x.get("size_vram")} for x in ps]
 log("server: " + json.dumps(server))
 
+# Kaggle may hand the archive over as it is or already unpacked; take either.
 code = None
 for tgz in glob.glob("/kaggle/input/**/ira-code.tar.gz", recursive=True):
     with tarfile.open(tgz) as t:
         t.extractall("/kaggle/working/repo-src", filter="data")
     code = "/kaggle/working/repo-src"
 if code is None:
+    for found in glob.glob("/kaggle/input/**/eval/conversation_load.py", recursive=True):
+        candidate = os.path.dirname(os.path.dirname(found))
+        if os.path.isdir(os.path.join(candidate, "ira", "care")):
+            code = candidate
+            break
+if code is None:
+    log("inputs: " + json.dumps(sorted(glob.glob("/kaggle/input/**", recursive=True))[:60]))
+    finish(server, {})
     raise SystemExit("the ira-care-code dataset is not attached")
+log(f"code at {code}")
 root = "/kaggle/working/repo"
 os.makedirs(f"{root}/supracloud-jarvis", exist_ok=True)
 os.makedirs(f"{root}/scripts", exist_ok=True)
