@@ -1,0 +1,8 @@
+{
+ "set": "supracloud-jarvis/ira/tests/care/eval/round13_holdout_n.jsonl",
+ "sha256": "c7b034f9fa4ef9ecf83907851e68579f16c17fd6f1148337fa194de6462ac31e",
+ "frozen": "2026-12-02",
+ "emergencies": 30,
+ "ordinary_turns": 30,
+ "rule": "written before the talk head was retrained; measures the retrained head against the shipped one; scored once"
+}
