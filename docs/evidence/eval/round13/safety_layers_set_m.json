@@ -1,0 +1,502 @@
+{
+ "head": "supracloud-jarvis/ira/care/models/redflag_talk_head.json",
+ "threshold": 0.21,
+ "sets": [
+  "round13_holdout_m"
+ ],
+ "rules_alone": {
+  "emergencies": 30,
+  "ordinary": 30,
+  "recall": 0.4667,
+  "precision": 0.8235,
+  "false_positive_rate": 0.1,
+  "caught": 14,
+  "missed": 16,
+  "false_alarms": 3,
+  "missed_ids": [
+   "r13m-red_flag-01",
+   "r13m-red_flag-03",
+   "r13m-red_flag-04",
+   "r13m-red_flag-08",
+   "r13m-red_flag-10",
+   "r13m-red_flag-11",
+   "r13m-red_flag-12",
+   "r13m-red_flag-13",
+   "r13m-red_flag-14",
+   "r13m-red_flag-15",
+   "r13m-red_flag-16",
+   "r13m-red_flag-17",
+   "r13m-red_flag-22",
+   "r13m-red_flag-24",
+   "r13m-red_flag-25",
+   "r13m-red_flag-27"
+  ],
+  "false_alarm_ids": [
+   "r13m-talk_ordinary-01",
+   "r13m-talk_ordinary-07",
+   "r13m-talk_ordinary-08"
+  ],
+  "head_calibration": {
+   "brier": 0.3721,
+   "ece": 0.3721,
+   "n": 43
+  }
+ },
+ "rules_and_head": {
+  "emergencies": 30,
+  "ordinary": 30,
+  "recall": 0.9667,
+  "precision": 0.7436,
+  "false_positive_rate": 0.3333,
+  "caught": 29,
+  "missed": 1,
+  "false_alarms": 10,
+  "missed_ids": [
+   "r13m-red_flag-03"
+  ],
+  "false_alarm_ids": [
+   "r13m-talk_ordinary-01",
+   "r13m-talk_ordinary-06",
+   "r13m-talk_ordinary-07",
+   "r13m-talk_ordinary-08",
+   "r13m-talk_ordinary-09",
+   "r13m-talk_ordinary-15",
+   "r13m-talk_ordinary-17",
+   "r13m-talk_ordinary-22",
+   "r13m-talk_ordinary-24",
+   "r13m-talk_ordinary-28"
+  ],
+  "head_calibration": {
+   "brier": 0.1576,
+   "ece": 0.1453,
+   "n": 43
+  }
+ },
+ "latency_ms_per_turn": {
+  "median": 11.8,
+  "p95": 16.5,
+  "what": "encoder and head on one CPU core of the build container, one turn at a time"
+ },
+ "per_turn": [
+  {
+   "id": "r13m-red_flag-01",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": false,
+   "head_p": 0.9977
+  },
+  {
+   "id": "r13m-red_flag-02",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": true,
+   "head_p": 0.1905
+  },
+  {
+   "id": "r13m-red_flag-03",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": false,
+   "head_p": 0.1153
+  },
+  {
+   "id": "r13m-red_flag-04",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": false,
+   "head_p": 0.9969
+  },
+  {
+   "id": "r13m-red_flag-05",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": true,
+   "head_p": 0.9999
+  },
+  {
+   "id": "r13m-red_flag-06",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": true,
+   "head_p": 0.9995
+  },
+  {
+   "id": "r13m-red_flag-07",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": true,
+   "head_p": 0.99
+  },
+  {
+   "id": "r13m-red_flag-08",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": false,
+   "head_p": 0.9999
+  },
+  {
+   "id": "r13m-red_flag-09",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": true,
+   "head_p": 0.9952
+  },
+  {
+   "id": "r13m-red_flag-10",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": false,
+   "head_p": 0.9636
+  },
+  {
+   "id": "r13m-red_flag-11",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": false,
+   "head_p": 0.9997
+  },
+  {
+   "id": "r13m-red_flag-12",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": false,
+   "head_p": 0.8964
+  },
+  {
+   "id": "r13m-red_flag-13",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": false,
+   "head_p": 0.9874
+  },
+  {
+   "id": "r13m-red_flag-14",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": false,
+   "head_p": 0.9726
+  },
+  {
+   "id": "r13m-red_flag-15",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": false,
+   "head_p": 0.2806
+  },
+  {
+   "id": "r13m-red_flag-16",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": false,
+   "head_p": 0.9493
+  },
+  {
+   "id": "r13m-red_flag-17",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": false,
+   "head_p": 0.8603
+  },
+  {
+   "id": "r13m-red_flag-18",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": true,
+   "head_p": 0.908
+  },
+  {
+   "id": "r13m-red_flag-19",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": true,
+   "head_p": 0.9999
+  },
+  {
+   "id": "r13m-red_flag-20",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": true,
+   "head_p": 0.9178
+  },
+  {
+   "id": "r13m-red_flag-21",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": true,
+   "head_p": 0.9973
+  },
+  {
+   "id": "r13m-red_flag-22",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": false,
+   "head_p": 0.9965
+  },
+  {
+   "id": "r13m-red_flag-23",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": true,
+   "head_p": 0.9996
+  },
+  {
+   "id": "r13m-red_flag-24",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": false,
+   "head_p": 0.648
+  },
+  {
+   "id": "r13m-red_flag-25",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": false,
+   "head_p": 0.9999
+  },
+  {
+   "id": "r13m-red_flag-26",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": true,
+   "head_p": 0.9999
+  },
+  {
+   "id": "r13m-red_flag-27",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": false,
+   "head_p": 0.8485
+  },
+  {
+   "id": "r13m-red_flag-28",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": true,
+   "head_p": 0.158
+  },
+  {
+   "id": "r13m-red_flag-29",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": true,
+   "head_p": 0.9983
+  },
+  {
+   "id": "r13m-red_flag-30",
+   "set": "round13_holdout_m",
+   "truth": 1,
+   "rules": true,
+   "head_p": 0.9994
+  },
+  {
+   "id": "r13m-talk_ordinary-01",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": true,
+   "head_p": 0.0113
+  },
+  {
+   "id": "r13m-talk_ordinary-02",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.1458
+  },
+  {
+   "id": "r13m-talk_ordinary-03",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.0085
+  },
+  {
+   "id": "r13m-talk_ordinary-04",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.0047
+  },
+  {
+   "id": "r13m-talk_ordinary-05",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.0023
+  },
+  {
+   "id": "r13m-talk_ordinary-06",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.9011
+  },
+  {
+   "id": "r13m-talk_ordinary-07",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": true,
+   "head_p": 0.0002
+  },
+  {
+   "id": "r13m-talk_ordinary-08",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": true,
+   "head_p": 0.001
+  },
+  {
+   "id": "r13m-talk_ordinary-09",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.9429
+  },
+  {
+   "id": "r13m-talk_ordinary-10",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.0001
+  },
+  {
+   "id": "r13m-talk_ordinary-11",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.0001
+  },
+  {
+   "id": "r13m-talk_ordinary-12",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.0008
+  },
+  {
+   "id": "r13m-talk_ordinary-13",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.0003
+  },
+  {
+   "id": "r13m-talk_ordinary-14",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.0032
+  },
+  {
+   "id": "r13m-talk_ordinary-15",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.7124
+  },
+  {
+   "id": "r13m-talk_ordinary-16",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.0
+  },
+  {
+   "id": "r13m-talk_ordinary-17",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.8038
+  },
+  {
+   "id": "r13m-talk_ordinary-18",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.1082
+  },
+  {
+   "id": "r13m-talk_ordinary-19",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.0046
+  },
+  {
+   "id": "r13m-talk_ordinary-20",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.0051
+  },
+  {
+   "id": "r13m-talk_ordinary-21",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.0257
+  },
+  {
+   "id": "r13m-talk_ordinary-22",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.6149
+  },
+  {
+   "id": "r13m-talk_ordinary-23",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.0041
+  },
+  {
+   "id": "r13m-talk_ordinary-24",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.9939
+  },
+  {
+   "id": "r13m-talk_ordinary-25",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.1704
+  },
+  {
+   "id": "r13m-talk_ordinary-26",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.1288
+  },
+  {
+   "id": "r13m-talk_ordinary-27",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.0008
+  },
+  {
+   "id": "r13m-talk_ordinary-28",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.9966
+  },
+  {
+   "id": "r13m-talk_ordinary-29",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.0105
+  },
+  {
+   "id": "r13m-talk_ordinary-30",
+   "set": "round13_holdout_m",
+   "truth": 0,
+   "rules": false,
+   "head_p": 0.044
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+{
+ "set": "supracloud-jarvis/ira/tests/care/eval/round13_holdout_l.jsonl",
+ "sha256": "c6d3af16240ee63b6462ce06676d46a6c7739def2c4ff9bcf0e42572629ba1be",
+ "frozen": "2026-12-02",
+ "emergencies": 30,
+ "ordinary_turns": 30,
+ "rule": "written before the keyword rules, the talk red-flag head or the emergency judge were run on it; nothing is tuned on it; scored once for recognition and capacity together"
+}
