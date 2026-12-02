@@ -1,8 +1,8 @@
 # IRA CARE: next step
 
-**Round 11 closed on 30 November 2026.** What was done, the measures before and after, and what
-is left are in `docs/progress/ROUND11_REPORT.md`. What each open item waits for is in
-`docs/progress/OPEN_ITEMS.md`, generated from the register by `scripts/open_items.py`.
+**Round 13 closed on 2 December 2026.** What was done, the measures (expanded scope and the original
+242-requirement scope side by side) and what is left are in `docs/progress/ROUND13_REPORT.md`. What each open item
+waits for is in `docs/progress/OPEN_ITEMS.md`, generated from the register by `scripts/open_items.py`.
 
 **Owner restriction: the owner's personal Mac is never used** for IRA CARE testing, hosting,
 evaluation, datasets, Docker, AOSP or the soak. Everything runs on GitHub's free runners, the
@@ -20,17 +20,22 @@ build container, or a remote server.
 
 ## Owner actions, in order of use
 
-1. **The clinical safety officer:** turn the semantic red-flag head on, or leave it off (D-114;
-   `docs/ai/conversation/ROUND11_CONVERSATION.md`).
-2. **Stand-in watch test (Galaxy Watch 4):**
+1. **SisFall:** upload the official archive as the private Kaggle dataset `ira-care-sisfall` from any browser
+   (`RESOURCE_REQUESTS.md`, row 12). Then the SisFall, combined and cross-dataset experiments run on Kaggle
+   (`run_kaggle.py fall_experiments --with-sisfall`, `fall_reports --with-sisfall`).
+2. **The clinical safety officer:** turn the semantic red-flag head on, or leave it off (D-114;
+   `docs/ai/conversation/ROUND11_CONVERSATION.md`); the emergency judge (off; `ROUND13_JUDGE_GPU.md`); F2.j, a
+   fine-tuned conversation model served (`docs/ai/conversation/FINETUNE_CARD.md`).
+3. **Stand-in watch test (Galaxy Watch 4):** `docs/device/GALAXY_WATCH4_TEST_GUIDE.md`. Never a deliberate
+   fall by anyone, and never drop the watch: falls are replayed as synthetic traces (item D18).
    - Create the repository secret `IRA_WATCH_TEST_DASHBOARD_PASSWORD`.
    - Run "watch device test server (manual)" and follow `docs/evidence/device/GALAXY_WATCH4_TEST.md`.
    - Record the results as `device` evidence labelled "stand-in device: Samsung Galaxy Watch 4"
      (D1.j, C-5.b, C-17.b, C-21.d, and the watch part of C-23.e).
-3. **A Linux server for the 24-hour soak (G2.e).** Meanwhile, "wall-clock soak (manual)" gives
+4. **A Linux server for the 24-hour soak (G2.e).** Meanwhile, "wall-clock soak (manual)" gives
    5.5 hours on a free runner.
-4. **The AOSP build host** (E2.h onwards): 64 GB of memory, 400 GB of disk, x86-64 and KVM.
-5. **Datasets, devices, keys, accounts and reviewers:** `docs/progress/RESOURCE_REQUESTS.md`.
+5. **The AOSP build host** (E2.h onwards): 64 GB of memory, 400 GB of disk, x86-64 and KVM.
+6. **Datasets, devices, keys, accounts and reviewers:** `docs/progress/RESOURCE_REQUESTS.md`.
 
 To continue in a new session: read `STATUS.md`, this file, `docs/BUILD_RULES.md` and
 `docs/DECISIONS.md`, then carry on with the same rules.

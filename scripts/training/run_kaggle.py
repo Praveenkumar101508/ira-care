@@ -58,7 +58,7 @@ JOBS = {
                          "evidence": "fall_experiments_2026-12-01.json", "artefact": None},
     # The per-dataset report evaluations (docs/evaluation/); CPU is enough.
     "fall_reports": {"code": "kaggle_fall_reports.py", "slug": "ira-care-fall-reports", "title": "ira-care-fall-reports",
-                     "gpu": False, "fill_commit": True, "evidence": "fall_reports_2026-12-01.json", "artefact": None},
+                     "gpu": False, "fill_commit": True, "evidence": "fall_reports_2026-12-02_corrected.json", "artefact": None},
     "conversation_holdouts": {"code": "kaggle_conversation_holdouts.py", "slug": "ira-care-conversation-holdouts",
                               "title": "ira-care-conversation-holdouts", "datasets": ["ira-care-finetune-code"],
                               "kernels": ["ira-care-conversation-finetune"],

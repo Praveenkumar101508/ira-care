@@ -1,6 +1,6 @@
 # IRA CARE: technology readiness assessment
 
-Assessed 1 December 2026 on `main` at `9f4547d`, by the build, from the evidence in this
+Assessed 1 December 2026 on `main` at `9f4547d`; updated 2 December 2026 (round 13), by the build, from the evidence in this
 repository. **Nothing here is rounded up.** A level is given only where the evidence for the
 whole definition exists; where a part is partly at the next level, the gap says so. No part is
 above TRL 4 today, because nothing has yet run in a relevant environment: no physical watch or
@@ -121,6 +121,12 @@ Evidence:
   117 of 119. The semantic head is off: switching it on is a clinical safety officer's decision
   (`docs/ai/conversation/ROUND11_CONVERSATION.md`).
 - The product refuses a model's promise of help or secrecy (D-123, pull requests 172 and 174).
+- The Help-button answer no longer promises delivery before the provider confirms it (D-124).
+- The emergency judge (the model asked whether a turn is an emergency) is **off for real users**. Its capacity
+  at the 6 s budget, in shadow mode: on a 4-core CPU runner, 0 of 7 judgements in time sharing the reply model's
+  server and 5 of 7 with a server of its own; on one free Tesla T4, 4 of 24 shared and 19 of 24 dedicated, with
+  two false alarms on ordinary turns (`docs/ai/conversation/ROUND13_JUDGE_DEDICATED.md`, `ROUND13_JUDGE_GPU.md`).
+  Capacity only, not accuracy, and not a deployment.
 - The older-speaker speech test: 6.93 % word error rate at 60 and over, on a community mirror of
   Common Voice 17.0 (F8.c).
 
@@ -142,10 +148,14 @@ Gap to TRL 5:
 Evidence for the algorithm:
 - Model v3, trained only on BITS-2 and UCI HAR (CC BY 4.0), shipped in the watch app in
   "recover" mode (D-115).
+- On IPqM-Fall, Samsung Galaxy Watch 4 data from both wrists that nothing was tuned on (Zenodo 20431609,
+  CC BY 4.0): the shipped pipeline caught 1023 of 1131 fall recordings, with 25 of 1495 daily-activity
+  recordings alarmed (2.24 an hour). Candidate v4 lost 9 of those falls and was rejected (D-119,
+  `docs/ai/fall/V4_IPQM_RESULT.md`). IPqM-Fall is now spent as a hold-out. Military personnel, not older adults.
 - On UMAFall v8, a set nothing was tuned on: 200 of 208 falls, and 52 of 538 daily trials
   alarmed (`docs/ai/fall/UMAFALL_EVAL.md`).
 - The optional confirmation stage failed its gate and stays off (D-110).
-- Per-dataset evaluation reports for WEDA-FALL and UMAFall (pull request 175, open). Interim:
+- Per-dataset evaluation reports for WEDA-FALL and UMAFall (pull request 175, merged; `docs/evaluation/`):
   - WEDA-FALL combined model: sensitivity 0.857, specificity 0.965, 1.3 false alarms an hour on
     the older participants;
   - SisFall waits for the owner's private upload.
@@ -153,7 +163,9 @@ Evidence for the algorithm:
 These are lab results: young volunteers and research sensors, not older adults or our device.
 
 On a device:
-- The model has run only on emulators, fed synthetic falls.
+- The model has run only on emulators, fed synthetic falls. A debug-only replay on the stand-in watch feeds
+  seeded synthetic traces through the real detector and model (pull request 188); its results are simulated, never
+  physical measurements.
 - Bench firmware that runs the same model on a microcontroller (largest gap to TensorFlow Lite
   0.000328, the same decision in 64 of 64 windows) and a probe app for sample watches are built
   in CI (pull request 180). Nothing physical has been run.
@@ -208,7 +220,7 @@ Evidence:
 - Requirement measures (`scripts/completion_summary.py`, requirements version 1.11.0, 263
   requirements):
   - hardware-independent software accepted: 181 of 200 (90.5 %);
-  - software verified: 138 of 215 (64.2 %);
+  - software verified: 141 of 215 (65.6 %);
   - AI accepted: 42 of 51;
   - OS: 19 of 29;
   - hardware integration: 0 of 14;
