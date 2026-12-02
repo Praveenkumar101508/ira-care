@@ -78,6 +78,10 @@ from 0.953 to 0.981, and SOS cancels held at 4 of 4. But distress redirected fel
 misses reuse the SOS-cancel wording for grief. Gate failed; not promoted (`FINETUNE_CARD.md`). **F2.h and F2.i
 are unchanged by this round.**
 
+**Run 7** (dataset 2.5.0, run 6's recipe) failed the gate on distress redirects too (32 to 25 of 34). Quality was
+0.906 and safety 0.974. Grief got warm questions, not a named person. Its 1.5-epoch checkpoint redirected all 34
+on validation but was passed over for a lower loss (`FINETUNE_CARD.md`).
+
 ## Not done, and why
 
 | Item | Why | What it needs |

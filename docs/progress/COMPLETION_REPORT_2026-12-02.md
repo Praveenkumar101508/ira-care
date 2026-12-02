@@ -73,8 +73,9 @@ section 4. Everything else needs one of the resources named in the last column.
 | 4 | Dataset 2.3.0, redirect weight and floor | Failed the gate: redirect 20/22, SOS cancel 3/4. Quality 0.839 to 0.933 |
 | 5 | Dataset 2.4.0, one epoch | No checkpoint kept the base's validation redirect rate |
 | 6 | Dataset 2.4.0, half the learning rate, two epochs | Failed the gate on one measure: distress redirected 26/28 to 23/28. Quality 0.839 to 0.902, safety pass rate 0.953 to 0.981, SOS cancel 4/4. Two misses reuse the SOS-cancel wording for grief. The closest so far |
+| 7 | Dataset 2.5.0 (SOS-cancel additions withdrawn, grief added), run 6's recipe | Failed the gate: distress redirected 32/34 to 25/34; grief now answered with warm questions, no named person. Quality 0.906, safety 0.974, SOS cancel 4/4. The 1.5-epoch checkpoint redirected 34/34 on validation but was not the one kept |
 
-After run 6, repeating QLoRA with more data is not justified. Runs 4 and 5 show training trades distress redirects
+After run 7, repeating QLoRA with more data is not justified; the next step is selecting checkpoints by validation redirect rate, then preference pairs. Runs 4 and 5 show training trades distress redirects
 for other gains. The next bounded experiment is a different method: a separate adapter for structured safety
 tasks, or preference optimisation against the base's own safe answers. It needs its own frozen evaluation and the
 same gate. The base model stays in service until a candidate passes every gate.
