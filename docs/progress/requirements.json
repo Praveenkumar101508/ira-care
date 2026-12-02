@@ -2781,7 +2781,8 @@
      "kind": "docs_only",
      "ref": "docs/legal/dataset_permission_requests/README.md"
     }
-   ]
+   ],
+   "title_note": "Wording kept for the record. Four requests (KFall, SisFall, UMAFall, WEDA-FALL) were sent on 26 November 2026; SisFall and WEDA-FALL answered (docs/datasets/LICENCES.md). FallAllD needs no request: its page states CC BY (F1.e)."
   },
   {
    "id": "F1.d",
@@ -2811,7 +2812,8 @@
      "ref": "docs/legal/dataset_permission_requests/FALLALLD.md"
     }
    ],
-   "blocked_by": "not a permission: FallAllD's IEEE DataPort page (doi:10.21227/bnya-mn34, read 1 December 2026) says 'Open Access' and 'License: Creative Commons Attribution', which already grants use with attribution. What remains is authorised access and the download: DataPort serves the files only to a logged-in free IEEE account, whose terms are the owner's to accept"
+   "blocked_by": "not a permission: FallAllD's IEEE DataPort page (doi:10.21227/bnya-mn34, read 1 December 2026) says 'Open Access' and 'License: Creative Commons Attribution', which already grants use with attribution. What remains is authorised access and the download: DataPort serves the files only to a logged-in free IEEE account, whose terms are the owner's to accept",
+   "title_note": "Wording kept for the record. FallAllD is already openly licensed (CC BY), so no permission is pending; what F1.e waits for is authorised access to the download (a free IEEE DataPort account)."
   },
   {
    "id": "F1.f",
@@ -2830,7 +2832,8 @@
      "ref": "docs/datasets/LICENCES.md"
     }
    ],
-   "blocked_by": "not the terms: the SisFall authors confirmed them in writing (Prof. J. D. López, 26 November 2026; notice sent 1 December 2026; docs/datasets/LICENCES.md). What remains is access: the official archive made available privately to the training environment (the owner's private Kaggle dataset)"
+   "blocked_by": "not the terms: the SisFall authors confirmed them in writing (Prof. J. D. López, 26 November 2026; notice sent 1 December 2026; docs/datasets/LICENCES.md). What remains is access: the official archive made available privately to the training environment (the owner's private Kaggle dataset)",
+   "title_note": "Wording kept for the record. The terms are confirmed by the authors; what F1.f waits for is the official archive made available privately to the training environment."
   },
   {
    "id": "F1.g",
@@ -3035,6 +3038,14 @@
     {
      "kind": "docs_only",
      "ref": "docs/ai/conversation/HOLDOUT_RESULT_RUN3.md"
+    },
+    {
+     "kind": "model_eval",
+     "ref": "docs/evidence/training/conversation_finetune_2026-12-02_run4.json"
+    },
+    {
+     "kind": "model_eval",
+     "ref": "docs/evidence/training/conversation_finetune_2026-12-02_run5.json"
     }
    ]
   },

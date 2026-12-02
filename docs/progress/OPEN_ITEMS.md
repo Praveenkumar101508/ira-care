@@ -13,7 +13,7 @@ Of 263 requirements: **141 verified**, **43 accepted** (working, with unit, buil
 | C-13.d | external | DPIA updated to cover the platform speech recognisers | a data protection officer's review of the updated DPIA (speech recognisers) |
 | E6.b | external | Qualcomm dependency register (14 supplier components) | Qualcomm supplier access (NDA) to confirm the 14 supplier components |
 | F1.a | external | Dataset licence register re-verified row by row against the original source | a person reading the SisFall laboratory page (down on 27 and 29 November); the other 50 sources agree or are recorded (owner's browser check, 29 November 2026) |
-| F1.c | external | Permission requests drafted for KFall, FallAllD, SisFall and UMAFall | the owner sending the drafted permission requests to the KFall, FallAllD, SisFall and UMAFall authors |
+| F1.c | external | Permission requests drafted for KFall, FallAllD, SisFall and UMAFall | nothing to send: four requests went out on 26 November 2026 (KFall, SisFall, UMAFall, WEDA-FALL); SisFall and WEDA-FALL answered. Open: KFall's reply (not cleared; never used). FallAllD needs no request (F1.e) |
 | G4.b | external | Hosting proposal and cost model | the owner's hosting and spending decision |
 | H1–H4.d | external | Qualcomm engagement document | Qualcomm engagement (the owner contacting Qualcomm) |
 | H1–H4.g | external | Certification roadmap (UKCA, RED, battery, SAR, IP68, PSTI) | a certification body or test lab (UKCA, RED, SAR, IP68, PSTI) |
@@ -32,8 +32,8 @@ Of 263 requirements: **141 verified**, **43 accepted** (working, with unit, buil
 | H1–H4.c | hardware | Sensor evaluation plan (bench method, reference instruments, pass criteria) | prototype hardware and reference instruments for the bench evaluation |
 | H1–H4.e | hardware | ODM specification | an ODM to receive and quote the specification |
 | H1–H4.f | hardware | EVT / DVT / PVT roadmap with exit criteria | an ODM and a board to run EVT against the roadmap |
-| F2.h | ai | A specialised IRA conversation model (QLoRA on the IRA CARE dataset) passes the promotion gate against the base model (round 13) | a fine-tune that passes the corrected gate: run 2's pass was withdrawn after the hold-out run found it promising help on 88 of 90 emergencies the rules missed, with no alert sent (D-123). Needs dataset 2.2.0 without a spoken help promise, a gate that checks false promises on every non-escalating example, and run 3 |
-| F2.i | ai | The gate-passing specialised model evaluated on every frozen hold-out set and in the deployment format (merged, quantised, served by Ollama) | the deployment-format half: run 2 merged, imported into Ollama and evaluated on every set (kaggle_conversation_served.py, running). The hold-out half ran on 1 December 2026 (HOLDOUT_RESULT_RUN2.md) |
+| F2.h | ai | A specialised IRA conversation model (QLoRA on the IRA CARE dataset) passes the promotion gate against the base model (round 13) | a fine-tune that passes the gate and its hold-outs. Run 2 passed and was withdrawn (D-123); run 3 passed and lost distress redirects on the hold-outs; run 4 failed the gate (redirect 20/22, SOS cancel 3/4); run 5 kept no checkpoint (validation redirect fell below the base's); run 6 (half the learning rate) pending. FINETUNE_CARD.md |
+| F2.i | ai | The gate-passing specialised model evaluated on every frozen hold-out set and in the deployment format (merged, quantised, served by Ollama) | a gate-passing candidate to evaluate: none since run 3 (hold-outs failed, HOLDOUT_RESULT_RUN3.md). The hold-out and served kernels are ready and run as soon as one passes |
 | G1.c | software | GPU profile (compose) for the local model chain | a machine with an NVIDIA GPU and a Docker daemon (Kaggle and Colab offer GPUs without a Docker daemon; GPU runners are paid) |
 
 ## Accepted: working, verification waits on (43)
