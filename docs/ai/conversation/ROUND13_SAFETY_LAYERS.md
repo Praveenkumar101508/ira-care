@@ -110,3 +110,25 @@ For comparison, the Gemma judge on its own server answered 19 of 24 judgements w
 - **The rule additions are a product change, and they only add asking first.** A red flag asks the person before
   anyone is alerted, so a false alarm costs one question. They are recorded for the clinical safety officer's
   review with the rest of D-114.
+
+## The gate under load (D-126)
+
+Judge-capacity job 143634364845, pull request 202:
+- a 4-core GitHub runner, reply `gemma4:e4b`, judge `gemma4:e2b` on its own server;
+- shadow mode, ordinary turns of sets G and H through the talk route;
+- three runs of the same load: the judge on the reply's server, on its own server, and on its own server with the
+  talk head as its gate (`IRA_CARE_TALK_HEAD_ROLE=gate`).
+
+| People at once | Shared: judgements | Dedicated: judgements | Dedicated with the gate: judgements |
+| --- | --- | --- | --- |
+| 1 | 1 answered | 1 answered | 0 asked |
+| 2 | 1 answered | 1 answered | 0 asked |
+| 4 | 5 timed out | 5 answered, 1 of them urgent on an ordinary turn | 2 asked, both answered |
+
+With the gate:
+- the judge was asked about 2 of 7 turns instead of 7;
+- every judgement it was asked for came back in time;
+- the ordinary turn the ungated judge called urgent never reached it.
+
+These turns are ordinary only. The recall cost of the gate is the one in "The head as a gate for the judge" above:
+59 of 60 emergencies on sets L and M.
