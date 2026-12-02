@@ -35,7 +35,7 @@ def test_debug_source_set_declares_the_receiver_and_main_only_the_boot_receiver(
     debug = (APP / "debug" / "AndroidManifest.xml").read_text(encoding="utf-8")
     assert receivers(debug) == ["care.ira.watch.debug.SyntheticFallReceiver", "care.ira.watch.debug.StorageFaultReceiver",
                                 "care.ira.watch.debug.ActivityHourReceiver", "care.ira.watch.debug.SpokenAnswerReceiver",
-                                "care.ira.watch.debug.DiagnosticsReceiver"]
+                                "care.ira.watch.debug.DiagnosticsReceiver", "care.ira.watch.debug.DetectorReplayReceiver"]
     assert "care.ira.watch.debug.SPOKEN_ANSWER" in debug and "care.ira.watch.debug.STORAGE_FAULT" in debug
     assert "care.ira.watch.debug.SYNTHETIC_FALL" in debug
     assert (APP / "debug" / "java" / "care" / "ira" / "watch" / "debug" / "SyntheticFallReceiver.kt").exists()
