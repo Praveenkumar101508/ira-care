@@ -7,12 +7,12 @@ import android.util.Log
 import care.ira.watch.voice.HeardInjection
 
 /**
- * Debug builds only: words spoken during a fall countdown, for the emulator journey, which has no
- * speech recogniser to talk to. `adb shell am broadcast -n <appId>/care.ira.watch.debug.SpokenAnswerReceiver
+ * Debug builds only: words spoken during a fall countdown or to an open check-in, for the emulator
+ * journey, whose microphone carries no speech. `adb shell am broadcast -n <appId>/care.ira.watch.debug.SpokenAnswerReceiver
  * -a care.ira.watch.debug.SPOKEN_ANSWER --es text "I don't know"` hands the words to the care
- * service through [HeardInjection], which treats them as the recogniser's result during the
- * countdown (FallCountdown.heard). Exported so the shell can reach it; it exists in `src/debug`
- * alone, so no release build has it (tests/readiness/test_watch_synthetic_fall.py).
+ * service through [HeardInjection], which treats them as the recogniser's result (FallCountdown.heard
+ * during a countdown, CheckinController.answered with "voice" while a check-in is open). Exported so the
+ * shell can reach it; it exists in `src/debug` alone, so no release build has it (tests/readiness/test_watch_synthetic_fall.py).
  */
 class SpokenAnswerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

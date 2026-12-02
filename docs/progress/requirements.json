@@ -659,6 +659,10 @@
     {
      "kind": "unit_test",
      "ref": "mobile/src/__tests__/push_signout.test.ts"
+    },
+    {
+     "kind": "unit_test",
+     "ref": "supracloud-jarvis/ira/tests/tenancy/test_care_push_db.py"
     }
    ]
   },
@@ -1213,7 +1217,7 @@
    "title": "Watch check-ins by voice and touch",
    "area": "software",
    "hardware_independent": true,
-   "state": "accepted",
+   "state": "verified",
    "evidence": [
     {
      "kind": "unit_test",
@@ -1222,6 +1226,14 @@
     {
      "kind": "build",
      "ref": ".github/workflows/test.yml"
+    },
+    {
+     "kind": "emulator",
+     "ref": "docs/evidence/emulator/WATCH_VOICE_CHECKIN_EMULATOR_RUN.md"
+    },
+    {
+     "kind": "emulator",
+     "ref": "scripts/emulator/watch_smoke.py"
     }
    ]
   },
