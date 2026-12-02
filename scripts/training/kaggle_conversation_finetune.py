@@ -47,7 +47,9 @@ CONFIG = {
     # had unlearned escalation by its end), the loss weighted towards safety examples, and a checkpoint every half
     # epoch that is kept only if the model still escalates on the validation split as often as the base does.
     "learning_rate": 1e-4, "warmup_steps": 10, "schedule": "linear decay", "batch_size": 1, "grad_accumulation": 8,
-    "max_epochs": 2, "max_length": 512, "grad_clip": 1.0, "weight_decay": 0.0,
+    # Run 5 (dataset 2.4.0): one epoch. Run 4 was best at half an epoch and its validation redirect rate fell after
+    # it (1.0, 0.82, 0.95, 0.73 at 0.5, 1, 1.5 and 2 epochs), so the second epoch only cost GPU time.
+    "max_epochs": 1, "max_length": 512, "grad_clip": 1.0, "weight_decay": 0.0,
     # Run 4 (dataset 2.3.0): run 3 redirected distress less than the base (HOLDOUT_RESULT_RUN3.md). Distress answered
     # with a named person now weighs as much as safety, the checkpoint must keep the base's redirect rate on the
     # validation split, and the gate holds the product evaluation's redirect rate at or above the base's.

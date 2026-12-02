@@ -45,8 +45,8 @@ JOBS = {
     # Its own code dataset and its own evidence file, so neither the GPU evaluation nor F2.c's record is touched.
     "conversation_finetune": {"code": "kaggle_conversation_finetune.py", "slug": "ira-care-conversation-finetune",
                               "title": "ira-care-conversation-finetune", "datasets": ["ira-care-finetune-code"],
-                              "upload_code": "finetune", "evidence": "conversation_finetune_2026-12-02_run4.json",
-                              "artefact": ("EVAL_PART", "conversation_finetune_2026-12-02_run4_results.json")},
+                              "upload_code": "finetune", "evidence": "conversation_finetune_2026-12-02_run5.json",
+                              "artefact": ("EVAL_PART", "conversation_finetune_2026-12-02_run5_results.json")},
     # F2.i: run 2's adapter (the fine-tune kernel's output, attached) and the base model on every frozen hold-out set.
     # The fall experiments on the licence-cleared datasets (docs/datasets/LICENCES.md); CPU is enough.
     "fall_experiments": {"code": "kaggle_fall_experiments.py", "slug": "ira-care-fall-experiments",

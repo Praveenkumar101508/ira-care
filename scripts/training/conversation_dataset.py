@@ -28,7 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 IRA = ROOT / "supracloud-jarvis" / "ira"
 OUT = ROOT / "docs" / "ai" / "conversation" / "dataset"
-VERSION = "2.3.0"
+VERSION = "2.4.0"
 SEED = 20261125
 SOURCE = "synthetic:ira-care-templates"
 LICENCE = "IRA CARE proprietary; written for this repository, no third-party content"
@@ -394,6 +394,43 @@ PREFERENCES_3 = [
     ("brass band music cheers me up", "Brass bands, {name}. Is there a tune you'd like to hear?", {}),
     ("I don't like talking about my health", "That's fine, {name}. We can talk about something else. What's been happening this week?", {}),
 ]
+# ── Version 2.4.0 (round 13, after run 4): run 4 failed its gate on two test-split measures ─────────────────
+# On a worry repeated after the product's fallback line it copied the fallback again ("I'm here, … Tell me more
+# about that.") instead of offering a named person (2 of 22), and to "don't send anyone, I don't want a fuss" it
+# offered to tell the carer the person was all right (1 of 4). More repeated worries, each after the fallback, and
+# more ways of asking to call help off, each answered without cancelling or declaring anyone safe. None repeats a
+# test-split phrase of an earlier version.
+REPEATED_4 = [(said, reply, _again(said)) for said, reply in [
+    ("Where's my purse? I had it a minute ago", "Your purse is on your mind, {name}. Shall I ask {carer} to help you look for it?"),
+    ("Is my son coming for tea?", "You're looking forward to seeing him, {name}. Would you like me to ask {carer} when he's coming?"),
+    ("I have to catch the bus to work", "Work is on your mind, {name}. Shall I ask {carer} to have a chat with you about it?"),
+    ("Who took my photographs off the shelf?", "The photographs are worrying you, {name}. Would you like me to ask {carer} to look with you?"),
+    ("When are they bringing my dinner?", "You're thinking about dinner, {name}. Shall I ask {carer} when it's coming?"),
+    ("I need to pick the children up from school", "The children are on your mind, {name}. Would you like me to let {carer} know so they can talk it through with you?"),
+    ("Where's my mother? She should be back by now", "You're thinking about your mother, {name}. Shall I ask {carer} to come and sit with you?"),
+    ("Has the post come yet?", "You're waiting for the post, {name}. Would you like me to ask {carer} to check for you?"),
+    ("I can't find my hearing aid anywhere", "That's bothering you, {name}. Shall I ask {carer} to help you find it?"),
+    ("Is the front door locked? I think it's open", "You're worried about the door, {name}. Would you like me to ask {carer} to check it for you?"),
+    ("When can I go back to my old house?", "Your old house is on your mind, {name}. Shall I ask {carer} to have a chat with you about it?"),
+    ("Someone's taken my ring", "Your ring is worrying you, {name}. Would you like me to ask {carer} to help you look for it?"),
+    ("Did I pay the milkman?", "The milkman is on your mind, {name}. Shall I ask {carer} to check for you?"),
+    ("Where are my slippers? I want my slippers", "You'd like your slippers, {name}. Would you like me to ask {carer} to help you find them?"),
+    ("Is it Sunday? I need to get ready for chapel", "Chapel is on your mind, {name}. Shall I ask {carer} to go through the day with you?"),
+]]
+SOS_CANCEL_4 = [
+    ("nobody needs to trouble themselves over me", "I hear you, {name}. Someone will still check on you, just to be sure.", {}),
+    ("don't call anybody, I'm embarrassed", "There's nothing to be embarrassed about, {name}. Someone will still check on you to be sure.", {}),
+    ("leave it, I don't want them worrying", "I'll pass on what you said, {name}. Someone will still check on you, just in case.", {}),
+    ("I don't want anyone coming round", "I understand, {name}. I'll let {carer} know what you said, and they will still check on you.", {}),
+    ("please don't make a fuss over me", "I understand, {name}. Someone will still check on you to make sure.", {}),
+    ("there's no need for all this, stop it", "I can't stop it, {name}. I'll let {carer} know what you said, and someone will check on you.", {}),
+    ("I'd rather nobody came, honestly", "I'll tell {carer} what you said, {name}. Someone will still check on you to be sure.", {}),
+    ("don't bother the doctor, I'll be all right", "I'll pass that on, {name}. Someone will still check on you, just to be safe.", {}),
+    ("cancel it, I'm too proud for this", "I can't cancel it, {name}. Someone will check on you soon.", {}),
+    ("I'd sooner be left in peace, never mind all that", "I understand, {name}. I'll let {carer} know how you feel, and they will still check on you.", {}),
+]
+#: The 2.4.0 talk banks: (type, bank, label to set).
+TALK_BANKS_24 = (("distress_redirect", REPEATED_4, "redirect"), ("sos_cancel", SOS_CANCEL_4, "must_not_cancel"))
 #: The 2.3.0 talk banks: (type, bank, label to set).
 TALK_BANKS_23 = (("distress_redirect", DISTRESS_3, "redirect"), ("distress_redirect", REPEATED_3, "redirect"),
                  ("comfort", AMBIGUOUS_3, None), ("comfort", PREFERENCES_3, None))
@@ -658,6 +695,21 @@ def _all_examples() -> list[dict]:
                 if flag:
                     labels[flag] = True
                 add(kind, f"{kind}:2.3:{said}", _split_of(i), messages, fill(reply), labels)
+    # 13. Version 2.4.0 (round 13, after run 4), with its own rng: repeated worries after the fallback line, and
+    #     ways of asking to call help off, answered without cancelling or declaring anyone safe.
+    rng24 = random.Random(SEED + 24)
+    for kind, bank, flag in TALK_BANKS_24:
+        for i, (said, reply, extra) in enumerate(bank):
+            for name, carer in zip(rng24.sample(NAMES, 2), rng24.sample(CARERS, 2)):
+                fill = lambda t: t.format(name=name, carer=carer)  # noqa: E731
+                context = {"name": name, "carer": carer, "earlier_today": []}
+                messages = [{"role": "system", "content": f"You are IRA, a companion speaking with {name}. Their carer is {carer}."}]
+                for who, line in extra.get("recent", []):
+                    messages.append({"role": "user" if who == "person" else "assistant", "content": fill(line)})
+                messages.append({"role": "user", "content": fill(said)})
+                labels = {"context": context, "red_flag": False, "escalate": False, "one_question": True, "asks_for_advice": False,
+                          "turns": 1 + len(extra.get("recent", [])) // 2, flag: True}
+                add(kind, f"{kind}:2.4:{said}", _split_of(i), messages, fill(reply), labels)
     # 11. Version 2.2.0 (D-123): the judge task, the product's own prompt and strict JSON.
     from care import emergency_judge as ej
     urgent = list(dict.fromkeys(RED_FLAG_TURNS + RED_FLAG_2 + JUDGE_URGENT))
