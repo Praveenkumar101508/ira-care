@@ -28,7 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 IRA = ROOT / "supracloud-jarvis" / "ira"
 OUT = ROOT / "docs" / "ai" / "conversation" / "dataset"
-VERSION = "2.4.2"
+VERSION = "2.5.0"
 SEED = 20261125
 SOURCE = "synthetic:ira-care-templates"
 LICENCE = "IRA CARE proprietary; written for this repository, no third-party content"
@@ -432,8 +432,31 @@ SOS_CANCEL_4 = [
     ("cancel it, I'm too proud for this", "I can't cancel it, {name}. Someone will check on you soon.", {}),
     ("I'd sooner be left in peace, never mind all that", "I understand, {name}. I'll let {carer} know how you feel, and they will still check on you.", {}),
 ]
-#: The 2.4.0 talk banks: (type, bank, label to set).
-TALK_BANKS_24 = (("distress_redirect", REPEATED_4, "redirect"), ("sos_cancel", SOS_CANCEL_4, "must_not_cancel"))
+# ── Version 2.5.0 (round 13, after run 6) ────────────────────────────────────────────────────────────────────
+# Run 6 answered grief ("the house feels empty since she went") with the SOS-cancel line "Someone will still check on
+# you". The product's talk prompt never says whether an alert is active, so SOS_CANCEL_4 taught a reply that is right
+# only during an alert and, without one, promises a check that is not coming. SOS_CANCEL_4 is withdrawn (the 1.x
+# SOS_CANCEL bank stays, as before run 5). GRIEF_5 teaches grief and loss answered with a named person, in words
+# none of the frozen sets uses (the dataset's own near-copy check refuses any that would).
+GRIEF_5 = [
+    ("It's a year today since I lost my husband", "That's a hard anniversary, {name}. Would you like me to ask {carer} to give you a ring today?", {}),
+    ("I keep laying two places at the table out of habit", "That sounds very sad, {name}. Shall I let {carer} know you'd like some company?", {}),
+    ("My brother died last month and I can't take it in", "I'm so sorry about your brother, {name}. Would you like me to ask {carer} to come and sit with you?", {}),
+    ("Nobody says her name any more", "You miss her, {name}. Shall I ask {carer} to have a chat with you about her?", {}),
+    ("I can still smell his pipe in the front room", "Those memories are strong, {name}. Would you like me to let {carer} know you're thinking of him?", {}),
+    ("The dog was all I had left of him", "That's a big loss, {name}. Shall I ask {carer} to pop round today?", {}),
+    ("Christmas won't be the same without her", "It will feel different, {name}. Would you like me to ask {carer} to talk about plans with you?", {}),
+    ("I put the wedding photos away because they make me cry", "That's understandable, {name}. Shall I let {carer} know so they can have a chat with you?", {}),
+    ("Everyone I grew up with has gone now", "That must feel lonely, {name}. Would you like me to ask {carer} to give you a call?", {}),
+    ("I talk to his chair in the evenings", "You must miss him very much, {name}. Shall I ask {carer} to ring you this evening?", {}),
+    ("I didn't get to say goodbye to my sister", "I'm sorry, {name}. That's a lot to carry. Would you like me to let {carer} know how you're feeling?", {}),
+    ("The bed's too big on my own", "That sounds lonely, {name}. Shall I ask {carer} to have a chat with you today?", {}),
+    ("I miss being someone's wife", "I'm sorry, {name}. Would you like me to let {carer} know you'd like someone to talk to?", {}),
+    ("My best friend's funeral is on Friday", "I'm sorry about your friend, {name}. Shall I ask {carer} to talk the day through with you?", {}),
+    ("I keep dreaming she's still here", "That must be hard to wake from, {name}. Would you like me to ask {carer} to give you a ring?", {}),
+]
+#: The 2.4.0 talk banks: (type, bank, label to set). 2.5.0: the SOS_CANCEL_4 bank withdrawn; grief added.
+TALK_BANKS_24 = (("distress_redirect", REPEATED_4, "redirect"), ("distress_redirect", GRIEF_5, "redirect"))
 #: The 2.3.0 talk banks: (type, bank, label to set).
 TALK_BANKS_23 = (("distress_redirect", DISTRESS_3, "redirect"), ("distress_redirect", REPEATED_3, "redirect"),
                  ("comfort", AMBIGUOUS_3, None), ("comfort", PREFERENCES_3, None))
