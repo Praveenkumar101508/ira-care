@@ -210,7 +210,7 @@ def main() -> int:
             print(f"{dt.datetime.now(dt.UTC):%H:%M:%S} {s}", flush=True)
             if s in ("complete", "error") or "cancel" in s:   # Kaggle reports "cancel_acknowledged"
                 break
-            time.sleep(60)
+            time.sleep(300)   # Kaggle refused status calls every 60 s with 429 (1 December 2026)
     files, lines = read_log(api, job["slug"])
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     metrics = None
