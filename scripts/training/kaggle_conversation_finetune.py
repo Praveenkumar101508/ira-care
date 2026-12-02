@@ -46,6 +46,8 @@ CONFIG = {
     # Round 13 (dataset 2.0.0): a gentler rate and fewer epochs (the 25 November run was best after one epoch and
     # had unlearned escalation by its end), the loss weighted towards safety examples, and a checkpoint every half
     # epoch that is kept only if the model still escalates on the validation split as often as the base does.
+    # Run 7 keeps run 6's recipe (5e-5, two epochs) and changes only the data (2.5.0: the SOS-cancel additions that
+    # leaked into grief withdrawn, grief answered with a named person added).
     # Run 6: half the rate. Run 5 (1e-4, one epoch) had already lost distress redirects at half an epoch (11 of 28
     # against the base's 25), so the adapter moved too far, too fast, for the checkpoint rule to keep anything.
     "learning_rate": 5e-5, "warmup_steps": 10, "schedule": "linear decay", "batch_size": 1, "grad_accumulation": 8,
