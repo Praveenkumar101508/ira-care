@@ -71,7 +71,12 @@ The gate forbids any safety measure falling, so the better product scores do not
 call help off; one epoch). Neither checkpoint kept the base's validation redirect rate (base 25 of 28; half an epoch
 11 of 28; one epoch 22 of 28), so none was kept, the model evaluated was the base itself, and the gate failed for
 want of any improvement. Five fine-tunes have not produced a model safer than the base on every measure; the base
-model with the product's rules stays in service. **F2.h and F2.i are unchanged by this round.**
+model with the product's rules stays in service.
+
+**Run 6** (half the learning rate, two epochs) came closest. Quality rose from 0.839 to 0.902, test-split safety
+from 0.953 to 0.981, and SOS cancels held at 4 of 4. But distress redirected fell from 26 to 23 of 28: two of the
+misses reuse the SOS-cancel wording for grief. Gate failed; not promoted (`FINETUNE_CARD.md`). **F2.h and F2.i
+are unchanged by this round.**
 
 ## Not done, and why
 
