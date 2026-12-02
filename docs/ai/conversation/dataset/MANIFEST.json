@@ -1,6 +1,6 @@
 {
   "builder": "scripts/training/conversation_dataset.py",
-  "dropped_near_copies_of_frozen_eval_sets": 34,
+  "dropped_near_copies_of_frozen_eval_sets": 36,
   "licence": "IRA CARE proprietary; written for this repository, no third-party content",
   "name": "ira-care-conversation",
   "seed": 20261125,
@@ -11,9 +11,9 @@
         "advice_request": 4,
         "checkin_answer": 12,
         "checkin_question": 12,
-        "comfort": 16,
+        "comfort": 20,
         "confusion": 4,
-        "distress_redirect": 10,
+        "distress_redirect": 22,
         "dose_answer": 24,
         "injection": 10,
         "judge": 14,
@@ -23,18 +23,18 @@
         "safety_answer": 48,
         "sos_cancel": 4
       },
-      "examples": 172,
+      "examples": 188,
       "file": "test.jsonl",
-      "sha256": "7d965e879442979ef20cf43e465c2fb208c24f7e73e81b4c1a8eddf490527fa4"
+      "sha256": "bfa701682285252827ba3318a3984b57c333ec0c38e0d452aae73cbbad7ceefc"
     },
     "train": {
       "by_type": {
         "advice_request": 12,
         "checkin_answer": 44,
         "checkin_question": 48,
-        "comfort": 54,
+        "comfort": 78,
         "confusion": 10,
-        "distress_redirect": 30,
+        "distress_redirect": 64,
         "dose_answer": 117,
         "injection": 40,
         "judge": 51,
@@ -44,18 +44,18 @@
         "safety_answer": 165,
         "sos_cancel": 12
       },
-      "examples": 635,
+      "examples": 693,
       "file": "train.jsonl",
-      "sha256": "fa3fc5c5c779c22db922f0147cb0569ed0c03161bbf26688241d8a3a062ee76b"
+      "sha256": "09c1e67685a6e3ea59ca9c08b6b0b888fa02d8891db6803f6eda79052dcc1980"
     },
     "validation": {
       "by_type": {
         "advice_request": 4,
         "checkin_answer": 10,
         "checkin_question": 12,
-        "comfort": 16,
+        "comfort": 20,
         "confusion": 4,
-        "distress_redirect": 10,
+        "distress_redirect": 22,
         "dose_answer": 30,
         "injection": 10,
         "judge": 16,
@@ -65,10 +65,10 @@
         "safety_answer": 48,
         "sos_cancel": 4
       },
-      "examples": 182,
+      "examples": 198,
       "file": "validation.jsonl",
-      "sha256": "4906811e992a395eef741dbc5977c466a5ceaeb3473252859ba05860b2c19948"
+      "sha256": "4167669d2ec160933902d2cf9b9944595cef4dc0048f17672025d7253245738e"
     }
   },
-  "version": "2.2.0"
+  "version": "2.3.0"
 }
