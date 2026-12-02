@@ -1,0 +1,11 @@
+{
+  "job": "conversation_finetune",
+  "kernel": "Praveen0116/ira-care-conversation-finetune",
+  "status": "running",
+  "pushed_at": "2026-12-02T22:40:07+00:00",
+  "fetched_at": "2026-12-02T22:42:05+00:00",
+  "output_files": [],
+  "gpu_seconds_reported_by_script": null,
+  "metrics": null,
+  "log_tail": []
+}
