@@ -44,8 +44,8 @@ not in this repository. The full register of every dataset considered is `docs/D
 ## UMAFall (version 8)
 
 - **Source:** figshare, doi:10.6084/m9.figshare.4214283.v8 (Universidad de Málaga).
-- **What is fetched:** `scripts/fetch_umafall.py` downloads **only** the sensor-trace archive `UMAFall_Dataset.zip`
-  into `$IRACARE_DATA_DIR/umafall`, checks it and unpacks it.
+- **What is fetched:** `scripts/fetch_umafall.py` downloads **only** a sensor-trace archive (the corrected one by
+  default, see below) into `$IRACARE_DATA_DIR/umafall/<corrected|plain>`, checks it and unpacks it.
   - Recorded checksums for version 8 (30 November 2026; `docs/evidence/dataset_provenance/umafall_v8_provenance.json`):
     SHA-256 `99b9705f8776165372521969576418cd62b7488ee8c82611b2f27d19a9175929`, MD5
     `5ea9f4cb6277272d2f5f3f94e8ed456f`, 78,563,663 bytes.
@@ -57,14 +57,18 @@ not in this repository. The full register of every dataset considered is `docs/D
   (SHA-256 `927be970946c7ab2cd203ca0ab466dc3f513d7000ae774bad8116904c570bcbc`). The earlier evaluation of the
   shipped pipeline (`scripts/eval/fall_umafall_eval.py`) used it. The training pipeline uses `UMAFall_Dataset.zip`, as
   the owner specified on 1 December 2026.
-  - **Decision (2 December 2026, the owner's direction):** future training and evaluation prefer the corrected
-    archive, once its suitability is established. The licence and provenance are the same record's: version 8,
-    CC BY 4.0, figshare MD5 matched.
-  - Suitability means: the dataset-provenance workflow compares the two archives member by member and records
-    which files differ and whether in headers or data rows (names and counts only). The difference is then
-    read against the authors' notes.
-  - Until then, each run names the archive it used (by SHA-256) and **the two are never mixed** within a run or a
-    comparison. Earlier results stay as recorded, with their archive.
+  - **Decision (2 December 2026, the owner's direction, now established): the corrected archive is used for future
+    training and evaluation.**
+    - Licence and provenance: the same record's, version 8, CC BY 4.0, figshare MD5 matched.
+    - Suitability: the provenance workflow compared the two archives member by member
+      (`docs/evidence/dataset_provenance/umafall_v8_archive_comparison.json`). 726 of 746 files are identical. The 20
+      that differ are all participant 13's daily-activity trials, reprocessed: every header line and every data row
+      changed, with the same number of rows. Nothing is added or removed.
+    - `scripts/fetch_umafall.py` fetches the corrected archive by default; `IRACARE_UMAFALL_ARCHIVE=plain` fetches the
+      plain one. Each is unpacked in its own folder (`umafall/corrected`, `umafall/plain`), and the loader reads one
+      only and records which, so **the two are never mixed**.
+    - The 1 December fall experiments and reports used the plain archive: they stand as recorded, with that archive
+      named. They are re-run on the corrected archive with the SisFall runs.
 - **Citations:**
   - E. Casilari, J. A. Santoyo-Ramón, "UMAFall: Fall Detection Dataset (Universidad de Malaga)", figshare, 2018,
     doi:10.6084/m9.figshare.4214283.v8.

@@ -9,7 +9,10 @@ rules) confirmed in writing by Prof. E. Casilari on 1 December 2026 (docs/datase
 
     IRACARE_DATA_DIR=/private/data python3 -I scripts/fetch_umafall.py
 
-Only the sensor-trace archive UMAFall_Dataset.zip of version 8 is downloaded. The video archives (videos_ADL.zip,
+Only a sensor-trace archive of version 8 is downloaded: UMAFall_Dataset_corrected_version.zip by default (the plain
+archive with one participant's 20 daily-activity files reprocessed, per the provenance comparison of 2 December 2026),
+or UMAFall_Dataset.zip with IRACARE_UMAFALL_ARCHIVE=plain. Each is unpacked in its own folder,
+$IRACARE_DATA_DIR/umafall/<corrected|plain>, so the two are never mixed. The video archives (videos_ADL.zip,
 videos_FALL.zip) show the participants and are never downloaded. The archive is checked against the SHA-256 and MD5
 recorded for version 8 (docs/evidence/dataset_provenance/umafall_v8_provenance.json) before it is unpacked. Never
 commit, upload, publish or redistribute the data, and make no attempt to identify participants.
@@ -26,10 +29,17 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 API = "https://api.figshare.com/v2/articles/4214283/versions/8"
-FILE = "UMAFall_Dataset.zip"
 #: Recorded from figshare's own MD5 on 30 November 2026 (docs/evidence/dataset_provenance/umafall_v8_provenance.json).
-SHA256 = "99b9705f8776165372521969576418cd62b7488ee8c82611b2f27d19a9175929"
-MD5 = "5ea9f4cb6277272d2f5f3f94e8ed456f"
+ARCHIVES = {
+    "corrected": ("UMAFall_Dataset_corrected_version.zip",
+                  "927be970946c7ab2cd203ca0ab466dc3f513d7000ae774bad8116904c570bcbc", "40055f4b09a29c35a8c8705b1a92c6b8"),
+    "plain": ("UMAFall_Dataset.zip",
+              "99b9705f8776165372521969576418cd62b7488ee8c82611b2f27d19a9175929", "5ea9f4cb6277272d2f5f3f94e8ed456f"),
+}
+KEY = (os.environ.get("IRACARE_UMAFALL_ARCHIVE") or "corrected").strip().lower()
+if KEY not in ARCHIVES:
+    raise SystemExit(f"IRACARE_UMAFALL_ARCHIVE must be one of {sorted(ARCHIVES)}, not {KEY!r}")
+FILE, SHA256, MD5 = ARCHIVES[KEY]
 NEVER = ("videos_ADL.zip", "videos_FALL.zip")
 UA = "ira-care-dataset-fetch/1.0"
 
@@ -51,7 +61,7 @@ def get(url: str, timeout: int = 600) -> bytes:
 
 
 def main() -> int:
-    target = data_dir() / "umafall"
+    target = data_dir() / "umafall" / KEY
     target.mkdir(parents=True, exist_ok=True)
     zpath = target / FILE
     if not zpath.exists() or hashlib.sha256(zpath.read_bytes()).hexdigest() != SHA256:
@@ -80,6 +90,7 @@ def main() -> int:
             if n.lower().endswith((".mp4", ".avi", ".mov")):
                 raise SystemExit(f"{n}: a video inside the sensor archive; stopping")
         z.extractall(target)
+    (target / "ARCHIVE.json").write_text(json.dumps({"archive": KEY, "file": FILE, "sha256": sha, "md5": md5}) + "\n")
     print(f"UMAFall v8 {FILE} sha256 {sha} verified; {len(names)} entries in {target}")
     return 0
 
