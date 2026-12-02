@@ -41,6 +41,10 @@ JOBS = {
     # under load through it, the emergency judge off and in shadow mode. Same code dataset as gpu_eval.
     "gpu_compose": {"code": "kaggle_gpu_compose.py", "slug": "ira-care-gpu-compose", "title": "ira-care-gpu-compose",
                     "artefact": ("LOAD_PART", "gpu_compose_load.json"), "datasets": ["ira-care-code"], "upload_code": True},
+    # Round 13: the emergency judge's capacity on the GPU, sharing the reply model's server and on one of its own
+    # (shadow mode; not Compose GPU acceptance). Same code dataset as gpu_eval.
+    "gpu_judge": {"code": "kaggle_gpu_judge.py", "slug": "ira-care-gpu-judge", "title": "ira-care-gpu-judge",
+                  "artefact": ("LOAD_PART", "gpu_judge_load.json"), "datasets": ["ira-care-code"], "upload_code": True},
     # F2.e-g: QLoRA on the versioned care-conversation dataset, judged against the base model (FINETUNE_CARD.md).
     # Its own code dataset and its own evidence file, so neither the GPU evaluation nor F2.c's record is touched.
     "conversation_finetune": {"code": "kaggle_conversation_finetune.py", "slug": "ira-care-conversation-finetune",
