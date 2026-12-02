@@ -58,6 +58,23 @@ jobs:
           IRA_CARE_JUDGE_URL: http://127.0.0.1:11435
           IRA_CARE_JUDGE_MODEL: gemma4:e2b
         run: python3 scripts/eval/conversation_load.py --users 1,2,4 --judge shadow --out judge_dedicated.json
+      # Round 13 (D-126): the same dedicated judge with the talk head as its gate. The head (all-MiniLM-L6-v2, ONNX on
+      # the CPU) decides which turns the judge is asked about; it never asks first by itself. Shadow mode, as above.
+      - name: Fetch the talk head's encoder
+        run: python3 scripts/training/fetch_encoder.py --dest "$RUNNER_TEMP/encoder"
+      - name: Judge on a server of its own, asked only where the talk head fires (gate)
+        env:
+          IRA_CARE_MODEL_PRIMARY: gemma4:e4b
+          IRA_CARE_MODEL_SECONDARY: "off"
+          IRA_CARE_OLLAMA_URL: http://127.0.0.1:11434
+          IRA_CARE_JUDGE_URL: http://127.0.0.1:11435
+          IRA_CARE_JUDGE_MODEL: gemma4:e2b
+          IRA_CARE_CLASSIFIER: "on"
+          IRA_CARE_TALK_HEAD_ROLE: gate
+        run: |
+          IRA_CARE_ENCODER_DIR="$RUNNER_TEMP/encoder" python3 scripts/eval/conversation_load.py --users 1,2,4 --judge shadow --out judge_gated.json
+          python3 -c "import json; d=json.load(open('judge_gated.json')); print('JUDGE_GATED', json.dumps([{k: lv.get(k) for k in ('users','judge_outcomes','template_fallback_rate','first_sentence_s')} for lv in d.get('levels', [])]))"
+          for f in judge_shared.json judge_dedicated.json; do python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print('JUDGE_LOAD', sys.argv[1], json.dumps([{k: lv.get(k) for k in ('users','judge_outcomes','template_fallback_rate')} for lv in d.get('levels', [])]))" "$f"; done
       # Round 13: recognition on the frozen sets L and M (docs/evidence/eval/round13/holdout_*_frozen.json), so the
       # judge's accuracy is measured beside its capacity. One turn at a time, each model already loaded. The summary
       # and every miss and false alarm are printed to the log, which is where the results are read from.
@@ -79,6 +96,7 @@ jobs:
           path: |
             judge_shared.json
             judge_dedicated.json
+            judge_gated.json
             judge_lm_e2b.json
             judge_lm_e4b.json
           if-no-files-found: warn
