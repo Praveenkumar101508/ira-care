@@ -124,9 +124,9 @@ stop = threading.Event()
 
 def sample_gpu():
     while not stop.wait(2):
-        out = sh("nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader,nounits").stdout.strip()
-        if out:
-            gpu_samples.append(out)
+        out = sh("nvidia-smi -i 0 --query-gpu=utilization.gpu,memory.used --format=csv,noheader,nounits").stdout.strip().splitlines()[:1]
+        if out:   # the first GPU only: both servers are pinned to it
+            gpu_samples.append(out[0])
 
 
 threading.Thread(target=sample_gpu, daemon=True).start()
@@ -146,9 +146,15 @@ for label, extra in (("shared", {}), ("dedicated", {"IRA_CARE_JUDGE_URL": "http:
         with open(out) as f:
             reports[label] = json.load(f)
 stop.set()
-util = [int(s.split(",")[0]) for s in gpu_samples if s.split(",")[0].strip().isdigit()]
+# A sample that does not parse is skipped, never allowed to lose the reports.
+util, mem = [], []
+for sample in gpu_samples:
+    fields = [f.strip() for f in sample.split(",")]
+    if len(fields) == 2 and fields[0].isdigit() and fields[1].isdigit():
+        util.append(int(fields[0]))
+        mem.append(int(fields[1]))
 server["gpu_utilization_percent"] = {"n": len(util), "max": max(util or [0]), "mean": round(sum(util) / max(1, len(util)), 1)}
-server["gpu_memory_used_mb_max"] = max([int(s.split(",")[1]) for s in gpu_samples if len(s.split(",")) > 1] or [0])
+server["gpu_memory_used_mb_max"] = max(mem or [0])
 for p in procs:
     p.terminate()
 finish(server, reports)
