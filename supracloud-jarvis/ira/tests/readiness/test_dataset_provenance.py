@@ -46,10 +46,10 @@ def test_two_archives_are_compared_by_names_and_counts_only(p, tmp_path):
         z.writestr("s1.csv", "% Sensor: WRIST\n% Rate: 20\n1;2;3\n4;5;6\n")
         z.writestr("s2.csv", "% x\n7;8;9\n")
         z.writestr("gone.csv", "% y\n1\n")
-    with zipfile.ZipFile(b, "w") as z:
-        z.writestr("s1.csv", "% Sensor: WRIST\n% Rate: 200\n1;2;3\n4;5;6\n")   # header changed only
-        z.writestr("s2.csv", "% x\n7;8;0\n10;11;12\n")                         # data changed and a row added
-        z.writestr("new.csv", "% z\n2\n")
+    with zipfile.ZipFile(b, "w") as z:   # the second archive keeps its files under a folder
+        z.writestr("folder/s1.csv", "% Sensor: WRIST\n% Rate: 200\n1;2;3\n4;5;6\n")   # header changed only
+        z.writestr("folder/s2.csv", "% x\n7;8;0\n10;11;12\n")                         # data changed and a row added
+        z.writestr("folder/new.csv", "% z\n2\n")
     out = p.compare_zips(a, b)
     assert out["members"] == [3, 3] and out["only_in_first"] == ["gone.csv"] and out["only_in_second"] == ["new.csv"]
     assert out["identical"] == 0 and out["differing"] == 2

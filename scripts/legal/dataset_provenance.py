@@ -72,14 +72,17 @@ def compare_zips(a: Path, b: Path) -> dict:
     one, members identical, and for each member that differs, how many header lines (starting with "%", as
     UMAFall's files have) and data rows differ, and the row counts. No line's content is returned."""
     with zipfile.ZipFile(a) as za, zipfile.ZipFile(b) as zb:
-        na = {i.filename for i in za.infolist() if not i.is_dir()}
-        nb = {i.filename for i in zb.infolist() if not i.is_dir()}
+        # Matched by file name, not path: UMAFall's plain archive keeps its files under a folder, the corrected one
+        # at the top (provenance run 46782641087 matched nothing by path).
+        fa = {i.filename.rsplit("/", 1)[-1]: i.filename for i in za.infolist() if not i.is_dir()}
+        fb = {i.filename.rsplit("/", 1)[-1]: i.filename for i in zb.infolist() if not i.is_dir()}
+        na, nb = set(fa), set(fb)
         same, differ = 0, []
         for name in sorted(na & nb):
-            if za.read(name) == zb.read(name):
+            if za.read(fa[name]) == zb.read(fb[name]):
                 same += 1
                 continue
-            la, lb = _lines(za, name), _lines(zb, name)
+            la, lb = _lines(za, fa[name]), _lines(zb, fb[name])
             ha, hb = [x for x in la if x.startswith("%")], [x for x in lb if x.startswith("%")]
             da, db = [x for x in la if x and not x.startswith("%")], [x for x in lb if x and not x.startswith("%")]
             differ.append({"member": name, "header_lines_differing": sum(x != y for x, y in zip(ha, hb)) + abs(len(ha) - len(hb)),
