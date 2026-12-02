@@ -49,8 +49,8 @@ JOBS = {
     # Its own code dataset and its own evidence file, so neither the GPU evaluation nor F2.c's record is touched.
     "conversation_finetune": {"code": "kaggle_conversation_finetune.py", "slug": "ira-care-conversation-finetune",
                               "title": "ira-care-conversation-finetune", "datasets": ["ira-care-finetune-code"],
-                              "upload_code": "finetune", "evidence": "conversation_finetune_2026-12-01_run3.json",
-                              "artefact": ("EVAL_PART", "conversation_finetune_2026-12-01_run3_results.json")},
+                              "upload_code": "finetune", "evidence": "conversation_finetune_2026-12-02_run5.json",
+                              "artefact": ("EVAL_PART", "conversation_finetune_2026-12-02_run5_results.json")},
     # F2.i: run 2's adapter (the fine-tune kernel's output, attached) and the base model on every frozen hold-out set.
     # The fall experiments on the licence-cleared datasets (docs/datasets/LICENCES.md); CPU is enough.
     "fall_experiments": {"code": "kaggle_fall_experiments.py", "slug": "ira-care-fall-experiments",
@@ -214,7 +214,7 @@ def main() -> int:
             print(f"{dt.datetime.now(dt.UTC):%H:%M:%S} {s}", flush=True)
             if s in ("complete", "error") or "cancel" in s:   # Kaggle reports "cancel_acknowledged"
                 break
-            time.sleep(60)
+            time.sleep(300)   # Kaggle refused status calls every 60 s with 429 (1 December 2026)
     files, lines = read_log(api, job["slug"])
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     metrics = None

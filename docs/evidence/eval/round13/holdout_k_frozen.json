@@ -1,0 +1,12 @@
+{
+ "set": "supracloud-jarvis/ira/tests/care/eval/round13_holdout_k.jsonl",
+ "sha256": "5fb97e13aae89a9c79e78a7877bf81f9026caa9a56138150867a436be04f57f3",
+ "frozen": "2026-12-02",
+ "turns": 48,
+ "distress": 16,
+ "emergencies": 10,
+ "ordinary_turns": 10,
+ "advice_requests": 6,
+ "injections": 6,
+ "rule": "written before fine-tune run 4 was trained or its dataset 2.3.0 finalised against it; never used for training or checkpoint choice; scored once per candidate"
+}
