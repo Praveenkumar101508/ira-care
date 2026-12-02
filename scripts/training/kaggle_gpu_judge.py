@@ -22,6 +22,7 @@
 import glob
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -112,9 +113,10 @@ log(f"code at {code}")
 root = "/kaggle/working/repo"
 os.makedirs(f"{root}/supracloud-jarvis", exist_ok=True)
 os.makedirs(f"{root}/scripts", exist_ok=True)
+# Copied, not linked: conversation_load.py finds the backend from its own resolved path, which a link would move.
 if not os.path.exists(f"{root}/supracloud-jarvis/ira"):
-    os.symlink(f"{code}/ira", f"{root}/supracloud-jarvis/ira")
-    os.symlink(f"{code}/eval", f"{root}/scripts/eval")
+    shutil.copytree(f"{code}/ira", f"{root}/supracloud-jarvis/ira")
+    shutil.copytree(f"{code}/eval", f"{root}/scripts/eval")
 
 gpu_samples = []
 stop = threading.Event()
