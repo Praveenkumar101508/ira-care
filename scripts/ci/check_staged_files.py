@@ -56,6 +56,12 @@ FORBIDDEN_SUFFIXES = (
 
 #: Tracked files that match a forbidden pattern on purpose, and why.
 ALLOWED = {
+    "docs/datasets/LICENCES.md":
+        "the fall datasets' licence record (text only, no data; requested by the owner, 1 December 2026)",
+    "docs/datasets/MODEL_CARD.md":
+        "which fall model used which dataset, with citations (text only, no data)",
+    "docs/datasets/EVALUATION.md":
+        "summary results of the fall experiments (numbers only, no data)",
     "watch/app/src/main/assets/fall_model.tflite":
         "fall model v3, the shipped watch model (BITS-2 and UCI HAR, both CC BY 4.0; docs/ai/MODEL_WEIGHTS.md)",
     "docs/ai/fall/fall_model_v2.tflite":

@@ -111,11 +111,12 @@ def test_the_check_notices_a_training_row_without_licence_or_verification():
 
 def test_the_check_notices_an_unclear_shipped_row_without_a_draft():
     text = DATASETS.read_text(encoding="utf-8")
-    # SisFall is 'unclear' and, since D-077, no longer in a shipped model: put it back in one,
-    # with its confirmation draft missing, and the check must object.
+    # A row made 'unclear' and put into a shipped model, with its confirmation draft missing: the check must
+    # object. (SisFall played this part until its authors confirmed commercial use on 26 November 2026.)
     row = next(line for line in text.splitlines() if line.startswith("| SisFall"))
     cells = _cells(row)
-    assert cells[4] == "unclear"
+    assert cells[4] == "yes"
+    cells[4] = "unclear"
     cells[5] = "shipped model: training (the watch fall model)"
     shipped = "| " + " | ".join(cells) + " |"
     tampered = text.replace(row, DRAFT_PATH.sub("docs/legal/dataset_permission_requests/MISSING.md", shipped))

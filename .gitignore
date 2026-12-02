@@ -211,6 +211,23 @@ investors/
 # Source code, not a private paper: the product's "private" edition.
 !supracloud-jarvis/ira/editions/private/
 
+# Fall datasets (docs/datasets/LICENCES.md): raw data lives in $IRACARE_DATA_DIR, outside the repository. These
+# catch a data directory or a processed array placed in the tree by mistake. The SisFall zip is never committed:
+# only its authors may redistribute it.
+iracare-data/
+weda_fall/
+WEDA-FALL/
+sisfall/
+SisFall_dataset/
+SisFall_dataset.zip
+*.pkl
+# The three dataset documents are summaries only (licences, model card, results), never data; they are named in
+# ALLOWED in scripts/ci/check_staged_files.py.
+!docs/datasets/
+!docs/datasets/LICENCES.md
+!docs/datasets/MODEL_CARD.md
+!docs/datasets/EVALUATION.md
+
 # Bench prototype firmware (ESP-IDF) and the sensor probe app: local build state, never committed.
 # sdkconfig can hold the test server's address and a pairing code.
 hardware/bench-prototype/firmware/esp32/sdkconfig

@@ -1,22 +1,12 @@
 {
  "checked_at": "2026-11-28T02:57:11+00:00",
  "counts": {
-  "agrees": 45,
+  "agrees": 44,
   "differs": 0,
   "not_stated": 0,
   "unreachable": 6
  },
  "results": [
-  {
-   "register": "DATASETS.md",
-   "row": "SisFall",
-   "url": "https://zenodo.org/api/records/22212281",
-   "kind": "zenodo",
-   "expected": "cc-by-4.0",
-   "found": "cc-by-4.0",
-   "http_status": 200,
-   "result": "agrees"
-  },
   {
    "register": "DATASETS.md",
    "row": "SisFall",

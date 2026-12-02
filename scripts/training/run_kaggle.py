@@ -2,8 +2,8 @@
 """Push a training script to Kaggle's free GPU as a private kernel, wait, and read
 the results back from the kernel log.
 
-    python scripts/training/run_kaggle.py fall           # scripts/training/kaggle_fall_model.py
-    python scripts/training/run_kaggle.py fall --fetch   # read the log of the last run only
+    python scripts/training/run_kaggle.py conversation_finetune          # scripts/training/kaggle_conversation_finetune.py
+    python scripts/training/run_kaggle.py conversation_finetune --fetch  # read the log of the last run only
 
 The kernel is private, GPU on, internet on, and carries no token: it pulls only
 public data. Results come back as lines in the log (`METRICS {json}`,
@@ -27,8 +27,6 @@ ROOT = HERE.parents[1]
 EVIDENCE = ROOT / "docs" / "evidence" / "training"
 
 JOBS = {
-    "fall": {"code": "kaggle_fall_model.py", "slug": "ira-care-fall-model-training", "title": "ira-care-fall-model-training",
-             "artefact": ("TFLITE_B64", "ira_fall_model.tflite")},
     "classifier": {"code": "kaggle_redflag_classifier.py", "slug": "ira-care-redflag-classifier", "title": "ira-care-redflag-classifier",
                    "artefact": ("HEADS_PART", "classifier_heads.json"), "datasets": ["ira-care-training-data"]},
     "conversation": {"code": "kaggle_conversation_qlora.py", "slug": "ira-care-conversation-qlora", "title": "ira-care-conversation-qlora",
@@ -50,6 +48,13 @@ JOBS = {
                               "upload_code": "finetune", "evidence": "conversation_finetune_2026-12-01_run3.json",
                               "artefact": ("EVAL_PART", "conversation_finetune_2026-12-01_run3_results.json")},
     # F2.i: run 2's adapter (the fine-tune kernel's output, attached) and the base model on every frozen hold-out set.
+    # The fall experiments on the licence-cleared datasets (docs/datasets/LICENCES.md); CPU is enough.
+    "fall_experiments": {"code": "kaggle_fall_experiments.py", "slug": "ira-care-fall-experiments",
+                         "title": "ira-care-fall-experiments", "gpu": False, "fill_commit": True,
+                         "evidence": "fall_experiments_2026-12-01.json", "artefact": None},
+    # The per-dataset report evaluations (docs/evaluation/); CPU is enough.
+    "fall_reports": {"code": "kaggle_fall_reports.py", "slug": "ira-care-fall-reports", "title": "ira-care-fall-reports",
+                     "gpu": False, "fill_commit": True, "evidence": "fall_reports_2026-12-01.json", "artefact": None},
     "conversation_holdouts": {"code": "kaggle_conversation_holdouts.py", "slug": "ira-care-conversation-holdouts",
                               "title": "ira-care-conversation-holdouts", "datasets": ["ira-care-finetune-code"],
                               "kernels": ["ira-care-conversation-finetune"],
@@ -138,10 +143,15 @@ def push(job: dict, workdir: Path) -> None:
     user = os.environ["KAGGLE_USERNAME"]
     workdir.mkdir(parents=True, exist_ok=True)
     shutil.copy(HERE / job["code"], workdir / job["code"])
+    if job.get("fill_commit"):
+        # The kernel clones the repository at this commit, which must already be on GitHub.
+        sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+        code = workdir / job["code"]
+        code.write_text(code.read_text().replace("__REPO_COMMIT__", sha))
     for extra in job.get("extra_files", []):
         shutil.copy(HERE / extra, workdir / extra)
     meta = {"id": f"{user}/{job['slug']}", "title": job["title"], "code_file": job["code"], "language": "python",
-            "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": True,
+            "kernel_type": "script", "is_private": True, "enable_gpu": job.get("gpu", True), "enable_internet": True,
             "dataset_sources": [f"{user}/{d}" for d in job.get("datasets", [])],
             "competition_sources": [], "kernel_sources": [f"{user}/{k}" for k in job.get("kernels", [])], "model_sources": []}
     (workdir / "kernel-metadata.json").write_text(json.dumps(meta, indent=2))
@@ -179,8 +189,12 @@ def main() -> int:
     ap.add_argument("job", choices=sorted(JOBS))
     ap.add_argument("--fetch", action="store_true", help="read the log of the last run; do not push")
     ap.add_argument("--wait-minutes", type=int, default=120)
+    ap.add_argument("--with-sisfall", action="store_true",
+                    help="attach the owner's PRIVATE Kaggle dataset ira-care-sisfall (the official SisFall zip, unchanged)")
     args = ap.parse_args()
-    job = JOBS[args.job]
+    job = dict(JOBS[args.job])
+    if args.with_sisfall:
+        job["datasets"] = list(job.get("datasets", [])) + ["ira-care-sisfall"]
     api = kaggle_api()
     started = dt.datetime.now(dt.UTC)
     if not args.fetch:
