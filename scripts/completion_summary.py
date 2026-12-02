@@ -6,6 +6,7 @@
     python3 scripts/completion_summary.py --snapshot LABEL
         # append a dated record (commit, date, the seven measures) to completion_history.json
     python3 scripts/completion_summary.py --at REV --snapshot LABEL
+    python3 scripts/completion_summary.py --scope-of REV  # today's states, only for the requirements that existed at REV
         # append a recomputed lower bound for an earlier commit (see `at_commit` below)
 
 The requirements are a fixed, versioned list of atomic deliverables. Each has one state:
@@ -312,6 +313,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--snapshot", metavar="LABEL", help="append a dated record to completion_history.json")
     ap.add_argument("--at", metavar="REV", help="recompute a lower bound for an earlier commit")
     ap.add_argument("--note", metavar="TEXT", help="a caveat stored with the snapshot")
+    ap.add_argument("--scope-of", metavar="REV", help="score today's states over only the requirement ids that existed "
+                    "at REV (the original scope), so growth of the list cannot hide or inflate progress")
     args = ap.parse_args(argv)
 
     doc = json.loads(REQUIREMENTS.read_text(encoding="utf-8"))
@@ -322,6 +325,15 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     scored = at_commit(doc, args.at) if args.at else doc
+    if args.scope_of:
+        if args.snapshot:
+            print("--scope-of is a view, never a snapshot", file=sys.stderr)
+            return 1
+        then = json.loads(_git("show", f"{args.scope_of}:docs/progress/requirements.json"))
+        ids = {r["id"] for r in then["requirements"]}
+        scored = {**scored, "requirements": [r for r in scored["requirements"] if r["id"] in ids],
+                  "version": f"{scored['version']} (scope of {args.scope_of[:12]}: {len(ids)} ids, "
+                             f"{sum(1 for r in scored['requirements'] if r['id'] in ids)} still listed)"}
     s = summary(scored)
     print(json.dumps(s, indent=1, ensure_ascii=False) if args.json else text_report(s))
 
