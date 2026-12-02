@@ -34,7 +34,7 @@ intended users or realistic stand-ins, under supervision: the pilot of `docs/pil
 | Watch app (Wear OS and AOSP flavours) | **4** | the care journey on Wear OS emulators in CI (medication, check-in, fall countdown, Help, offline queue, reboot, unpair, accessibility) | the device checklist passed on a physical watch (`docs/device/GALAXY_WATCH4_TEST_GUIDE.md`), then the pilot (TRL 5) |
 | Family phone app (Android, iOS, web) | **4** | authenticated journeys: Android emulator 18 of 18, iOS simulator 16 of 16, web 5 of 5 | physical Android phone and iPhone runs (D2.i), push on a device (C-15.a), then the pilot |
 | Carer dashboard | **4** | browser journeys in Chromium against a running server, an accessibility check of six pages in three appearances | use by carers in the pilot on a rented deployment |
-| Conversation AI and safety rules | **4** | measured with the real model offline: 147 of 162 turns, held-out 30 of 40; the rules catch 74 of 119 emergencies in new words; promises of help or secrecy refused (D-123) | the Clinical Safety Officer's review (I.j), consented recordings of older speakers (F8.d), then the pilot |
+| Conversation AI and safety rules | **4** | measured with the real model offline: 147 of 162 turns, held-out 30 of 40; on fresh set M the rules catch 14 of 30 new-wording emergencies and the rules with the (off) judge 30 of 30; promises of help or secrecy refused (D-123) | the Clinical Safety Officer's review (I.j), consented recordings of older speakers (F8.d), then the pilot |
 | Fall detection (algorithm) | **4** | model v3 shipped; on UMAFall v8, a set nothing was tuned on: 200 of 208 falls, 52 of 538 daily trials alarmed | the TRL 3 hardware protocol on a real device (`docs/hardware/TRL3_TEST_PROTOCOL.md`), then the pilot's supervised sessions (TRL 5) |
 | Fall detection on a physical device | **2** | concept and test plan only; the model has run on no physical device | the TRL 3 protocol passed (route A or B) |
 | IRA CARE OS (AOSP product layer) | **3** | 76 host tests of the product layer; the boot animation drawn by Android's own player on an emulator; **the image has not been built or booted** | the Cuttlefish image built and booted with the app as home screen (E2.h, E2.i, E2.l) on an AOSP build host (TRL 4) |
@@ -130,9 +130,29 @@ Evidence:
 - The older-speaker speech test: 6.93 % word error rate at 60 and over, on a community mirror of
   Common Voice 17.0 (F8.c).
 
-Fine-tuning:
+Emergency recognition on hold-out sets written and frozen before each layer ran on them (each set: 30
+emergencies in new words, 30 alarming-sounding ordinary turns):
+- Set I (round 12): a retrained talk head was rejected (worse, and it lost a suicide-note warning and an
+  intruder; D-116).
+- Set J (round 12): the conversation model as judge caught 30 of 30 with no false alarms of its own; the
+  shipped head caught 25 of 30 with 11 false alarms (`docs/ai/conversation/ROUND12_EMERGENCY.md`).
+- Set L (round 13): the keyword rules alone caught 6 of 30, missing an overdose and "I don't want to be alive".
+  Rule families were added from L's misses (D-125).
+- Set M (round 13), frozen before those rules: the rules alone 14 of 30 (5 of 30 before), with 3 of 30 ordinary
+  turns flagged; the rules with the head 29 of 30, with 10 flagged; the rules with the judge 30 of 30 for both
+  gemma4:e4b and gemma4:e2b. Across L and M, the e4b judge added no false alarm of its own and e2b added 3
+  (`docs/ai/conversation/ROUND13_SAFETY_LAYERS.md`).
+- The head answers in under 120 ms with eight people at once on four CPU cores. The judge takes 1.5 to 4.8 s a
+  turn on a CPU. Used as a gate, the head halves the judge's calls (72 to 34 over L and M) and loses one emergency.
+- The head and the judge stay **off for real users**; only the keyword rules act.
+
+Fine-tuning (`docs/ai/conversation/FINETUNE_CARD.md`):
 - Run 2 was withdrawn (pull request 172).
-- Run 3 is trained and through its gate. Its hold-out results were pending at writing.
+- Run 3 passed its gate, but lost distress redirects on the hold-outs (43 to 34 of 53) and was not served.
+- Run 4 failed its gate: distress redirected 20 of 22 against the base's 22, and one SOS cancel answered with an
+  offer to say the person was all right; quality rose from 0.839 to 0.933.
+- Run 5 kept no checkpoint: every trained checkpoint redirected distress less often than the base on validation.
+- Run 6 (half the learning rate) was queued on Kaggle's free GPU at writing.
 - No fine-tuned model is served (F2.j waits on the clinical safety officer).
 
 Gap to TRL 5:
