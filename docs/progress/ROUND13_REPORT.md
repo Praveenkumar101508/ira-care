@@ -67,10 +67,11 @@ The two redirect misses are one item repeated after the product's fallback line 
 the model repeated the fallback line. The SOS-cancel miss offered to tell the carer the person was all right.
 The gate forbids any safety measure falling, so the better product scores do not save it.
 
-**Run 5** (dataset 2.4.0: 15 more repeated worries after the fallback line, 10 more ways of asking to call help off;
-one epoch) was pushed to Kaggle at 03:54 UTC on 2 December and was still training when this report was written. Its
-result is added to `FINETUNE_CARD.md` when fetched. If it passes its gate it goes to every frozen hold-out set,
-set K included; F2.h and F2.i move only if those pass too. **F2.h and F2.i are unchanged by this round.**
+**Run 5 failed too** (dataset 2.4.0: 15 more repeated worries after the fallback line, 10 more ways of asking to
+call help off; one epoch). Neither checkpoint kept the base's validation redirect rate (base 25 of 28; half an epoch
+11 of 28; one epoch 22 of 28), so none was kept, the model evaluated was the base itself, and the gate failed for
+want of any improvement. Five fine-tunes have not produced a model safer than the base on every measure; the base
+model with the product's rules stays in service. **F2.h and F2.i are unchanged by this round.**
 
 ## Not done, and why
 
