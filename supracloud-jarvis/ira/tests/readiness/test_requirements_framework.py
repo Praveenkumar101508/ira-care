@@ -297,3 +297,20 @@ def test_the_register_has_no_live_numbers_and_quotes_a_dated_snapshot():
     for name, num, den, pct in quoted:
         got = entry["measures"][labels[name]]
         assert (got["numerator"], got["denominator"], got["percent"]) == (int(num), int(den), float(pct)), name
+
+
+def test_the_original_scope_view_scores_todays_states_over_the_first_list_only(capsys):
+    """--scope-of REV: the requirements that existed at REV, scored with today's states, so a list that grew can
+    neither hide nor inflate progress. At HEAD the view equals the ordinary report; it is never a snapshot."""
+    assert cs.main(["--json"]) == 0
+    full = json.loads(capsys.readouterr().out)
+    assert cs.main(["--json", "--scope-of", "HEAD"]) == 0
+    same = json.loads(capsys.readouterr().out)
+    assert same["measures"] == full["measures"] and same["requirements"] == full["requirements"]
+    assert cs.main(["--scope-of", "HEAD", "--snapshot", "x"]) == 1
+    if cs._git("rev-parse", "--is-shallow-repository") == "true":
+        pytest.skip("a shallow clone (CI) has no first list to compare with; the view itself is checked above")
+    first = cs._git("log", "--format=%H", "--diff-filter=A", "--", "docs/progress/requirements.json").splitlines()[-1]
+    assert cs.main(["--json", "--scope-of", first]) == 0
+    original = json.loads(capsys.readouterr().out)
+    assert original["requirements"] < full["requirements"]
