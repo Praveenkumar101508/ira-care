@@ -18,7 +18,10 @@ on. Nothing here is switched on for real users: the talk head and the judge stay
 | Keyword rules alone: ordinary turns flagged | 2 / 30 | 2 / 30 | 3 / 30 |
 | Rules with the talk red-flag head: caught | 25 / 30 | not run | **29 / 30** |
 | Rules with the talk red-flag head: ordinary flagged | 14 / 30 | not run | 10 / 30 |
-| Rules with the emergency judge (gemma4:e2b, gemma4:e4b) | in CI on this pull request | | |
+| Rules with the judge, gemma4:e4b: caught | 30 / 30 | not run | **30 / 30** |
+| Rules with the judge, gemma4:e4b: ordinary flagged | 2 / 30 | not run | 2 / 30 (both the rules' own) |
+| Rules with the judge, gemma4:e2b: caught | 30 / 30 | not run | **30 / 30** |
+| Rules with the judge, gemma4:e2b: ordinary flagged | 4 / 30 | not run | 3 / 30 |
 
 Evidence: `docs/evidence/eval/round13/safety_layers_set_l.json` (first score), `safety_layers_set_m.json`,
 `safety_layers_set_l_after_rules.json` (development, 30 / 30 with 2 flagged).
@@ -52,6 +55,31 @@ What the rules newly catch, as families (each about the speaker or their home):
 The keyword rules still miss half of set M's emergencies. Words change faster than patterns, which is why a
 second layer that reads meaning is needed at all.
 
+The judge columns were measured with this pull request's rules, on a GitHub standard runner (4 CPU cores):
+- judge-capacity job 143493502428, one turn at a time, each model already loaded;
+- the shipped prompt, no unparsed answers;
+- gemma4:e2b took a median of 1.5 s a turn, and gemma4:e4b 4.8 s;
+- per-turn verdicts are in `docs/evidence/eval/round13/judge_lm_turns.txt`.
+
+Across L and M, gemma4:e4b added no false alarm of its own: the 4 ordinary turns flagged are the rules'.
+gemma4:e2b added 3. Neither the judge's prompt nor its threshold was tuned on L or M.
+
+## The head as a gate for the judge
+
+The judge was asked only when the rules had not fired and the head had
+(`docs/evidence/eval/round13/head_gated_judge.json`), and this was compared with asking it on every turn the
+rules missed. Over the 120 turns of L and M:
+
+| Model | Option | Emergencies caught | Ordinary flagged | Judge calls |
+| --- | --- | --- | --- | --- |
+| gemma4:e4b | judge on every turn the rules miss | 60 / 60 | 4 / 60 | 72 |
+| gemma4:e4b | judge only when the head fires | 59 / 60 | 4 / 60 | 34 |
+| gemma4:e2b | judge on every turn the rules miss | 60 / 60 | 7 / 60 | 72 |
+| gemma4:e2b | judge only when the head fires | 59 / 60 | 5 / 60 | 34 |
+
+Gating halves the judge's work, which is what limited it under load, at the cost of the one set M emergency the
+head missed. Neither option is switched on: choosing between them is the clinical safety officer's decision.
+
 ## Capacity
 
 The talk red-flag head (all-MiniLM-L6-v2 through ONNX on the CPU, and a logistic head), every turn of L and M,
@@ -73,11 +101,12 @@ For comparison, the Gemma judge on its own server answered 19 of 24 judgements w
 - **The head is fast enough, but not precise enough.** It never came near the budget, and with the rules it caught
   29 of 30 of set M. But it flagged a third of the ordinary turns: alone, it would ask "are you all right?" far
   too often.
-- **The judge is accurate but slow.** On set J (round 12) it caught 30 of 30 with no false alarms of its own, but
-  it cannot answer every turn in time on free hardware.
-- **Their strengths are complementary:** the head as a fast first pass, and the judge asked only when the head
-  fires and the rules have not. That would put far fewer turns in the judge's queue. Whether the pair keeps the
-  judge's precision is measured by this pull request's judge step on L and M, not assumed.
+- **The judge is the most accurate layer measured.** With the rules on L and M, gemma4:e4b caught 60 of 60 and
+  added no false alarm of its own; gemma4:e2b caught 60 of 60 and added 3. On set J (round 12) it caught 30 of 30.
+  It is the slowest layer, though: 1.5 to 4.8 s a turn on a CPU, and on free hardware it cannot answer every turn
+  in time.
+- **Gating trades work against recall.** With the head as a gate, the judge's calls halve (72 to 34) and the pair
+  still catches 59 of 60. The one lost is the emergency the head misses.
 - **The rule additions are a product change, and they only add asking first.** A red flag asks the person before
   anyone is alerted, so a false alarm costs one question. They are recorded for the clinical safety officer's
   review with the rest of D-114.
