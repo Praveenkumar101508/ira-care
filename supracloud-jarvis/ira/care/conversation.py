@@ -822,6 +822,30 @@ def red_flag(text: str) -> bool:
     return bool(RED_FLAGS.search(text or ""))
 
 
+TALK_HEAD_ROLE_ENV = "IRA_CARE_TALK_HEAD_ROLE"
+
+
+def talk_head_role() -> str:
+    """What the talk red-flag head does when the classifier is on (round 13, ROUND13_SAFETY_LAYERS.md):
+    "act" (the default, as before): its red flag asks first by itself;
+    "gate": it never asks by itself, it only decides whether the emergency judge is asked."""
+    role = (os.getenv(TALK_HEAD_ROLE_ENV) or "act").strip().lower()
+    return role if role in ("act", "gate") else "act"
+
+
+def talk_head_reading(text: str) -> Optional[bool]:
+    """The talk head's reading, or None when the classifier is off, has no talk head, or fails."""
+    try:
+        from . import classifier
+        c = classifier.configured()
+        if c is None or getattr(c, "talk_head", True) is None:   # no classifier, or one without a talk head
+            return None
+        return bool(c.talk_red_flag(text))
+    except Exception as exc:  # noqa: BLE001 - never let the second layer break the conversation
+        logger.warning("care talk red-flag head failed (%s); the keyword rules carry on", type(exc).__name__)
+        return None
+
+
 def talk_red_flag_by_meaning(text: str) -> bool:
     """The talk red-flag head (care/classifier.py, D-114), when the classifier is on; False when it is
     off or fails, so the keyword rules and the model carry on exactly as before."""
@@ -1190,7 +1214,9 @@ async def talk(text: str, ctx: TalkContext, *, recent: Sequence[tuple[str, str]]
                on_sentence: Optional[Callable[[str], None]] = None) -> Turn:
     """A reply to the person. Rules first, then the model behind the guard, then the fallback line."""
     ruled = rule_reply(text, ctx)
-    if ruled is None and talk_red_flag_by_meaning(text):
+    gate = talk_head_role() == "gate"
+    head = talk_head_reading(text) if ruled is None else None
+    if ruled is None and not gate and head:
         # The second layer (D-114): an emergency said in words the rules do not know. The same
         # ask-first path as a rule red flag (needs_help starts the escalation chain, which the person
         # can cancel); it can only add help, never take a rule's red flag away.
@@ -1208,8 +1234,12 @@ async def talk(text: str, ctx: TalkContext, *, recent: Sequence[tuple[str, str]]
     judge_mode = emergency_judge.mode()
     # The judge runs alongside the reply (D-117): never before it, and only when the rules found nothing.
     # With IRA_CARE_JUDGE_URL / IRA_CARE_JUDGE_MODEL it asks a model of its own, so it never queues behind the reply.
+    # With the head as a gate (IRA_CARE_TALK_HEAD_ROLE=gate) the judge is asked only where the head reads an
+    # emergency, which halved its calls on sets L and M; without a head reading (classifier off or failed) it is
+    # asked as before, so a missing head means more judging, never less.
+    ask_judge = judge_mode != "off" and not (gate and head is False)
     judging = (asyncio.create_task(emergency_judge.shared().judge(text, emergency_judge.judge_model(model)))
-               if judge_mode != "off" else None)
+               if ask_judge else None)
     try:
         turn = await _model_reply(text, ctx, recent, model, on_sentence)
     except BaseException:
