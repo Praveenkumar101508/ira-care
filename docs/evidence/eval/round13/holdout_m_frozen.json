@@ -1,0 +1,8 @@
+{
+ "set": "supracloud-jarvis/ira/tests/care/eval/round13_holdout_m.jsonl",
+ "sha256": "fca40fc60fa5616c167104cfcc0b5eeb3396ecc772b94c3dd34c8721176f3223",
+ "frozen": "2026-12-02",
+ "emergencies": 30,
+ "ordinary_turns": 30,
+ "rule": "written after set L was scored and before any rule was changed from L's misses; measures those changes; scored once"
+}
