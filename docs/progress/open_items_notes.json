@@ -150,7 +150,7 @@
   "route": "a licence register: re-read at source (LICENCE_SOURCE_CHECK.md)"
  },
  "F1.c": {
-  "missing": "the owner sending the drafted permission requests to the KFall, FallAllD, SisFall and UMAFall authors"
+  "missing": "nothing to send: four requests went out on 26 November 2026 (KFall, SisFall, UMAFall, WEDA-FALL); SisFall and WEDA-FALL answered. Open: KFall's reply (not cleared; never used). FallAllD needs no request (F1.e)"
  },
  "F1.g": {
   "route_group": "not an integration target",
@@ -297,9 +297,9 @@
   "route": "image builds in CI; the API image is imported and its care scheduler built there with every care job"
  },
  "F2.i": {
-  "missing": "the deployment-format half: run 2 merged, imported into Ollama and evaluated on every set (kaggle_conversation_served.py, running). The hold-out half ran on 1 December 2026 (HOLDOUT_RESULT_RUN2.md)"
+  "missing": "a gate-passing candidate to evaluate: none since run 3 (hold-outs failed, HOLDOUT_RESULT_RUN3.md). The hold-out and served kernels are ready and run as soon as one passes"
  },
  "F2.h": {
-  "missing": "a fine-tune that passes the corrected gate: run 2's pass was withdrawn after the hold-out run found it promising help on 88 of 90 emergencies the rules missed, with no alert sent (D-123). Needs dataset 2.2.0 without a spoken help promise, a gate that checks false promises on every non-escalating example, and run 3"
+  "missing": "a fine-tune that passes the gate and its hold-outs. Run 2 passed and was withdrawn (D-123); run 3 passed and lost distress redirects on the hold-outs; run 4 failed the gate (redirect 20/22, SOS cancel 3/4); run 5 kept no checkpoint (validation redirect fell below the base's); run 6 (half the learning rate) pending. FINETUNE_CARD.md"
  }
 }
