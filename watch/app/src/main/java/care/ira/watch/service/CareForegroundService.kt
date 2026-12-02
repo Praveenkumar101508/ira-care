@@ -75,9 +75,10 @@ class CareForegroundService : LifecycleService() {
         // A synthetic fall (FallInjection; fed only by the debug build's synthetic-fall receiver)
         // goes down the same path as a detector's event from here on.
         lifecycleScope.launch(Dispatchers.IO) { FallInjection.events.collect { onSuspectedFall(it) } }
-        // Words "heard" during a countdown (HeardInjection; fed only by the debug build's spoken-answer
-        // receiver) go where the recogniser's result goes in listenDuringFall.
-        lifecycleScope.launch(Dispatchers.IO) { HeardInjection.events.collect { heardDuringFall(it) } }
+        // Words "heard" (HeardInjection; fed only by the debug build's spoken-answer receiver) go where the
+        // recogniser's result goes: during a countdown as in listenDuringFall, and to an open check-in as in
+        // startListening (D1.a on the emulator, which has no speech in its microphone).
+        lifecycleScope.launch(Dispatchers.IO) { HeardInjection.events.collect { heardInjected(it) } }
         deps.activity?.let { monitor ->
             lifecycleScope.launch(Dispatchers.Default) { watchActivity(monitor) }
         }
@@ -400,6 +401,15 @@ class CareForegroundService : LifecycleService() {
     /** What was heard during a fall countdown, from the recogniser (or, in a debug build, injected). */
     private suspend fun heardDuringFall(heard: String?) {
         if (fallCountdown.state is FallCountdown.State.Counting) performFall(fallCountdown.heard(heard))
+    }
+
+    /** Injected words: the countdown first, as a fall outranks a question; otherwise an open check-in, exactly as
+     *  startListening hands over the recogniser's result. Nothing open: dropped. */
+    private suspend fun heardInjected(heard: String) {
+        when {
+            fallCountdown.state is FallCountdown.State.Counting -> heardDuringFall(heard)
+            controller.openCheckinId() != null -> perform(controller.answered(heard, "voice"))
+        }
     }
 
     private fun startListening() {

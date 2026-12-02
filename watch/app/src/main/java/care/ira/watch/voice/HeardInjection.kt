@@ -4,10 +4,12 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 
 /**
- * Words handed to the care service as if the speech recogniser had heard them during a fall
- * countdown: the service treats what comes out of [events] exactly as the recogniser's result in
- * the countdown's listening path (FallCountdown.heard), so an emulator journey, which has no
- * recogniser to speak to, can answer the countdown with "no", a doubt or trouble (C-5.a).
+ * Words handed to the care service as if the speech recogniser had heard them: during a fall
+ * countdown the service treats what comes out of [events] exactly as the recogniser's result in the
+ * countdown's listening path (FallCountdown.heard), and otherwise, while a check-in is open, exactly
+ * as startListening's result (CheckinController.answered(text, "voice")). So an emulator journey,
+ * whose microphone carries no speech, can answer the countdown with "no", a doubt or trouble (C-5.a)
+ * and a check-in by voice (D1.a).
  *
  * Nothing in this source set calls [inject]. The only caller is the spoken-answer receiver in the
  * debug source set (`src/debug`), reached with `am broadcast`; a release build carries this object

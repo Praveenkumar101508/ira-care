@@ -1797,6 +1797,25 @@ class Smoke:
         snap = w.snapshot("checkin_thank_you_cleared")
         self.step("checkin_thank_you_clears", thanked is not None and bool(cleared), t0,
                   cleared_after_s=round(time.time() - t0, 1), **snap)
+        if not isinstance(w, AdbWrist):
+            return   # without a device there is no watch to hand the words to; the API-only run stops here
+        # D1.a: a second check-in answered by voice. The emulator's microphone carries no speech, so the words
+        # reach the watch through the debug build's spoken-answer receiver, which hands them to the same call the
+        # recogniser's result goes to (CheckinController.answered(text, "voice")). Recognition itself is C-17's.
+        t0 = time.time()
+        row2 = self.api("POST", f"/api/v1/care/people/{pid}/checkins/ask-now", {"kind": "wellbeing"}, self.fam_h or self.h)
+        asked2 = self.wait_until(lambda: next((c for c in self.checkins() if str(c["id"]) == str(row2.get("id")) and c["status"] in ("asked", "repeated")), None),
+                                 self.a.reminder_timeout) if row2.get("id") else None
+        shown2 = w.wait_text("I'm OK", self.a.ui_timeout) if asked2 else None
+        words = "I'm fine thank you, I've just had my lunch"
+        out = self.adb(*spoken_broadcast(self.a.package, words), timeout=60, check=False) if shown2 else ""
+        answered2 = self.wait_until(lambda: next((c for c in self.checkins() if str(c["id"]) == str(row2.get("id")) and c["status"] == "answered"), None),
+                                    self.a.ui_timeout) if shown2 else None
+        self.step("checkin_answered_by_voice", answered2 is not None and answered2.get("answered_via") == "voice", t0,
+                  checkin_id=row2.get("id"), broadcast="injected" in (out or "") or "Broadcast completed" in (out or ""),
+                  answered_via=(answered2 or {}).get("answered_via"), answer_summary=(answered2 or {}).get("answer_summary"),
+                  wellbeing=(answered2 or {}).get("wellbeing"), words_chars=len(words), voice_exercised=True,
+                  note="words injected where the recogniser's result goes; the emulator microphone has no speech (recognition: C-17.a)")
 
     def inject_and_wait_countdown(self, label: str) -> tuple[dict | None, dict]:
         """A synthetic fall; the wrist's countdown and the server's asking alert, with the dump saved."""

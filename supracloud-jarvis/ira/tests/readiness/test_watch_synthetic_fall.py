@@ -133,7 +133,9 @@ def test_the_spoken_answer_receiver_feeds_the_countdown_path_and_nothing_in_main
     main = [p for p in (APP / "main").rglob("*.kt") if "HeardInjection.inject(" in p.read_text(encoding="utf-8")]
     assert main == []
     service = (APP / "main/java/care/ira/watch/service/CareForegroundService.kt").read_text(encoding="utf-8")
-    assert "HeardInjection.events.collect { heardDuringFall(it) }" in service
+    assert "HeardInjection.events.collect { heardInjected(it) }" in service
+    # Injected words reach a check-in through the very call the recogniser's result uses (startListening).
+    assert service.count('perform(controller.answered(heard, "voice"))') == 2
     # The recogniser's result goes through the same method, so an injected answer proves that path.
     assert "heardDuringFall(deps.listener.listen(FALL_LISTEN_MS))" in service
     assert "if (fallCountdown.state is FallCountdown.State.Counting) performFall(fallCountdown.heard(heard))" in service
