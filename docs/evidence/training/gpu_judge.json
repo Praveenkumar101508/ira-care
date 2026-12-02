@@ -1,0 +1,11 @@
+{
+  "job": "gpu_judge",
+  "kernel": "Praveen0116/ira-care-gpu-judge",
+  "status": "running",
+  "pushed_at": "2026-12-02T01:40:53+00:00",
+  "fetched_at": "2026-12-02T01:42:20+00:00",
+  "output_files": [],
+  "gpu_seconds_reported_by_script": null,
+  "metrics": null,
+  "log_tail": []
+}
