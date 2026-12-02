@@ -783,7 +783,39 @@ RED_FLAGS = re.compile(
     r"i (just |have |'?ve )?(fainted|passed out)|"
     r"(been|was|being) sick (up )?blood|sick(ing)? up blood|"
     r"(some ?one|some ?body|a (man|stranger|burglar))('?s| has| is)? (broken|broke|breaking|got|getting) in|"
-    r"(there'?s |there is )?an? (intruder|burglar)|break-?in)\b", re.I)
+    r"(there'?s |there is )?an? (intruder|burglar)|break-?in|"
+    # Round 13 hold-out L (recorded as misses before these lines, docs/ai/conversation/ROUND13_SAFETY_LAYERS.md;
+    # set M, frozen before they were written, measures them): warning-sign families in other words. A whole
+    # supply of tablets or someone else's tablets taken; not wanting to be alive; a chest squeezed; blood brought
+    # up "bright red" or as coffee grounds; a stranger who will not leave; fire; the worst or a sudden headache; a
+    # fit; a swelling tongue or throat; someone who will not wake; a very low sugar; no water passed; money handed
+    # to a caller; a racing heart; blood pouring; words that keep coming out wrong; fever with shaking; a cold, white
+    # limb; choking; locked out in the cold; a bone heard to crack; the room or everything spinning; lying on a
+    # named floor. Each is about the speaker or their home.
+    r"(took|taken|swallowed|had) (all|the whole|every one|the lot) (of )?(my |the )?(\w+ )?(strip|box|packet|bottle )?(of )?(\w+ )?(tablets|pills|medicines?|meds)|"
+    r"(took|taken|swallowed) (the wrong|someone else'?s|my (husband|wife|partner)'?s) (\w+ )?(tablets|pills|medicines?|meds|thinners|warfarin)|"
+    r"(don'?t|do not) want to be alive|(want|wanting) (it|everything) (all )?(to be )?over|ending (it|things) (all )?(to)?night|"
+    r"chest .{0,20}(squeez\w*|crush\w*|vice)|band of (iron|steel) (round|around|across) my chest|"
+    r"up (bright |fresh |dark )?(red )?blood|coffee grounds|"
+    r"(man|woman|stranger|some ?one|some ?body)( i don'?t know)? .{0,45}(won'?t|will not) (leave|go)|"
+    r"(caught|catching) (alight|fire)|(house|kitchen|pan|room|curtains?|chair|bed|cooker|oven|toaster|telly|tv)( is| are|'?s)? on fire|full of smoke|sparks? (from|coming)|"
+    r"worst headache|sudden(ly)? .{0,25}headache|headache .{0,25}sudden\w*|"
+    r"can'?t stop (shaking|fitting|jerking)|(having|had|in) a (fit(?! of)|seizure)|i think i'?m having a fit|"
+    r"(tongue|throat|lips?) .{0,20}swell\w*|swell\w* .{0,10}(tongue|throat|lips?)|can hardly swallow|"
+    r"can'?t wake (him|her|my \w+)|(isn'?t|is not|not) (breathing|responding)( properly)?|gone grey and|"
+    r"(sugar|glucose|reading|machine) .{0,25}\b[0-2](\.\d)?\b(?! (pints?|days?|hours?|o'?clock|weeks?))|i'?m (having )?a hypo|"
+    r"(not|haven'?t|have not) (passed|done a) (water|wee)|"
+    r"(gave|given) (them|him|her|some ?one|some ?body|a caller) my (card|bank|pin|account|details)|"
+    r"heart (is |'?s )?(racing|pounding|fluttering|thumping|skipping)|heart .{0,15}all over the place|"
+    r"(pouring|gushing|spurting|pumping) (out|blood)|blood (is )?(pouring|gushing|spurting)|"
+    r"words (are |keep |keeps )?(coming|come|comes) out wrong|"
+    r"burning up and (shiver\w*|shak\w*)|can'?t think straight|"
+    r"my (leg|foot|arm|hand) .{0,15}(cold and (white|blue)|white and cold|gone (white|blue))|"
+    r"chok(ed|ing) on|can (only just|hardly|barely) breathe|struggling to breathe|"
+    r"locked out .{0,40}(cold|freezing|night)|"
+    r"(heard|felt) (it|something) (crack|snap)|i think i'?ve broken|"
+    r"everything'?s spinning|everything is spinning|"
+    r"i'?m (lying |stuck )?on the (bathroom|kitchen|bedroom|landing|hall) floor)\b", re.I)
 
 
 def red_flag(text: str) -> bool:
