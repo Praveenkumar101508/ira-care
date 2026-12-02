@@ -68,7 +68,7 @@ Every `adb shell …` command in this guide is typed in Bugjaeger's **Shell** wi
 
 ## 4. The device checklist
 
-For each item: do the steps, decide pass or fail against the criterion, and record what the
+Never fall, never throw or drop the watch: D7, D8 and D18 use synthetic events and traces. For each item: do the steps, decide pass or fail against the criterion, and record what the
 "Record" column asks in the results file (section 5). "IDs" are the requirements in
 `docs/progress/requirements.json` the item gives evidence for.
 
@@ -90,6 +90,7 @@ For each item: do the steps, decide pass or fail against the criterion, and reco
 | D14 | **Background survival, a full day** | after D1, wear the watch through an ordinary day **unplugged** (put it on at breakfast, write the report at bedtime). The test server need not be running: the app keeps running and queues what it cannot send | D16's report: `background_kills_since_start` is **0**, and the app's notification was present all day | the report's `app_exits_since_start` and `background_kills_since_start` | D1.j |
 | D15 | **Battery drain over the day** | as D14; do not charge during it | recorded, not pass/fail: the report's `battery_drain.per_hour`; a waking day (16 h) needs **6 % an hour or less** to end above 0 | `battery_drain` and the start and end percentages | F7.k (stand-in only) |
 | D16 | **Diagnostics report** | `adb shell am broadcast -n care.ira.watch.debug/care.ira.watch.debug.DiagnosticsReceiver -a care.ira.watch.debug.DIAGNOSTICS --es cmd report`, wait 10 s, then `adb pull /sdcard/Android/data/care.ira.watch.debug/files/ .` (or `adb logcat -d -s IraDiagnostics > diagnostics.txt`) | a file `ira_diagnostics_<time>.json` | the file itself | all of the above |
+| D18 | **Fall detection replay (no falling, nothing dropped)** | `adb shell am broadcast -n care.ira.watch.debug/care.ira.watch.debug.DetectorReplayReceiver -a care.ira.watch.debug.REPLAY`, wait 20 s, then `adb pull /sdcard/Android/data/care.ira.watch.debug/files/ .`; once more with `--ez countdown true` added, to let the first detected trace start the countdown (answer **I'm OK**) | the report `ira_replay_<time>.json` says the model is `ira-fall-v3-licensed` (not "none"), `agree_with_expected` is recorded, and `inference_ms_max` is under 100 ms; the countdown starts from the replayed detection | the report. **Synthetic traces only:** it shows the detector and model run on this watch and how fast, not how it detects real falls | C-5.b (countdown from a detection), F4.g stays blocked |
 | D17 | **Unpair** | home, **Unpair watch…**: warning first with **Keep paired**; then **Unpair** | the watch returns to pairing; the dashboard shows no paired watch | screenshots | C-21.d |
 
 Do D17 last, after the day of D14 and D15. If the tunnel holds back the server's live stream, D9's "on the way" may not arrive:
