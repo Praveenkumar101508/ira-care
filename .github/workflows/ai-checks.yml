@@ -1,7 +1,8 @@
 # AI evaluations on pull requests that change them.
 #
 # Runs the shipped fall pipeline on UMAFall version 8 (fall-umafall.yml, also runnable by hand) when
-# the evaluation changes. Standard runners are free while the repository is public
+# the evaluation changes, and the emergency judge's capacity measurement (judge-capacity.yml) when the
+# judge or the load script changes. Standard runners are free while the repository is public
 # (docs/evidence/COMPUTE_RESOURCES.md); the path filter keeps this to the pull requests that need it,
 # and tests/readiness/test_manual_workflows.py fails if the filter is removed or the trigger widened.
 name: ai checks
@@ -14,6 +15,9 @@ on:
       - "scripts/training/fall_v4_train.py"
       - ".github/workflows/fall-umafall.yml"
       - ".github/workflows/ai-checks.yml"
+      - "supracloud-jarvis/ira/care/emergency_judge.py"
+      - "scripts/eval/conversation_load.py"
+      - ".github/workflows/judge-capacity.yml"
 
 permissions:
   contents: read
@@ -21,3 +25,5 @@ permissions:
 jobs:
   fall-umafall:
     uses: ./.github/workflows/fall-umafall.yml
+  judge-capacity:
+    uses: ./.github/workflows/judge-capacity.yml

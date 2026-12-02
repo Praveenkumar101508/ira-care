@@ -1170,7 +1170,9 @@ async def talk(text: str, ctx: TalkContext, *, recent: Sequence[tuple[str, str]]
     from care import emergency_judge
     judge_mode = emergency_judge.mode()
     # The judge runs alongside the reply (D-117): never before it, and only when the rules found nothing.
-    judging = asyncio.create_task(emergency_judge.shared().judge(text, model)) if judge_mode != "off" else None
+    # With IRA_CARE_JUDGE_URL / IRA_CARE_JUDGE_MODEL it asks a model of its own, so it never queues behind the reply.
+    judging = (asyncio.create_task(emergency_judge.shared().judge(text, emergency_judge.judge_model(model)))
+               if judge_mode != "off" else None)
     try:
         turn = await _model_reply(text, ctx, recent, model, on_sentence)
     except BaseException:
