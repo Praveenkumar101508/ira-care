@@ -236,11 +236,25 @@ def umafall_readme(root: Path | None = None) -> str:
     return "\n".join(texts)
 
 
+#: UMAFall version 8 holds two sensor archives. The corrected one is the plain one with one participant's 20 daily-
+#: activity files reprocessed (the provenance comparison of 2 December 2026); it is used unless
+#: IRACARE_UMAFALL_ARCHIVE=plain. Each is unpacked in a folder of its own, so the two are never mixed.
+UMAFALL_ARCHIVES = ("corrected", "plain")
+
+
+def umafall_archive() -> str:
+    key = (os.environ.get("IRACARE_UMAFALL_ARCHIVE") or "corrected").strip().lower()
+    if key not in UMAFALL_ARCHIVES:
+        raise SystemExit(f"IRACARE_UMAFALL_ARCHIVE must be one of {UMAFALL_ARCHIVES}, not {key!r}")
+    return key
+
+
 def load_umafall(root: Path | None = None) -> tuple[list[dict], dict]:
-    """Every UMAFall version 8 trial's wrist sensor in the common format."""
-    base = root or data_dir() / "umafall"
+    """Every UMAFall version 8 trial's wrist sensor in the common format, from one archive only."""
+    archive = None if root else umafall_archive()
+    base = root or data_dir() / "umafall" / archive
     recs, info = [], {"no_wrist_sensor_files": 0, "too_short": 0, "unit_mismatch": 0, "gyro_dropped": 0,
-                      "gyro_median_dps": []}
+                      "gyro_median_dps": [], "archive": archive}
     for path in sorted(base.rglob("*.csv")):
         m = _UMA_NAME.search(path.name)
         if not m:

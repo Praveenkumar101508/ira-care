@@ -1,0 +1,210 @@
+{
+ "what": "UMAFall version 8: the plain sensor archive against the corrected one, member by member (names and counts only; no value)",
+ "source": "https://api.figshare.com/v2/articles/4214283/versions/8",
+ "read_at": "2026-12-02T01:02:26Z",
+ "workflow": "dataset-provenance (pull request 186, commit 43afb91)",
+ "first": {
+  "file": "UMAFall_Dataset.zip",
+  "sha256": "99b9705f8776165372521969576418cd62b7488ee8c82611b2f27d19a9175929"
+ },
+ "second": {
+  "file": "UMAFall_Dataset_corrected_version.zip",
+  "sha256": "927be970946c7ab2cd203ca0ab466dc3f513d7000ae774bad8116904c570bcbc"
+ },
+ "members": [
+  746,
+  746
+ ],
+ "only_in_first": [],
+ "only_in_second": [],
+ "identical": 726,
+ "differing": 20,
+ "summary": {
+  "differing_in_header_only": 0,
+  "differing_in_data": 20
+ },
+ "differences": [
+  {
+   "member": "UMAFall_Subject_13_ADL_Bending_1_2016-06-06_16-37-56.csv",
+   "header_lines_differing": 32,
+   "data_rows": [
+    5695,
+    5695
+   ],
+   "data_rows_differing": 5695
+  },
+  {
+   "member": "UMAFall_Subject_13_ADL_Bending_1_2016-06-06_16-39-22.csv",
+   "header_lines_differing": 32,
+   "data_rows": [
+    5735,
+    5735
+   ],
+   "data_rows_differing": 5735
+  },
+  {
+   "member": "UMAFall_Subject_13_ADL_Bending_2_2016-06-06_16-40-04.csv",
+   "header_lines_differing": 32,
+   "data_rows": [
+    5729,
+    5729
+   ],
+   "data_rows_differing": 5729
+  },
+  {
+   "member": "UMAFall_Subject_13_ADL_Bending_3_2016-06-06_16-40-45.csv",
+   "header_lines_differing": 32,
+   "data_rows": [
+    5741,
+    5741
+   ],
+   "data_rows_differing": 5741
+  },
+  {
+   "member": "UMAFall_Subject_13_ADL_GoDownstairs_1_2016-06-06_16-53-44.csv",
+   "header_lines_differing": 32,
+   "data_rows": [
+    5738,
+    5738
+   ],
+   "data_rows_differing": 5738
+  },
+  {
+   "member": "UMAFall_Subject_13_ADL_GoDownstairs_2_2016-06-06_16-54-33.csv",
+   "header_lines_differing": 32,
+   "data_rows": [
+    5586,
+    5586
+   ],
+   "data_rows_differing": 5586
+  },
+  {
+   "member": "UMAFall_Subject_13_ADL_GoUpstairs_1_2016-06-06_16-51-39.csv",
+   "header_lines_differing": 32,
+   "data_rows": [
+    5735,
+    5735
+   ],
+   "data_rows_differing": 5735
+  },
+  {
+   "member": "UMAFall_Subject_13_ADL_GoUpstairs_2_2016-06-06_16-52-19.csv",
+   "header_lines_differing": 32,
+   "data_rows": [
+    5741,
+    5741
+   ],
+   "data_rows_differing": 5741
+  },
+  {
+   "member": "UMAFall_Subject_13_ADL_Hopping_1_2016-06-06_16-44-15.csv",
+   "header_lines_differing": 32,
+   "data_rows": [
+    5737,
+    5737
+   ],
+   "data_rows_differing": 5737
+  },
+  {
+   "member": "UMAFall_Subject_13_ADL_Hopping_3_2016-06-06_16-45-44.csv",
+   "header_lines_differing": 32,
+   "data_rows": [
+    5735,
+    5735
+   ],
+   "data_rows_differing": 5735
+  },
+  {
+   "member": "UMAFall_Subject_13_ADL_Hopping_5_2016-06-06_16-44-57.csv",
+   "header_lines_differing": 32,
+   "data_rows": [
+    5641,
+    5641
+   ],
+   "data_rows_differing": 5641
+  },
+  {
+   "member": "UMAFall_Subject_13_ADL_LyingDown_OnABed_2_2016-06-06_16-50-01.csv",
+   "header_lines_differing": 32,
+   "data_rows": [
+    5741,
+    5741
+   ],
+   "data_rows_differing": 5741
+  },
+  {
+   "member": "UMAFall_Subject_13_ADL_LyingDown_OnABed_3_2016-06-06_16-50-42.csv",
+   "header_lines_differing": 32,
+   "data_rows": [
+    5585,
+    5585
+   ],
+   "data_rows_differing": 5585
+  },
+  {
+   "member": "UMAFall_Subject_13_ADL_LyingDown_OnABed_4_2016-06-06_16-49-04.csv",
+   "header_lines_differing": 32,
+   "data_rows": [
+    5666,
+    5666
+   ],
+   "data_rows_differing": 5666
+  },
+  {
+   "member": "UMAFall_Subject_13_ADL_Sitting_GettingUpOnAChair_1_2016-06-06_16-46-30.csv",
+   "header_lines_differing": 32,
+   "data_rows": [
+    5731,
+    5731
+   ],
+   "data_rows_differing": 5731
+  },
+  {
+   "member": "UMAFall_Subject_13_ADL_Sitting_GettingUpOnAChair_2_2016-06-06_16-47-17.csv",
+   "header_lines_differing": 32,
+   "data_rows": [
+    5729,
+    5729
+   ],
+   "data_rows_differing": 5729
+  },
+  {
+   "member": "UMAFall_Subject_13_ADL_Sitting_GettingUpOnAChair_3_2016-06-06_16-48-02.csv",
+   "header_lines_differing": 32,
+   "data_rows": [
+    5717,
+    5717
+   ],
+   "data_rows_differing": 5717
+  },
+  {
+   "member": "UMAFall_Subject_13_ADL_Walking_1_2016-06-06_16-41-26.csv",
+   "header_lines_differing": 32,
+   "data_rows": [
+    5733,
+    5733
+   ],
+   "data_rows_differing": 5733
+  },
+  {
+   "member": "UMAFall_Subject_13_ADL_Walking_2_2016-06-06_16-42-06.csv",
+   "header_lines_differing": 32,
+   "data_rows": [
+    5709,
+    5709
+   ],
+   "data_rows_differing": 5709
+  },
+  {
+   "member": "UMAFall_Subject_13_ADL_Walking_3_2016-06-06_16-43-29.csv",
+   "header_lines_differing": 32,
+   "data_rows": [
+    5543,
+    5543
+   ],
+   "data_rows_differing": 5543
+  }
+ ],
+ "reading": "The corrected archive is the plain one with 20 files reprocessed, all of them participant 13's daily-activity (ADL) trials: in each, all 32 header lines and every data row differ, with the same number of rows. Nothing is added or removed. Videos were listed, not downloaded.",
+ "data_kept": false
+}
