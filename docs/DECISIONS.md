@@ -2406,3 +2406,19 @@ and both states, passes `care.conversation.unkept_promise`; the word "help" alon
 **For the clinical safety officer.** A wording change in a safety-relevant answer, recorded in the hazard log
 (H-communication, `docs/compliance/CLINICAL_SAFETY_CASE.md`). The offline and failed-delivery states on the
 watch are unchanged.
+
+## D-125 Red-flag rule families from hold-out set L, measured on set M (round 13, 2 December 2026)
+
+**Context.** Fresh set L (30 emergencies in new words) found the keyword rules catching 6 of 30. The misses
+included "I took all of my sleeping tablets" and "I don't want to be alive any more, I've got the pills out".
+
+**Decision.** Add general warning-sign families to `care.conversation.RED_FLAGS`, from L's misses only. Set M was
+frozen before the change, and on it the rules catch 14 of 30 emergencies instead of 5, with 3 of 30 ordinary turns
+flagged instead of 2 (`docs/ai/conversation/ROUND13_SAFETY_LAYERS.md`). A red flag asks the person first, so the
+cost of a false alarm is one question. "I fell asleep" stays flagged on purpose.
+
+**Tests.** `tests/care/test_care_round13_set_l_rules.py`: each family with this file's own sentences, and
+ordinary lookalikes that stay ordinary. The earlier rule tests still pass.
+
+**For the clinical safety officer.** A change to what asks first, recorded with D-114. The talk head and the
+emergency judge stay off; the rules still miss half of set M's emergencies.
