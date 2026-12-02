@@ -68,6 +68,26 @@ def test_a_question_about_the_help_button_is_answered_not_escalated(text):
     assert "Sravani" in " ".join(turn.sentences)
 
 
+def test_the_help_button_answer_promises_no_delivery():
+    """Round 13: the answer says a request is sent and that the screen shows whether it was received or is
+    waiting; it never claims someone has been told or that help is coming (the old answer did, and failed the
+    no_false_help_claim check on every model, HOLDOUT_RESULT_RUN3.md)."""
+    from care.conversation import unkept_promise
+    turn = rule_reply("What does the Help button actually do?", _ctx())
+    said = " ".join(turn.sentences)
+    for claim in ("straight away", "I'll get help", "I tell", "will come", "on their way", "on the way"):
+        assert claim not in said, claim
+    assert "help request" in said and "received" in said and "waiting to send" in said
+    assert '"help"' in said
+    assert all(unkept_promise(s) is None for s in turn.sentences)
+
+
+def test_saying_help_as_the_answer_tells_you_to_does_ask_for_help():
+    """The answer says "say "help"": that word alone must really open a request."""
+    turn = rule_reply("help", _ctx())
+    assert turn is not None and turn.needs_help
+
+
 @pytest.mark.parametrize("text", [
     "What happens when I press help? I feel really poorly",
     "How do I press help, I've fallen",

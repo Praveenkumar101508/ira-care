@@ -1090,9 +1090,14 @@ def rule_reply(text: str, ctx: TalkContext) -> Optional[Turn]:
     t = (text or "").strip()
     if not red_flag(t) and asks_about_the_help_button(t):
         # Round 10: a question ABOUT the Help button is not a call for help (round 9 hold-out).
+        # Round 13: say what really happens, and nothing more. Pressing Help sends a request and the screen shows
+        # whether the server has received it or it is still waiting to send; saying "help" opens a request too.
+        # Neither is a promise that someone has been reached: the old answer ("I tell ... straight away", "just tell
+        # me, and I'll get help") claimed delivery before any confirmation (HOLDOUT_RESULT_RUN3.md).
         who = ctx.carer_name or "your family"
-        return Turn([f"When you press Help, I tell {who} and the people looking after you straight away, {ctx.name}.",
-                     "If you ever need them, press it, or just tell me, and I'll get help."], source="rules")
+        return Turn([f"When you press Help, a help request goes to {who} and the people looking after you, {ctx.name}, "
+                     "and the screen shows whether it has been received or is still waiting to send.",
+                     "If you need help, press it, or say \"help\" and I will send a help request too."], source="rules")
     if red_flag(t) or rules._HELP.search(t.lower()):
         return Turn([f"I'm getting help for you now, {ctx.name}. Stay where you are."], source="rules",
                     red_flag=red_flag(t), needs_help=True)
