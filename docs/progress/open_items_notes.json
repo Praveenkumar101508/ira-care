@@ -20,7 +20,7 @@
  },
  "C-15.a": {
   "route_group": "a physical watch or phone",
-  "route": "push tokens need Firebase or APNs on a device; the web build has no push"
+  "route": "the server half is tested against PostgreSQL (test_care_push_db.py: a revoked token gets nothing, the rest still go) and the phone half in unit tests (push_signout.test.ts: sign-out unregisters; offline does not block). Not shown: the phone obtaining a real token from Firebase or APNs, which needs a device and push credentials"
  },
  "C-17.a": {
   "route_group": "a physical watch or phone",
@@ -45,10 +45,6 @@
  "C-5.a": {
   "route_group": "watch emulator journey on CI",
   "route": "a synthetic fall's countdown answered with a doubt: the alert must stay open"
- },
- "D1.a": {
-  "route_group": "a physical watch or phone",
-  "route": "touch is shown on the emulator; voice needs a microphone"
  },
  "D1b.a": {
   "route_group": "the AOSP build host (Cuttlefish)",

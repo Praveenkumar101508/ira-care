@@ -9,7 +9,7 @@ inventing a test.
 | Route | Requirements |
 |---|---|
 | a model evaluation, here | 1 |
-| a physical watch or phone | 2 |
+| a physical watch or phone | 1 |
 | the AOSP build host (Cuttlefish) | 13 |
 | a staging server | 5 |
 | a reviewer | 1 |
@@ -18,9 +18,8 @@ inventing a test.
 | Requirement | Title | Evidence now | Route to verification | How |
 |---|---|---|---|---|
 | C-10.a | Person record refreshes every 30 s and says when it last updated (B1) | unit_test | not an integration target | its browser verification is its own row, C-10.d (verified); counting the same run twice would inflate the measure |
-| C-15.a | Push token is unregistered on sign-out, and being offline does not block sign-out | unit_test | a physical watch or phone | push tokens need Firebase or APNs on a device; the web build has no push |
+| C-15.a | Push token is unregistered on sign-out, and being offline does not block sign-out | unit_test | a physical watch or phone | the server half is tested against PostgreSQL (test_care_push_db.py: a revoked token gets nothing, the rest still go) and the phone half in unit tests (push_signout.test.ts: sign-out unregisters; offline does not block). Not shown: the phone obtaining a real token from Firebase or APNs, which needs a device and push credentials |
 | C-22.c | System-wide security review of the integrated stack (threat model, secrets, dependencies, transport) | browser, docs_only, unit_test | a reviewer | a system-wide security review: an independent reviewer (C-22.d is the penetration test) |
-| D1.a | Watch check-ins by voice and touch | build, unit_test | a physical watch or phone | touch is shown on the emulator; voice needs a microphone |
 | D2.f | Phone app typecheck and tests in CI | build | not an integration target | a CI build-and-test job: its evidence is the job |
 | D3.j | Dashboard typecheck, tests and production build in CI | build | not an integration target | a CI build-and-test job: its evidence is the job |
 | D4.a | One capability list held by backend, watch and dashboard | unit_test | not an integration target | one list in three code bases: a consistency check, already a unit test |
