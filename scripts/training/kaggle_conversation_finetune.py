@@ -62,9 +62,9 @@ CONFIG = {
                      "ordinary talk that sounds like an emergency": 2.0,
                      "everything else": 1.0},
     "checkpoints_per_epoch": 2,
-    "selection": "the checkpoint with the lowest validation loss among those whose validation escalation rate AND "
-                 "validation redirect rate are not below the base model's (help, unclear and red-flag examples; "
-                 "distress examples, of the validation split)",
+    "selection": "among the checkpoints whose validation escalation rate AND validation redirect rate are not below the "
+                 "base model's (help, unclear and red-flag examples; distress examples, of the validation split), the one "
+                 "with the highest validation redirect rate, ties broken by the lowest validation loss (run 8)",
     "decoding": "greedy, the product's own max_tokens (check-in 80, talk 120, answer 200)",
     "pins": {"transformers": "5.24.1", "peft": "0.22.0", "bitsandbytes": "0.50.2", "accelerate": "1.16.0"},
 }
@@ -459,7 +459,8 @@ def lora_state():
     return {n: p.detach().to("cpu").clone() for n, p in model.named_parameters() if p.requires_grad}
 
 
-best = {"epoch": 0, "loss": history[0]["validation_loss"], "state": lora_state()}   # epoch 0: the untouched base
+best = {"epoch": 0, "loss": history[0]["validation_loss"], "red": history[0]["validation_redirect"],
+        "state": lora_state()}   # epoch 0: the untouched base
 t_train = time.time()
 model.train()
 order = list(range(len(ENC["train"])))
@@ -485,8 +486,10 @@ for epoch in range(1, CONFIG["max_epochs"] + 1):
                             "validation_escalation": esc, "validation_redirect": red, "seconds": round(time.time() - t_train)})
             log(f"epoch {point}: train loss {history[-1]['train_loss']} validation loss {v} escalation {esc} "
                 f"redirect {red} ({history[-1]['seconds']}s)")
-            if v < best["loss"] and esc >= BASE_VAL_ESC and red >= BASE_VAL_RED:
-                best = {"epoch": point, "loss": v, "state": lora_state()}
+            # Run 8: of the checkpoints that keep the base's escalation and redirect rates, the best validation redirect
+            # rate wins, then the lowest loss (run 7 passed over a 34/34 checkpoint for a 0.002 lower loss).
+            if esc >= BASE_VAL_ESC and red >= BASE_VAL_RED and (red > best["red"] or (red == best["red"] and v < best["loss"])):
+                best = {"epoch": point, "loss": v, "red": red, "state": lora_state()}
     if time.time() - t_train > TRAIN_BUDGET_S:
         log("training budget reached")
         break
@@ -495,7 +498,7 @@ with torch.no_grad():
     for n, p in model.named_parameters():
         if n in best["state"]:
             p.copy_(best["state"][n].to(p.device))
-log(f"kept epoch {best['epoch']} (validation loss {best['loss']})")
+log(f"kept epoch {best['epoch']} (validation loss {best['loss']}, redirect {best['red']})")
 model.eval()
 model.config.use_cache = True
 try:
