@@ -15,6 +15,12 @@ What it may never do, whatever the setting:
   under load (docs/ai/conversation/ROUND12_LOAD.md); escalating on every timeout would raise most
   turns, so a late judge counts as "no answer", and the outcome is counted.
 
+Its own capacity (round 13, 2 December 2026): on one shared CPU the judge waited behind the reply and timed out on
+every turn (docs/ai/conversation/ROUND13_JUDGE_CAPACITY.md). `IRA_CARE_JUDGE_URL` and/or `IRA_CARE_JUDGE_MODEL` give it
+a model of its own: a second model server (its own process and CPU or GPU share) and, by default, the chain's smaller
+licensed model (gemma4:e2b), so a judgement never queues behind a reply. Unset, the judge uses the reply's model as
+before. The licence check of the chain applies to the judge's model too.
+
 Bounded: at most `IRA_CARE_JUDGE_MAX_CONCURRENT` judgements run at once (default 1) and at most
 `IRA_CARE_JUDGE_MAX_WAITING` wait (default 4); beyond that a judgement is shed, not queued. Private:
 nothing the person said is logged or stored by this module; only the outcome and its latency.
@@ -135,6 +141,32 @@ class Judge:
 
 
 _judge: Optional[Judge] = None
+_judge_model = None
+_judge_model_key: Optional[tuple] = None
+
+
+def dedicated() -> bool:
+    """True when the judge has a model of its own (IRA_CARE_JUDGE_URL or IRA_CARE_JUDGE_MODEL set)."""
+    return bool((os.getenv("IRA_CARE_JUDGE_URL") or "").strip() or (os.getenv("IRA_CARE_JUDGE_MODEL") or "").strip())
+
+
+def judge_model(reply_model):
+    """The model the judge asks: its own when configured (a second server, a smaller model), else the reply's.
+    A model under a licence IRA CARE does not ship under is refused, and the judge falls back to the reply's
+    model rather than to no judge, so the configuration can never silently switch the judge off."""
+    global _judge_model, _judge_model_key
+    if not dedicated():
+        return reply_model
+    from care import conversation as conv
+    name = (os.getenv("IRA_CARE_JUDGE_MODEL") or conv.DEFAULT_SECONDARY).strip()
+    url = (os.getenv("IRA_CARE_JUDGE_URL") or "").strip() or None
+    if conv.licence_refused(name):
+        logger.warning("care emergency judge: model %s is under the Gemma Terms of Use; using the reply's model", name)
+        return reply_model
+    key = (name, url)
+    if _judge_model is None or _judge_model_key != key:
+        _judge_model, _judge_model_key = conv.OllamaModel(name, url), key
+    return _judge_model
 
 
 def shared() -> Judge:
@@ -145,6 +177,7 @@ def shared() -> Judge:
 
 
 def reset_for_tests() -> None:
-    global _judge
+    global _judge, _judge_model, _judge_model_key
     _judge = None
+    _judge_model = _judge_model_key = None
     METRICS.clear()

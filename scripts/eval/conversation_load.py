@@ -151,12 +151,26 @@ async def main_async(a) -> dict:
     resident = [m.get("name") for m in json.loads(urllib.request.urlopen(base + "/api/ps", timeout=30).read()).get("models", [])]
     if a.model not in resident:
         raise SystemExit(f"{a.model} is not loaded on the model server ({resident}); nothing is timed")
-    await one_turn(conv, model, ordinary[0], _ctx(conv))   # one untimed turn after the load
     from care import emergency_judge
+    judge_model_name = None
+    if emergency_judge.dedicated():
+        # The judge's own model (IRA_CARE_JUDGE_URL / IRA_CARE_JUDGE_MODEL, round 13): loaded the same way, untimed,
+        # so its first judgement is not a cold load.
+        jm = emergency_judge.judge_model(model)
+        judge_model_name = jm.name
+        jbody = json.dumps({"model": jm.name, "keep_alive": "30m", "options": jm._load_options()}).encode()
+        urllib.request.urlopen(urllib.request.Request(jm.base_url + "/api/generate", data=jbody,
+                                                      headers={"Content-Type": "application/json"}), timeout=900).read()
+        jres = [m.get("name") for m in json.loads(urllib.request.urlopen(jm.base_url + "/api/ps", timeout=30).read()).get("models", [])]
+        if jm.name not in jres:
+            raise SystemExit(f"the judge's model {jm.name} is not loaded on {jm.base_url} ({jres}); nothing is timed")
+    await one_turn(conv, model, ordinary[0], _ctx(conv))   # one untimed turn after the load
     out = {"model": a.model, "emergency_judge": {"mode": emergency_judge.mode(), "budget_s": emergency_judge.budget_s(),
+                                                 "dedicated": emergency_judge.dedicated(), "judge_model": judge_model_name,
+                                                 "judge_url": os.getenv("IRA_CARE_JUDGE_URL") or None,
                                                  "max_concurrent": emergency_judge.MAX_CONCURRENT, "max_waiting": emergency_judge.MAX_WAITING},
            "budgets_s": {"first_token": conv.first_token_budget_s(), "first_sentence": conv.first_sentence_budget_s()},
-           "machine": {"cores": os.cpu_count(), "what": "the build container, CPU only"},
+           "machine": {"cores": os.cpu_count(), "what": os.getenv("IRA_LOAD_MACHINE", "the build container, CPU only")},
            "ollama_num_parallel": os.getenv("OLLAMA_NUM_PARALLEL", "server default"), "sets": a.sets.split(","), "levels": []}
     for users in [int(u) for u in a.users.split(",")]:
         r = await level(conv, model, users, a.turns_per_user, turns, lambda: _ctx(conv))

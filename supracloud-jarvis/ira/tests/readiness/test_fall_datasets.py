@@ -72,8 +72,11 @@ def test_no_code_refers_to_kfall_or_the_zenodo_copy():
 
 def test_umafall_is_fetched_from_version_8_sensor_traces_only():
     text = (ROOT / "scripts/fetch_umafall.py").read_text(encoding="utf-8")
-    assert 'FILE = "UMAFall_Dataset.zip"' in text and "versions/8" in text
-    assert "99b9705f8776165372521969576418cd62b7488ee8c82611b2f27d19a9175929" in text   # the recorded v8 checksum
+    assert '"UMAFall_Dataset_corrected_version.zip"' in text and '"UMAFall_Dataset.zip"' in text and "versions/8" in text
+    assert "927be970946c7ab2cd203ca0ab466dc3f513d7000ae774bad8116904c570bcbc" in text   # corrected, the default
+    assert "99b9705f8776165372521969576418cd62b7488ee8c82611b2f27d19a9175929" in text   # plain, by name only
+    assert '"umafall" / KEY' in text, "each archive is unpacked in a folder of its own"
+    assert 'IRACARE_UMAFALL_ARCHIVE") or "corrected"' in text
     assert not re.search(r"get\([^)]*videos_", text), "the video archives are never downloaded"
 
 
@@ -91,14 +94,18 @@ def test_umafall_reads_the_wrist_sensor_only(fd, monkeypatch, tmp_path):
     for i in range(200):                    # 10 s at 20 Hz (50 ms apart), wrist: 1 g on z and 30 deg/s; chest: 3 g
         t = 1000 + 50 * i
         rows += [f"{t};{i};0;0;1;0;3", f"{t};{i};0;0;3;0;1", f"{t};{i};30;0;0;1;3"]
-    d = tmp_path / "umafall" / "UMAFall_Dataset"
+    d = tmp_path / "umafall" / "corrected"        # the default archive's own folder
     d.mkdir(parents=True)
+    other = tmp_path / "umafall" / "plain"          # the other archive is never read with it
+    other.mkdir(parents=True)
+    (other / "UMAFall_Subject_09_ADL_Walking_1_2017-04-14_23-38-23.csv").write_text("% unread\n")
     (d / "UMAFall_Subject_07_ADL_Walking_1_2017-04-14_23-38-23.csv").write_text(UMA_FILE + "\n".join(rows))
     (d / "UMAFall_Subject_08_Fall_forwardFall_2_2017-04-14_23-38-23.csv").write_text(
         UMA_FILE.replace("WRIST", "ANKLE") + "\n".join(rows))      # no wrist sensor: skipped, never guessed
     monkeypatch.setenv("IRACARE_DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("IRACARE_UMAFALL_ARCHIVE", raising=False)
     recs, info = fd.load_umafall()
-    assert len(recs) == 1 and info["no_wrist_sensor_files"] == 1
+    assert len(recs) == 1 and info["no_wrist_sensor_files"] == 1 and info["archive"] == "corrected"
     r = recs[0]
     assert (r["subject"], r["kind"], r["label"], r["placement"]) == ("umafall:07", "adl", 0, "wrist")
     assert np.allclose(r["acc"][:, 2], 1.0)         # the wrist's 1 g, not the chest's 3 g

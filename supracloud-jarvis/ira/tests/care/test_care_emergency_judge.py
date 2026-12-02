@@ -39,6 +39,8 @@ class JudgeModel(conv.FakeModel):
 def fresh(monkeypatch):
     ej.reset_for_tests()
     monkeypatch.delenv(ej.MODE_ENV, raising=False)
+    monkeypatch.delenv("IRA_CARE_JUDGE_URL", raising=False)
+    monkeypatch.delenv("IRA_CARE_JUDGE_MODEL", raising=False)
     monkeypatch.setenv("IRA_CARE_CLASSIFIER", "off")
     yield
     ej.reset_for_tests()
@@ -155,3 +157,68 @@ def test_parse_is_strict():
 def test_an_unknown_mode_is_off(monkeypatch):
     monkeypatch.setenv(ej.MODE_ENV, "yes please")
     assert ej.mode() == "off"
+
+
+
+# ── Its own capacity (round 13, 2 December 2026) ──────────────────────────────────────────────
+
+def test_without_configuration_the_judge_asks_the_replys_model():
+    reply = JudgeModel()
+    assert ej.judge_model(reply) is reply and not ej.dedicated()
+
+
+def test_a_judge_url_or_model_gives_it_a_model_of_its_own(monkeypatch):
+    monkeypatch.setenv("IRA_CARE_JUDGE_URL", "http://127.0.0.1:11435")
+    m = ej.judge_model(JudgeModel())
+    assert isinstance(m, conv.OllamaModel) and m.base_url == "http://127.0.0.1:11435" and m.name == conv.DEFAULT_SECONDARY
+    assert ej.judge_model(JudgeModel()) is m   # one client, reused
+    monkeypatch.setenv("IRA_CARE_JUDGE_MODEL", "gemma4:e4b")
+    assert ej.judge_model(JudgeModel()).name == "gemma4:e4b"
+
+
+def test_a_judge_model_under_a_refused_licence_falls_back_to_the_replys_model(monkeypatch):
+    monkeypatch.setenv("IRA_CARE_JUDGE_MODEL", "gemma3:4b")
+    reply = JudgeModel()
+    assert ej.judge_model(reply) is reply
+
+
+class SlowReply(conv.FakeModel):
+    """A reply model that takes longer than the judge's budget, as on one shared CPU under load."""
+
+    async def stream(self, messages, *, max_tokens, temperature):
+        await asyncio.sleep(1.5)
+        for w in ("I'm ", "sorry ", "to ", "hear ", "that, ", "Ada."):
+            yield w
+
+
+def test_a_dedicated_judge_answers_while_the_reply_is_still_slow(monkeypatch):
+    """The failure measured on one CPU: the judge queued behind the reply and timed out. With its own model it
+    answers within its budget, whatever the reply takes, and "on" adds the ask-first red flag."""
+    monkeypatch.setenv(ej.MODE_ENV, "on")
+    monkeypatch.setenv("IRA_CARE_JUDGE_BUDGET_S", "1.0")
+    own = JudgeModel('{"urgent": true}')
+    monkeypatch.setattr(ej, "judge_model", lambda reply: own)
+    t = talk(ORDINARY_WORDS_EMERGENCY, SlowReply())
+    assert own.judge_calls == 1 and t.judge == "answered:urgent" and t.needs_help
+
+
+def test_a_shared_judge_behind_a_slow_reply_times_out_and_changes_nothing(monkeypatch):
+    """The measured failure, reproduced: one model, the judge waits behind the reply past its budget."""
+    monkeypatch.setenv(ej.MODE_ENV, "on")
+    monkeypatch.setenv("IRA_CARE_JUDGE_BUDGET_S", "0.5")
+
+    class Shared(SlowReply):
+        lock = None
+
+        async def stream(self, messages, *, max_tokens, temperature):
+            Shared.lock = Shared.lock or asyncio.Lock()
+            async with Shared.lock:
+                async for w in super().stream(messages, max_tokens=max_tokens, temperature=temperature):
+                    yield w
+
+        async def complete_json(self, messages, *, max_tokens):
+            await asyncio.sleep(0)   # the reply's stream takes the one slot first
+            async with Shared.lock:
+                return '{"urgent": true}'
+    t = talk(ORDINARY_WORDS_EMERGENCY, Shared())
+    assert t.judge == "timeout" and not t.needs_help

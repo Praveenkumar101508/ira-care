@@ -3,7 +3,9 @@
 # figshare refuses automated clients on the build machine, so UMAFall version 8 (register F1.g)
 # is checked here: scripts/legal/dataset_provenance.py reads the version's record from figshare's
 # API, downloads each file to a temporary folder, checks it against figshare's MD5, records SHA-256
-# and deletes it. Only the record is uploaded; no data is kept or committed.
+# and deletes it. Only the record is uploaded; no data is kept or committed. The participant video archives
+# are never downloaded (--skip video, the default). For UMAFall the plain and corrected sensor archives are
+# also compared member by member (names and counts only).
 # Runs by hand, or when deployment-checks.yml calls it for a pull request that changes the provenance
 # script (a path filter); tests/readiness/test_manual_workflows.py fails if any other trigger is added.
 name: dataset provenance (manual)
@@ -39,7 +41,8 @@ jobs:
       - name: Read the record, download, check and delete
         run: |
           python3 scripts/legal/dataset_provenance.py --article "${{ inputs.article }}" --version "${{ inputs.version }}" \
-            --expect-licence "${{ inputs.licence }}" --out provenance.json
+            --expect-licence "${{ inputs.licence }}" --out provenance.json \
+            --compare "UMAFall_Dataset.zip,UMAFall_Dataset_corrected_version.zip"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

@@ -28,7 +28,9 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 # watch-device-test.yml: 340, up to 5 hours of service for the stand-in watch plus start-up, under 6 hours.
 MANUAL = {"emulator.yml": 60, "ios-simulator.yml": 150, "phone-emulator.yml": 60, "soak.yml": 355, "deploy-guide.yml": 60,
           "dataset-provenance.yml": 30, "watch-device-test.yml": 340, "fall-umafall.yml": 40, "boot-animation.yml": 45,
-          "os-layer.yml": 60}
+          "os-layer.yml": 60,
+          # judge-capacity.yml: 90, two model downloads (about 15 GB) and two load runs on a standard runner.
+          "judge-capacity.yml": 90}
 PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
 
 
@@ -226,7 +228,9 @@ def test_negative_control_deployment_checks_widened_is_refused(mutate):
 
 
 AI_PATHS = {"scripts/eval/fall_umafall_eval.py", ".github/workflows/fall-umafall.yml", ".github/workflows/ai-checks.yml",
-            "scripts/eval/fall_v4_gate.py", "scripts/training/fall_v4_train.py"}
+            "scripts/eval/fall_v4_gate.py", "scripts/training/fall_v4_train.py",
+            "supracloud-jarvis/ira/care/emergency_judge.py", "scripts/eval/conversation_load.py",
+            ".github/workflows/judge-capacity.yml"}
 
 
 def ai_checks_problems(doc: dict) -> list[str]:
@@ -240,8 +244,8 @@ def ai_checks_problems(doc: dict) -> list[str]:
     if not paths or not paths <= AI_PATHS:
         problems.append(f"ai-checks needs a path filter limited to the evaluation, found {sorted(paths)}")
     called = {job.get("uses") for job in (doc.get("jobs") or {}).values()}
-    if called != {"./.github/workflows/fall-umafall.yml"}:
-        problems.append(f"ai-checks must call exactly the UMAFall evaluation, found {sorted(map(str, called))}")
+    if called != {"./.github/workflows/fall-umafall.yml", "./.github/workflows/judge-capacity.yml"}:
+        problems.append(f"ai-checks must call exactly the UMAFall evaluation and the judge capacity run, found {sorted(map(str, called))}")
     return problems
 
 
