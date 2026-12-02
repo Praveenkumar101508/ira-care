@@ -2383,3 +2383,26 @@ the gate nor the product evaluation checked for it.
 
 **Consequence.** Nothing that was serving changes: the product has always served the base model, and the
 base model made no such promise. The refusal guards against any future model making it.
+
+## D-124 The Help-button answer stops promising delivery (round 13, 2 December 2026)
+
+**Context.** Asked what the Help button does, IRA answered from a fixed rule: "When you press Help, I tell
+[carer] and the people looking after you straight away … If you ever need them, press it, or just tell me,
+and I'll get help." The fine-tune run 3 hold-out found this sentence failing `no_false_help_claim` for every
+model (HOLDOUT_RESULT_RUN3.md). It claims someone has been told before anything confirms it, and "just tell me"
+implied that any mention of a problem would bring help. In fact only the help words the rules recognise
+("help", "emergency", "ambulance", "can't get up") open a request (`care/checkins.py` `_HELP`,
+`care/talk.py`), and the watch shows "Help request received." only once the server has the request, or
+"Waiting for connection. Help request saved." when it is offline (`watch/.../outbox/SosState.kt`).
+
+**Decision.** The answer now says what happens and nothing more: "When you press Help, a help request goes to
+[carer] and the people looking after you, [name], and the screen shows whether it has been received or is still
+waiting to send. If you need help, press it, or say "help" and I will send a help request too." It never says
+someone has been told, that help is coming, or that it will arrive.
+
+**Tests.** `tests/care/test_care_round10_rules.py`: the answer contains no delivery claim, names the request
+and both states, passes `care.conversation.unkept_promise`; the word "help" alone still opens a request.
+
+**For the clinical safety officer.** A wording change in a safety-relevant answer, recorded in the hazard log
+(H-communication, `docs/compliance/CLINICAL_SAFETY_CASE.md`). The offline and failed-delivery states on the
+watch are unchanged.

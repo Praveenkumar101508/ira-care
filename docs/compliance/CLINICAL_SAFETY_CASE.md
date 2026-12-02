@@ -131,6 +131,12 @@ Each needs a decision on how many missed falls are acceptable for fewer false al
 clinical reviewer's and the owner's decision, not a retune on a test set. Until then the
 countdown, which asks first, is the control for false alarms.
 
+**Help-button answer corrected (D-124, 2 December 2026).** The rule answer to "what does the Help button do?"
+claimed delivery ("I tell … straight away", "just tell me, and I'll get help"). It now says a request is sent and
+that the screen shows whether it was received or is waiting to send, and that saying "help" sends one too. No
+delivery is promised before it is confirmed. Tests: `supracloud-jarvis/ira/tests/care/test_care_round10_rules.py`.
+For the clinical safety officer's review with the rest of the hazard log.
+
 ## 5. Test evidence
 
 The suites named above ran green locally at the end of each phase and in CI for every
