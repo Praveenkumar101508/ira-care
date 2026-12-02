@@ -56,7 +56,15 @@ not in this repository. The full register of every dataset considered is `docs/D
 - **The corrected archive:** version 8 also holds `UMAFall_Dataset_corrected_version.zip`
   (SHA-256 `927be970946c7ab2cd203ca0ab466dc3f513d7000ae774bad8116904c570bcbc`). The earlier evaluation of the
   shipped pipeline (`scripts/eval/fall_umafall_eval.py`) used it. The training pipeline uses `UMAFall_Dataset.zip`, as
-  the owner specified on 1 December 2026; which of the two to use is an open decision.
+  the owner specified on 1 December 2026.
+  - **Decision (2 December 2026, the owner's direction):** future training and evaluation prefer the corrected
+    archive, once its suitability is established. The licence and provenance are the same record's: version 8,
+    CC BY 4.0, figshare MD5 matched.
+  - Suitability means: the dataset-provenance workflow compares the two archives member by member and records
+    which files differ and whether in headers or data rows (names and counts only). The difference is then
+    read against the authors' notes.
+  - Until then, each run names the archive it used (by SHA-256) and **the two are never mixed** within a run or a
+    comparison. Earlier results stay as recorded, with their archive.
 - **Citations:**
   - E. Casilari, J. A. Santoyo-Ramón, "UMAFall: Fall Detection Dataset (Universidad de Malaga)", figshare, 2018,
     doi:10.6084/m9.figshare.4214283.v8.

@@ -123,8 +123,8 @@ complete as accepted: a document, a CI run or a model card, with no end-to-end t
 | E4.g | external | Release, platform and verified-boot key custody decided | the owner's key-custody decision |
 | E6.d | external | Supplier access to the board support package | Qualcomm supplier access (NDA) |
 | F1.d | external | KFall permission granted | the KFall authors |
-| F1.e | external | FallAllD permission granted | not the authors: the dataset's own IEEE DataPort page (doi:10.21227/bnya-mn34, read 1 December 2026) says 'Open Access' and 'License: Creative Commons Attribution', so the licence already grants use with attribution. What remains is the download: DataPort serves the files only to a logged-in free IEEE account, whose terms are the owner's to accept |
-| F1.f | external | SisFall terms confirmed by the authors (or the owner accepts the risk) | the SisFall authors, or the owner's risk decision |
+| F1.e | external | FallAllD permission granted | not a permission: FallAllD's IEEE DataPort page (doi:10.21227/bnya-mn34, read 1 December 2026) says 'Open Access' and 'License: Creative Commons Attribution', which already grants use with attribution. What remains is authorised access and the download: DataPort serves the files only to a logged-in free IEEE account, whose terms are the owner's to accept |
+| F1.f | external | SisFall terms confirmed by the authors (or the owner accepts the risk) | not the terms: the SisFall authors confirmed them in writing (Prof. J. D. López, 26 November 2026; notice sent 1 December 2026; docs/datasets/LICENCES.md). What remains is access: the official archive made available privately to the training environment (the owner's private Kaggle dataset) |
 | G3.e | external | Live delivery through a real provider | provider credentials and a decision to pay |
 | G3.f | external | Monitoring-centre contract | a monitoring-centre contract |
 | G4.d | external | Server rented and hosting agreed | the owner's approval to spend |

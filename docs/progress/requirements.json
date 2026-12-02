@@ -2811,7 +2811,7 @@
      "ref": "docs/legal/dataset_permission_requests/FALLALLD.md"
     }
    ],
-   "blocked_by": "not the authors: the dataset's own IEEE DataPort page (doi:10.21227/bnya-mn34, read 1 December 2026) says 'Open Access' and 'License: Creative Commons Attribution', so the licence already grants use with attribution. What remains is the download: DataPort serves the files only to a logged-in free IEEE account, whose terms are the owner's to accept"
+   "blocked_by": "not a permission: FallAllD's IEEE DataPort page (doi:10.21227/bnya-mn34, read 1 December 2026) says 'Open Access' and 'License: Creative Commons Attribution', which already grants use with attribution. What remains is authorised access and the download: DataPort serves the files only to a logged-in free IEEE account, whose terms are the owner's to accept"
   },
   {
    "id": "F1.f",
@@ -2824,9 +2824,13 @@
     {
      "kind": "docs_only",
      "ref": "docs/legal/SISFALL_PERMISSION_REQUEST_2026-11-26.md"
+    },
+    {
+     "kind": "docs_only",
+     "ref": "docs/datasets/LICENCES.md"
     }
    ],
-   "blocked_by": "the SisFall authors, or the owner's risk decision"
+   "blocked_by": "not the terms: the SisFall authors confirmed them in writing (Prof. J. D. López, 26 November 2026; notice sent 1 December 2026; docs/datasets/LICENCES.md). What remains is access: the official archive made available privately to the training environment (the owner's private Kaggle dataset)"
   },
   {
    "id": "F1.g",
