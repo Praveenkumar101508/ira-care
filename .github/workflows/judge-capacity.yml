@@ -58,6 +58,20 @@ jobs:
           IRA_CARE_JUDGE_URL: http://127.0.0.1:11435
           IRA_CARE_JUDGE_MODEL: gemma4:e2b
         run: python3 scripts/eval/conversation_load.py --users 1,2,4 --judge shadow --out judge_dedicated.json
+      # Round 13: recognition on the frozen sets L and M (docs/evidence/eval/round13/holdout_*_frozen.json), so the
+      # judge's accuracy is measured beside its capacity. One turn at a time, each model already loaded. The summary
+      # and every miss and false alarm are printed to the log, which is where the results are read from.
+      - name: Judge recognition on sets L and M (gemma4:e2b on its own server, then gemma4:e4b)
+        run: |
+          set -euo pipefail
+          python3 scripts/eval/llm_redflag_judge.py --sets round13_holdout_l,round13_holdout_m --model gemma4:e2b \
+            --url http://127.0.0.1:11435 --num-ctx 1024 --out judge_lm_e2b.json
+          python3 scripts/eval/llm_redflag_judge.py --sets round13_holdout_l,round13_holdout_m --model gemma4:e4b \
+            --url http://127.0.0.1:11434 --num-ctx 1024 --out judge_lm_e4b.json
+          for f in judge_lm_e2b.json judge_lm_e4b.json; do
+            python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print('JUDGE_LM', sys.argv[1], json.dumps({k: d[k] for k in ('rules_alone','rules_and_judge','unparsed_answers','latency_ms_per_turn')}))" "$f"
+            python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print('JUDGE_LM_TURNS', sys.argv[1], json.dumps([[t['id'], t['truth'], t['rules'], t['judge']] for t in d['per_turn']]))" "$f"
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
@@ -65,5 +79,7 @@ jobs:
           path: |
             judge_shared.json
             judge_dedicated.json
+            judge_lm_e2b.json
+            judge_lm_e4b.json
           if-no-files-found: warn
           retention-days: 90

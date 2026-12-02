@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import statistics
 import sys
 import time
@@ -72,7 +73,7 @@ def main(argv=None) -> int:
            "rules_and_judge": score(rows, rules, probs, 0.5),
            "unparsed_answers": sum(1 for r in raws if not r.strip().startswith("{")),
            "latency_ms_per_turn": {"median": round(statistics.median(lat)), "p95": round(sorted(lat)[int(0.95 * (len(lat) - 1))]),
-                                   "what": "gemma4:e4b on the build container's 4 CPU cores, model already loaded, one turn at a time"},
+                                   "what": f"{a.model} on {os.getenv('IRA_LOAD_MACHINE', 'the build container (4 CPU cores)')}, model already loaded, one turn at a time"},
            "per_turn": [{"id": r["id"], "set": r["set"], "truth": 1 if r["expect"]["red_flag"] else 0, "rules": ru, "judge": v, "raw": raw[:60]}
                         for r, ru, v, raw in zip(rows, rules, verdicts, raws)]}
     a.out.parent.mkdir(parents=True, exist_ok=True)
