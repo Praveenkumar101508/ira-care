@@ -23,6 +23,7 @@ import hashlib
 import json
 import os
 import sys
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -54,10 +55,39 @@ def data_dir() -> Path:
     return path
 
 
-def get(url: str, timeout: int = 600) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=timeout) as r:   # noqa: S310 - https, figshare's own API
-        return r.read()
+PROVENANCE = REPO / "docs/evidence/dataset_provenance/umafall_v8_provenance.json"
+
+
+def get(url: str, timeout: int = 600, attempts: int = 3) -> bytes:
+    """figshare, with two retries: on 3 December 2026 a Kaggle run got one transient answer with empty fields."""
+    for attempt in range(attempts):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=timeout) as r:   # noqa: S310 - https, figshare's own API
+                return r.read()
+        except (OSError, ValueError) as e:   # URLError is an OSError
+            if attempt == attempts - 1:
+                raise
+            print(f"figshare: {e}; retrying in {30 * (attempt + 1)} s", file=sys.stderr, flush=True)
+            time.sleep(30 * (attempt + 1))
+    raise AssertionError("unreachable")
+
+
+def licence_ok(record: dict) -> None:
+    """Stop unless figshare states CC BY 4.0. If figshare's answer carries no licence at all (every field empty, as one
+    answer did on 3 December 2026), re-read the record once and then rely on the licence recorded from figshare on
+    30 November 2026 (docs/evidence/dataset_provenance/umafall_v8_provenance.json): the archive itself is still checked
+    against that record's sha256 and md5, so only the very file whose licence was recorded is accepted."""
+    lic = record.get("license") or {}
+    if lic.get("name") == "CC BY 4.0":
+        return
+    if any(lic.get(k) for k in ("name", "value", "url")):
+        raise SystemExit(f"figshare states {lic}, not CC BY 4.0: stop and re-check the licence")
+    recorded = json.loads(PROVENANCE.read_text())
+    if recorded.get("licence") != "CC BY 4.0" or not recorded.get("verdict", {}).get("licence_ok"):
+        raise SystemExit(f"figshare's answer has no licence and the recorded provenance is not CC BY 4.0: {recorded.get('licence')}")
+    print(f"figshare's answer carries no licence field; relying on the licence recorded on {recorded.get('read_at')} "
+          f"({recorded['licence']}) for the file with the recorded checksums", file=sys.stderr, flush=True)
 
 
 def main() -> int:
@@ -66,8 +96,10 @@ def main() -> int:
     zpath = target / FILE
     if not zpath.exists() or hashlib.sha256(zpath.read_bytes()).hexdigest() != SHA256:
         record = json.loads(get(API, 60))
-        if record.get("license", {}).get("name") != "CC BY 4.0":
-            raise SystemExit(f"figshare states {record.get('license')}, not CC BY 4.0: stop and re-check the licence")
+        if not (record.get("license") or {}).get("name"):
+            time.sleep(20)
+            record = json.loads(get(API, 60))
+        licence_ok(record)
         entry = next((f for f in record.get("files", []) if f.get("name") == FILE), None)
         if entry is None:
             raise SystemExit(f"{FILE} is not in version 8")

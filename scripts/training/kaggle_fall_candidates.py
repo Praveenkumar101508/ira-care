@@ -25,7 +25,9 @@ DATA = "/tmp/iracare-data"
 
 def run(cmd, **kw):
     print("$ " + " ".join(cmd), flush=True)
-    r = subprocess.run(cmd, text=True, check=False, **kw)
+    r = subprocess.run(cmd, text=True, check=False, stderr=subprocess.PIPE, **kw)
+    if r.stderr:
+        print(r.stderr[-4000:], flush=True)   # stderr on stdout too: Kaggle's log reader shows one stream
     if r.returncode != 0:
         print(f"FAILED rc={r.returncode}", flush=True)
         sys.exit(r.returncode)
