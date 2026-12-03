@@ -3,6 +3,7 @@
 
     python3 scripts/eval/render_fall_reports.py --results docs/evidence/training/fall_reports_2026-12-01.json \
         --findings docs/evaluation/findings.json [--pdf]
+    python3 scripts/eval/render_fall_reports.py --ipqm docs/ai/fall/ipqm_eval.json [--pdf]     # the IPqM-Fall appendix
 
 Only aggregate numbers are rendered: no data, no raw signals, no participant identifiers. The findings for each
 dataset are written by a person after reading the results (findings.json) and placed under their own heading.
@@ -196,6 +197,83 @@ def render(key, rep, meta, findings, date):
     return "\n".join(s)
 
 
+IPQM = {
+    "file": "IPqM-Fall_report",
+    "citation": "Torkst, Soares, Bezerra, Rangel, Brandão, Venturini, Oliveira, \"IPqM-Fall: Multi-Sensor Wearable Dataset for "
+                "Military Activities and Falls\", Zenodo, doi:10.5281/zenodo.20431609, CC BY 4.0.",
+}
+
+
+def render_ipqm(ev: dict, proto: dict, date: str) -> str:
+    """Appendix D: the shipped pipeline and the frozen v4 candidate on IPqM-Fall (docs/ai/fall/ipqm_eval.json)."""
+    sh, v4 = ev["shipped"], ev["v4"]
+    name = "IPqM-Fall"
+    def share(a, b):
+        return f"{a:,} / {b:,} ({a / b:.3f})" if b else "–"
+    def pair_rows(block, label_key=None):
+        rows = []
+        for k in sorted(block, key=lambda x: (int(x) if str(x).isdigit() else 0, str(x))):
+            a, b = block[k]["shipped"], block[k]["v4"]
+            rows.append(f"| {label_key(k) if label_key else k} | {share(a['falls_caught'], a['fall_recordings'])} | "
+                        f"{share(b['falls_caught'], b['fall_recordings'])} | {a['adl_false_alarms']} / {a['adl_recordings']} | "
+                        f"{b['adl_false_alarms']} / {b['adl_recordings']} | {a['mo_false_alarms']} / {a['mo_recordings']} | "
+                        f"{b['mo_false_alarms']} / {b['mo_recordings']} |")
+        return ["| Group | Falls caught, shipped | Falls caught, v4 | Daily alarms, shipped | Daily alarms, v4 | "
+                "Military-operation alarms, shipped | Military-operation alarms, v4 |", "| --- | --- | --- | --- | --- | --- | --- |"] + rows
+    ds = proto["dataset"]
+    s = [f"# IRA CARE – Evaluation of the shipped fall pipeline and the v4 candidate on {name}", "",
+         f"{date}. {AUTHORS}.", "",
+         "## 1. Purpose", "", PURPOSE.format(name=name), "",
+         "This dataset was the frozen hold-out for the v4 candidate gate (D-119): the protocol was written before any IRA CARE "
+         "detector was run on it, and the evaluation was run once. It is also the first measurement of the shipped pipeline "
+         "on a Galaxy Watch 4, the watch model IRA CARE builds on, worn on both wrists.", "",
+         "## 2. Data used", "",
+         f"- **Dataset:** {ds['name']}, {ds['record']} (doi:{ds['doi']}), {ds['version_used']}; archive SHA-256 `{ds['sha256']}`, "
+         f"MD5 `{ds['md5']}`; {ds['kept']}.",
+         f"- **Subjects:** {proto['what_the_data_is']['participants']}.",
+         f"- **Devices and signal:** {proto['what_the_data_is']['devices']}; {proto['what_the_data_is']['signal']}; gravity "
+         f"{proto['what_the_data_is']['gravity'].split(':')[0].lower()}.",
+         f"- **Labels:** {proto['what_the_data_is']['labels']}.",
+         f"- **Ethics (as published):** {ds['ethics']}.",
+         f"- **Recordings scored:** {ev['recordings']:,} wrist recordings; {sh['fall_recordings']:,} falls, {sh['adl_recordings']:,} daily "
+         f"activities, {sh['mo_recordings']:,} military operations.", "",
+         "## 3. Method", "",
+         f"- **Protocol:** `{ev['protocol']}`, frozen before the run; {ev['what']}.",
+         f"- **Shipped pipeline:** the watch's rule detector and fall model v3 (TFLite SHA-256 `{ev['model']['tflite_sha256'][:12]}…`, "
+         f"runtime {ev['model']['runtime']}) at the D-115 setting, replayed over each recording.",
+         f"- **v4 candidate:** a six-feature logistic gate on top of the shipped pipeline ({', '.join(ev['gate']['features'])}; "
+         f"threshold {ev['gate']['threshold']:.3f}; hard rule: {ev['gate']['hard_rule']}), frozen before this run.",
+         "- **Promotion gate:** v4 must lose no fall the shipped pipeline catches and raise fewer daily-activity false alarms.",
+         "- **Scoring, per recording:** a fall recording is caught when any alarm falls in it; a daily-activity or military-operation "
+         "recording with any alarm counts as an alarm. False alarms per hour are over the recordings' own duration.", "",
+         "## 4. Results", "",
+         "| | Shipped pipeline | v4 candidate |", "| --- | --- | --- |",
+         f"| Falls caught | {share(sh['falls_caught'], sh['fall_recordings'])} | {share(v4['falls_caught'], v4['fall_recordings'])} |",
+         f"| Daily-activity recordings with a false alarm | {sh['adl_false_alarms']} / {sh['adl_recordings']:,} ({sh['adl_false_alarms_per_hour']} / h) | "
+         f"{v4['adl_false_alarms']} / {v4['adl_recordings']:,} ({v4['adl_false_alarms_per_hour']} / h) |",
+         f"| Military-operation recordings with an alarm | {sh['mo_false_alarms']} / {sh['mo_recordings']} | {v4['mo_false_alarms']} / {v4['mo_recordings']} |",
+         f"| Promotion gate | – | no fall lost: {ev['promotion_gate']['no_fall_lost']}; fewer daily false alarms: "
+         f"{ev['promotion_gate']['fewer_adl_false_alarms']}; **passed: {ev['promotion_gate']['passed']}** |", "",
+         f"**Falls the v4 candidate lost** ({len(ev['falls_lost_by_v4'])}): " +
+         ", ".join(f"participant {f['participant']} {f['wrist'].lower()} {f['code']}" for f in ev["falls_lost_by_v4"]) + ".", "",
+         "**Per wrist:**", ""] + pair_rows(ev["per_wrist"], lambda k: k.title()) + ["",
+         "**Armed (carrying a rifle) and unarmed:**", ""] + pair_rows(ev["armed"], lambda k: "armed" if k == "True" else "unarmed") + ["",
+         "**Per participant** (the dataset's own IDs; both wrists):", ""] + pair_rows(ev["per_participant"], lambda k: f"ID{k}") + ["",
+         "**Per activity code** (the dataset's own codes):", ""] + pair_rows(ev["per_code"]) + ["",
+         "## 5. Findings", "",
+         f"- The shipped pipeline caught {share(sh['falls_caught'], sh['fall_recordings'])} falls on a watch of the same model as the product's, "
+         f"on wrists it never trained on, with {sh['adl_false_alarms_per_hour']} false alarms an hour of daily-activity recording.",
+         f"- v4 cut daily false alarms from {sh['adl_false_alarms']} to {v4['adl_false_alarms']} recordings but lost {len(ev['falls_lost_by_v4'])} falls the "
+         "shipped pipeline caught, so it failed the gate and was rejected (D-119, `docs/ai/fall/V4_IPQM_RESULT.md`, `V4_LIMITS.md`).",
+         f"- Military-operation recordings (running, crawling, jumping with equipment) alarm often ({sh['mo_false_alarms']} of {sh['mo_recordings']}); "
+         "they are not daily activities of the people IRA CARE serves and are reported separately.", "",
+         "## 6. Limitations", ""] + [f"- {l}." for l in ev["limits"]] + [
+         "- Falls are simulated in a test setting; no real fall of an older person is measured.",
+         f"- The run took {ev['seconds_to_run']} s on a build machine, not on a watch; no watch latency is measured.", "",
+         "## 7. Attribution", "", IPQM["citation"], ""]
+    return "\n".join(s)
+
+
 def to_pdf(md: Path) -> Path:
     html = md.with_suffix(".html")
     css = ("body{font-family:Helvetica,Arial,sans-serif;font-size:10.5pt;line-height:1.4;max-width:17cm;margin:auto}"
@@ -215,15 +293,28 @@ def to_pdf(md: Path) -> Path:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--results", type=Path, required=True)
-    ap.add_argument("--findings", type=Path, required=True)
+    ap.add_argument("--results", type=Path, help="fall_reports evidence (renders WEDA-FALL, UMAFall, SisFall)")
+    ap.add_argument("--findings", type=Path, help="findings.json for --results")
+    ap.add_argument("--ipqm", type=Path, help="docs/ai/fall/ipqm_eval.json (renders the IPqM-Fall appendix)")
     ap.add_argument("--date", default="1 December 2026")
     ap.add_argument("--pdf", action="store_true")
     args = ap.parse_args()
+    OUT.mkdir(parents=True, exist_ok=True)
+    if args.ipqm:
+        ev = json.loads(args.ipqm.read_text())
+        proto = json.loads((ROOT / ev["protocol"]).read_text())
+        md = OUT / f"{IPQM['file']}.md"
+        md.write_text(render_ipqm(ev, proto, args.date), encoding="utf-8")
+        print(md)
+        if args.pdf:
+            print(to_pdf(md))
+    if not args.results:
+        return 0
+    if not args.findings:
+        ap.error("--findings is required with --results")
     res = json.loads(args.results.read_text())
     res = res.get("metrics", res)
     findings = json.loads(args.findings.read_text())
-    OUT.mkdir(parents=True, exist_ok=True)
     for key in ("weda_fall", "umafall", "sisfall"):
         if key not in res:
             continue
