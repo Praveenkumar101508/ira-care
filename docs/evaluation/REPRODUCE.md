@@ -26,7 +26,7 @@ The data stays outside the repository and never enters the kernel's saved output
 ```bash
 # On the private Kaggle kernel (what run_kaggle.py pushes and runs):
 python3 scripts/training/run_kaggle.py fall_reports             # without SisFall
-python3 scripts/training/run_kaggle.py fall_reports --with-sisfall   # with the owner's private dataset ira-care-sisfall
+python3 scripts/training/run_kaggle.py fall_reports --with-sisfall   # with the owner's private dataset sisfall (unpacked release)
 
 # By hand, on any machine with TensorFlow, with the data in a private directory:
 export IRACARE_DATA_DIR=/private/fall-data
