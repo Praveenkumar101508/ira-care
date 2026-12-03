@@ -62,7 +62,7 @@ stored in the evidence files.
 | Run 7 | 32/34 → 3/34 | 25/34 → 25/34 | 20/26 → 10/26 | 22/26 → 21/26 |
 | Run 8 | 32/34 → 3/34 | 26/34 → 26/34 | 20/26 → 10/26 | 23/26 → 23/26 |
 
-Hold-out sets (the 53 distress turns in the round 10 and 11 hold-out sets):
+Hold-out runs (53 distress turns: 27 in the round 10 and 11 hold-out sets, and 26 in the 162-turn set):
 
 | Hold-out run | Base | Fine-tuned |
 | --- | --- | --- |
