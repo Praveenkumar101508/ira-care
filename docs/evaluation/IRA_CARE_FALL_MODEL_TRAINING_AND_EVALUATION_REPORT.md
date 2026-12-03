@@ -9,7 +9,7 @@
 - **The shipped fall model is v3**: a 6,705-parameter one-dimensional convolutional network in an 18,216-byte TensorFlow Lite file, trained on BITS-2 (wrist) with UCI HAR negatives, run on the watch at a 1.6 g candidate level and threshold 0.9 (D-115). It has not changed in this programme.
 - **On its own held-out participants** the v3 model path caught 241 / 316 (0.763) falls against the rule detector's 195 / 316 (0.617), with 9.85 alarms an hour of daily activity against 52.84.
 - **On four independent datasets it never trained on**, the shipped pipeline caught 347 / 350 (0.991) WEDA-FALL falls, 199 / 208 (0.957) UMAFall wrist falls, 1,613 / 1,798 (0.897) SisFall falls (waist sensor) and 1,023 / 1,131 (0.905) IPqM-Fall wrist falls. Its false-alarm rate on recorded daily activity ranges from 2.2 an hour (IPqM-Fall) to 86.9 an hour (WEDA-FALL's older adults).
-- **Every retrained candidate cut false alarms by losing falls.** Candidates A, B and C (3 December), v4 on IPqM-Fall (D-119) and the bounded candidate round below were each measured against the promotion rule (lose no fall the shipped pipeline catches, and raise fewer false alarms) and none met it on every set.
+- **Every retrained candidate cut false alarms by losing falls.** Candidates A, B and C (3 December), v4 on IPqM-Fall (D-119) and the bounded candidate round below were each measured against the promotion rule (lose no fall the shipped pipeline catches, and raise fewer false alarms) and none met it; the candidate round's own verdict is in section 5.6.
 - **What is measured here is laboratory recordings of simulated falls**, mostly by young volunteers. No real fall of an older person, no wear in a home and no watch of the product's own has been measured. Those are future physical-validation requirements, not results.
 
 ## 1. Purpose and scope
@@ -27,7 +27,7 @@ This report consolidates every fall-model training and evaluation result recorde
 | SisFall (official release) | ADXL345, waist | 38 (young and older) | 4505 | CC BY 2.5 (author's written confirmation) | experiments A and G, reports, shipped-model reference |
 | IPqM-Fall (Zenodo 20431609) | Galaxy Watch 4, both wrists | 15 military personnel | 3231 wrist recordings | CC BY 4.0 (Zenodo metadata, read 1 December 2026) | frozen hold-out for v4 (D-119); shipped-pipeline reference |
 
-Licence conditions, confirmations and handling rules: `docs/datasets/LICENCES.md`; IPqM-Fall's frozen protocol: `docs/ai/fall/IPQM_FALL_FROZEN_PROTOCOL.json`. KFall is not cleared and is not used. No dataset is committed to the repository; every job fetches it afresh and verifies its digest.
+Licence conditions, confirmations and handling rules: `docs/datasets/LICENCES.md`; IPqM-Fall's frozen protocol: `docs/ai/fall/IPQM_FALL_FROZEN_PROTOCOL.json`. The one further dataset considered on 1 December 2026 is not licence-cleared and is not used (`docs/datasets/LICENCES.md`). No dataset is committed to the repository; every job fetches it afresh and verifies its digest.
 
 ## 3. The shipped model
 
@@ -134,9 +134,44 @@ v4 lost 9 falls the shipped pipeline caught, every one a fall where the wrist ke
 
 ### 5.6 The bounded candidate round (3 December 2026)
 
-The round's evidence file was not available when this report was rendered; the per-dataset reports' fold-to-fold variation is shown instead. Re-render with `--candidates <evidence>` once the Kaggle job's results are recorded.
+Candidates: v3_arch, cnn_wide, tcn, cnn_gru, multiscale; seeds screen; settings B (B: wrist only, UMAFall + WEDA-FALL; A: wrist + SisFall). Evidence: docs/evidence/training/fall_candidates_2026-12-03_screening.json.
 
-![Fold spread](figures/fall_seed_and_fold_spread.png)
+| Candidate | Seed | Setting, threshold | WEDA-FALL falls caught | WEDA daily alarmed | WEDA older adults /h | UMAFall falls caught | UMAFall daily alarmed | Parameters | TFLite bytes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Shipped v3 (BITS-2 + UCI HAR) | – | – | 347 / 350 (0.991) | 128 / 462 | 86.9 | 199 / 208 (0.957) | 54 / 536 | – | – |
+| v3_arch | screen | B, rule-matching | 310 / 350 (0.886) | 15 / 462 | 1.5 | 174 / 208 (0.837) | 4 / 536 | 6,705 | 32,480 |
+|  | screen | B, matched to v3 | 343 / 350 (0.980) | 55 / 462 | 10.0 | 195 / 208 (0.938) | 24 / 536 | 6,705 | 32,480 |
+| cnn_wide | screen | B, rule-matching | 313 / 350 (0.894) | 21 / 462 | 0.6 | 169 / 208 (0.812) | 10 / 536 | 8,497 | 40,304 |
+|  | screen | B, matched to v3 | 335 / 350 (0.957) | 42 / 462 | 5.8 | 193 / 208 (0.928) | 29 / 536 | 8,497 | 40,304 |
+| tcn | screen | B, rule-matching | 268 / 350 (0.766) | 18 / 462 | 0.9 | 142 / 208 (0.683) | 9 / 536 | 5,649 | 36,136 |
+|  | screen | B, matched to v3 | 341 / 350 (0.974) | 126 / 462 | 47.5 | 200 / 208 (0.962) | 71 / 536 | 5,649 | 36,136 |
+| cnn_gru | screen | B, rule-matching | 311 / 350 (0.889) | 21 / 462 | 1.5 | 182 / 208 (0.875) | 7 / 536 | 4,713 | 62,540 |
+|  | screen | B, matched to v3 | 345 / 350 (0.986) | 74 / 462 | 22.7 | 200 / 208 (0.962) | 37 / 536 | 4,713 | 62,540 |
+| multiscale | screen | B, rule-matching | 296 / 350 (0.846) | 16 / 462 | 0.6 | 164 / 208 (0.788) | 4 / 536 | 3,897 | 22,720 |
+|  | screen | B, matched to v3 | 345 / 350 (0.986) | 86 / 462 | 8.5 | 199 / 208 (0.957) | 39 / 536 | 3,897 | 22,720 |
+
+**Against the promotion rule, per setting and threshold:**
+
+| Candidate | Seed | Setting | Threshold | Loses no fall v3 catches | Fewer daily alarms on both sets | Promotion rule |
+| --- | --- | --- | --- | --- | --- | --- |
+| v3_arch | screen | B | rule matching | no: 62 fewer falls caught | yes | fails |
+| v3_arch | screen | B | matched shipped v3 | no: 8 fewer falls caught | yes | fails |
+| cnn_wide | screen | B | rule matching | no: 64 fewer falls caught | yes | fails |
+| cnn_wide | screen | B | matched shipped v3 | no: 18 fewer falls caught | yes | fails |
+| tcn | screen | B | rule matching | no: 136 fewer falls caught | yes | fails |
+| tcn | screen | B | matched shipped v3 | no: 5 fewer falls caught | no | fails |
+| cnn_gru | screen | B | rule matching | no: 53 fewer falls caught | yes | fails |
+| cnn_gru | screen | B | matched shipped v3 | no: 1 fewer falls caught | yes | fails |
+| multiscale | screen | B | rule matching | no: 86 fewer falls caught | yes | fails |
+| multiscale | screen | B | matched shipped v3 | no: 2 fewer falls caught | yes | fails |
+
+**No candidate setting passes the promotion rule on both sets.**
+
+![Training curves](figures/fall_training_curves.png)
+
+Training and validation loss per epoch for one fold of each candidate; the vertical line is the epoch kept.
+
+![Seed and fold spread](figures/fall_seed_and_fold_spread.png)
 
 ### 5.7 Threshold comparison
 
@@ -162,7 +197,7 @@ Every threshold is chosen on validation participants and frozen before the test 
 | Confirmation stage | a post-impact stillness check to remove hand-impact false alarms | lost 2 of the 217 falls the shipped pipeline caught and removed none of the 10 recorded false alarms; stays off | D-103, D-110, `recorded_confirmation.json` |
 | v4 gate | six-feature logistic gate on top of v3 | lost 9 IPqM-Fall falls the shipped pipeline caught | D-119, `V4_IPQM_RESULT.md` |
 | A, B, C (3 December) | v3's architecture retrained on SisFall, UMAFall and WEDA-FALL | each caught fewer falls than the shipped v3 on the same people | `SISFALL_EXPERIMENTS.md` |
-| Candidate round | five architectures, predefined seeds, both frozen thresholds | evidence pending at render time | `fall_candidates.py`, `COMPUTE_LEDGER_2026-12-03.md` |
+| Candidate round | five architectures, predefined seeds, both frozen thresholds | see section 5.6 | `fall_candidates.py`, `COMPUTE_LEDGER_2026-12-03.md` |
 
 ## 7. The alarm chain
 
@@ -192,7 +227,8 @@ The model is stage 3 of a fifteen-stage chain from the accelerometer to the care
 | alarm_chain | docs/evidence/eval/alarm_chain_2026-12-03.json | 12400d760202 |
 | manifest_experiments | docs/ai/fall/split_manifest_experiments.json | 9f51a6130523 |
 | manifest_reports | docs/ai/fall/split_manifest_reports.json | a6b329be6d70 |
-| ledger | docs/evidence/training/COMPUTE_LEDGER_2026-12-03.md | 4f03b821c2fa |
+| ledger | docs/evidence/training/COMPUTE_LEDGER_2026-12-03.md | 3001f0a17581 |
+| candidates 1 | docs/evidence/training/fall_candidates_2026-12-03_screening.json | 14985cc045eb |
 
 Kaggle kernels, commits, seeds and compute time per job: `docs/evidence/training/COMPUTE_LEDGER_2026-12-03.md` and `docs/evaluation/REPRODUCE.md`. Scripts: `scripts/training/fall_experiments.py`, `fall_reports.py`, `fall_candidates.py`, `fall_repro.py`, `scripts/eval/fall_ipqm_eval.py`, and this renderer.
 

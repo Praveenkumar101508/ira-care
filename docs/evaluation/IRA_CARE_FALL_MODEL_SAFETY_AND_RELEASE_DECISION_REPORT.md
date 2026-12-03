@@ -28,11 +28,24 @@ A candidate replaces the shipped pipeline only if, on held-out participants it h
 | A: SisFall + UMAFall + WEDA-FALL | WEDA 35, UMAFall 12 | WEDA 32 against 128 | failed (1) |
 | B: UMAFall + WEDA-FALL | WEDA 26, UMAFall 21 | WEDA 29 against 128 | failed (1) |
 | C: WEDA-FALL only | WEDA 72, UMAFall 62 | WEDA 12 against 128 | failed (1) |
-| Candidate round (section 3) | see the training report, section 5.6 |  | evidence pending |
+| Candidate round (section 3) | see the training report, section 5.6 |  | no setting passes |
 
 ## 3. The bounded candidate round
 
-The round's evidence was not available when this report was rendered (`--candidates`).
+| Candidate | Seed | Setting | Threshold | Loses no fall v3 catches | Fewer daily alarms on both sets | Promotion rule |
+| --- | --- | --- | --- | --- | --- | --- |
+| v3_arch | screen | B | rule matching | no: 62 fewer falls caught | yes | fails |
+| v3_arch | screen | B | matched shipped v3 | no: 8 fewer falls caught | yes | fails |
+| cnn_wide | screen | B | rule matching | no: 64 fewer falls caught | yes | fails |
+| cnn_wide | screen | B | matched shipped v3 | no: 18 fewer falls caught | yes | fails |
+| tcn | screen | B | rule matching | no: 136 fewer falls caught | yes | fails |
+| tcn | screen | B | matched shipped v3 | no: 5 fewer falls caught | no | fails |
+| cnn_gru | screen | B | rule matching | no: 53 fewer falls caught | yes | fails |
+| cnn_gru | screen | B | matched shipped v3 | no: 1 fewer falls caught | yes | fails |
+| multiscale | screen | B | rule matching | no: 86 fewer falls caught | yes | fails |
+| multiscale | screen | B | matched shipped v3 | no: 2 fewer falls caught | yes | fails |
+
+No setting passed. The round is closed: the directive allows one bounded round, and repeating it on the same datasets is not justified.
 
 ## 4. Measured, targeted, and still to be validated physically
 
@@ -67,4 +80,4 @@ The round's evidence was not available when this report was rendered (`--candida
 | Appendices A to D | `docs/evaluation/WEDA-FALL_report.md`, `UMAFall_report.md`, `SisFall_report.md`, `IPqM-Fall_report.md` |
 | Alarm chain | `docs/evaluation/ALARM_CHAIN_EVALUATION.md` |
 | Model cards and decisions | `docs/ai/fall/MODEL_CARD_V3.md`, `V4_IPQM_RESULT.md`, `LOWIMPACT_CANDIDATE.md`, `docs/DECISIONS.md` (D-080, D-110, D-115, D-119) |
-| Evidence files | `docs/evidence/training/fall_experiments_2026-12-03_sisfall.json`, `docs/evidence/training/fall_reports_2026-12-03_sisfall.json`, `docs/evidence/training/fall_reports_2026-12-01.json`, `docs/evidence/training/fall_reports_2026-12-02_corrected.json`, `docs/ai/fall/ipqm_eval.json`, `docs/ai/fall/IPQM_FALL_FROZEN_PROTOCOL.json`, `docs/ai/fall/results_v3.json`, `docs/ai/fall/fall_model_v2.json`, `docs/evidence/eval/alarm_chain_2026-12-03.json`, `docs/ai/fall/split_manifest_experiments.json`, `docs/ai/fall/split_manifest_reports.json`, `docs/evidence/training/COMPUTE_LEDGER_2026-12-03.md` |
+| Evidence files | `docs/evidence/training/fall_experiments_2026-12-03_sisfall.json`, `docs/evidence/training/fall_reports_2026-12-03_sisfall.json`, `docs/evidence/training/fall_reports_2026-12-01.json`, `docs/evidence/training/fall_reports_2026-12-02_corrected.json`, `docs/ai/fall/ipqm_eval.json`, `docs/ai/fall/IPQM_FALL_FROZEN_PROTOCOL.json`, `docs/ai/fall/results_v3.json`, `docs/ai/fall/fall_model_v2.json`, `docs/evidence/eval/alarm_chain_2026-12-03.json`, `docs/ai/fall/split_manifest_experiments.json`, `docs/ai/fall/split_manifest_reports.json`, `docs/evidence/training/COMPUTE_LEDGER_2026-12-03.md`, `docs/evidence/training/fall_candidates_2026-12-03_screening.json` |

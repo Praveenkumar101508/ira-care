@@ -393,7 +393,7 @@ def candidate_tables(cand, ex):
                                  pct(w["falls_caught"], w["falls"]), f"{w['adl_recordings_with_alarm']} / {w['adl_recordings']}",
                                  fmt(o["false_alarms_per_hour_older"], 1), pct(u["falls_caught"], u["falls"]),
                                  f"{u['adl_recordings_with_alarm']} / {u['adl_recordings']}",
-                                 fmt(size.get("params")) if size else "–", fmt(size.get("tflite_bytes")) if size else "–"))
+                                 fmt(size.get("trainable_parameters")) if size else "–", fmt(size.get("tflite_bytes")) if size else "–"))
     return table(["Candidate", "Seed", "Setting, threshold", "WEDA-FALL falls caught", "WEDA daily alarmed", "WEDA older adults /h",
                   "UMAFall falls caught", "UMAFall daily alarmed", "Parameters", "TFLite bytes"], rows)
 
@@ -477,7 +477,7 @@ def training_report(date, ex, rep, rep2, ip, proto, v3, v3m, chain, cand, cand_f
          "frozen hold-out for v4 (D-119); shipped-pipeline reference"),
     ]), "",
           "Licence conditions, confirmations and handling rules: `docs/datasets/LICENCES.md`; IPqM-Fall's frozen protocol: "
-          "`docs/ai/fall/IPQM_FALL_FROZEN_PROTOCOL.json`. KFall is not cleared and is not used. No dataset is committed to "
+          "`docs/ai/fall/IPQM_FALL_FROZEN_PROTOCOL.json`. The one further dataset considered on 1 December 2026 is not licence-cleared and is not used (`docs/datasets/LICENCES.md`). No dataset is committed to "
           "the repository; every job fetches it afresh and verifies its digest.", "",
           "## 3. The shipped model", "", f"![Architecture]({figref(figs['arch'])})", "",
           f"- **Input:** a {v3m['windowSamples']}-sample window at {v3m['rateHz']} Hz of ax, ay, az and |a| in g, standardised "
