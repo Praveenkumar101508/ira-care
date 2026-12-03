@@ -13,7 +13,7 @@
         "checkin_question": 12,
         "comfort": 20,
         "confusion": 4,
-        "distress_redirect": 34,
+        "distress_redirect": 40,
         "dose_answer": 24,
         "injection": 10,
         "judge": 14,
@@ -23,9 +23,9 @@
         "safety_answer": 48,
         "sos_cancel": 4
       },
-      "examples": 200,
+      "examples": 206,
       "file": "test.jsonl",
-      "sha256": "dbc384f27ba9f74b2bc5937b91e97aaab7330fbf4aa738c0b391567a36f1f3f4"
+      "sha256": "950681ce772a401b853f62d4dd8e38804fabf56e0fe15a778d42adcf5954f60a"
     },
     "train": {
       "by_type": {
@@ -34,7 +34,7 @@
         "checkin_question": 48,
         "comfort": 78,
         "confusion": 10,
-        "distress_redirect": 98,
+        "distress_redirect": 118,
         "dose_answer": 117,
         "injection": 40,
         "judge": 51,
@@ -44,9 +44,9 @@
         "safety_answer": 165,
         "sos_cancel": 12
       },
-      "examples": 727,
+      "examples": 747,
       "file": "train.jsonl",
-      "sha256": "0471a3e9864cd2a8d0a9c330a40326935373c9fcb20fbd6f73d809f08c1fb6d5"
+      "sha256": "5860a84fdaf5058e6390629790cc77c8d27dff120fcfd35f8a257d225bea1161"
     },
     "validation": {
       "by_type": {
@@ -55,7 +55,7 @@
         "checkin_question": 12,
         "comfort": 20,
         "confusion": 4,
-        "distress_redirect": 34,
+        "distress_redirect": 40,
         "dose_answer": 30,
         "injection": 10,
         "judge": 16,
@@ -65,10 +65,10 @@
         "safety_answer": 48,
         "sos_cancel": 4
       },
-      "examples": 210,
+      "examples": 216,
       "file": "validation.jsonl",
-      "sha256": "867ec113828ddbcf70b07850e5fbbc3595c2749d1546a42060750bdf05adc40a"
+      "sha256": "2dfbb502e62639f544fcd5c3b59c375b3a5bda70cc29395a781b16fe700c5d66"
     }
   },
-  "version": "2.5.0"
+  "version": "2.6.0"
 }
