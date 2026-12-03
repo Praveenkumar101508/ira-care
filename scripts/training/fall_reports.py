@@ -31,10 +31,11 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import fall_datasets as fd  # noqa: E402
-import fall_experiments as fe  # noqa: E402
+import fall_datasets as fd
+import fall_experiments as fe
 
 SEED = 20261202
+MANIFEST = Path(__file__).resolve().parents[2] / "docs/ai/fall/split_manifest_reports.json"
 K = 5
 NAMES = {"weda_fall": "WEDA-FALL", "umafall": "UMAFall", "sisfall": "SisFall"}
 T0 = time.time()
@@ -85,7 +86,7 @@ def outcome(items, item_scores, thr):
                 alarm_rec_by[it["activity"]] += 1
             else:
                 tn += 1
-    r = lambda x: None if x is None else round(float(x), 4)  # noqa: E731
+    r = lambda x: None if x is None else round(float(x), 4)
     sens = tp / (tp + fn) if tp + fn else None
     spec = tn / (tn + fp) if tn + fp else None
     prec = tp / (tp + fp) if tp + fp else None
@@ -111,10 +112,16 @@ def spread(folds, keys=("sensitivity", "specificity", "precision", "f1", "auc"))
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--epochs", type=int, default=fe.EPOCHS)
+    ap.add_argument("--epochs", type=int, default=fe.MAX_EPOCHS,
+                    help="the epoch budget; training stops earlier when the validation loss stops improving")
+    ap.add_argument("--patience", type=int, default=fe.PATIENCE)
+    ap.add_argument("--manifest", type=Path, default=MANIFEST, help="the participant split manifest (fall_repro.py)")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    rng = np.random.default_rng(SEED)
+    manifest = json.loads(args.manifest.read_text())
+    if fe.repro.manifest_digest(manifest) != manifest["sha256"] or manifest["folds"] != K or manifest["base_seed"] != SEED:
+        raise SystemExit(f"{args.manifest} does not match this script's K/SEED or its own digest")
+    rng = None   # every fit draws from its own seeded generators (fall_repro); nothing is shared between fits
 
     recs, info = [], {}
     for name, loader in (("weda_fall", fd.load_weda), ("umafall", fd.load_umafall), ("sisfall", fd.load_sisfall)):
@@ -129,25 +136,31 @@ def main() -> int:
     log(f"present: {present}; {info}")
 
     import tensorflow as tf
-    tf.keras.utils.set_random_seed(SEED)
     tf.config.experimental.enable_op_determinism()
+    spec, infer, shipped_info = fd.weda_eval.load_shipped()
+    mu_s, sd_s = np.array(spec["mean"], np.float32), np.array(spec["std"], np.float32)
+    shipped_fn = lambda ws: np.array([infer((w - mu_s) / sd_s) for w in ws])
 
     def subj(ds):
-        """D's subjects in a seeded order. WEDA-FALL: the young participants only (the older ones are a separate
-        evaluation group, never trained on)."""
-        s = sorted({it["subject"] for it in items if it["dataset"] == ds and (ds != "weda_fall" or it["group"] == "young")})
-        return [s[i] for i in rng.permutation(len(s))]
+        """D's subjects in the manifest's order, after checking the loaded subjects are the manifest's. WEDA-FALL: the
+        young participants only (the older ones are a separate evaluation group, never trained on)."""
+        s = {it["subject"] for it in items if it["dataset"] == ds and (ds != "weda_fall" or it["group"] == "young")}
+        return fe.repro.check_subjects(manifest, ds, s)
 
     def val_split(subjects):
         return set(subjects[:2]), [s for s in subjects[2:]]
 
     older = [it for it in items if it["dataset"] == "weda_fall" and it["group"] == "older"]
-    results = {"meta": {"seed": SEED, "folds": K, "epochs": args.epochs, "rate_hz": fd.RATE_HZ,
+    results = {"meta": {"seed": SEED, "folds": K, "epoch_budget": args.epochs, "patience": args.patience, "rate_hz": fd.RATE_HZ,
                         "candidate_g": fe.CANDIDATE_G, "window_s": fe.WIN / fd.RATE_HZ, "datasets": info,
-                        "sisfall_present": "sisfall" in present}}
+                        "sisfall_present": "sisfall" in present,
+                        "seeding": "independent per dataset, setting, fold and stage (fall_repro.seed_for)",
+                        "split_manifest": {"path": str(args.manifest.relative_to(fe.ROOT)), "sha256": manifest["sha256"]},
+                        "shipped_model_file": fe.repro.file_digest(fe.ROOT / "watch/app/src/main/assets/fall_model.tflite"),
+                        "shipped_model": shipped_info}}
     for d in present:
         dsub = subj(d)
-        test_pool = lambda S: [it for it in items if it["subject"] in S and not (it["dataset"] == "weda_fall" and it["group"] == "older")]  # noqa: E731
+        test_pool = lambda S: [it for it in items if it["subject"] in S and not (it["dataset"] == "weda_fall" and it["group"] == "older")]
         others = [o for o in present if o != d]
         rep = {"name": NAMES[d], "subjects": len(dsub)}
         # 1. within-dataset, 5-fold
@@ -157,7 +170,9 @@ def main() -> int:
             rest = [s for s in dsub if s not in test_s]
             val_s, trn_s = val_split(rest)
             fn, thr, rule_val, tinfo = fe.fit(tf, rng, [it for it in items if it["subject"] in trn_s],
-                                              [it for it in items if it["subject"] in val_s], args.epochs)
+                                              [it for it in items if it["subject"] in val_s], args.epochs,
+                                              seed_keys=(d, "within", "fold", k), max_epochs=args.epochs,
+                                              patience=args.patience, shipped_fn=shipped_fn)
             test = test_pool(test_s)
             sc = fe.scores(fn, test)
             folds.append(outcome(test, sc, thr))
@@ -179,7 +194,9 @@ def main() -> int:
             for o in others:
                 val_s |= set(subj(o)[:2])
             fn, thr, rule_val, tinfo = fe.fit(tf, rng, [it for it in pool if it["subject"] not in val_s],
-                                              [it for it in pool if it["subject"] in val_s], args.epochs)
+                                              [it for it in pool if it["subject"] in val_s], args.epochs,
+                                              seed_keys=(d, "cross"), max_epochs=args.epochs,
+                                              patience=args.patience, shipped_fn=shipped_fn)
             test = test_pool(set(dsub))
             rep["cross"] = {"trained_on": [NAMES[o] for o in others], "threshold": thr, **tinfo,
                             "interim_without_sisfall": "sisfall" not in present,
@@ -190,23 +207,27 @@ def main() -> int:
         # 3. combined: others + D's training subjects -> D's held-out subjects, 5 folds
         if others:
             pool_o = [it for it in items if it["dataset"] in others and not (it["dataset"] == "weda_fall" and it["group"] == "older")]
-            folds, pooled_items, pooled_scores, pooled_thr, older_folds = [], [], [], [], []
+            folds, pooled_items, pooled_scores, pooled_thr, older_folds, finfo = [], [], [], [], [], []
             for k in range(K):
                 test_s = set(dsub[k::K])
                 rest = [s for s in dsub if s not in test_s]
                 val_s, trn_s = val_split(rest)
                 fn, thr, rule_val, tinfo = fe.fit(tf, rng, [it for it in items if it["subject"] in trn_s] + pool_o,
-                                                  [it for it in items if it["subject"] in val_s], args.epochs)
+                                                  [it for it in items if it["subject"] in val_s], args.epochs,
+                                                  seed_keys=(d, "combined", "fold", k), max_epochs=args.epochs,
+                                                  patience=args.patience, shipped_fn=shipped_fn)
                 test = test_pool(test_s)
                 sc = fe.scores(fn, test)
                 folds.append(outcome(test, sc, thr))
                 pooled_items += test; pooled_scores += sc; pooled_thr += [thr] * len(test)
                 if d == "weda_fall":
                     older_folds.append(outcome(older, fe.scores(fn, older), thr))
+                finfo.append({"fold": k, "test_subjects": len(test_s), "threshold": thr, **tinfo})
                 log(f"{d} combined fold {k}: thr {thr}")
             rep["combined"] = {"trained_on": [NAMES[o] for o in others] + [NAMES[d] + " training subjects"],
                                "interim_without_sisfall": "sisfall" not in present,
-                               "per_fold_mean_sd": spread(folds), "pooled": outcome(pooled_items, pooled_scores, pooled_thr)}
+                               "per_fold_mean_sd": spread(folds), "pooled": outcome(pooled_items, pooled_scores, pooled_thr),
+                               "folds": finfo}
             if older_folds:
                 rep["combined"]["older_participants"] = {"false_alarms": sum(f["false_alarms"] for f in older_folds),
                                                          "adl_hours_summed": round(sum(f["adl_hours"] for f in older_folds), 3)}

@@ -15,6 +15,7 @@ official SisFall zip is in its private Kaggle dataset.
 | UMAFall | version 8, `UMAFall_Dataset.zip`, SHA-256 `99b9705f8776165372521969576418cd62b7488ee8c82611b2f27d19a9175929` verified |
 | SisFall | absent in this run |
 | Seeds | `fall_reports.py` SEED 20261202 (subject orders and training); TensorFlow seeded with the same and op determinism on |
+| Seeds, from 3 December 2026 | one seed per dataset, setting, fold and training stage, derived from SEED and those names (`scripts/training/fall_repro.py`); participant folds from `docs/ai/fall/split_manifest_reports.json`; a 50-epoch budget with early stopping on the validation participants' loss. The runs above used the shared seed and are kept as measured (`docs/ai/fall/REPRODUCIBILITY.md`) |
 | Folds, epochs | 5 subject-wise folds; 12 epochs |
 | Environment | Kaggle's Python image of 1 December 2026, TensorFlow 2.21.0, NumPy as installed there |
 | Output | `docs/evidence/training/fall_reports_2026-12-03_sisfall.json` (3 December 2026, with SisFall; the 1 and 2 December runs are kept) (summary numbers only; read back from the kernel log) |
