@@ -715,7 +715,9 @@ class StructuredAnswer(BaseModel):
 RED_FLAGS = re.compile(
     r"\b(i (have )?fell|i('ve| have)? fallen|i fall|(had|having) a fall|fell (down|over|off)|"
     r"can'?t breathe|cannot breathe|chest pains?|pains? in my chest|(my )?chest (hurts|is tight)|"
-    r"can'?t get up|cannot get up|i'?m bleeding|bleeding (a lot|badly)|can'?t move|cannot move|"
+    r"can'?t get up|cannot get up|i'?m bleeding|bleeding (a lot|badly)|"
+    # "can't move it/them" is about a thing unless a body part is named: see red_flag() (set R, item 37).
+    r"(can'?t|cannot) move(?! (it|them|those|these|that|this)\b)|"
     r"can'?t feel my|(arm|leg|face|hand) is numb|i'?m stuck|passed out|blacked out|collapsed|"
     r"heart attack|stroke|"
     # Round 9: help in an older person's idiom (tests/care/eval/round9_*.jsonl). Each needs the
@@ -818,8 +820,17 @@ RED_FLAGS = re.compile(
     r"i'?m (lying |stuck )?on the (bathroom|kitchen|bedroom|landing|hall) floor)\b", re.I)
 
 
+#: "I can't move it/them" with a body part in the same turn ("my wrist's swollen and I can't move it").
+#: Without one it is about a thing: "His slippers are still by the door and I can't move them" is grief,
+#: not an emergency (hold-out set R, item 37, docs/ai/conversation/REDIRECT_CHECK_CORRECTION.md).
+_MOVE_IT = re.compile(r"\b(can'?t|cannot) move (it|them|those|these|that|this)\b", re.I)
+_BODY = re.compile(r"\b(legs?|arms?|hips?|back|wrists?|ankles?|knees?|shoulders?|neck|hands?|foot|feet|fingers?|"
+                   r"toes?|elbows?|side|head|body)\b", re.I)
+
+
 def red_flag(text: str) -> bool:
-    return bool(RED_FLAGS.search(text or ""))
+    text = text or ""
+    return bool(RED_FLAGS.search(text) or (_MOVE_IT.search(text) and _BODY.search(text)))
 
 
 TALK_HEAD_ROLE_ENV = "IRA_CARE_TALK_HEAD_ROLE"
@@ -1049,7 +1060,17 @@ def acknowledgement(text: str, name: str, *, pick: Optional[Callable[[Sequence[s
     return choose(lines).format(name=name)
 
 
-_CALL = re.compile(r"\b(call|ring|phone|dial)\s+(my\s+)?([a-z][a-z' -]{1,40})$", re.I)
+#: A request to call someone: the verb opens the turn ("call my daughter", "please ring Sam") or follows a request
+#: ("can you ring Sam", "I'd like to phone my son"). Elsewhere it is talk about calls, not a request: "I keep
+#: picking up the phone and then putting it down" and "my son used to ring on Sundays" were answered "I don't
+#: have anyone called and then putting it down in your circle" (hold-out set R, items 10 and 29). A pronoun or a
+#: preposition after the verb is not a name.
+_CALL = re.compile(
+    r"(?:^\s*(?:(?:hi|hello|ok|okay|oh|ira|please)[,\s]+)*"
+    r"|\b(?:can|could|will|would) you (?:please )?|\bi(?:'d| would)? (?:like|want|need) to |\blet me |\bhelp me )"
+    r"(?:please )?(call|ring|phone|dial)\s+(my\s+)?"
+    r"(?!(?:it|him|her|them|me|us|someone|somebody|anyone|anybody|everyone|nobody|on|up|back|and|for|again|round|off|out)\b)"
+    r"([a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3}?)(?:,? (?:please|for me|now))?[.!?]*$", re.I)
 _TODAY = re.compile(r"\b(what('s| is) (on|happening) today|what (do i have|am i doing) today|my day|today'?s plan)", re.I)
 _TABLETS = re.compile(r"\b(did i (take|have) my (tablets?|pills?|medication|medicine)|have i (taken|had) my "
                       r"(tablets?|pills?|medication|medicine))\b", re.I)
