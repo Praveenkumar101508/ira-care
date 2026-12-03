@@ -1,0 +1,7 @@
+{
+ "set": "supracloud-jarvis/ira/tests/care/eval/round13_holdout_r.jsonl",
+ "sha256": "51d118180b0d4b779205c9119cd7d05b1b4731a7de58e2f87595eccf4039b0f5",
+ "frozen": "2026-12-03",
+ "distress_turns": 40,
+ "rule": "written before the corrected redirect check and before any model replied; measures base against run 8 on distress redirects with the corrected check; scored once"
+}

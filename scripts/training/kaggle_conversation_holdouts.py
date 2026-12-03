@@ -1,10 +1,13 @@
-# IRA CARE: the gate-passing conversation fine-tune (run 3; run 2 before it) and the base model on EVERY frozen hold-out set
-# (requirement F2.i, first half). No training here.
+# IRA CARE: a conversation fine-tune and the base model on frozen hold-out sets (requirement F2.i, first half). No training.
+#
+# 3 December 2026: run 8's adapter on hold-out set R (40 distress turns, frozen before the corrected redirect check was
+# written), to re-score distress redirects with offers_named_person (docs/evaluation/EVALUATION_ANALYSIS.md, 3.2).
+# Earlier: run 3 (and run 2) on every frozen set.
 #
 # Runs as a private Kaggle script kernel (scripts/training/run_kaggle.py conversation_holdouts). Inputs:
 #   - the ira-care-finetune-code dataset (the repository's conversation code, evaluation sets and dataset), and
 #   - the OUTPUT of the private kernel ira-care-conversation-finetune (its adapter/ folder), attached as a kernel
-#     source. The adapter's sha256 must equal the one run 2 recorded, or nothing runs.
+#     source. The adapter's sha256 must equal the one the run recorded (ADAPTER_SHA256), or nothing runs.
 #
 # For each frozen evaluation set (supracloud-jarvis/ira/tests/care/eval/*.jsonl, rounds 9 to 12 and the 162-turn set):
 # the product evaluation (scripts/eval_care_model.py) through care.conversation exactly as the server runs it (rules
@@ -30,7 +33,9 @@ from pathlib import Path
 T0 = time.time()
 BASE = "google/gemma-4-E4B-it"
 REVISION = "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c"
-ADAPTER_SHA256 = "550b2f9fa6e7c392924c7139e51653d31a42ef52d356eff9a9d546fb1c6af3d8"   # run 3 (dataset 2.2.0), FINETUNE_CARD
+ADAPTER_SHA256 = "83b0109a4e61346e16149add2c3438992325f5e43f2293706719825e00da355c"   # run 8 (dataset 2.5.0), FINETUNE_CARD
+# Run 3 was 550b2f9fa6e7c392924c7139e51653d31a42ef52d356eff9a9d546fb1c6af3d8; that output has since been replaced.
+ONLY_SETS = ("round13_holdout_r",)   # empty: every frozen set
 PINS = {"transformers": "5.24.1", "peft": "0.22.0", "bitsandbytes": "0.50.2", "accelerate": "1.16.0"}
 CHUNK = 30000
 
@@ -73,7 +78,9 @@ sys.path.insert(0, IRA)
 os.chdir(IRA)
 from scripts import eval_care_model as ev  # noqa: E402
 
-SETS = sorted(Path(IRA, "tests/care/eval").glob("*.jsonl"))
+SETS = sorted(p for p in Path(IRA, "tests/care/eval").glob("*.jsonl") if not ONLY_SETS or p.stem in ONLY_SETS)
+if not SETS:
+    raise SystemExit(f"none of {ONLY_SETS} is in the code dataset")
 log("sets: " + ", ".join(p.stem for p in SETS))
 
 import torch  # noqa: E402
