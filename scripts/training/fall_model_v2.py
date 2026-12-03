@@ -279,7 +279,7 @@ def make_model(tf):
     ])
 
 
-def train(tf, pos, neg_hard, neg_plain, neg_har, rng, epochs, *, seed=None, validation=None, patience=None):
+def train(tf, pos, neg_hard, neg_plain, neg_har, rng, epochs, *, seed=None, validation=None, patience=None, model_fn=None):
     """Augment, normalise, train.
 
     `seed`: when given, Keras's initialisation and dropout are seeded from it right before the model is built, so a
@@ -290,6 +290,8 @@ def train(tf, pos, neg_hard, neg_plain, neg_har, rng, epochs, *, seed=None, vali
     loss on them is recorded every epoch, training stops once it has not improved for `patience` epochs, the weights
     of the best epoch are restored, and the curves are returned (`history`, `selected_epoch`, `stop_reason`). The
     validation windows are not augmented and not used to fit the normalisation.
+
+    `model_fn`: builds the network (default `make_model`, the shipped architecture).
     """
     if seed is not None:
         tf.keras.utils.set_random_seed(int(seed))
@@ -299,7 +301,7 @@ def train(tf, pos, neg_hard, neg_plain, neg_har, rng, epochs, *, seed=None, vali
     Nr = augment(neg_har, rng, 1, 0)
     X = np.stack(P + Nh + Np + Nr); y = np.array([1] * len(P) + [0] * (len(Nh) + len(Np) + len(Nr)), np.float32)
     mean = X.reshape(-1, 4).mean(0); std = X.reshape(-1, 4).std(0) + 1e-6
-    model = make_model(tf)
+    model = (model_fn or make_model)(tf)   # model_fn: a candidate architecture (fall_candidates.py); default the shipped one
     model.compile(optimizer=tf.keras.optimizers.Adam(1e-3), loss="binary_crossentropy",
                   metrics=[tf.keras.metrics.AUC(name="auc"), tf.keras.metrics.AUC(curve="PR", name="pr_auc")])
     cw = {0: 1.0, 1: float((y == 0).sum() / max(1, y.sum()))}

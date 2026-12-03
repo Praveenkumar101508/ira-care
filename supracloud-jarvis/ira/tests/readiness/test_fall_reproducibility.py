@@ -177,3 +177,33 @@ def test_same_seed_same_weights_whatever_ran_before():
     assert i1["history"] == i2["history"]
     assert i1["epochs_completed"] >= 1 and "selected_epoch" in i1 and i1["stop_reason"]
     assert set(i1["history"]) >= {"loss", "val_loss", "auc", "val_auc", "pr_auc", "val_pr_auc"}
+
+
+# ── The bounded optimisation round (3 December 2026) ─────────────────────────────────────────────────────────────────
+
+def test_candidate_round_is_predefined_and_bounded():
+    """The candidates, the screening seed name and the five shortlist seed names are fixed in code before any result
+    is seen; the kernel script carries the markers the launcher fills, and the launcher refuses a round with no candidates."""
+    src = (TRAINING / "fall_candidates.py").read_text()
+    assert 'SCREENING_SEED_KEY = "screen"' in src
+    assert 'SHORTLIST_SEEDS = ("s1", "s2", "s3", "s4", "s5")' in src
+    for key in ("v3_arch", "cnn_wide", "tcn", "cnn_gru", "multiscale"):
+        assert f'"{key}"' in src
+    kernel = (TRAINING / "kaggle_fall_candidates.py").read_text()
+    for marker in ("__REPO_COMMIT__", "__CANDIDATES__", "__SEEDS__", "__SETTINGS__"):
+        assert marker in kernel
+    assert "/kaggle/working" not in kernel.replace("never into the kernel's output", "")   # data stays in /tmp
+    launcher = (TRAINING / "run_kaggle.py").read_text()
+    assert '"fall_candidates"' in launcher and "fill_round" in launcher
+    assert "needs --candidates" in launcher
+
+
+def test_candidate_fits_are_seeded_by_candidate_seed_setting_and_fold():
+    """Every candidate fit's seed names include the candidate, the seed name, the training setting and the fold, so
+    no two fits in the round share a draw, and a repeat of one is a repeat of exactly one."""
+    src = (TRAINING / "fall_experiments.py").read_text()
+    assert 'seed_keys=("candidate", key, seed_name, exp, "fold", k)' in src
+    assert "model_fn=lambda tf_, key=key: fc.make(tf_, key)" in src
+    # the shipped architecture is the default of the training function, so the experiments are unchanged
+    v2 = (TRAINING / "fall_model_v2.py").read_text()
+    assert "(model_fn or make_model)(tf)" in v2

@@ -56,6 +56,11 @@ JOBS = {
     "fall_experiments": {"code": "kaggle_fall_experiments.py", "slug": "ira-care-fall-experiments",
                          "title": "ira-care-fall-experiments", "gpu": False, "fill_commit": True,
                          "evidence": "fall_experiments_2026-12-03_sisfall.json", "artefact": None},
+    # The bounded optimisation round (3 December 2026): candidate architectures on predefined seeds; CPU is enough.
+    # Markers for the round's arguments are filled from --candidates / --seeds / --candidate-experiments.
+    "fall_candidates": {"code": "kaggle_fall_candidates.py", "slug": "ira-care-fall-candidates",
+                        "title": "ira-care-fall-candidates", "gpu": False, "fill_commit": True, "fill_round": True,
+                        "evidence": "fall_candidates_2026-12-03.json", "artefact": None},
     # The per-dataset report evaluations (docs/evaluation/); CPU is enough.
     "fall_reports": {"code": "kaggle_fall_reports.py", "slug": "ira-care-fall-reports", "title": "ira-care-fall-reports",
                      "gpu": False, "fill_commit": True, "evidence": "fall_reports_2026-12-03_sisfall.json", "artefact": None},
@@ -141,7 +146,7 @@ def kaggle_api():
     return api
 
 
-def push(job: dict, workdir: Path) -> None:
+def push(job: dict, workdir: Path, fill: dict | None = None) -> None:
     import shutil
     import subprocess
     user = os.environ["KAGGLE_USERNAME"]
@@ -152,6 +157,9 @@ def push(job: dict, workdir: Path) -> None:
         sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
         code = workdir / job["code"]
         code.write_text(code.read_text().replace("__REPO_COMMIT__", sha))
+    for marker, value in (fill or {}).items():
+        code = workdir / job["code"]
+        code.write_text(code.read_text().replace(marker, value))
     for extra in job.get("extra_files", []):
         shutil.copy(HERE / extra, workdir / extra)
     meta = {"id": f"{user}/{job['slug']}", "title": job["title"], "code_file": job["code"], "language": "python",
@@ -195,10 +203,21 @@ def main() -> int:
     ap.add_argument("--wait-minutes", type=int, default=120)
     ap.add_argument("--with-sisfall", action="store_true",
                     help="attach the owner's PRIVATE Kaggle dataset sisfall (the official SisFall release, unpacked and unchanged)")
+    ap.add_argument("--candidates", default="", help="fall_candidates: the candidate architectures, comma-separated")
+    ap.add_argument("--seeds", default="screen", help="fall_candidates: the predefined seed names, comma-separated")
+    ap.add_argument("--candidate-experiments", default="B", help="fall_candidates: training settings B and/or A")
+    ap.add_argument("--evidence", default="", help="write the METRICS line to this evidence file name instead of the job's")
     args = ap.parse_args()
     job = dict(JOBS[args.job])
     if args.with_sisfall:
         job["datasets"] = list(job.get("datasets", [])) + ["sisfall"]
+    if args.evidence:
+        job["evidence"] = args.evidence
+    fill = None
+    if job.get("fill_round"):
+        if not args.candidates:
+            raise SystemExit("fall_candidates needs --candidates (fall_candidates.py CANDIDATES)")
+        fill = {"__CANDIDATES__": args.candidates, "__SEEDS__": args.seeds, "__SETTINGS__": args.candidate_experiments.upper()}
     api = kaggle_api()
     started = dt.datetime.now(dt.UTC)
     if not args.fetch:
@@ -206,7 +225,7 @@ def main() -> int:
             upload_finetune_code(ROOT / ".kaggle-runs" / "finetune-code")
         elif job.get("upload_code"):
             upload_code(ROOT / ".kaggle-runs" / "code")
-        push(job, ROOT / ".kaggle-runs" / args.job)
+        push(job, ROOT / ".kaggle-runs" / args.job, fill)
         time.sleep(20)
         deadline = time.time() + args.wait_minutes * 60
         while time.time() < deadline:
