@@ -299,3 +299,66 @@ def test_a_rule_red_flag_still_comes_first_with_the_gate(monkeypatch, no_classif
     m = JudgeModel()
     t = talk("I've fallen and I can't get up", m)
     assert t.needs_help and m.judge_calls == 0 and h.calls == 0
+
+
+# ── Round 14: the gate's own threshold (IRA_CARE_TALK_GATE_THRESHOLD) ───────────────────────────────────────
+
+class _ProbHead:
+    """A classifier whose talk head gives one fixed probability, with the real threshold arithmetic."""
+
+    class _TalkHead:
+        threshold = 0.21
+
+    talk_head = _TalkHead()
+
+    def __init__(self, p):
+        self.p, self.thresholds_used = p, []
+
+    def talk_probability(self, text):
+        return self.p
+
+    def talk_red_flag(self, text, threshold=None):
+        t = self.talk_head.threshold if threshold is None else threshold
+        self.thresholds_used.append(t)
+        return self.p >= t
+
+
+def _reading_with(monkeypatch, p, role, gate_env):
+    from care import classifier
+    h = _ProbHead(p)
+    classifier.use_classifier(h)
+    monkeypatch.setenv(conv.TALK_HEAD_ROLE_ENV, role)
+    if gate_env is None:
+        monkeypatch.delenv(conv.TALK_GATE_THRESHOLD_ENV, raising=False)
+    else:
+        monkeypatch.setenv(conv.TALK_GATE_THRESHOLD_ENV, gate_env)
+    return conv.talk_head_reading("I'm perished after the bus stop"), h
+
+
+def test_gate_threshold_unset_means_the_heads_own_threshold(monkeypatch, no_classifier_after):
+    reading, h = _reading_with(monkeypatch, 0.15, "gate", None)
+    assert reading is False and h.thresholds_used == [0.21]
+    assert conv.talk_gate_threshold() is None
+
+
+def test_gate_threshold_lower_than_the_heads_lets_more_turns_reach_the_judge(monkeypatch, no_classifier_after):
+    reading, h = _reading_with(monkeypatch, 0.15, "gate", "0.11")
+    assert reading is True and h.thresholds_used == [0.11]
+
+
+def test_gate_threshold_is_ignored_when_the_head_acts(monkeypatch, no_classifier_after):
+    """Acting is asking first by itself: the gate's lower threshold must never make the head act more often."""
+    reading, h = _reading_with(monkeypatch, 0.15, "act", "0.11")
+    assert reading is False and h.thresholds_used == [0.21]
+
+
+def test_gate_threshold_above_the_heads_own_is_capped(monkeypatch, no_classifier_after):
+    """A higher gate would lose emergencies the acting head catches; the head's own threshold is the ceiling."""
+    reading, h = _reading_with(monkeypatch, 0.25, "gate", "0.5")
+    assert reading is True and h.thresholds_used == [0.21]
+
+
+@pytest.mark.parametrize("bad", ["", "abc", "0", "1.5", "-0.1"])
+def test_gate_threshold_that_is_not_a_number_in_range_falls_back_to_the_heads_own(monkeypatch, no_classifier_after, bad):
+    reading, h = _reading_with(monkeypatch, 0.15, "gate", bad)
+    assert reading is False and h.thresholds_used == [0.21]

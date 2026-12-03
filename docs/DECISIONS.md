@@ -2512,3 +2512,37 @@ refused.
 The old guard fails 11 of its 17 tests.
 
 **For the clinical safety officer.** This only removes model sentences; nothing new is said.
+
+## D-129 The judge's gate gets a threshold of its own, chosen on recorded evidence (round 14, 3 December 2026)
+
+**Context.** As the judge's gate (D-126) the talk head used its acting threshold, 0.21, and lost one emergency of
+60 on sets L and M. A gate's job is recall. Replaying L and M from the recorded head probabilities and judge
+verdicts, 0.11 is the highest gate that loses nothing the ungated judge catches, for both `gemma4:e2b` and
+`gemma4:e4b`, at 40 judge calls in 120 instead of 34 (ungated: 72). Hold-out set S (30 emergencies, 30 ordinary
+turns) was frozen before any layer scored it; with set N it gives 120 fresh turns on which every option was then
+measured (`docs/ai/conversation/ROUND14_SAFETY_GATE.md`).
+
+**Decision.**
+- `IRA_CARE_TALK_GATE_THRESHOLD` sets the head's threshold when its role is `gate`. Unset keeps round 13's
+  behaviour (the head's own threshold). A value above the head's own is capped at it; it is ignored in role `act`.
+- The judge and the head stay off by default. No head file or prompt changed.
+- The three-band chain (head acts above a high threshold, judge decides in between) measured best on the fresh
+  sets (55 of 60 caught, 8 of 60 flagged, 33 judge calls) and is **not implemented**: it is recorded for the
+  clinical safety officer to ask for or not.
+
+**Measured on the fresh sets S and N together** (rules first in every option): rules alone 12 / 60 caught,
+4 / 60 flagged; head acting at 0.21: 53 / 60, 26 / 60; judge on every turn the rules miss: 53 / 60, 6 / 60, 104
+calls; gate at 0.11 with the judge: 50 / 60, 4 / 60, 68 calls. The judge missed 7 fresh emergencies, 6 of them
+with the head above 0.9, two of them choking or anaphylaxis in unusual words. Four set S emergencies sit below
+0.11 and no gated chain reaches them. The judge ran locally through llama.cpp on the quantised
+`gemma-4-E2B_q4_0` and reproduced round 13's 60 / 60 on L and M (116 / 120 per-turn agreement with the recorded
+Ollama verdicts).
+
+**Tests.** `tests/care/test_care_emergency_judge.py` (the gate threshold: applied only in role `gate`, capped,
+unset and invalid values fall back) and `tests/care/test_care_round14_gate.py` (set S is the frozen file; the
+gate choice is reproducible from the recorded evidence without an encoder; the head file is unchanged).
+
+**For the clinical safety officer.** Nothing is switched on. The gate at 0.11 is a trade recorded with its
+numbers: it loses 3 of 60 fresh emergencies against asking the judge on every turn, and removes 2 false alarms
+and 36 of 104 calls. The judge is not a ceiling: it is the most accurate single layer measured and it still
+missed 7 of 60 fresh emergencies.

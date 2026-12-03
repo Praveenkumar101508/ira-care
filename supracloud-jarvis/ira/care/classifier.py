@@ -131,11 +131,17 @@ class Classifier:
     def read(self, text: str) -> ClassifierReading:
         return self.heads.read(self.encoder([text])[0])
 
-    def talk_red_flag(self, text: str) -> bool:
-        """True when the talk head reads an emergency in what was said (at its threshold)."""
+    def talk_red_flag(self, text: str, threshold: Optional[float] = None) -> bool:
+        """True when the talk head reads an emergency in what was said: at its own threshold, or at the one given
+        (the judge's gate uses a lower one, round 14)."""
+        p = self.talk_probability(text)
+        return p is not None and p >= (self.talk_head.threshold if threshold is None else threshold)
+
+    def talk_probability(self, text: str) -> Optional[float]:
+        """The talk head's probability for what was said; None without a head or for empty text."""
         if self.talk_head is None or not (text or "").strip():
-            return False
-        return self.talk_head.probabilities(self.encoder([text]))[0] >= self.talk_head.threshold
+            return None
+        return float(self.talk_head.probabilities(self.encoder([text]))[0])
 
 
 _instance: Optional[Classifier] = None
