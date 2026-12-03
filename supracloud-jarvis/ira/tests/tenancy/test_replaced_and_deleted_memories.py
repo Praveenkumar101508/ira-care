@@ -63,6 +63,13 @@ from core.editions import EDITION_PRIVATE  # noqa: E402
 from core.identity.principal import Principal  # noqa: E402
 from memory.namespaces import VAULT_NAMESPACE  # noqa: E402
 
+# Forgetting a fact appends to the trust ledger, whose tenant_id is ON DELETE RESTRICT and whose rows no one may
+# delete (023_tenancy.sql, 026_privacy.sql). Under pytest-asyncio 0.24 that append failed in this suite (the pool
+# belonged to another loop) and left nothing; with 1.5 it succeeds, and the fixture's tenant delete then hit the
+# foreign key at teardown. This suite is about memory, not the ledger, so it asks for the accepting ledger by name,
+# as tests/conftest.py says such a suite should (3 December 2026).
+pytestmark = pytest.mark.usefixtures("ledger_recording")
+
 EMBED_DIM = 1024
 OWNER_USERNAME = "admin"
 QUESTION = "When is the synthetic project deadline?"
@@ -184,10 +191,6 @@ async def world(monkeypatch):
             await admin.execute("DELETE FROM tenant_memberships WHERE tenant_id=$1", w.tenant)
             await admin.execute("DELETE FROM workspaces WHERE tenant_id=$1", w.tenant)
             await admin.execute("DELETE FROM organisations WHERE tenant_id=$1", w.tenant)
-            # Forgetting a fact appends to the trust ledger, whose tenant_id is ON DELETE RESTRICT (023_tenancy.sql).
-            # Under pytest-asyncio 0.24 that append silently failed in this suite and the rows were never there;
-            # with 1.5 it succeeds, so they must go before the tenant does (3 December 2026).
-            await admin.execute("DELETE FROM trust_ledger WHERE tenant_id=$1", w.tenant)
             await admin.execute("DELETE FROM tenants WHERE id=$1", w.tenant)
             await admin.execute("DELETE FROM users WHERE id=$1", w.owner)
         finally:
