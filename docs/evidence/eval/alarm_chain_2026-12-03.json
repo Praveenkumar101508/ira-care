@@ -1,0 +1,215 @@
+{
+ "written": "2026-12-03T21:26:30+00:00",
+ "constants": {
+  "watch": {
+   "rule_impact_g_default": 2.5,
+   "rule_still_seconds_default": 20,
+   "rule_still_threshold_g": 0.3,
+   "rule_moving_samples_tolerated": 3,
+   "impact_settle_ms": 1500,
+   "off_wrist_detects_nothing": true,
+   "model_candidate_g_shipped": 1.6,
+   "model_threshold_shipped": 0.9,
+   "model_decides_after_peak_ms": 2000,
+   "model_window_samples": 200,
+   "confirmation_keep_ms": 30000,
+   "confirmation_default_off": true,
+   "same_impact_ms": 1500,
+   "outbox_backoff_first_ms": 5000,
+   "outbox_backoff_max_ms": 300000,
+   "sync_worker_period_minutes": 15,
+   "service_poll_ms": 60000,
+   "service_retry_wait_cap_ms": 300000
+  },
+  "server": {
+   "fall_countdown_s_default": 30,
+   "fall_countdown_s_range": [
+    10,
+    120
+   ],
+   "server_grace_s": 10,
+   "ack_wait_minutes_default": 5,
+   "ask_first_wait_s_default": 60,
+   "monitoring_pass_interval_s": 60,
+   "sos_stream_poll_s": 2.0,
+   "delivery_max_tries": 3,
+   "delivery_send_timeout_s": 20.0,
+   "delivery_concurrency": 8,
+   "delivery_states": [
+    "queued",
+    "accepted",
+    "delivered",
+    "undelivered",
+    "failed",
+    "no_answer",
+    "busy",
+    "logged",
+    "skipped"
+   ],
+   "never_dials_999": true
+  }
+ },
+ "shipped_model_reference": {
+  "source": "docs/evidence/training/fall_experiments_2026-12-03_sisfall.json",
+  "threshold": 0.9,
+  "candidate_g": 1.6,
+  "trained_on": "BITS-2 and UCI HAR (never these datasets)",
+  "weda_fall_young": {
+   "falls": 350,
+   "falls_caught": 347,
+   "sensitivity": 0.9914,
+   "adl_recordings": 462,
+   "adl_recordings_with_alarm": 128,
+   "specificity": 0.7229,
+   "f1": 0.8412,
+   "precision": 0.7305,
+   "false_alarms": 138,
+   "adl_hours": 1.758,
+   "false_alarms_per_hour": 78.4918
+  },
+  "weda_fall_older": {
+   "adl_recordings_older": 157,
+   "adl_recordings_older_with_alarm": 36,
+   "false_alarms_older": 41,
+   "adl_hours_older": 0.472,
+   "false_alarms_per_hour_older": 86.9422
+  },
+  "umafall_wrist": {
+   "falls": 208,
+   "falls_caught": 199,
+   "sensitivity": 0.9567,
+   "adl_recordings": 536,
+   "adl_recordings_with_alarm": 54,
+   "specificity": 0.8993,
+   "f1": 0.8633,
+   "precision": 0.7866,
+   "false_alarms": 72,
+   "adl_hours": 2.206,
+   "false_alarms_per_hour": 32.6438
+  },
+  "sisfall": {
+   "falls": 1798,
+   "falls_caught": 1613,
+   "sensitivity": 0.8971,
+   "adl_recordings_young": 1809,
+   "adl_recordings_young_with_alarm": 260,
+   "specificity_young": 0.8563,
+   "f1": 0.8788,
+   "precision": 0.8612,
+   "false_alarms_young": 304,
+   "adl_hours_young": 9.496,
+   "false_alarms_per_hour_young": 32.0141,
+   "adl_recordings_older": 898,
+   "adl_recordings_older_with_alarm": 21,
+   "false_alarms_older": 21,
+   "adl_hours_older": 5.04,
+   "false_alarms_per_hour_older": 4.1669
+  }
+ },
+ "soak_simulated_day": {
+  "source": "docs/evidence/soak/soak.json",
+  "kind": "simulated day: 289 steps of 5 simulated minutes, run as fast as the machine allows; not 24 wall-clock hours",
+  "measured_at": "2026-11-25T10:55:31+00:00",
+  "people": 200,
+  "escalated": 20,
+  "missing_escalations": 0,
+  "late_escalations": 0,
+  "monitoring_pass_s": {
+   "mean": 0.264,
+   "p95": 0.502,
+   "max": 0.919
+  }
+ },
+ "sample_to_alert": {
+  "source": "docs/evidence/sample_to_alert.json",
+  "measured_at": "2026-11-23T19:27:43.720674+00:00",
+  "upload_to_question_s": 0.028,
+  "question_visible_s": 0.036,
+  "sos_open_s": 106.302,
+  "note": "a heart-rate path, not a fall: the same ask-first and SOS machinery"
+ },
+ "watch_jvm_tests": {
+  "sensors/FallDetectorTest.kt": {
+   "what": "rule detector",
+   "tests": 5
+  },
+  "sensors/RecoveringFallDetectorTest.kt": {
+   "what": "model path (recover mode)",
+   "tests": 9
+  },
+  "sensors/ModelFallDetectorTest.kt": {
+   "what": "model path (gate mode)",
+   "tests": 5
+  },
+  "sensors/FallConfirmationTest.kt": {
+   "what": "confirmation stage",
+   "tests": 8
+  },
+  "sensors/FallModelReleaseTest.kt": {
+   "what": "shipped model file pinned",
+   "tests": 5
+  },
+  "sensors/FallInjectionTest.kt": {
+   "what": "debug-only injection",
+   "tests": 3
+  },
+  "checkin/FallCountdownTest.kt": {
+   "what": "countdown, voice and touch",
+   "tests": 9
+  },
+  "checkin/FallCountdownOverlapTest.kt": {
+   "what": "overlapping detections",
+   "tests": 7
+  },
+  "checkin/FallCountdownIncidentTest.kt": {
+   "what": "incident ids (D-092)",
+   "tests": 10
+  },
+  "checkin/CheckinControllerTest.kt": {
+   "what": "controller actions",
+   "tests": 12
+  },
+  "outbox/OutboxTest.kt": {
+   "what": "offline queue and back-off",
+   "tests": 8
+  },
+  "outbox/OutboxDrainTest.kt": {
+   "what": "drain under lock",
+   "tests": 3
+  },
+  "outbox/SosStateTest.kt": {
+   "what": "SOS state on the wrist",
+   "tests": 2
+  },
+  "queue/OfflineQueueTest.kt": {
+   "what": "offline queue",
+   "tests": 6
+  },
+  "api/CareApiTest.kt": {
+   "what": "device API calls",
+   "tests": 12
+  },
+  "total": 104
+ },
+ "server_db_tests": {
+  "tests/tenancy/test_care_fall_db.py": [
+   "test_the_watch_learns_the_fall_settings_and_a_carer_can_turn_them_off",
+   "test_a_fall_countdown_asks_first_and_im_ok_resolves_it",
+   "test_help_or_silence_during_the_countdown_opens_the_sos_with_location",
+   "test_a_watch_that_was_offline_at_the_countdown_still_opens_a_fall_alert"
+  ],
+  "tests/tenancy/test_care_fall_overlap_db.py": [
+   "test_a_later_detection_is_attached_to_the_same_alert_and_its_deadline_stands",
+   "test_im_ok_for_the_first_prompt_then_the_second_fall_gets_its_own_check",
+   "test_an_ok_that_arrives_after_a_newer_detection_never_resolves_the_alert",
+   "test_a_later_fall_while_the_fall_sos_is_open_opens_no_second_sos",
+   "test_concurrent_events_for_falls_open_at_most_one_sos",
+   "test_a_repeat_is_answered_once_and_a_detection_is_recorded_once"
+  ],
+  "tests/tenancy/test_care_journey_db.py": [
+   "test_the_complete_care_journey_in_twenty_two_steps"
+  ]
+ },
+ "local_unit_run": "388 passed, 1 skipped in 12.37s (18 care and readiness files, this container, 3 December 2026)",
+ "sha256_of_content": "af5a5518791a93dbd5d3f956db0b2c38eb8d9bb600ffb25fb7c8803c8063fb3a"
+}

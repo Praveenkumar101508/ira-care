@@ -8,13 +8,13 @@ not counted here.
 | # | Pushed (UTC) | Kernel | Purpose | Configuration | Status | Runtime | Result | Left |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 2026-12-03 20:27 | ira-care-conversation-holdouts v5 | Set R, base against run 8, corrected redirect check | run 8 adapter sha256 83b0109a…, gemma-4-E4B-it 4ecc2ba6…, 40 turns, two T4s | complete | 525 s | base 7/40, run 8 33/40 (`docs/ai/conversation/REDIRECT_CHECK_CORRECTION.md`) | 9 |
-| 2 | 2026-12-03 21:09 | ira-care-fall-candidates v1 | Fall screening: five candidate architectures, one predefined seed (`screen`), wrist-only setting B | `fall_experiments.py --candidates v3_arch,cnn_wide,tcn,cnn_gru,multiscale --seeds screen --candidate-experiments B`, commit 1f1acde, CPU | running | | | 8 |
+| 2 | 2026-12-03 21:09 | ira-care-fall-candidates v1 | Fall screening: five candidate architectures, one predefined seed (`screen`), wrist-only setting B | `fall_experiments.py --candidates v3_arch,cnn_wide,tcn,cnn_gru,multiscale --seeds screen --candidate-experiments B`, commit 1f1acde, CPU | **error** after 5 min | ~300 s | No result. The UMAFall fetch refused figshare's article record because every licence field came back empty (the same answer failed the `dataset-provenance` workflow on PR #221 at 22:03 UTC). Fixed in 5344d88 (retry figshare; accept a record without a licence field only against the provenance recorded on 30 November) and relaunched as job 4. Counts against the budget. | 8 |
 | 3 | 2026-12-03 21:10 | ira-care-conversation-holdouts v6 | Run 8 and the base model on every frozen set (18 files, 1,015 turns), corrected redirect check: F2.i's hold-out half for run 8 | run 8 adapter sha256 83b0109a…, gemma-4-E4B-it 4ecc2ba6…, `ONLY_SETS = ()`, two T4s | running | | | 7 |
+| 4 | 2026-12-03 21:16 | ira-care-fall-candidates v2 | Job 2 relaunched after the fetch fix: same candidates, seed and setting | same command, commit 5344d88 (merged as a8b9d78, #217), CPU | complete | 3,870.7 s | No candidate passes the promotion rule; cnn_gru and multiscale closest (each 2 WEDA-FALL falls short of the shipped v3 at the matched threshold, with 74 / 37 and 86 / 39 daily recordings alarmed against 128 / 54). Shortlisted. `fall_candidates_2026-12-03_screening.json`, `docs/evaluation/FALL_CANDIDATE_ROUND.md` | 6 |
+| 5 | 2026-12-03 22:24 | ira-care-fall-candidates v3 | Fall shortlist: cnn_gru and multiscale on five predefined seeds, settings B and A (with SisFall) | `--candidates cnn_gru,multiscale --seeds s1,s2,s3,s4,s5 --candidate-experiments B,A --with-sisfall`, commit 82c15c3, CPU; evidence `fall_candidates_2026-12-03_shortlist.json` | running | | | 5 |
 
 Planned, in decision order:
 
-- Fall shortlist: the best one or two candidates of job 2 on five predefined seeds (`s1` to `s5`), wrist-only and
-  with SisFall. One job, CPU.
 - Conversation, only if the gate review after job 3 still needs it: run 8 merged, quantised and served as the base
   is (F2.i, second half). One GPU job.
 
