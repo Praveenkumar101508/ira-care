@@ -1,16 +1,21 @@
 {
  "weda_fall": [
-  "Within WEDA-FALL (5 subject-wise folds) the model caught 294 of 350 falls (sensitivity 0.835 ± 0.073 across folds) with 11 of 462 daily-activity recordings raising an alarm (specificity 0.978 ± 0.023); AUC 0.982 ± 0.011.",
-  "About one fall in six was missed. The most missed fall types were F08 (lateral fall while sitting, 13 of 56) and F03 (backward fall while walking after a slip, 11 of 42).",
-  "On the older participants' daily activities, which no model was trained on, the within-dataset models raised no false alarm in 2.36 hours (summed over the five fold models). The combined models raised 3 (1.3 per hour). The model trained on UMAFall only raised 22 in 0.47 hours (46.7 per hour): a model trained on another device's data alarms far more often on these activities.",
-  "Trained on UMAFall only and tested on all of WEDA-FALL, the model kept the same sensitivity (0.840) but its specificity fell to 0.883 (54 of 462 daily-activity recordings alarmed). That is the gap between the two datasets' devices and protocols.",
-  "Weakness: the threshold rule (validation falls caught at least as often as the watch's rule detector, plus 0.05) reached its 0.95 cap in every within-dataset fold and in the cross-dataset model, so the threshold was not tuned to balance missed falls against false alarms. The falls are young volunteers falling onto a mattress."
+  "Within WEDA-FALL (5 subject-wise folds) the model caught 294 of 350 falls (sensitivity 0.835 ± 0.073 across folds), with 11 of 462 daily-activity recordings raising an alarm (specificity 0.978 ± 0.023) and AUC 0.982 ± 0.011. That is the same as on 1 December: this comparison does not involve SisFall.",
+  "The most missed fall types were F08 (lateral fall while sitting, 13 of 56) and F03 (backward fall while walking after a slip, 11 of 42). The 11 older participants raised no alarm.",
+  "Trained on UMAFall and SisFall only and tested on all of WEDA-FALL, the model caught 293 of 350 falls, but 50 of 462 daily-activity recordings alarmed (specificity 0.892), as did 8 of the older participants' 157 recordings (17.0 an hour).",
+  "Adding UMAFall and SisFall to WEDA-FALL's own training subjects (the combined model) caught 283 of 350, fewer than WEDA-FALL alone (294), with 20 daily-activity alarms. On this dataset, pooling did not help."
  ],
  "umafall": [
-  "Within UMAFall (wrist sensor only, 5 subject-wise folds) the model caught 172 of 208 falls (sensitivity 0.844 ± 0.057 across folds) with 8 of 536 daily-activity recordings raising an alarm (specificity 0.985 ± 0.012); AUC 0.981 ± 0.011.",
-  "Missed falls were spread evenly across the three fall types: backward 13 of 73, forward 12 of 71, lateral 11 of 64. The 8 false alarms came from 8 different activities, one recording each.",
-  "Trained on WEDA-FALL only and tested on all of UMAFall, sensitivity fell to 0.673 (140 of 208) while specificity held (0.980). A wrist model trained on one device's data misses many falls recorded with another.",
-  "Adding WEDA-FALL to the training data (the combined model) lowered sensitivity on UMAFall to 0.769 (160 of 208), below UMAFall alone (0.827), and its precision varied widely across folds (0.913 ± 0.125). Pooling these two datasets did not help here.",
-  "Weakness: UMAFall's wrist sensor samples at about 20 Hz and was resampled to 50 Hz, which cannot restore the sharpest part of an impact; UMAFall gives no fall time, so a fall counts as caught when any alarm falls anywhere in its recording. The threshold reached its 0.95 cap in every within-dataset fold, as on WEDA-FALL."
+  "Within UMAFall (wrist sensor only, 5 subject-wise folds) the model caught 199 of 208 falls (sensitivity 0.952 ± 0.066 across folds), with 35 of 536 daily-activity recordings raising an alarm (specificity 0.938 ± 0.061).",
+  "The 2 December run of the same comparison caught 176 of 208 with 7 alarms. Nothing in the method changed: the seeded random state is shared across the datasets in order, and with SisFall present WEDA-FALL's extra cross-dataset training consumed it first, so the UMAFall folds trained differently and chose thresholds of 0.30 to 0.91 instead of 0.95. These estimates move a long way with random state alone; quote them with their run.",
+  "The false alarms came most from clapping (9 of 41), hands up (8 of 43) and lying down on a bed (6 of 57).",
+  "Trained on WEDA-FALL and SisFall only, the model caught 193 of 208 UMAFall falls, with 53 alarms. The combined model caught 195, with 36 alarms."
+ ],
+ "sisfall": [
+  "Within SisFall (official release, 4,505 recordings, 5 subject-wise folds) the model caught 1,741 of 1,798 falls (sensitivity 0.965 ± 0.038 across folds), with 143 of 2,707 daily-activity recordings raising an alarm (specificity 0.951 ± 0.066) and AUC 0.997 ± 0.003.",
+  "The most missed fall type was F13 (15 of 120); the most frequent false alarms came from D11 (39 of 190), D08 (19 of 190) and D18 (16 of 120). These are the release's own codes; their descriptions are in its Readme.txt.",
+  "Trained on WEDA-FALL and UMAFall only and tested on all of SisFall, the model caught 940 of 1,798 falls (0.523). A wrist model trained on two datasets misses half of a third dataset's falls: cross-device generalisation is the main open risk.",
+  "Adding WEDA-FALL and UMAFall to SisFall's own training subjects (the combined model) caught 1,717 of 1,798, with 49 alarms against 143 for SisFall alone.",
+  "SisFall's sensors are worn at the waist, not the wrist; its falls are young volunteers' simulations. None of this shows accuracy for older adults or for the product's watch."
  ]
 }

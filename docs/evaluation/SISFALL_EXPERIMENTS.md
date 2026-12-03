@@ -64,3 +64,20 @@ Every candidate trades missed falls for fewer false alarms. For a fall alarm, a 
   Cross-device generalisation is the main open risk, as on UMAFall and WEDA-FALL before.
 - **These are young volunteers' simulated falls and research sensors,** not older adults or the product's watch.
   They do not show clinical accuracy.
+
+## The per-dataset reports (5-fold, `scripts/training/fall_reports.py`)
+
+The reports were re-rendered on 3 December 2026 with SisFall, from `fall_reports_2026-12-03_sisfall.json`
+(kernel `ira-care-fall-reports` version 3, 5,445 s): `WEDA-FALL_report.md`, `UMAFall_report.md` and the new
+`SisFall_report.md`, each with its PDF.
+
+| Tested on | Within itself | Trained on the other two | Combined |
+| --- | --- | --- | --- |
+| WEDA-FALL | 294 / 350 caught, 11 / 462 alarmed | 293 / 350, 50 / 462 | 283 / 350, 20 / 462 |
+| UMAFall | 199 / 208, 35 / 536 | 193 / 208, 53 / 536 | 195 / 208, 36 / 536 |
+| SisFall | 1,741 / 1,798, 143 / 2,707 | 940 / 1,798, 87 / 2,707 | 1,717 / 1,798, 49 / 2,707 |
+
+UMAFall's within-dataset figures moved from 176 / 208 and 7 alarms (2 December) to 199 / 208 and 35 alarms, with
+nothing in the method changed. The seeded random state is shared across datasets in order, and SisFall's presence
+changed how much of it was used before UMAFall's folds. These per-dataset estimates are sensitive to random state;
+compare candidates only within one run.

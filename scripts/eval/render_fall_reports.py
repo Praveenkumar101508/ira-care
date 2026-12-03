@@ -57,7 +57,7 @@ DATA = {
     },
     "sisfall": {
         "file": "SisFall_report",
-        "version": "the official release from the authors (the zip's SHA-256 is recorded in docs/datasets/LICENCES.md)",
+        "version": "the official release from the authors (its checksum, a zip SHA-256 or for an unpacked upload a manifest digest of every file, is recorded in docs/datasets/LICENCES.md)",
         "sensors": "the ADXL345 accelerometer (converted to g) and ITG3200 gyroscope (deg/s, not used by the model), with "
                    "the rate and conversion read from the release's Readme",
         "subjects": "all participants (young and older adults), with the dataset's own fall and activity codes",

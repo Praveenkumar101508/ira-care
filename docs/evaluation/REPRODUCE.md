@@ -17,7 +17,7 @@ official SisFall zip is in its private Kaggle dataset.
 | Seeds | `fall_reports.py` SEED 20261202 (subject orders and training); TensorFlow seeded with the same and op determinism on |
 | Folds, epochs | 5 subject-wise folds; 12 epochs |
 | Environment | Kaggle's Python image of 1 December 2026, TensorFlow 2.21.0, NumPy as installed there |
-| Output | `docs/evidence/training/fall_reports_2026-12-01.json` (summary numbers only; read back from the kernel log) |
+| Output | `docs/evidence/training/fall_reports_2026-12-03_sisfall.json` (3 December 2026, with SisFall; the 1 and 2 December runs are kept) (summary numbers only; read back from the kernel log) |
 
 ## Commands
 
@@ -36,7 +36,7 @@ python3 -I scripts/prepare_sisfall.py /private/SisFall_dataset.zip   # optional:
 python3 -I scripts/training/fall_reports.py --out /private/fall-reports
 
 # Render the reports and PDFs from the summary (pandoc, and Chromium through Playwright):
-python3 scripts/eval/render_fall_reports.py --results docs/evidence/training/fall_reports_2026-12-01.json \
+python3 scripts/eval/render_fall_reports.py --results docs/evidence/training/fall_reports_2026-12-03_sisfall.json \
     --findings docs/evaluation/findings.json --pdf
 ```
 
