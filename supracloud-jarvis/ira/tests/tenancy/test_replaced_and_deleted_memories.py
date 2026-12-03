@@ -184,6 +184,10 @@ async def world(monkeypatch):
             await admin.execute("DELETE FROM tenant_memberships WHERE tenant_id=$1", w.tenant)
             await admin.execute("DELETE FROM workspaces WHERE tenant_id=$1", w.tenant)
             await admin.execute("DELETE FROM organisations WHERE tenant_id=$1", w.tenant)
+            # Forgetting a fact appends to the trust ledger, whose tenant_id is ON DELETE RESTRICT (023_tenancy.sql).
+            # Under pytest-asyncio 0.24 that append silently failed in this suite and the rows were never there;
+            # with 1.5 it succeeds, so they must go before the tenant does (3 December 2026).
+            await admin.execute("DELETE FROM trust_ledger WHERE tenant_id=$1", w.tenant)
             await admin.execute("DELETE FROM tenants WHERE id=$1", w.tenant)
             await admin.execute("DELETE FROM users WHERE id=$1", w.owner)
         finally:
