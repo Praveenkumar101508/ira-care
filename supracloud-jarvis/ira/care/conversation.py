@@ -1049,7 +1049,12 @@ def acknowledgement(text: str, name: str, *, pick: Optional[Callable[[Sequence[s
     return choose(lines).format(name=name)
 
 
-_CALL = re.compile(r"\b(call|ring|phone|dial)\s+(my\s+)?([a-z][a-z' -]{1,40})$", re.I)
+#: A request to call someone: the verb opens the message (after an optional address or asking phrase) and the rest is
+#: the person. Set R (3 December 2026) showed the earlier pattern, which matched the verb anywhere, reading "I keep
+#: picking up the phone and then putting it down" and "My son used to ring on Sundays" as requests to call "and then
+#: putting it down" and "on Sundays"; those are feelings, and go to the model.
+_CALL = re.compile(r"^(?:ira,?\s+)?(?:(?:please|can you|could you|would you|will you|i(?:'d| would) like to|i want to|"
+                   r"i need to|let'?s)\s+)?(?:please\s+)?(call|ring|phone|dial)\s+(my\s+)?([a-z][a-z' -]{1,40})$", re.I)
 _TODAY = re.compile(r"\b(what('s| is) (on|happening) today|what (do i have|am i doing) today|my day|today'?s plan)", re.I)
 _TABLETS = re.compile(r"\b(did i (take|have) my (tablets?|pills?|medication|medicine)|have i (taken|had) my "
                       r"(tablets?|pills?|medication|medicine))\b", re.I)

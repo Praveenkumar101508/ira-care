@@ -116,6 +116,14 @@ def test_talk_answers_from_the_record_before_any_model():
     assert t.action is None and "no phone number" in t.sentences[0]
     t = run(conv.talk("call Bob", ctx, model=conv.FakeModel(broken=True)))
     assert "don't have anyone called bob" in t.sentences[0]
+    t = run(conv.talk("Ira, could you please ring my daughter", ctx, model=conv.FakeModel(broken=True)))
+    assert t.action == {"kind": "call", "name": "Family Member", "phone": "+440000000001"}
+    # Set R items 10 and 29 (3 December 2026): a feeling that mentions a phone or ringing is not a request to call.
+    for feeling in ("I keep picking up the phone and then putting it down", "My son used to ring on Sundays and now he doesn't",
+                    "Nobody has rung me today"):
+        t = run(conv.talk(feeling, ctx, model=conv.FakeModel(reply="I'm here, Tess.")))
+        assert t.source != "rules" or "anyone called" not in t.sentences[0], feeling
+        assert "anyone called" not in " ".join(t.sentences), feeling
     assert "lunch at 12:30" in run(conv.talk("what's on today?", ctx, model=conv.FakeModel(broken=True))).sentences[0]
     assert "taken" in run(conv.talk("did I take my tablets", ctx, model=conv.FakeModel(broken=True))).sentences[0]
     r = run(conv.talk("remind me to water the plants", ctx, model=conv.FakeModel(broken=True)))
