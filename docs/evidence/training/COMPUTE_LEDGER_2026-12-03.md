@@ -1,0 +1,23 @@
+# Computing ledger: the bounded research round of 3 December 2026
+
+Budget: **10 Kaggle job executions** for fall and conversation research together, counting retries and failures.
+Free resources only. Jobs before the round started (the Set R attempts at 15:30 and 15:38 UTC, the fine-tune
+runs 1 to 8, the fall experiments and reports of 1 to 3 December) are recorded in their own evidence files and are
+not counted here.
+
+| # | Pushed (UTC) | Kernel | Purpose | Configuration | Status | Runtime | Result | Left |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 2026-12-03 20:27 | ira-care-conversation-holdouts v5 | Set R, base against run 8, corrected redirect check | run 8 adapter sha256 83b0109a…, gemma-4-E4B-it 4ecc2ba6…, 40 turns, two T4s | complete | 525 s | base 7/40, run 8 33/40 (`docs/ai/conversation/REDIRECT_CHECK_CORRECTION.md`) | 9 |
+| 2 | 2026-12-03 21:09 | ira-care-fall-candidates v1 | Fall screening: five candidate architectures, one predefined seed (`screen`), wrist-only setting B | `fall_experiments.py --candidates v3_arch,cnn_wide,tcn,cnn_gru,multiscale --seeds screen --candidate-experiments B`, commit 1f1acde, CPU | running | | | 8 |
+| 3 | 2026-12-03 21:10 | ira-care-conversation-holdouts v6 | Run 8 and the base model on every frozen set (18 files, 1,015 turns), corrected redirect check: F2.i's hold-out half for run 8 | run 8 adapter sha256 83b0109a…, gemma-4-E4B-it 4ecc2ba6…, `ONLY_SETS = ()`, two T4s | running | | | 7 |
+
+Planned, in decision order:
+
+- Fall shortlist: the best one or two candidates of job 2 on five predefined seeds (`s1` to `s5`), wrist-only and
+  with SisFall. One job, CPU.
+- Conversation, only if the gate review after job 3 still needs it: run 8 merged, quantised and served as the base
+  is (F2.i, second half). One GPU job.
+
+Rules of the ledger: every push counts, including a failed or cancelled one; a job is recorded when it is pushed and
+its row completed when its log is read back; runtimes are the kernel's own reported seconds; results are reported as
+measured, with the evidence file that holds them. The budget is not raised in this round.
