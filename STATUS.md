@@ -55,7 +55,8 @@ What to ask for, from whom, for each item below: `docs/progress/RESOURCE_REQUEST
   and KVM.
 - **Physical devices:** a watch and a phone for about ten items (speech, Keystore, screen readers,
   battery).
-- **Datasets:** permission replies (KFall, SisFall, FallAllD, WEDA-FALL). The older-speaker speech
+- **Datasets:** permission replies (KFall, FallAllD, WEDA-FALL). SisFall is in use since 3 December
+  (`docs/evaluation/SISFALL_EXPERIMENTS.md`). The older-speaker speech
   test ran on a CC0 mirror of Common Voice 17.0 (6.93 % word error rate at 60 and over); a Mozilla
   Data Collective account is optional now.
 - **Accounts and keys:** signing keys, Google Play and Apple developer accounts.

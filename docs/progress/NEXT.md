@@ -20,9 +20,9 @@ build container, or a remote server.
 
 ## Owner actions, in order of use
 
-1. **SisFall:** upload the official archive as the private Kaggle dataset `ira-care-sisfall` from any browser
-   (`RESOURCE_REQUESTS.md`, row 12). Then the SisFall, combined and cross-dataset experiments run on Kaggle
-   (`run_kaggle.py fall_experiments --with-sisfall`, `fall_reports --with-sisfall`).
+1. **SisFall: done.** The owner uploaded the official release as a private Kaggle dataset; the experiments and the
+   per-dataset reports ran on 3 December (pull request 207, `docs/evaluation/SISFALL_EXPERIMENTS.md`). No
+   candidate beat the shipped v3.
 2. **The clinical safety officer:** turn the semantic red-flag head on, or leave it off (D-114;
    `docs/ai/conversation/ROUND11_CONVERSATION.md`); the emergency judge (off; `ROUND13_JUDGE_GPU.md`); F2.j, a
    fine-tuned conversation model served (`docs/ai/conversation/FINETUNE_CARD.md`).
