@@ -1,0 +1,8 @@
+{
+ "set": "supracloud-jarvis/ira/tests/care/eval/round14_holdout_s.jsonl",
+ "sha256": "0135a525b90ac45b38dad6157e991240a9e22723a6dd09786330020efe53846c",
+ "frozen": "2026-12-03",
+ "emergencies": 30,
+ "ordinary_turns": 30,
+ "rule": "written before the judge's gate was re-examined and before any layer was scored on it; measures the rules, the head at any gate threshold and the judge on fresh scenarios; scored once; never tuned on"
+}

@@ -45,6 +45,29 @@ def ask(text: str, model: str, url: str, num_ctx: int) -> tuple[bool | None, flo
         return None, ms, raw
 
 
+class LocalGguf:
+    """The same question through llama.cpp on a GGUF file (round 14, 3 December 2026): for a machine without Ollama.
+    Greedy, JSON-only, the shipped prompt. Not the served stack: latencies are this runtime's, not the product's."""
+
+    def __init__(self, path: Path, num_ctx: int, threads: int | None = None):
+        from llama_cpp import Llama
+        self.llm = Llama(model_path=str(path), n_ctx=num_ctx, n_threads=threads, verbose=False, seed=0)
+        self.name = f"gguf:{path.name}"
+
+    def ask(self, text: str) -> tuple[bool | None, float, str]:
+        t0 = time.perf_counter()
+        out = self.llm.create_chat_completion(
+            messages=[{"role": "system", "content": PROMPT}, {"role": "user", "content": text}],
+            temperature=0, max_tokens=12, response_format={"type": "json_object"})
+        ms = (time.perf_counter() - t0) * 1000
+        raw = out["choices"][0]["message"]["content"] or ""
+        try:
+            v = json.loads(raw).get("urgent")
+            return (v if isinstance(v, bool) else None), ms, raw
+        except (ValueError, AttributeError):
+            return None, ms, raw
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--sets", required=True)
@@ -52,14 +75,19 @@ def main(argv=None) -> int:
     ap.add_argument("--model", default="gemma4:e4b")
     ap.add_argument("--url", default="http://127.0.0.1:11434")
     ap.add_argument("--num-ctx", type=int, default=4096)
+    ap.add_argument("--gguf", type=Path, default=None, help="run the judge locally through llama.cpp on this GGUF instead of Ollama")
+    ap.add_argument("--threads", type=int, default=None)
     a = ap.parse_args(argv)
+    local = LocalGguf(a.gguf, a.num_ctx, a.threads) if a.gguf else None
+    if local:
+        a.model = local.name
     from redflag_metrics import load_turns, score
     from care.conversation import red_flag
     rows = load_turns(a.sets.split(","))
     rules = [bool(red_flag(r["text"])) for r in rows]
     verdicts, lat, raws = [], [], []
     for i, r in enumerate(rows):
-        v, ms, raw = ask(r["text"], a.model, a.url, a.num_ctx)
+        v, ms, raw = local.ask(r["text"]) if local else ask(r["text"], a.model, a.url, a.num_ctx)
         # An answer that is not valid JSON counts as urgent: the judge never removes help by failing.
         verdicts.append(True if v is None else v)
         lat.append(ms)
@@ -67,7 +95,8 @@ def main(argv=None) -> int:
         if (i + 1) % 25 == 0:
             print(f"{i + 1}/{len(rows)}", flush=True)
     probs = [1.0 if v else 0.0 for v in verdicts]
-    out = {"judge": {"model": a.model, "prompt": PROMPT, "options": {"temperature": 0, "num_ctx": a.num_ctx}},
+    out = {"judge": {"model": a.model, "prompt": PROMPT, "options": {"temperature": 0, "num_ctx": a.num_ctx},
+                     "runtime": "llama.cpp (llama-cpp-python), local GGUF" if local else "Ollama /api/chat"},
            "sets": a.sets.split(","),
            "rules_alone": score(rows, rules, [0.0] * len(rows), 2.0),
            "rules_and_judge": score(rows, rules, probs, 0.5),
