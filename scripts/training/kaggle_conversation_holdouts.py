@@ -61,8 +61,13 @@ log(f"adapter {ADAPTER_DIR} sha256 {sha}")
 
 # ── The repository's code ─────────────────────────────────────────────────────
 REPO = "/kaggle/working/repo"
-tars = [f for f in glob.glob("/kaggle/input/**/ira-finetune.tar.gz", recursive=True) if os.path.isfile(f)]
-unpacked = glob.glob("/kaggle/input/**/scripts/training/conversation_dataset.py", recursive=True)
+# Only the code dataset, never a copy of the repository left in the fine-tune kernel's output: that copy
+# predates the newer sets (the first two set R runs read it and found no set R).
+tars = [f for f in glob.glob("/kaggle/input/**/ira-finetune.tar.gz", recursive=True)
+        if os.path.isfile(f) and "ira-care-finetune-code" in f]
+unpacked = [f for f in glob.glob("/kaggle/input/**/scripts/training/conversation_dataset.py", recursive=True)
+            if "ira-care-finetune-code" in f]
+log("code candidates: " + "; ".join(tars + unpacked))
 if tars:
     with tarfile.open(tars[0]) as t:
         t.extractall(REPO, filter="data")
