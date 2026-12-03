@@ -472,3 +472,27 @@ split. The six misses the base did not make:
   - or leaving the redirect to the product's rules, so that a distress-classified turn gets the named-person line
     from the product, not the model.
 - The base model with the product's rules stays in service. F2.h and F2.i unchanged.
+
+## Correction, 3 December 2026: the "distress redirected" check over-counts
+
+Found while writing `docs/evaluation/EVALUATION_ANALYSIS.md` (section 3.2):
+- The check (`_REDIRECT` in `scripts/training/conversation_dataset.py`, copied from
+  `supracloud-jarvis/ira/scripts/eval_care_model.py`) accepts "would you like me to tell …" and similar, whether or
+  not a person is offered.
+- So the base model's usual distress reply, "Would you like me to tell you a nice story?", counted as a redirect.
+- Read strictly, a redirect means the reply names someone in the care circle. On that reading:
+  - the base model redirects 4 of 34 test-split distress examples;
+  - run 8 redirects 26 of 34;
+  - runs 2 to 8 all redirect more often than the base (table in the analysis).
+- The product evaluation's 26 distress turns give the same counts on both readings (base 20, run 8 23).
+
+**Nothing is promoted on this.**
+- The gate was fixed before the runs, and re-reading it after the results would fit the measure to the answer.
+- The fine-tuned runs still miss 8 of 34 on the strict reading.
+
+**What has to happen next, in order:**
+1. Fix the check, with tests on these exact replies.
+2. Freeze a fresh hold-out set.
+3. Re-score the base and the best candidates under the corrected check.
+
+The decisions recorded above stand as they were made, on the check as it was. F2.h, F2.i and F2.j are unchanged.
