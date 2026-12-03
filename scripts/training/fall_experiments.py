@@ -191,7 +191,8 @@ def val_windows(val_items):
     return train_windows(val_items)
 
 
-def fit(tf, rng, train_items, val_items, epochs, *, seed_keys=None, max_epochs=None, patience=PATIENCE, shipped_fn=None):
+def fit(tf, rng, train_items, val_items, epochs, *, seed_keys=None, max_epochs=None, patience=PATIENCE, shipped_fn=None,
+        model_fn=None):
     """Two stages, each on its own seed when `seed_keys` is given (fall_repro.seed_for(SEED, *seed_keys, stage)):
 
     1. "select": train on the training participants with the validation participants' windows held out; the loss on
@@ -217,7 +218,7 @@ def fit(tf, rng, train_items, val_items, epochs, *, seed_keys=None, max_epochs=N
     m, mu, sd, select_info = v2.train(tf, pos, neg, [], [], rng_select, max_epochs if seed_keys is not None else epochs,
                                       seed=seeds.get("select"),
                                       validation=(vpos, vneg) if (vpos and vneg and seed_keys is not None) else None,
-                                      patience=patience if seed_keys is not None else None)
+                                      patience=patience if seed_keys is not None else None, model_fn=model_fn)
     val_falls = [it for it in val_items if it["kind"] == "fall"]
     p_val = np.array([v2.predict(m, [it["wins"][it["fall_candidate"]]], mu, sd)[0] if it["fall_candidate"] is not None
                       else 0.0 for it in val_falls])
@@ -239,10 +240,74 @@ def fit(tf, rng, train_items, val_items, epochs, *, seed_keys=None, max_epochs=N
     selected_epochs = select_info.get("selected_epoch") or select_info["epochs_completed"]
     pos, neg = train_windows(train_items + val_items)
     m, mu, sd, final_info = v2.train(tf, pos, neg, [], [], rng_final, selected_epochs if seed_keys is not None else epochs,
-                                     seed=seeds.get("final"))
+                                     seed=seeds.get("final"), model_fn=model_fn)
+    thr_matched = thresholds.get("matched_shipped_v3", {}).get("threshold")
     tinfo = {**{k: v for k, v in final_info.items() if k not in ("history",)}, "seeds": seeds or None,
-             "select_stage": {k: v for k, v in select_info.items()}, "thresholds": thresholds}
+             "select_stage": {k: v for k, v in select_info.items()}, "thresholds": thresholds,
+             "threshold_matched_shipped_v3": thr_matched, "model": m}
     return (lambda ws, m=m, mu=mu, sd=sd: v2.predict(m, ws, mu, sd)), thr, rule_val, tinfo
+
+
+def candidate_round(tf, items, manifest, candidates, seed_names, experiments, args, shipped_fn, older):
+    """The bounded optimisation round (3 December 2026): each candidate architecture (fall_candidates.py), on each
+    predefined seed name, on each training setting (B: wrist only, UMAFall + WEDA-FALL; A: wrist + SisFall), with
+    the same 7 participant folds as the experiments, the corrected seeding and both frozen thresholds. The test
+    participants are scored at the rule-matching threshold (as shipped) and at the threshold matched to the shipped
+    v3's validation sensitivity. Seed names are fixed in fall_candidates.py; none is chosen after seeing results."""
+    import fall_candidates as fc
+    out = {"describe": fc.describe(tf, candidates), "seeds": list(seed_names), "experiments": list(experiments), "results": {}}
+    weda_perm = manifest["datasets"]["weda_fall"]["order"]
+    uma_perm = manifest["datasets"]["umafall"]["order"]
+    weda_folds = [f["test"] for f in manifest["datasets"]["weda_fall"]["folds"]]
+    uma_folds = [f["test"] for f in manifest["datasets"]["umafall"]["folds"]]
+    sis_items = [it for it in items if it["dataset"] == "sisfall"]
+    for key in candidates:
+        for seed_name in seed_names:
+            for exp in experiments:
+                trained_on = TRAINED_ON[exp]
+                if "sisfall" in trained_on and not sis_items:
+                    out["results"].setdefault(key, {}).setdefault(seed_name, {})[exp] = {"skipped": "SisFall not prepared"}
+                    continue
+                oof_items, oof_scores, oof_thr, oof_thr_m, older_by_fold, older_by_fold_m, fold_info = [], [], [], [], [], [], []
+                for k in range(FOLDS):
+                    test_subj = set(weda_folds[k]) | set(uma_folds[k])
+                    rest_w = [s for s in weda_perm if s not in test_subj]
+                    rest_u = [s for s in uma_perm if s not in test_subj] if "umafall" in trained_on else []
+                    val_subj = set(rest_w[:VALIDATION_SUBJECTS]) | set(rest_u[:VALIDATION_SUBJECTS])
+                    trn_subj = (set(rest_w) | set(rest_u)) - val_subj
+                    extra = sis_items if "sisfall" in trained_on else []
+                    train_items = [it for it in items if it["subject"] in trn_subj] + extra
+                    val_items = [it for it in items if it["subject"] in val_subj]
+                    fn, thr, rule_val, tinfo = fit(tf, None, train_items, val_items, args.epochs,
+                                                   seed_keys=("candidate", key, seed_name, exp, "fold", k),
+                                                   max_epochs=args.epochs, patience=args.patience, shipped_fn=shipped_fn,
+                                                   model_fn=lambda tf_, key=key: fc.make(tf_, key))
+                    thr_m = tinfo.get("threshold_matched_shipped_v3")
+                    if thr_m is None:
+                        thr_m = thr
+                    test = [it for it in items if it["subject"] in test_subj]
+                    sc = scores(fn, test)
+                    oof_items += test; oof_scores += sc; oof_thr += [thr] * len(test); oof_thr_m += [thr_m] * len(test)
+                    sc_o = scores(fn, older)
+                    older_by_fold.append(evaluate(older, sc_o, thr)); older_by_fold_m.append(evaluate(older, sc_o, thr_m))
+                    fold_info.append({"fold": k, "test_subjects": sorted(test_subj), "validation_subjects": sorted(val_subj),
+                                      "threshold": thr, "threshold_matched_shipped_v3": thr_m,
+                                      "rule_validation_sensitivity": round(rule_val, 4),
+                                      **{kk: v for kk, v in tinfo.items() if kk != "model"}})
+                    log(f"candidate {key} seed {seed_name} {exp} fold {k}: thr {thr} / matched {thr_m}, "
+                        f"epochs {tinfo['select_stage'].get('selected_epoch')}/{tinfo['select_stage']['epochs_completed']}")
+                def older_block(by_fold):
+                    alarms = sum(f["false_alarms_older"] for f in by_fold); hours = sum(f["adl_hours_older"] for f in by_fold)
+                    return {"false_alarms_summed_over_folds": alarms, "adl_hours_summed_over_folds": round(hours, 3),
+                            "false_alarms_per_hour_older": round(alarms / hours, 4) if hours else None}
+                out["results"].setdefault(key, {}).setdefault(seed_name, {})[exp] = {
+                    "trained_on": list(trained_on),
+                    "at_rule_matching_threshold": {**per_dataset(oof_items, oof_scores, oof_thr),
+                                                   "weda_fall_older_every_fold": older_block(older_by_fold)},
+                    "at_matched_shipped_v3_threshold": {**per_dataset(oof_items, oof_scores, oof_thr_m),
+                                                        "weda_fall_older_every_fold": older_block(older_by_fold_m)},
+                    "folds": fold_info}
+    return out
 
 
 TRAINED_ON = {"A": ("sisfall", "umafall", "weda_fall"), "B": ("umafall", "weda_fall"), "C": ("weda_fall",)}
@@ -258,17 +323,24 @@ def main() -> int:
                     help="the epoch budget; training stops earlier when the validation loss stops improving (PATIENCE)")
     ap.add_argument("--patience", type=int, default=PATIENCE)
     ap.add_argument("--manifest", type=Path, default=MANIFEST, help="the participant split manifest (fall_repro.py)")
+    ap.add_argument("--candidates", default="", help="candidate architectures from fall_candidates.py, comma-separated (the bounded round)")
+    ap.add_argument("--seeds", default="screen", help="predefined seed names for the candidates (fall_candidates.py), comma-separated")
+    ap.add_argument("--candidate-experiments", default="B", help="training settings for the candidates: B (wrist only) and/or A (wrist + SisFall)")
     args = ap.parse_args()
     manifest = json.loads(args.manifest.read_text())
     if repro.manifest_digest(manifest) != manifest["sha256"] or manifest["folds"] != FOLDS or manifest["base_seed"] != SEED:
         raise SystemExit(f"{args.manifest} does not match this script's FOLDS/SEED or its own digest")
     wanted = [x.strip().upper() for x in args.experiments.split(",") if x.strip()]
+    cands = [c.strip() for c in args.candidates.split(",") if c.strip()]
+    seed_names = [c.strip() for c in args.seeds.split(",") if c.strip()]
+    cand_exps = [c.strip().upper() for c in args.candidate_experiments.split(",") if c.strip()] if cands else []
+    settings = set(wanted) | set(cand_exps)   # which datasets to load
     args.out.mkdir(parents=True, exist_ok=True)
     rng = None   # every fit draws from its own seeded generators (fall_repro); nothing is shared between fits
 
     weda, weda_info = fd.load_weda()
-    uma, uma_info = fd.load_umafall() if {"A", "B", "C", "G"} & set(wanted) else ([], None)
-    sis, sis_info = fd.load_sisfall() if {"A", "G"} & set(wanted) else ([], None)
+    uma, uma_info = fd.load_umafall() if {"A", "B", "C", "G"} & settings else ([], None)
+    sis, sis_info = fd.load_sisfall() if {"A", "G"} & settings else ([], None)
     items = [prepare(r) for r in weda + uma + sis]
     log(f"recordings: WEDA-FALL {len(weda)} (refused {weda_info}), UMAFall wrist {len(uma)} ({uma_info}), "
         f"SisFall {len(sis)}")
@@ -351,11 +423,14 @@ def main() -> int:
                              **per_dataset(test, scores(fn, test), thr), **tinfo}
             log(f"{name}: {results[name]}")
 
+    if cands:
+        results["candidate_round"] = candidate_round(tf, items, manifest, cands, seed_names, cand_exps, args, shipped_fn, older)
+
     meta = {"seed": SEED, "folds": FOLDS, "epoch_budget": args.epochs, "patience": args.patience, "rate_hz": fd.RATE_HZ,
             "candidate_g": CANDIDATE_G, "seeding": "independent per experiment, fold and stage (fall_repro.seed_for)",
             "split_manifest": {"path": str(args.manifest.relative_to(ROOT)), "sha256": manifest["sha256"]},
             "shipped_model_file": repro.file_digest(ROOT / "watch/app/src/main/assets/fall_model.tflite"),
-            "code": {n: repro.file_digest(HERE / n)["sha256"] for n in ("fall_experiments.py", "fall_model_v2.py", "fall_model_v3.py", "fall_repro.py", "fall_datasets.py")},
+            "code": {n: repro.file_digest(HERE / n)["sha256"] for n in ("fall_experiments.py", "fall_model_v2.py", "fall_model_v3.py", "fall_repro.py", "fall_datasets.py", "fall_candidates.py")},
             "weda_fall_commit": _weda_commit(), "weda_recordings": len(weda), "weda_refused": weda_info,
             "umafall": None if uma_info is None else {"recordings": len(uma), **uma_info},
             "sisfall": None if sis_info is None else {"recordings": len(sis), "readme_constants": sis_info.get("constants")},
