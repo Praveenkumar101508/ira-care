@@ -2833,7 +2833,7 @@
    "title": "SisFall terms confirmed by the authors (or the owner accepts the risk)",
    "area": "external",
    "hardware_independent": true,
-   "state": "blocked_external",
+   "state": "implemented",
    "evidence": [
     {
      "kind": "docs_only",
@@ -2842,10 +2842,13 @@
     {
      "kind": "docs_only",
      "ref": "docs/datasets/LICENCES.md"
+    },
+    {
+     "kind": "model_eval",
+     "ref": "docs/evidence/training/fall_experiments_2026-12-03_sisfall.json"
     }
    ],
-   "blocked_by": "not the terms: the SisFall authors confirmed them in writing (Prof. J. D. López, 26 November 2026; notice sent 1 December 2026; docs/datasets/LICENCES.md). What remains is access: the official archive made available privately to the training environment (the owner's private Kaggle dataset)",
-   "title_note": "Wording kept for the record. The terms are confirmed by the authors; what F1.f waits for is the official archive made available privately to the training environment."
+   "title_note": "Wording kept for the record. The terms were confirmed by the authors in writing (26 November 2026). The official archive reached the training environment on 3 December 2026 (the owner's private Kaggle dataset `sisfall`, manifest sha256 de20fb04…) and was used for the experiments; acceptance of the legal record is the owner's."
   },
   {
    "id": "F1.g",

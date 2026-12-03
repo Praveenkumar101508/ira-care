@@ -29,6 +29,10 @@ not in this repository. The full register of every dataset considered is `docs/D
   - It is never committed, never uploaded as a public dataset, and the link is never shared.
 - **Zip SHA-256:** <!-- sisfall-zip-sha256 -->not yet recorded. `scripts/prepare_sisfall.py --record` writes it
   here the first time it runs.
+- **In the training environment since 3 December 2026:** the owner's private Kaggle dataset `sisfall`, uploaded
+  unpacked (so there is no zip checksum). It holds 4,700 files and 4,505 recordings, with manifest sha256
+  `de20fb04e820a57ae6c769722c72df45b336a37ca5ca79c9398732836e519846` (every file's path and sha256, sorted).
+  It was first used for `docs/evaluation/SISFALL_EXPERIMENTS.md`; no model trained on it is promoted.
 - **Citation:** A. Sucerquia, J. D. López, J. F. Vargas-Bonilla, "SisFall: A Fall and Movement Dataset", *Sensors*
   2017, 17(1), 198, doi:10.3390/s17010198.
 - **The unofficial copy:** a third-party re-upload on Zenodo (record 22212281, labelled CC BY 4.0) was used once

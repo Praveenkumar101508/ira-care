@@ -1,12 +1,10 @@
 # IRA CARE – Evaluation of a wrist-worn fall-detection model on UMAFall
 
-1 December 2026. Praveen Kamineti, Sravani Perni, Uday Kumar Dandaveni (IRA CARE, United Kingdom).
+3 December 2026. Praveen Kamineti, Sravani Perni, Uday Kumar Dandaveni (IRA CARE, United Kingdom).
 
 ## 1. Purpose
 
 IRA CARE is an early-stage smartwatch care platform for older people who live independently: the watch reminds them of routines and medication, lets them ask for help, and alerts the people who look after them when it detects a possible fall. It is in development, has not been deployed to real users, and is not a medical device. This report describes how a wrist-worn fall-detection model behaves on UMAFall, as one input to that development. It is not a clinical validation.
-
-> **Interim report.** SisFall is not yet in these runs. The cross-dataset model is trained on the other available dataset only, and the combined model on the two available datasets. Both are re-run with all three datasets once SisFall is prepared, and the figures here will change.
 
 ## 2. Data used
 
@@ -30,51 +28,50 @@ IRA CARE is an early-stage smartwatch care platform for older people who live in
 
 ## 4. Results
 
-**Per-fold mean ± standard deviation (within-dataset):** sensitivity 0.844 ± 0.057, specificity 0.985 ± 0.012, precision 0.952 ± 0.037, F1 0.893 ± 0.018, AUC 0.981 ± 0.011.
+**Per-fold mean ± standard deviation (within-dataset):** sensitivity 0.952 ± 0.066, specificity 0.938 ± 0.060, precision 0.886 ± 0.095, F1 0.914 ± 0.059, AUC 0.991 ± 0.010.
 
-**Per-fold mean ± standard deviation (combined):** sensitivity 0.780 ± 0.067, specificity 0.982 ± 0.017, precision 0.913 ± 0.125, F1 0.838 ± 0.073, AUC 0.980 ± 0.003.
+**Per-fold mean ± standard deviation (combined):** sensitivity 0.916 ± 0.086, specificity 0.928 ± 0.013, precision 0.835 ± 0.059, F1 0.873 ± 0.067, AUC 0.978 ± 0.018.
 
 **Pooled results and confusion matrices** (counts of recordings; a fall caught is a true positive):
 
 | Evaluation | Sensitivity | Specificity | Precision | F1 | AUC | TP | FN | FP | TN |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Within-dataset, 5 folds (pooled) | 0.827 | 0.985 | 0.956 | 0.887 | 0.980 | 172 | 36 | 8 | 528 |
-| Cross-dataset: trained on WEDA-FALL | 0.673 | 0.980 | 0.927 | 0.780 | 0.974 | 140 | 68 | 11 | 525 |
-| Combined model, 5 folds (pooled) | 0.769 | 0.983 | 0.947 | 0.849 | 0.979 | 160 | 48 | 9 | 527 |
+| Within-dataset, 5 folds (pooled) | 0.957 | 0.935 | 0.850 | 0.900 | 0.984 | 199 | 9 | 35 | 501 |
+| Cross-dataset: trained on WEDA-FALL + SisFall | 0.928 | 0.901 | 0.785 | 0.850 | 0.968 | 193 | 15 | 53 | 483 |
+| Combined model, 5 folds (pooled) | 0.938 | 0.933 | 0.844 | 0.888 | 0.978 | 195 | 13 | 36 | 500 |
 
 | Evaluation | Subjects tested | Fall recordings | Daily-activity recordings | Candidate windows in fall recordings | Candidate windows in daily activities | Daily-activity hours | False alarms | False alarms per hour |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Within-dataset, 5 folds (pooled) | 19 | 208 | 536 | 258 | 936 | 2.206 | 8 | 3.6 |
-| Cross-dataset: trained on WEDA-FALL | 19 | 208 | 536 | 258 | 936 | 2.206 | 11 | 5.0 |
-| Combined model, 5 folds (pooled) | 19 | 208 | 536 | 258 | 936 | 2.206 | 9 | 4.1 |
+| Within-dataset, 5 folds (pooled) | 19 | 208 | 536 | 258 | 958 | 2.206 | 36 | 16.3 |
+| Cross-dataset: trained on WEDA-FALL + SisFall | 19 | 208 | 536 | 258 | 958 | 2.206 | 65 | 29.5 |
+| Combined model, 5 folds (pooled) | 19 | 208 | 536 | 258 | 958 | 2.206 | 42 | 19.0 |
 
 **Per-activity breakdown** (the dataset's own codes):
 
 **Within-dataset, 5 folds (pooled)**
 
-Falls missed, by the dataset's fall code (missed / recordings): backwardFall 13/73, forwardFall 12/71, lateralFall 11/64
+Falls missed, by the dataset's fall code (missed / recordings): forwardFall 4/71, backwardFall 3/73, lateralFall 2/64
 
-Daily activities that raised a false alarm, by the dataset's activity code (recordings with an alarm / recordings): Aplausing 1/41, Bending 1/59, GoUpstairs 1/20, HandsUp 1/43, Hopping 1/53, Jogging 1/27, LyingDown_OnABed 1/57, Walking 1/63
+Daily activities that raised a false alarm, by the dataset's activity code (recordings with an alarm / recordings): Aplausing 9/41, HandsUp 8/43, LyingDown_OnABed 6/57, Hopping 3/53, Walking 3/63, Sitting_GettingUpOnAChair 2/64, Bending 1/59, GoDownstairs 1/20, Jogging 1/27, OpeningDoor 1/43
 
-**Cross-dataset: trained on WEDA-FALL**
+**Cross-dataset: trained on WEDA-FALL + SisFall**
 
-Falls missed, by the dataset's fall code (missed / recordings): backwardFall 25/73, lateralFall 22/64, forwardFall 21/71
+Falls missed, by the dataset's fall code (missed / recordings): backwardFall 6/73, lateralFall 6/64, forwardFall 3/71
 
-Daily activities that raised a false alarm, by the dataset's activity code (recordings with an alarm / recordings): Aplausing 7/41, Bending 1/59, GoUpstairs 1/20, Hopping 1/53, Walking 1/63
+Daily activities that raised a false alarm, by the dataset's activity code (recordings with an alarm / recordings): Aplausing 21/41, HandsUp 16/43, LyingDown_OnABed 5/57, Hopping 4/53, Bending 2/59, Walking 2/63, GoDownstairs 1/20, MakingACall 1/46, Sitting_GettingUpOnAChair 1/64
 
 **Combined model, 5 folds (pooled)**
 
-Falls missed, by the dataset's fall code (missed / recordings): backwardFall 19/73, forwardFall 16/71, lateralFall 13/64
+Falls missed, by the dataset's fall code (missed / recordings): backwardFall 5/73, lateralFall 5/64, forwardFall 3/71
 
-Daily activities that raised a false alarm, by the dataset's activity code (recordings with an alarm / recordings): Aplausing 4/41, Hopping 2/53, Bending 1/59, GoDownstairs 1/20, GoUpstairs 1/20
+Daily activities that raised a false alarm, by the dataset's activity code (recordings with an alarm / recordings): Aplausing 14/41, HandsUp 7/43, Hopping 5/53, LyingDown_OnABed 5/57, Jogging 2/27, OpeningDoor 2/43, Sitting_GettingUpOnAChair 1/64
 
 ## 5. Findings
 
-- Within UMAFall (wrist sensor only, 5 subject-wise folds) the model caught 172 of 208 falls (sensitivity 0.844 ± 0.057 across folds) with 8 of 536 daily-activity recordings raising an alarm (specificity 0.985 ± 0.012); AUC 0.981 ± 0.011.
-- Missed falls were spread evenly across the three fall types: backward 13 of 73, forward 12 of 71, lateral 11 of 64. The 8 false alarms came from 8 different activities, one recording each.
-- Trained on WEDA-FALL only and tested on all of UMAFall, sensitivity fell to 0.673 (140 of 208) while specificity held (0.980). A wrist model trained on one device's data misses many falls recorded with another.
-- Adding WEDA-FALL to the training data (the combined model) lowered sensitivity on UMAFall to 0.769 (160 of 208), below UMAFall alone (0.827), and its precision varied widely across folds (0.913 ± 0.125). Pooling these two datasets did not help here.
-- Weakness: UMAFall's wrist sensor samples at about 20 Hz and was resampled to 50 Hz, which cannot restore the sharpest part of an impact; UMAFall gives no fall time, so a fall counts as caught when any alarm falls anywhere in its recording. The threshold reached its 0.95 cap in every within-dataset fold, as on WEDA-FALL.
+- Within UMAFall (wrist sensor only, 5 subject-wise folds) the model caught 199 of 208 falls (sensitivity 0.952 ± 0.066 across folds), with 35 of 536 daily-activity recordings raising an alarm (specificity 0.938 ± 0.061).
+- The 2 December run of the same comparison caught 176 of 208 with 7 alarms. Nothing in the method changed: the seeded random state is shared across the datasets in order, and with SisFall present WEDA-FALL's extra cross-dataset training consumed it first, so the UMAFall folds trained differently and chose thresholds of 0.30 to 0.91 instead of 0.95. These estimates move a long way with random state alone; quote them with their run.
+- The false alarms came most from clapping (9 of 41), hands up (8 of 43) and lying down on a bed (6 of 57).
+- Trained on WEDA-FALL and SisFall only, the model caught 193 of 208 UMAFall falls, with 53 alarms. The combined model caught 195, with 36 alarms.
 
 ## 6. Limitations
 

@@ -17,7 +17,7 @@ official SisFall zip is in its private Kaggle dataset.
 | Seeds | `fall_reports.py` SEED 20261202 (subject orders and training); TensorFlow seeded with the same and op determinism on |
 | Folds, epochs | 5 subject-wise folds; 12 epochs |
 | Environment | Kaggle's Python image of 1 December 2026, TensorFlow 2.21.0, NumPy as installed there |
-| Output | `docs/evidence/training/fall_reports_2026-12-01.json` (summary numbers only; read back from the kernel log) |
+| Output | `docs/evidence/training/fall_reports_2026-12-03_sisfall.json` (3 December 2026, with SisFall; the 1 and 2 December runs are kept) (summary numbers only; read back from the kernel log) |
 
 ## Commands
 
@@ -26,7 +26,7 @@ The data stays outside the repository and never enters the kernel's saved output
 ```bash
 # On the private Kaggle kernel (what run_kaggle.py pushes and runs):
 python3 scripts/training/run_kaggle.py fall_reports             # without SisFall
-python3 scripts/training/run_kaggle.py fall_reports --with-sisfall   # with the owner's private dataset ira-care-sisfall
+python3 scripts/training/run_kaggle.py fall_reports --with-sisfall   # with the owner's private dataset sisfall (unpacked release)
 
 # By hand, on any machine with TensorFlow, with the data in a private directory:
 export IRACARE_DATA_DIR=/private/fall-data
@@ -36,7 +36,7 @@ python3 -I scripts/prepare_sisfall.py /private/SisFall_dataset.zip   # optional:
 python3 -I scripts/training/fall_reports.py --out /private/fall-reports
 
 # Render the reports and PDFs from the summary (pandoc, and Chromium through Playwright):
-python3 scripts/eval/render_fall_reports.py --results docs/evidence/training/fall_reports_2026-12-01.json \
+python3 scripts/eval/render_fall_reports.py --results docs/evidence/training/fall_reports_2026-12-03_sisfall.json \
     --findings docs/evaluation/findings.json --pdf
 ```
 

@@ -5,7 +5,7 @@
 # and UMAFall version 8's sensor-trace archive (never its videos) into /tmp (never into /kaggle/working, so no data is
 # kept in the kernel's output), prints UMAFall's own readme text for the record, and runs Experiments B and C.
 # Experiment A and the generalisation checks need the official SisFall release: they run when the owner's private
-# Kaggle dataset holding it is attached (run_kaggle.py fall_experiments --with-sisfall).
+# Kaggle dataset holding it is attached (run_kaggle.py fall_experiments --with-sisfall; the dataset `sisfall`).
 # Only summary numbers leave the kernel, as the METRICS line. Contains information from WEDA-FALL, which is made
 # available under the ODC Attribution License.
 import os
@@ -45,7 +45,17 @@ else:
         os.makedirs(DATA, exist_ok=True)
         os.symlink(src, os.path.join(DATA, "sisfall"))
         n = sum(len(f) for _, _, f in os.walk(src))
-        print(f"SisFall: the unpacked release at {src}, {n} files (Kaggle unpacked the zip; no zip checksum)", flush=True)
+        # No zip to checksum: a manifest digest instead, over every file's path and sha256 in sorted order, so a later
+        # run can show it read the very same files. Only the digest and the count leave the kernel.
+        import hashlib  # noqa: E402
+        man = hashlib.sha256()
+        for root, _, files in sorted(os.walk(src)):
+            for f in sorted(files):
+                fp = os.path.join(root, f)
+                with open(fp, "rb") as fh:
+                    man.update(f"{os.path.relpath(fp, src)}\t{hashlib.sha256(fh.read()).hexdigest()}\n".encode())
+        print(f"SisFall: the unpacked release at {src}, {n} files, manifest sha256 {man.hexdigest()} "
+              "(uploaded unpacked; no zip checksum)", flush=True)
         SISFALL_ZIPS = readmes
 EXPERIMENTS = "A,B,C,G" if SISFALL_ZIPS else "B,C"
 for p in sorted(__import__("pathlib").Path(DATA, "umafall").rglob("*")):
