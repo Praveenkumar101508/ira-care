@@ -61,7 +61,7 @@ JOBS = {
                      "gpu": False, "fill_commit": True, "evidence": "fall_reports_2026-12-03_sisfall.json", "artefact": None},
     "conversation_holdouts": {"code": "kaggle_conversation_holdouts.py", "slug": "ira-care-conversation-holdouts",
                               "title": "ira-care-conversation-holdouts", "datasets": ["ira-care-finetune-code"],
-                              "kernels": ["ira-care-conversation-finetune"],
+                              "kernels": ["ira-care-conversation-finetune"], "upload_code": "finetune",
                               "evidence": "conversation_holdouts_2026-12-03_run8_set_r.json",
                               "artefact": ("HOLDOUT_PART", "conversation_holdouts_2026-12-03_run8_set_r_reports.json")},
     # F2.i: run 2 merged, imported into Ollama and quantised as the base is, then the product evaluation on every set.
