@@ -1,0 +1,664 @@
+{
+ "base_seed": 20261202,
+ "folds": 5,
+ "validation_subjects": 2,
+ "datasets": {
+  "sisfall": {
+   "subjects": [
+    "sisfall:SA01",
+    "sisfall:SA02",
+    "sisfall:SA03",
+    "sisfall:SA04",
+    "sisfall:SA05",
+    "sisfall:SA06",
+    "sisfall:SA07",
+    "sisfall:SA08",
+    "sisfall:SA09",
+    "sisfall:SA10",
+    "sisfall:SA11",
+    "sisfall:SA12",
+    "sisfall:SA13",
+    "sisfall:SA14",
+    "sisfall:SA15",
+    "sisfall:SA16",
+    "sisfall:SA17",
+    "sisfall:SA18",
+    "sisfall:SA19",
+    "sisfall:SA20",
+    "sisfall:SA21",
+    "sisfall:SA22",
+    "sisfall:SA23",
+    "sisfall:SE01",
+    "sisfall:SE02",
+    "sisfall:SE03",
+    "sisfall:SE04",
+    "sisfall:SE05",
+    "sisfall:SE06",
+    "sisfall:SE07",
+    "sisfall:SE08",
+    "sisfall:SE09",
+    "sisfall:SE10",
+    "sisfall:SE11",
+    "sisfall:SE12",
+    "sisfall:SE13",
+    "sisfall:SE14",
+    "sisfall:SE15"
+   ],
+   "order": [
+    "sisfall:SE10",
+    "sisfall:SA08",
+    "sisfall:SE08",
+    "sisfall:SA22",
+    "sisfall:SA14",
+    "sisfall:SA17",
+    "sisfall:SE09",
+    "sisfall:SE02",
+    "sisfall:SA23",
+    "sisfall:SA09",
+    "sisfall:SA03",
+    "sisfall:SE03",
+    "sisfall:SE11",
+    "sisfall:SA02",
+    "sisfall:SA19",
+    "sisfall:SA05",
+    "sisfall:SE06",
+    "sisfall:SA20",
+    "sisfall:SA07",
+    "sisfall:SE05",
+    "sisfall:SA15",
+    "sisfall:SE01",
+    "sisfall:SA10",
+    "sisfall:SE14",
+    "sisfall:SE04",
+    "sisfall:SE07",
+    "sisfall:SA16",
+    "sisfall:SA01",
+    "sisfall:SA12",
+    "sisfall:SE13",
+    "sisfall:SA11",
+    "sisfall:SA18",
+    "sisfall:SE15",
+    "sisfall:SA21",
+    "sisfall:SA06",
+    "sisfall:SA04",
+    "sisfall:SA13",
+    "sisfall:SE12"
+   ],
+   "folds": [
+    {
+     "fold": 0,
+     "test": [
+      "sisfall:SE10",
+      "sisfall:SA17",
+      "sisfall:SA03",
+      "sisfall:SA05",
+      "sisfall:SA15",
+      "sisfall:SE07",
+      "sisfall:SA11",
+      "sisfall:SA04"
+     ],
+     "validation": [
+      "sisfall:SA08",
+      "sisfall:SE08"
+     ],
+     "train": [
+      "sisfall:SA22",
+      "sisfall:SA14",
+      "sisfall:SE09",
+      "sisfall:SE02",
+      "sisfall:SA23",
+      "sisfall:SA09",
+      "sisfall:SE03",
+      "sisfall:SE11",
+      "sisfall:SA02",
+      "sisfall:SA19",
+      "sisfall:SE06",
+      "sisfall:SA20",
+      "sisfall:SA07",
+      "sisfall:SE05",
+      "sisfall:SE01",
+      "sisfall:SA10",
+      "sisfall:SE14",
+      "sisfall:SE04",
+      "sisfall:SA16",
+      "sisfall:SA01",
+      "sisfall:SA12",
+      "sisfall:SE13",
+      "sisfall:SA18",
+      "sisfall:SE15",
+      "sisfall:SA21",
+      "sisfall:SA06",
+      "sisfall:SA13",
+      "sisfall:SE12"
+     ]
+    },
+    {
+     "fold": 1,
+     "test": [
+      "sisfall:SA08",
+      "sisfall:SE09",
+      "sisfall:SE03",
+      "sisfall:SE06",
+      "sisfall:SE01",
+      "sisfall:SA16",
+      "sisfall:SA18",
+      "sisfall:SA13"
+     ],
+     "validation": [
+      "sisfall:SE10",
+      "sisfall:SE08"
+     ],
+     "train": [
+      "sisfall:SA22",
+      "sisfall:SA14",
+      "sisfall:SA17",
+      "sisfall:SE02",
+      "sisfall:SA23",
+      "sisfall:SA09",
+      "sisfall:SA03",
+      "sisfall:SE11",
+      "sisfall:SA02",
+      "sisfall:SA19",
+      "sisfall:SA05",
+      "sisfall:SA20",
+      "sisfall:SA07",
+      "sisfall:SE05",
+      "sisfall:SA15",
+      "sisfall:SA10",
+      "sisfall:SE14",
+      "sisfall:SE04",
+      "sisfall:SE07",
+      "sisfall:SA01",
+      "sisfall:SA12",
+      "sisfall:SE13",
+      "sisfall:SA11",
+      "sisfall:SE15",
+      "sisfall:SA21",
+      "sisfall:SA06",
+      "sisfall:SA04",
+      "sisfall:SE12"
+     ]
+    },
+    {
+     "fold": 2,
+     "test": [
+      "sisfall:SE08",
+      "sisfall:SE02",
+      "sisfall:SE11",
+      "sisfall:SA20",
+      "sisfall:SA10",
+      "sisfall:SA01",
+      "sisfall:SE15",
+      "sisfall:SE12"
+     ],
+     "validation": [
+      "sisfall:SE10",
+      "sisfall:SA08"
+     ],
+     "train": [
+      "sisfall:SA22",
+      "sisfall:SA14",
+      "sisfall:SA17",
+      "sisfall:SE09",
+      "sisfall:SA23",
+      "sisfall:SA09",
+      "sisfall:SA03",
+      "sisfall:SE03",
+      "sisfall:SA02",
+      "sisfall:SA19",
+      "sisfall:SA05",
+      "sisfall:SE06",
+      "sisfall:SA07",
+      "sisfall:SE05",
+      "sisfall:SA15",
+      "sisfall:SE01",
+      "sisfall:SE14",
+      "sisfall:SE04",
+      "sisfall:SE07",
+      "sisfall:SA16",
+      "sisfall:SA12",
+      "sisfall:SE13",
+      "sisfall:SA11",
+      "sisfall:SA18",
+      "sisfall:SA21",
+      "sisfall:SA06",
+      "sisfall:SA04",
+      "sisfall:SA13"
+     ]
+    },
+    {
+     "fold": 3,
+     "test": [
+      "sisfall:SA22",
+      "sisfall:SA23",
+      "sisfall:SA02",
+      "sisfall:SA07",
+      "sisfall:SE14",
+      "sisfall:SA12",
+      "sisfall:SA21"
+     ],
+     "validation": [
+      "sisfall:SE10",
+      "sisfall:SA08"
+     ],
+     "train": [
+      "sisfall:SE08",
+      "sisfall:SA14",
+      "sisfall:SA17",
+      "sisfall:SE09",
+      "sisfall:SE02",
+      "sisfall:SA09",
+      "sisfall:SA03",
+      "sisfall:SE03",
+      "sisfall:SE11",
+      "sisfall:SA19",
+      "sisfall:SA05",
+      "sisfall:SE06",
+      "sisfall:SA20",
+      "sisfall:SE05",
+      "sisfall:SA15",
+      "sisfall:SE01",
+      "sisfall:SA10",
+      "sisfall:SE04",
+      "sisfall:SE07",
+      "sisfall:SA16",
+      "sisfall:SA01",
+      "sisfall:SE13",
+      "sisfall:SA11",
+      "sisfall:SA18",
+      "sisfall:SE15",
+      "sisfall:SA06",
+      "sisfall:SA04",
+      "sisfall:SA13",
+      "sisfall:SE12"
+     ]
+    },
+    {
+     "fold": 4,
+     "test": [
+      "sisfall:SA14",
+      "sisfall:SA09",
+      "sisfall:SA19",
+      "sisfall:SE05",
+      "sisfall:SE04",
+      "sisfall:SE13",
+      "sisfall:SA06"
+     ],
+     "validation": [
+      "sisfall:SE10",
+      "sisfall:SA08"
+     ],
+     "train": [
+      "sisfall:SE08",
+      "sisfall:SA22",
+      "sisfall:SA17",
+      "sisfall:SE09",
+      "sisfall:SE02",
+      "sisfall:SA23",
+      "sisfall:SA03",
+      "sisfall:SE03",
+      "sisfall:SE11",
+      "sisfall:SA02",
+      "sisfall:SA05",
+      "sisfall:SE06",
+      "sisfall:SA20",
+      "sisfall:SA07",
+      "sisfall:SA15",
+      "sisfall:SE01",
+      "sisfall:SA10",
+      "sisfall:SE14",
+      "sisfall:SE07",
+      "sisfall:SA16",
+      "sisfall:SA01",
+      "sisfall:SA12",
+      "sisfall:SA11",
+      "sisfall:SA18",
+      "sisfall:SE15",
+      "sisfall:SA21",
+      "sisfall:SA04",
+      "sisfall:SA13",
+      "sisfall:SE12"
+     ]
+    }
+   ]
+  },
+  "umafall": {
+   "subjects": [
+    "umafall:01",
+    "umafall:02",
+    "umafall:03",
+    "umafall:04",
+    "umafall:05",
+    "umafall:06",
+    "umafall:07",
+    "umafall:08",
+    "umafall:09",
+    "umafall:10",
+    "umafall:11",
+    "umafall:12",
+    "umafall:13",
+    "umafall:14",
+    "umafall:15",
+    "umafall:16",
+    "umafall:17",
+    "umafall:18",
+    "umafall:19"
+   ],
+   "order": [
+    "umafall:08",
+    "umafall:14",
+    "umafall:01",
+    "umafall:07",
+    "umafall:13",
+    "umafall:04",
+    "umafall:11",
+    "umafall:12",
+    "umafall:09",
+    "umafall:10",
+    "umafall:18",
+    "umafall:05",
+    "umafall:17",
+    "umafall:15",
+    "umafall:02",
+    "umafall:03",
+    "umafall:19",
+    "umafall:16",
+    "umafall:06"
+   ],
+   "folds": [
+    {
+     "fold": 0,
+     "test": [
+      "umafall:08",
+      "umafall:04",
+      "umafall:18",
+      "umafall:03"
+     ],
+     "validation": [
+      "umafall:14",
+      "umafall:01"
+     ],
+     "train": [
+      "umafall:07",
+      "umafall:13",
+      "umafall:11",
+      "umafall:12",
+      "umafall:09",
+      "umafall:10",
+      "umafall:05",
+      "umafall:17",
+      "umafall:15",
+      "umafall:02",
+      "umafall:19",
+      "umafall:16",
+      "umafall:06"
+     ]
+    },
+    {
+     "fold": 1,
+     "test": [
+      "umafall:14",
+      "umafall:11",
+      "umafall:05",
+      "umafall:19"
+     ],
+     "validation": [
+      "umafall:08",
+      "umafall:01"
+     ],
+     "train": [
+      "umafall:07",
+      "umafall:13",
+      "umafall:04",
+      "umafall:12",
+      "umafall:09",
+      "umafall:10",
+      "umafall:18",
+      "umafall:17",
+      "umafall:15",
+      "umafall:02",
+      "umafall:03",
+      "umafall:16",
+      "umafall:06"
+     ]
+    },
+    {
+     "fold": 2,
+     "test": [
+      "umafall:01",
+      "umafall:12",
+      "umafall:17",
+      "umafall:16"
+     ],
+     "validation": [
+      "umafall:08",
+      "umafall:14"
+     ],
+     "train": [
+      "umafall:07",
+      "umafall:13",
+      "umafall:04",
+      "umafall:11",
+      "umafall:09",
+      "umafall:10",
+      "umafall:18",
+      "umafall:05",
+      "umafall:15",
+      "umafall:02",
+      "umafall:03",
+      "umafall:19",
+      "umafall:06"
+     ]
+    },
+    {
+     "fold": 3,
+     "test": [
+      "umafall:07",
+      "umafall:09",
+      "umafall:15",
+      "umafall:06"
+     ],
+     "validation": [
+      "umafall:08",
+      "umafall:14"
+     ],
+     "train": [
+      "umafall:01",
+      "umafall:13",
+      "umafall:04",
+      "umafall:11",
+      "umafall:12",
+      "umafall:10",
+      "umafall:18",
+      "umafall:05",
+      "umafall:17",
+      "umafall:02",
+      "umafall:03",
+      "umafall:19",
+      "umafall:16"
+     ]
+    },
+    {
+     "fold": 4,
+     "test": [
+      "umafall:13",
+      "umafall:10",
+      "umafall:02"
+     ],
+     "validation": [
+      "umafall:08",
+      "umafall:14"
+     ],
+     "train": [
+      "umafall:01",
+      "umafall:07",
+      "umafall:04",
+      "umafall:11",
+      "umafall:12",
+      "umafall:09",
+      "umafall:18",
+      "umafall:05",
+      "umafall:17",
+      "umafall:15",
+      "umafall:03",
+      "umafall:19",
+      "umafall:16",
+      "umafall:06"
+     ]
+    }
+   ]
+  },
+  "weda_fall": {
+   "subjects": [
+    "weda:U01",
+    "weda:U02",
+    "weda:U03",
+    "weda:U04",
+    "weda:U05",
+    "weda:U06",
+    "weda:U07",
+    "weda:U08",
+    "weda:U09",
+    "weda:U10",
+    "weda:U11",
+    "weda:U12",
+    "weda:U13",
+    "weda:U14"
+   ],
+   "order": [
+    "weda:U10",
+    "weda:U07",
+    "weda:U12",
+    "weda:U03",
+    "weda:U02",
+    "weda:U08",
+    "weda:U05",
+    "weda:U06",
+    "weda:U04",
+    "weda:U01",
+    "weda:U09",
+    "weda:U13",
+    "weda:U14",
+    "weda:U11"
+   ],
+   "folds": [
+    {
+     "fold": 0,
+     "test": [
+      "weda:U10",
+      "weda:U08",
+      "weda:U09"
+     ],
+     "validation": [
+      "weda:U07",
+      "weda:U12"
+     ],
+     "train": [
+      "weda:U03",
+      "weda:U02",
+      "weda:U05",
+      "weda:U06",
+      "weda:U04",
+      "weda:U01",
+      "weda:U13",
+      "weda:U14",
+      "weda:U11"
+     ]
+    },
+    {
+     "fold": 1,
+     "test": [
+      "weda:U07",
+      "weda:U05",
+      "weda:U13"
+     ],
+     "validation": [
+      "weda:U10",
+      "weda:U12"
+     ],
+     "train": [
+      "weda:U03",
+      "weda:U02",
+      "weda:U08",
+      "weda:U06",
+      "weda:U04",
+      "weda:U01",
+      "weda:U09",
+      "weda:U14",
+      "weda:U11"
+     ]
+    },
+    {
+     "fold": 2,
+     "test": [
+      "weda:U12",
+      "weda:U06",
+      "weda:U14"
+     ],
+     "validation": [
+      "weda:U10",
+      "weda:U07"
+     ],
+     "train": [
+      "weda:U03",
+      "weda:U02",
+      "weda:U08",
+      "weda:U05",
+      "weda:U04",
+      "weda:U01",
+      "weda:U09",
+      "weda:U13",
+      "weda:U11"
+     ]
+    },
+    {
+     "fold": 3,
+     "test": [
+      "weda:U03",
+      "weda:U04",
+      "weda:U11"
+     ],
+     "validation": [
+      "weda:U10",
+      "weda:U07"
+     ],
+     "train": [
+      "weda:U12",
+      "weda:U02",
+      "weda:U08",
+      "weda:U05",
+      "weda:U06",
+      "weda:U01",
+      "weda:U09",
+      "weda:U13",
+      "weda:U14"
+     ]
+    },
+    {
+     "fold": 4,
+     "test": [
+      "weda:U02",
+      "weda:U01"
+     ],
+     "validation": [
+      "weda:U10",
+      "weda:U07"
+     ],
+     "train": [
+      "weda:U12",
+      "weda:U03",
+      "weda:U08",
+      "weda:U05",
+      "weda:U06",
+      "weda:U04",
+      "weda:U09",
+      "weda:U13",
+      "weda:U14",
+      "weda:U11"
+     ]
+    }
+   ]
+  }
+ },
+ "sha256": "0a0ea164a0ae3b31a95431866204ac4863c9242a940b9654ef4606d0a7a52ba2"
+}
