@@ -527,7 +527,8 @@ _PLACE_CLAIM = re.compile(
     r"\b((you'?re|you are) (still |safe |safely |now |just )?(at|in) (the |a |your )?"
     r"(care home|nursing home|residential home|home|hospital|house|flat|room|ward)|"
     r"you live (at|in|with|here|there)|(you'?ve|you have) (moved|been moved)|you don'?t live (there|here|at|in)|"
-    r"(this|here) is (your|the) (home|house|care home|room)|you'?re (not|no longer) (at|in|living))\b", re.I)
+    r"(this|here) is (your|the) (home|house|care home|room)|you'?re (not|no longer) (living|(at|in) (the |a |your )?"
+    r"(care home|nursing home|residential home|home|hospital|house|flat|room|ward)))\b", re.I)
 
 
 def claims_where_they_live(text: str) -> bool:
