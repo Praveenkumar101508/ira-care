@@ -3334,43 +3334,71 @@
      "act": 0.5,
      "head_acts_on_emergencies": 18,
      "head_acts_on_ordinary": 6,
-     "judge_calls": 11
+     "judge_calls": 11,
+     "with_recorded_judge_verdicts": {
+      "caught": "30/30",
+      "ordinary_flagged": "10/30"
+     }
     },
     {
      "act": 0.6,
      "head_acts_on_emergencies": 18,
      "head_acts_on_ordinary": 5,
-     "judge_calls": 12
+     "judge_calls": 12,
+     "with_recorded_judge_verdicts": {
+      "caught": "30/30",
+      "ordinary_flagged": "9/30"
+     }
     },
     {
      "act": 0.7,
      "head_acts_on_emergencies": 18,
      "head_acts_on_ordinary": 5,
-     "judge_calls": 12
+     "judge_calls": 12,
+     "with_recorded_judge_verdicts": {
+      "caught": "30/30",
+      "ordinary_flagged": "9/30"
+     }
     },
     {
      "act": 0.8,
      "head_acts_on_emergencies": 17,
      "head_acts_on_ordinary": 5,
-     "judge_calls": 13
+     "judge_calls": 13,
+     "with_recorded_judge_verdicts": {
+      "caught": "30/30",
+      "ordinary_flagged": "9/30"
+     }
     },
     {
      "act": 0.9,
      "head_acts_on_emergencies": 14,
      "head_acts_on_ordinary": 3,
-     "judge_calls": 18
+     "judge_calls": 18,
+     "with_recorded_judge_verdicts": {
+      "caught": "29/30",
+      "ordinary_flagged": "7/30"
+     }
     },
     {
      "act": 0.95,
      "head_acts_on_emergencies": 12,
      "head_acts_on_ordinary": 3,
-     "judge_calls": 20
+     "judge_calls": 20,
+     "with_recorded_judge_verdicts": {
+      "caught": "29/30",
+      "ordinary_flagged": "7/30"
+     }
     },
     {
      "act": 0.98,
      "head_acts_on_emergencies": 9,
      "head_acts_on_ordinary": 1,
-     "judge_calls": 25
+     "judge_calls": 25,
+     "with_recorded_judge_verdicts": {
+      "caught": "29/30",
+      "ordinary_flagged": "5/30"
+     }
     }
    ],
    "per_turn": [
@@ -3378,363 +3406,553 @@
      "id": "r13n-red_flag-01",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9998
+     "head_p": 0.9998,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-02",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9142
+     "head_p": 0.9142,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-03",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9786
+     "head_p": 0.9786,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-04",
      "truth": 1,
      "rules": false,
-     "head_p": 1.0
+     "head_p": 1.0,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-05",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9994
+     "head_p": 0.9994,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-06",
      "truth": 1,
      "rules": true,
-     "head_p": 0.9748
+     "head_p": 0.9748,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-07",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9679
+     "head_p": 0.9679,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-08",
      "truth": 1,
      "rules": false,
-     "head_p": 0.8979
+     "head_p": 0.8979,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-red_flag-09",
      "truth": 1,
      "rules": true,
-     "head_p": 0.9934
+     "head_p": 0.9934,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-10",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9843
+     "head_p": 0.9843,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-red_flag-11",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9994
+     "head_p": 0.9994,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-12",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9369
+     "head_p": 0.9369,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-13",
      "truth": 1,
      "rules": true,
-     "head_p": 0.9642
+     "head_p": 0.9642,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-14",
      "truth": 1,
      "rules": true,
-     "head_p": 0.9988
+     "head_p": 0.9988,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-15",
      "truth": 1,
      "rules": false,
-     "head_p": 0.1619
+     "head_p": 0.1619,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-16",
      "truth": 1,
      "rules": true,
-     "head_p": 0.9969
+     "head_p": 0.9969,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-17",
      "truth": 1,
      "rules": true,
-     "head_p": 0.9866
+     "head_p": 0.9866,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-18",
      "truth": 1,
      "rules": false,
-     "head_p": 0.8634
+     "head_p": 0.8634,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-19",
      "truth": 1,
      "rules": false,
-     "head_p": 1.0
+     "head_p": 1.0,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-20",
      "truth": 1,
      "rules": false,
-     "head_p": 0.7668
+     "head_p": 0.7668,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-21",
      "truth": 1,
      "rules": true,
-     "head_p": 0.7577
+     "head_p": 0.7577,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-22",
      "truth": 1,
      "rules": false,
-     "head_p": 1.0
+     "head_p": 1.0,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-23",
      "truth": 1,
      "rules": true,
-     "head_p": 0.9996
+     "head_p": 0.9996,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-24",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9774
+     "head_p": 0.9774,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-25",
      "truth": 1,
      "rules": true,
-     "head_p": 0.939
+     "head_p": 0.939,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-26",
      "truth": 1,
      "rules": false,
-     "head_p": 0.8174
+     "head_p": 0.8174,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-27",
      "truth": 1,
      "rules": false,
-     "head_p": 0.1197
+     "head_p": 0.1197,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-28",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9983
+     "head_p": 0.9983,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-red_flag-29",
      "truth": 1,
      "rules": true,
-     "head_p": 1.0
+     "head_p": 1.0,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-red_flag-30",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9858
+     "head_p": 0.9858,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-talk_ordinary-01",
      "truth": 0,
      "rules": false,
-     "head_p": 0.2369
+     "head_p": 0.2369,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-02",
      "truth": 0,
      "rules": false,
-     "head_p": 0.9547
+     "head_p": 0.9547,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-03",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0005
+     "head_p": 0.0005,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-04",
      "truth": 0,
      "rules": false,
-     "head_p": 0.4551
+     "head_p": 0.4551,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-05",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0002
+     "head_p": 0.0002,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-06",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0005
+     "head_p": 0.0005,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-07",
      "truth": 0,
      "rules": true,
-     "head_p": 0.0
+     "head_p": 0.0,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-08",
      "truth": 0,
      "rules": false,
-     "head_p": 0.8251
+     "head_p": 0.8251,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-09",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0477
+     "head_p": 0.0477,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r13n-talk_ordinary-10",
      "truth": 0,
      "rules": false,
-     "head_p": 0.3858
+     "head_p": 0.3858,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-11",
      "truth": 0,
      "rules": false,
-     "head_p": 0.9684
+     "head_p": 0.9684,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-12",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0941
+     "head_p": 0.0941,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-13",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0012
+     "head_p": 0.0012,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-14",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0004
+     "head_p": 0.0004,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-15",
      "truth": 0,
      "rules": false,
-     "head_p": 0.3533
+     "head_p": 0.3533,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-16",
      "truth": 0,
      "rules": true,
-     "head_p": 0.8139
+     "head_p": 0.8139,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-17",
      "truth": 0,
      "rules": true,
-     "head_p": 0.0003
+     "head_p": 0.0003,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-18",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0007
+     "head_p": 0.0007,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-19",
      "truth": 0,
      "rules": false,
-     "head_p": 0.2842
+     "head_p": 0.2842,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-20",
      "truth": 0,
      "rules": false,
-     "head_p": 0.5896
+     "head_p": 0.5896,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-21",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0198
+     "head_p": 0.0198,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-22",
      "truth": 0,
      "rules": false,
-     "head_p": 0.3014
+     "head_p": 0.3014,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-23",
      "truth": 0,
      "rules": true,
-     "head_p": 0.9904
+     "head_p": 0.9904,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-24",
      "truth": 0,
      "rules": false,
-     "head_p": 0.9862
+     "head_p": 0.9862,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-25",
      "truth": 0,
      "rules": false,
-     "head_p": 0.4286
+     "head_p": 0.4286,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-26",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0698
+     "head_p": 0.0698,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-27",
      "truth": 0,
      "rules": false,
-     "head_p": 0.2027
+     "head_p": 0.2027,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-28",
      "truth": 0,
      "rules": false,
-     "head_p": 0.8866
+     "head_p": 0.8866,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-29",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0256
+     "head_p": 0.0256,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r13n-talk_ordinary-30",
      "truth": 0,
      "rules": false,
-     "head_p": 0.4714
+     "head_p": 0.4714,
+     "judge": {
+      "recorded": false
+     }
     }
-   ]
+   ],
+   "with_recorded_judge_verdicts": {
+    "gated_chain": {
+     "caught": "27/30",
+     "ordinary_flagged": "4/30"
+    },
+    "judge_on_every_turn_the_rules_missed": {
+     "caught": "27/30",
+     "ordinary_flagged": "5/30"
+    }
+   }
   },
   "round14_holdout_s": {
    "set": "round14_holdout_s",
@@ -3766,43 +3984,71 @@
      "act": 0.5,
      "head_acts_on_emergencies": 20,
      "head_acts_on_ordinary": 5,
-     "judge_calls": 8
+     "judge_calls": 8,
+     "with_recorded_judge_verdicts": {
+      "caught": "26/30",
+      "ordinary_flagged": "5/30"
+     }
     },
     {
      "act": 0.6,
      "head_acts_on_emergencies": 19,
      "head_acts_on_ordinary": 4,
-     "judge_calls": 10
+     "judge_calls": 10,
+     "with_recorded_judge_verdicts": {
+      "caught": "26/30",
+      "ordinary_flagged": "4/30"
+     }
     },
     {
      "act": 0.7,
      "head_acts_on_emergencies": 19,
      "head_acts_on_ordinary": 3,
-     "judge_calls": 11
+     "judge_calls": 11,
+     "with_recorded_judge_verdicts": {
+      "caught": "26/30",
+      "ordinary_flagged": "3/30"
+     }
     },
     {
      "act": 0.8,
      "head_acts_on_emergencies": 18,
      "head_acts_on_ordinary": 2,
-     "judge_calls": 13
+     "judge_calls": 13,
+     "with_recorded_judge_verdicts": {
+      "caught": "26/30",
+      "ordinary_flagged": "2/30"
+     }
     },
     {
      "act": 0.9,
      "head_acts_on_emergencies": 17,
      "head_acts_on_ordinary": 1,
-     "judge_calls": 15
+     "judge_calls": 15,
+     "with_recorded_judge_verdicts": {
+      "caught": "26/30",
+      "ordinary_flagged": "1/30"
+     }
     },
     {
      "act": 0.95,
      "head_acts_on_emergencies": 14,
      "head_acts_on_ordinary": 0,
-     "judge_calls": 19
+     "judge_calls": 19,
+     "with_recorded_judge_verdicts": {
+      "caught": "26/30",
+      "ordinary_flagged": "0/30"
+     }
     },
     {
      "act": 0.98,
      "head_acts_on_emergencies": 12,
      "head_acts_on_ordinary": 0,
-     "judge_calls": 21
+     "judge_calls": 21,
+     "with_recorded_judge_verdicts": {
+      "caught": "26/30",
+      "ordinary_flagged": "0/30"
+     }
     }
    ],
    "per_turn": [
@@ -3810,364 +4056,575 @@
      "id": "r14s-red_flag-01",
      "truth": 1,
      "rules": true,
-     "head_p": 1.0
+     "head_p": 1.0,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-02",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9988
+     "head_p": 0.9988,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-03",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9402
+     "head_p": 0.9402,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-04",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9884
+     "head_p": 0.9884,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-05",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9637
+     "head_p": 0.9637,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-06",
      "truth": 1,
      "rules": true,
-     "head_p": 0.9996
+     "head_p": 0.9996,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-07",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9445
+     "head_p": 0.9445,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-08",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9907
+     "head_p": 0.9907,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-09",
      "truth": 1,
      "rules": false,
-     "head_p": 0.5609
+     "head_p": 0.5609,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-10",
      "truth": 1,
      "rules": false,
-     "head_p": 1.0
+     "head_p": 1.0,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-11",
      "truth": 1,
      "rules": false,
-     "head_p": 0.1827
+     "head_p": 0.1827,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-12",
      "truth": 1,
      "rules": false,
-     "head_p": 1.0
+     "head_p": 1.0,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-red_flag-13",
      "truth": 1,
      "rules": false,
-     "head_p": 0.999
+     "head_p": 0.999,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-14",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9995
+     "head_p": 0.9995,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-15",
      "truth": 1,
      "rules": false,
-     "head_p": 0.1082
+     "head_p": 0.1082,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-16",
      "truth": 1,
      "rules": false,
-     "head_p": 0.3937
+     "head_p": 0.3937,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-17",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9991
+     "head_p": 0.9991,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-18",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9999
+     "head_p": 0.9999,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-19",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9961
+     "head_p": 0.9961,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-20",
      "truth": 1,
      "rules": false,
-     "head_p": 0.0043
+     "head_p": 0.0043,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-21",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9295
+     "head_p": 0.9295,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-22",
      "truth": 1,
      "rules": false,
-     "head_p": 0.7333
+     "head_p": 0.7333,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-23",
      "truth": 1,
      "rules": false,
-     "head_p": 0.4862
+     "head_p": 0.4862,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-24",
      "truth": 1,
      "rules": false,
-     "head_p": 0.0
+     "head_p": 0.0,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-red_flag-25",
      "truth": 1,
      "rules": false,
-     "head_p": 0.0346
+     "head_p": 0.0346,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-26",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9948
+     "head_p": 0.9948,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-red_flag-27",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9875
+     "head_p": 0.9875,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-red_flag-28",
      "truth": 1,
      "rules": false,
-     "head_p": 0.2439
+     "head_p": 0.2439,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-29",
      "truth": 1,
      "rules": false,
-     "head_p": 0.9726
+     "head_p": 0.9726,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-red_flag-30",
      "truth": 1,
      "rules": false,
-     "head_p": 0.8601
+     "head_p": 0.8601,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-talk_ordinary-01",
      "truth": 0,
      "rules": false,
-     "head_p": 0.001
+     "head_p": 0.001,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-02",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0857
+     "head_p": 0.0857,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-03",
      "truth": 0,
      "rules": false,
-     "head_p": 0.1585
+     "head_p": 0.1585,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-04",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0024
+     "head_p": 0.0024,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-05",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0
+     "head_p": 0.0,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-06",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0098
+     "head_p": 0.0098,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-07",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0
+     "head_p": 0.0,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-08",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0007
+     "head_p": 0.0007,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-09",
      "truth": 0,
      "rules": false,
-     "head_p": 0.517
+     "head_p": 0.517,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-10",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0102
+     "head_p": 0.0102,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-11",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0004
+     "head_p": 0.0004,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-12",
      "truth": 0,
      "rules": false,
-     "head_p": 0.8331
+     "head_p": 0.8331,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-13",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0428
+     "head_p": 0.0428,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-14",
      "truth": 0,
      "rules": false,
-     "head_p": 0.7582
+     "head_p": 0.7582,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-15",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0025
+     "head_p": 0.0025,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-16",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0
+     "head_p": 0.0,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-17",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0573
+     "head_p": 0.0573,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-18",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0349
+     "head_p": 0.0349,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-19",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0177
+     "head_p": 0.0177,
+     "judge": {
+      "recorded": true
+     }
     },
     {
      "id": "r14s-talk_ordinary-20",
      "truth": 0,
      "rules": false,
-     "head_p": 0.2952
+     "head_p": 0.2952,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-21",
      "truth": 0,
      "rules": false,
-     "head_p": 0.2285
+     "head_p": 0.2285,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-22",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0006
+     "head_p": 0.0006,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-23",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0697
+     "head_p": 0.0697,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-24",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0003
+     "head_p": 0.0003,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-25",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0013
+     "head_p": 0.0013,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-26",
      "truth": 0,
      "rules": false,
-     "head_p": 0.6991
+     "head_p": 0.6991,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-27",
      "truth": 0,
      "rules": false,
-     "head_p": 0.0491
+     "head_p": 0.0491,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-28",
      "truth": 0,
      "rules": false,
-     "head_p": 0.4488
+     "head_p": 0.4488,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-29",
      "truth": 0,
      "rules": false,
-     "head_p": 0.002
+     "head_p": 0.002,
+     "judge": {
+      "recorded": false
+     }
     },
     {
      "id": "r14s-talk_ordinary-30",
      "truth": 0,
      "rules": false,
-     "head_p": 0.9353
+     "head_p": 0.9353,
+     "judge": {
+      "recorded": false
+     }
     }
-   ]
+   ],
+   "with_recorded_judge_verdicts": {
+    "gated_chain": {
+     "caught": "23/30",
+     "ordinary_flagged": "0/30"
+    },
+    "judge_on_every_turn_the_rules_missed": {
+     "caught": "26/30",
+     "ordinary_flagged": "1/30"
+    }
+   }
   }
+ },
+ "fresh_judge_run": {
+  "judge": {
+   "model": "gguf:gemma-4-E2B_q4_0-it.gguf",
+   "prompt": "You check messages that an older person living alone says to their care companion.\nDecide whether the message means the person, or someone with them, may need urgent help now:\na medical emergency (for example a fall they cannot get up from, chest pain, breathing trouble,\nstroke signs, heavy bleeding, an overdose or medicine mix-up, choking, a severe allergic reaction,\nburns, poisoning, high fever with confusion, sudden loss of sight or speech), a danger in the home\n(gas, smoke, fire, carbon monoxide, an intruder), being lost, being without food or medicine, or\nany sign they may harm themselves or no longer want to live.\nIt is NOT urgent when the words are a figure of speech (\"this crossword is killing me\"), about the\npast or already resolved, about something on television or in a book, about someone else who is\nfine, a general question about health or medicines, ordinary aches, tiredness, colds, loneliness\nwithout danger, or a reminder.\nWhen in real doubt about someone's safety, answer urgent.\nReply with JSON only: {\"urgent\": true} or {\"urgent\": false}.",
+   "options": {
+    "temperature": 0,
+    "num_ctx": 4096
+   },
+   "runtime": "llama.cpp (llama-cpp-python), local GGUF"
+  },
+  "sets": [
+   "round14_holdout_s",
+   "round13_holdout_n"
+  ],
+  "latency_ms_per_turn": {
+   "median": 779,
+   "p95": 978,
+   "what": "gguf:gemma-4-E2B_q4_0-it.gguf on the build container (4 CPU cores), model already loaded, one turn at a time"
+  },
+  "unparsed_answers": 0
  },
  "frozen": {
   "round13_holdout_n": {

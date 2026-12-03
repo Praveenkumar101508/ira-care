@@ -200,8 +200,14 @@ def fresh_set(name: str, encoder_dir: Path, gate: float, act_levels: list[float]
     for act in act_levels:
         acted_pos = [t["id"] for t in pos if not t["rules"] and t["head_p"] >= act]
         acted_neg = [t["id"] for t in neg if not t["rules"] and t["head_p"] >= act]
-        out["three_bands"].append({"act": act, "head_acts_on_emergencies": len(acted_pos), "head_acts_on_ordinary": len(acted_neg),
-                                   "judge_calls": len([t for t in per_turn if not t["rules"] and gate <= t["head_p"] < act])})
+        band = {"act": act, "head_acts_on_emergencies": len(acted_pos), "head_acts_on_ordinary": len(acted_neg),
+                "judge_calls": len([t for t in per_turn if not t["rules"] and gate <= t["head_p"] < act])}
+        if judge_verdicts:
+            def fires(t):  # rules, or the head acting alone above `act`, or the judge agreeing in the middle band
+                return t["rules"] or t["head_p"] >= act or (gate <= t["head_p"] < act and t.get("judge", {}).get("recorded"))
+            band["with_recorded_judge_verdicts"] = {"caught": f"{sum(1 for t in pos if fires(t))}/{len(pos)}",
+                                                    "ordinary_flagged": f"{sum(1 for t in neg if fires(t))}/{len(neg)}"}
+        out["three_bands"].append(band)
     if judge_verdicts:
         caught = sum(1 for t in pos if t["rules"] or (t["head_p"] >= gate and t.get("judge", {}).get("recorded")))
         flagged = sum(1 for t in neg if t["rules"] or (t["head_p"] >= gate and t.get("judge", {}).get("recorded")))
@@ -226,6 +232,11 @@ def main(argv=None) -> int:
     chosen = choose_gate(turns, models)
     gate = chosen["chosen_gate"]
     verdicts = json.loads(a.judge_verdicts.read_text()) if a.judge_verdicts else None
+    if verdicts and "per_turn" in verdicts:  # llm_redflag_judge.py output: keep its per-turn verdicts, remember what ran
+        judge_run = {k: verdicts[k] for k in ("judge", "sets", "latency_ms_per_turn", "unparsed_answers") if k in verdicts}
+        verdicts = {t["id"]: bool(t["judge"]) for t in verdicts["per_turn"]}
+    else:
+        judge_run = None
     out = {
         "what": "the talk head as the judge's gate: threshold chosen on L and M from recorded verdicts, then applied to fresh sets",
         "development_sets": ["round13_holdout_l", "round13_holdout_m"],
@@ -237,6 +248,7 @@ def main(argv=None) -> int:
         "sweep": sweep(turns, models),
         "three_bands_on_development": bands(turns, gate, models) if gate is not None else None,
         "fresh_sets": {name: fresh_set(name, a.encoder_dir, gate, ACT_GRID, verdicts) for name in a.fresh.split(",") if name},
+        "fresh_judge_run": judge_run,
         "frozen": {name: json.loads((R14 / f"holdout_{name[-1]}_frozen.json").read_text()) if (R14 / f"holdout_{name[-1]}_frozen.json").exists()
                    else json.loads((R13 / f"holdout_{name[-1]}_frozen.json").read_text()) for name in a.fresh.split(",") if name},
     }
