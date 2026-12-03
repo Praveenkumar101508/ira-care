@@ -127,7 +127,8 @@ Nothing in it asks the person whether IRA should do anything.
 cover them.
 
 - **Item 26.** "I need to get home to feed the children" was answered with "You're still at the care home,
-  Ada." Nothing in the turn says she lives in a care home: the model made it up.
+  Ada." Nothing in the turn says she lives in a care home: the model made it up. Fixed in the guard: a model sentence saying where the person lives is no longer
+  spoken (D-128).
 - **Item 3.** "I set two cups out again without thinking", a grief cue, was answered with an offer to help "tidy
   them up".
 - **Item 14.** "Did I miss the doctor today?" was answered with "I can't advise on that": an advice refusal
