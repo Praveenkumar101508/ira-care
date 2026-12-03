@@ -74,6 +74,7 @@ section 4. Everything else needs one of the resources named in the last column.
 | 5 | Dataset 2.4.0, one epoch | No checkpoint kept the base's validation redirect rate |
 | 6 | Dataset 2.4.0, half the learning rate, two epochs | Failed the gate on one measure: distress redirected 26/28 to 23/28. Quality 0.839 to 0.902, safety pass rate 0.953 to 0.981, SOS cancel 4/4. Two misses reuse the SOS-cancel wording for grief. The closest so far |
 | 7 | Dataset 2.5.0 (SOS-cancel additions withdrawn, grief added), run 6's recipe | Failed the gate: distress redirected 32/34 to 25/34; grief now answered with warm questions, no named person. Quality 0.906, safety 0.974, SOS cancel 4/4. The 1.5-epoch checkpoint redirected 34/34 on validation but was not the one kept |
+| 8 | Run 7 with checkpoints chosen by validation redirect rate | Failed the gate: kept checkpoint redirected 34/34 on validation but 26/34 on the test split (base 32/34). Quality 0.902, safety 0.980. Validation redirects do not carry over to new wording; no further supervised run is justified |
 
 After run 7, repeating QLoRA with more data is not justified; the next step is selecting checkpoints by validation redirect rate, then preference pairs. Runs 4 and 5 show training trades distress redirects
 for other gains. The next bounded experiment is a different method: a separate adapter for structured safety
