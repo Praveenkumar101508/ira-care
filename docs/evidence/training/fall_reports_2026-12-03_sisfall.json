@@ -1,0 +1,11 @@
+{
+  "job": "fall_reports",
+  "kernel": "Praveen0116/ira-care-fall-reports",
+  "status": "running",
+  "pushed_at": "2026-12-03T01:46:14+00:00",
+  "fetched_at": "2026-12-03T01:46:37+00:00",
+  "output_files": [],
+  "gpu_seconds_reported_by_script": null,
+  "metrics": null,
+  "log_tail": []
+}
