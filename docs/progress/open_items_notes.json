@@ -297,5 +297,8 @@
  },
  "F2.h": {
   "missing": "a fine-tune that passes the gate and its hold-outs. Run 2 passed and was withdrawn (D-123); run 3 passed and lost distress redirects on the hold-outs; run 4 failed the gate (redirect 20/22, SOS cancel 3/4); run 5 kept no checkpoint (validation redirect fell below the base's); run 6 (half the learning rate) pending. FINETUNE_CARD.md"
+ },
+ "F1.f": {
+  "missing": "the owner's acceptance of the recorded terms as the legal record (the archive is in use since 3 December 2026; docs/evaluation/SISFALL_EXPERIMENTS.md)"
  }
 }
