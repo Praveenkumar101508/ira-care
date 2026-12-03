@@ -81,3 +81,7 @@ UMAFall's within-dataset figures moved from 176 / 208 and 7 alarms (2 December) 
 nothing in the method changed. The seeded random state is shared across datasets in order, and SisFall's presence
 changed how much of it was used before UMAFall's folds. These per-dataset estimates are sensitive to random state;
 compare candidates only within one run.
+
+Corrected on 3 December 2026: each experiment, fold and training stage now draws from its own seed, and the
+participant folds come from a committed manifest, so one dataset's presence cannot move another's result
+(`docs/ai/fall/REPRODUCIBILITY.md`). The figures above were measured with the shared state and stand as measured.

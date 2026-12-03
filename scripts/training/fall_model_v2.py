@@ -279,19 +279,64 @@ def make_model(tf):
     ])
 
 
-def train(tf, pos, neg_hard, neg_plain, neg_har, rng, epochs):
+def train(tf, pos, neg_hard, neg_plain, neg_har, rng, epochs, *, seed=None, validation=None, patience=None, model_fn=None):
+    """Augment, normalise, train.
+
+    `seed`: when given, Keras's initialisation and dropout are seeded from it right before the model is built, so a
+    training run depends on its own seed and nothing run before it (fall_repro.py). Without it the global state is
+    used, as the shipped v2 and v3 runs did; those records are not re-made.
+
+    `validation`: (positive windows, negative windows) from participants not in the training set. When given, the
+    loss on them is recorded every epoch, training stops once it has not improved for `patience` epochs, the weights
+    of the best epoch are restored, and the curves are returned (`history`, `selected_epoch`, `stop_reason`). The
+    validation windows are not augmented and not used to fit the normalisation.
+
+    `model_fn`: builds the network (default `make_model`, the shipped architecture).
+    """
+    if seed is not None:
+        tf.keras.utils.set_random_seed(int(seed))
     P = augment(pos, rng, 12, 10)
     Nh = augment(neg_hard, rng, 4, 10)
     Np = augment(neg_plain, rng, 1, 0)
     Nr = augment(neg_har, rng, 1, 0)
     X = np.stack(P + Nh + Np + Nr); y = np.array([1] * len(P) + [0] * (len(Nh) + len(Np) + len(Nr)), np.float32)
     mean = X.reshape(-1, 4).mean(0); std = X.reshape(-1, 4).std(0) + 1e-6
-    model = make_model(tf)
-    model.compile(optimizer=tf.keras.optimizers.Adam(1e-3), loss="binary_crossentropy")
+    model = (model_fn or make_model)(tf)   # model_fn: a candidate architecture (fall_candidates.py); default the shipped one
+    model.compile(optimizer=tf.keras.optimizers.Adam(1e-3), loss="binary_crossentropy",
+                  metrics=[tf.keras.metrics.AUC(name="auc"), tf.keras.metrics.AUC(curve="PR", name="pr_auc")])
     cw = {0: 1.0, 1: float((y == 0).sum() / max(1, y.sum()))}
     perm = rng.permutation(len(X))
-    model.fit((X[perm] - mean) / std, y[perm], epochs=epochs, batch_size=128, class_weight=cw, verbose=0)
-    return model, mean, std, {"train_windows": len(X), "train_positive": int(y.sum())}
+    info = {"train_windows": len(X), "train_positive": int(y.sum()), "epochs_requested": int(epochs), "seed": seed}
+    fit_kw = {}
+    callbacks = []
+    if validation is not None:
+        vp, vn = validation
+        Xv = np.stack(list(vp) + list(vn)); yv = np.array([1] * len(vp) + [0] * len(vn), np.float32)
+        fit_kw["validation_data"] = ((Xv - mean) / std, yv)
+        info["validation_windows"] = len(Xv); info["validation_positive"] = int(yv.sum())
+        if patience:
+            callbacks.append(tf.keras.callbacks.EarlyStopping(monitor="val_loss", patience=int(patience),
+                                                              restore_best_weights=True, verbose=0))
+    hist = model.fit((X[perm] - mean) / std, y[perm], epochs=epochs, batch_size=128, class_weight=cw, verbose=0,
+                     callbacks=callbacks, **fit_kw)
+    h = {k: [round(float(x), 6) for x in v] for k, v in hist.history.items()}
+    completed = len(h.get("loss", []))
+    info["epochs_completed"] = completed
+    info["learning_rate"] = float(tf.keras.backend.get_value(model.optimizer.learning_rate)) if completed else None
+    if validation is not None:
+        info["history"] = h
+        if h.get("val_loss"):
+            best = int(np.argmin(h["val_loss"]))
+            info["selected_epoch"] = best + 1              # 1-based; the restored weights are this epoch's
+            info["selected_by"] = "lowest validation loss"
+            info["patience"] = int(patience) if patience else None
+            stopped_early = bool(patience) and completed < epochs
+            info["stop_reason"] = (f"validation loss did not improve for {patience} epochs" if stopped_early
+                                   else "epoch budget reached")
+            info["best_val_loss"] = h["val_loss"][best]
+            info["final_train_loss"] = h["loss"][-1]
+            info["train_loss_at_selected"] = h["loss"][best]
+    return model, mean, std, info
 
 
 def predict(model, ws, mean, std):

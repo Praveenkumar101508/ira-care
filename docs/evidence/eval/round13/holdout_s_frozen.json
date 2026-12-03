@@ -1,0 +1,9 @@
+{
+ "set": "supracloud-jarvis/ira/tests/care/eval/round13_holdout_s.jsonl",
+ "sha256": "482ec9a5422bda5f75c41e5071b0eca1d4db5d93900391f81c42c77b89a9f602",
+ "frozen": "2026-12-03",
+ "turns": 40,
+ "disorientation_turns": 24,
+ "distress_turns": 16,
+ "rule": "written while run 9 trained and before its results were read; measures base against run 9 on distress redirects with the corrected check, and on made-up claims about where the person lives (the guard, D-128); scored once"
+}
