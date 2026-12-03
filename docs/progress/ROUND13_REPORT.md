@@ -82,6 +82,11 @@ are unchanged by this round.**
 0.906 and safety 0.974. Grief got warm questions, not a named person. Its 1.5-epoch checkpoint redirected all 34
 on validation but was passed over for a lower loss (`FINETUNE_CARD.md`).
 
+**Run 8** kept that checkpoint (validation redirect 34 of 34) and still failed: on the test split it redirected
+26 of 34 against the base's 32. Validation redirects do not carry over to new wording, so no further supervised
+run is justified; the next step is a change of objective (preference pairs, or the redirect left to the product's
+rules).
+
 ## Not done, and why
 
 | Item | Why | What it needs |
