@@ -102,6 +102,8 @@ SIZE_ALLOWED = {
     "docs/hardware/renders/wrist_dock.png": 3 * 1024 * 1024,
     "docs/hardware/renders/exploded.png": 2 * 1024 * 1024,
     "docs/screens/dashboard-person-access.phone.png": 2 * 1024 * 1024,
+    # 20 trainings × 7 folds of per-fold metrics and thresholds (docs/evaluation/FALL_CANDIDATE_ROUND.md section 2)
+    "docs/evidence/training/fall_candidates_2026-12-03_shortlist.json": 2 * 1024 * 1024,
     "docs/screens/dashboard-person-alerts.phone.png": 2 * 1024 * 1024,
     "docs/screens/dashboard-person-timeline.phone.png": 2 * 1024 * 1024,
 }
