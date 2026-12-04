@@ -198,7 +198,9 @@ def read_log(api, slug: str) -> tuple[list[str], list[str]]:
     files = [f.file_name for f in (resp.files or [])]
     try:
         entries = json.loads(resp.log or "[]")
-        lines = [e.get("data", "").rstrip("\n") for e in entries if e.get("stream_name") == "stdout"]
+        # Kaggle splits a long line over several 100 KiB entries (the shortlist's METRICS line came back in four),
+        # so the stdout entries are joined first and split on newlines afterwards.
+        lines = "".join(e.get("data", "") for e in entries if e.get("stream_name") == "stdout").splitlines()
     except ValueError:
         lines = (resp.log or "").splitlines()
     return files, lines

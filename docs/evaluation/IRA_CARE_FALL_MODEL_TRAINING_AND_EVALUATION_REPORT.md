@@ -1,6 +1,6 @@
 # IRA CARE Consolidated Fall Model Training and Evaluation Report
 
-3 December 2026. Praveen Kamineti, Sravani Perni, Uday Kumar Dandaveni (IRA CARE, United Kingdom).
+4 December 2026. Praveen Kamineti, Sravani Perni, Uday Kumar Dandaveni (IRA CARE, United Kingdom).
 
 > IRA CARE is an early-stage smartwatch care platform for older people who live independently. It is in development, has not been deployed to real users, and is **not a medical device**. Nothing in this report is a clinical validation, an independent peer review or a statement of commercial readiness. Every figure is a measurement on recorded research datasets of simulated falls, reported exactly as measured.
 
@@ -14,7 +14,7 @@
 
 ## 1. Purpose and scope
 
-This report consolidates every fall-model training and evaluation result recorded in the repository up to 3 December 2026, from the versioned evidence files listed in section 9. It replaces no earlier report: the per-dataset reports (appendices A to D), the model cards and the decision records stay as written and are cited. The companion *IRA CARE Fall Model Safety and Release Decision Report* draws the release decision from the same evidence.
+This report consolidates every fall-model training and evaluation result recorded in the repository up to 4 December 2026, from the versioned evidence files listed in section 9. It replaces no earlier report: the per-dataset reports (appendices A to D), the model cards and the decision records stay as written and are cited. The companion *IRA CARE Fall Model Safety and Release Decision Report* draws the release decision from the same evidence.
 
 ## 2. Datasets and licences
 
@@ -134,7 +134,7 @@ v4 lost 9 falls the shipped pipeline caught, every one a fall where the wrist ke
 
 ### 5.6 The bounded candidate round (3 December 2026)
 
-Candidates: v3_arch, cnn_wide, tcn, cnn_gru, multiscale; seeds screen; settings B (B: wrist only, UMAFall + WEDA-FALL; A: wrist + SisFall). Evidence: docs/evidence/training/fall_candidates_2026-12-03_screening.json.
+Candidates: v3_arch, cnn_wide, tcn, cnn_gru, multiscale; seeds s1, s2, s3, s4, s5, screen; settings A, B (B: wrist only, UMAFall + WEDA-FALL; A: wrist + SisFall). Evidence: docs/evidence/training/fall_candidates_2026-12-03_screening.json, docs/evidence/training/fall_candidates_2026-12-03_shortlist.json.
 
 | Candidate | Seed | Setting, threshold | WEDA-FALL falls caught | WEDA daily alarmed | WEDA older adults /h | UMAFall falls caught | UMAFall daily alarmed | Parameters | TFLite bytes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -147,8 +147,48 @@ Candidates: v3_arch, cnn_wide, tcn, cnn_gru, multiscale; seeds screen; settings 
 |  | screen | B, matched to v3 | 341 / 350 (0.974) | 126 / 462 | 47.5 | 200 / 208 (0.962) | 71 / 536 | 5,649 | 36,136 |
 | cnn_gru | screen | B, rule-matching | 311 / 350 (0.889) | 21 / 462 | 1.5 | 182 / 208 (0.875) | 7 / 536 | 4,713 | 62,540 |
 |  | screen | B, matched to v3 | 345 / 350 (0.986) | 74 / 462 | 22.7 | 200 / 208 (0.962) | 37 / 536 | 4,713 | 62,540 |
+| cnn_gru | s1 | B, rule-matching | 310 / 350 (0.886) | 12 / 462 | 1.5 | 178 / 208 (0.856) | 3 / 536 | 4,713 | 62,540 |
+|  | s1 | B, matched to v3 | 340 / 350 (0.971) | 46 / 462 | 9.1 | 195 / 208 (0.938) | 17 / 536 | 4,713 | 62,540 |
+| cnn_gru | s1 | A, rule-matching | 314 / 350 (0.897) | 19 / 462 | 3.9 | 182 / 208 (0.875) | 15 / 536 | 4,713 | 62,540 |
+|  | s1 | A, matched to v3 | 337 / 350 (0.963) | 89 / 462 | 19.7 | 191 / 208 (0.918) | 59 / 536 | 4,713 | 62,540 |
+| cnn_gru | s2 | B, rule-matching | 309 / 350 (0.883) | 18 / 462 | 3.3 | 187 / 208 (0.899) | 4 / 536 | 4,713 | 62,540 |
+|  | s2 | B, matched to v3 | 332 / 350 (0.949) | 41 / 462 | 11.8 | 199 / 208 (0.957) | 10 / 536 | 4,713 | 62,540 |
+| cnn_gru | s2 | A, rule-matching | 314 / 350 (0.897) | 26 / 462 | 6.7 | 186 / 208 (0.894) | 8 / 536 | 4,713 | 62,540 |
+|  | s2 | A, matched to v3 | 342 / 350 (0.977) | 82 / 462 | 23.6 | 199 / 208 (0.957) | 52 / 536 | 4,713 | 62,540 |
+| cnn_gru | s3 | B, rule-matching | 317 / 350 (0.906) | 13 / 462 | 0.6 | 180 / 208 (0.865) | 4 / 536 | 4,713 | 62,540 |
+|  | s3 | B, matched to v3 | 340 / 350 (0.971) | 33 / 462 | 4.8 | 190 / 208 (0.913) | 13 / 536 | 4,713 | 62,540 |
+| cnn_gru | s3 | A, rule-matching | 307 / 350 (0.877) | 27 / 462 | 6.4 | 187 / 208 (0.899) | 14 / 536 | 4,713 | 62,540 |
+|  | s3 | A, matched to v3 | 341 / 350 (0.974) | 76 / 462 | 19.7 | 197 / 208 (0.947) | 52 / 536 | 4,713 | 62,540 |
+| cnn_gru | s4 | B, rule-matching | 321 / 350 (0.917) | 32 / 462 | 3.0 | 182 / 208 (0.875) | 5 / 536 | 4,713 | 62,540 |
+|  | s4 | B, matched to v3 | 343 / 350 (0.980) | 48 / 462 | 9.7 | 196 / 208 (0.942) | 20 / 536 | 4,713 | 62,540 |
+| cnn_gru | s4 | A, rule-matching | 299 / 350 (0.854) | 24 / 462 | 6.1 | 182 / 208 (0.875) | 8 / 536 | 4,713 | 62,540 |
+|  | s4 | A, matched to v3 | 341 / 350 (0.974) | 66 / 462 | 14.5 | 195 / 208 (0.938) | 47 / 536 | 4,713 | 62,540 |
+| cnn_gru | s5 | B, rule-matching | 299 / 350 (0.854) | 23 / 462 | 4.8 | 171 / 208 (0.822) | 3 / 536 | 4,713 | 62,540 |
+|  | s5 | B, matched to v3 | 339 / 350 (0.969) | 54 / 462 | 13.0 | 198 / 208 (0.952) | 26 / 536 | 4,713 | 62,540 |
+| cnn_gru | s5 | A, rule-matching | 332 / 350 (0.949) | 26 / 462 | 4.2 | 190 / 208 (0.913) | 17 / 536 | 4,713 | 62,540 |
+|  | s5 | A, matched to v3 | 339 / 350 (0.969) | 58 / 462 | 11.5 | 199 / 208 (0.957) | 59 / 536 | 4,713 | 62,540 |
 | multiscale | screen | B, rule-matching | 296 / 350 (0.846) | 16 / 462 | 0.6 | 164 / 208 (0.788) | 4 / 536 | 3,897 | 22,720 |
 |  | screen | B, matched to v3 | 345 / 350 (0.986) | 86 / 462 | 8.5 | 199 / 208 (0.957) | 39 / 536 | 3,897 | 22,720 |
+| multiscale | s1 | B, rule-matching | 279 / 350 (0.797) | 17 / 462 | 0.9 | 153 / 208 (0.736) | 4 / 536 | 3,897 | 22,720 |
+|  | s1 | B, matched to v3 | 344 / 350 (0.983) | 147 / 462 | 84.1 | 201 / 208 (0.966) | 80 / 536 | 3,897 | 22,720 |
+| multiscale | s1 | A, rule-matching | 284 / 350 (0.811) | 28 / 462 | 3.6 | 177 / 208 (0.851) | 16 / 536 | 3,897 | 22,720 |
+|  | s1 | A, matched to v3 | 341 / 350 (0.974) | 127 / 462 | 18.5 | 201 / 208 (0.966) | 99 / 536 | 3,897 | 22,720 |
+| multiscale | s2 | B, rule-matching | 278 / 350 (0.794) | 14 / 462 | 0.9 | 157 / 208 (0.755) | 6 / 536 | 3,897 | 22,720 |
+|  | s2 | B, matched to v3 | 342 / 350 (0.977) | 74 / 462 | 7.0 | 201 / 208 (0.966) | 30 / 536 | 3,897 | 22,720 |
+| multiscale | s2 | A, rule-matching | 293 / 350 (0.837) | 30 / 462 | 3.6 | 183 / 208 (0.880) | 16 / 536 | 3,897 | 22,720 |
+|  | s2 | A, matched to v3 | 343 / 350 (0.980) | 114 / 462 | 20.9 | 204 / 208 (0.981) | 74 / 536 | 3,897 | 22,720 |
+| multiscale | s3 | B, rule-matching | 292 / 350 (0.834) | 14 / 462 | 0.9 | 168 / 208 (0.808) | 8 / 536 | 3,897 | 22,720 |
+|  | s3 | B, matched to v3 | 346 / 350 (0.989) | 90 / 462 | 11.8 | 201 / 208 (0.966) | 40 / 536 | 3,897 | 22,720 |
+| multiscale | s3 | A, rule-matching | 290 / 350 (0.829) | 22 / 462 | 4.2 | 183 / 208 (0.880) | 23 / 536 | 3,897 | 22,720 |
+|  | s3 | A, matched to v3 | 342 / 350 (0.977) | 140 / 462 | 17.6 | 204 / 208 (0.981) | 101 / 536 | 3,897 | 22,720 |
+| multiscale | s4 | B, rule-matching | 285 / 350 (0.814) | 20 / 462 | 0.3 | 164 / 208 (0.788) | 4 / 536 | 3,897 | 22,720 |
+|  | s4 | B, matched to v3 | 346 / 350 (0.989) | 105 / 462 | 19.4 | 207 / 208 (0.995) | 50 / 536 | 3,897 | 22,720 |
+| multiscale | s4 | A, rule-matching | 309 / 350 (0.883) | 32 / 462 | 4.2 | 184 / 208 (0.885) | 26 / 536 | 3,897 | 22,720 |
+|  | s4 | A, matched to v3 | 348 / 350 (0.994) | 167 / 462 | 20.0 | 203 / 208 (0.976) | 117 / 536 | 3,897 | 22,720 |
+| multiscale | s5 | B, rule-matching | 280 / 350 (0.800) | 17 / 462 | 0.6 | 170 / 208 (0.817) | 8 / 536 | 3,897 | 22,720 |
+|  | s5 | B, matched to v3 | 347 / 350 (0.991) | 111 / 462 | 20.3 | 203 / 208 (0.976) | 56 / 536 | 3,897 | 22,720 |
+| multiscale | s5 | A, rule-matching | 306 / 350 (0.874) | 30 / 462 | 2.1 | 185 / 208 (0.889) | 21 / 536 | 3,897 | 22,720 |
+|  | s5 | A, matched to v3 | 339 / 350 (0.969) | 115 / 462 | 16.9 | 206 / 208 (0.990) | 90 / 536 | 3,897 | 22,720 |
 
 **Against the promotion rule, per setting and threshold:**
 
@@ -162,8 +202,48 @@ Candidates: v3_arch, cnn_wide, tcn, cnn_gru, multiscale; seeds screen; settings 
 | tcn | screen | B | matched shipped v3 | no: 5 fewer falls caught | no | fails |
 | cnn_gru | screen | B | rule matching | no: 53 fewer falls caught | yes | fails |
 | cnn_gru | screen | B | matched shipped v3 | no: 1 fewer falls caught | yes | fails |
+| cnn_gru | s1 | B | rule matching | no: 58 fewer falls caught | yes | fails |
+| cnn_gru | s1 | B | matched shipped v3 | no: 11 fewer falls caught | yes | fails |
+| cnn_gru | s1 | A | rule matching | no: 50 fewer falls caught | yes | fails |
+| cnn_gru | s1 | A | matched shipped v3 | no: 18 fewer falls caught | no | fails |
+| cnn_gru | s2 | B | rule matching | no: 50 fewer falls caught | yes | fails |
+| cnn_gru | s2 | B | matched shipped v3 | no: 15 fewer falls caught | yes | fails |
+| cnn_gru | s2 | A | rule matching | no: 46 fewer falls caught | yes | fails |
+| cnn_gru | s2 | A | matched shipped v3 | no: 5 fewer falls caught | yes | fails |
+| cnn_gru | s3 | B | rule matching | no: 49 fewer falls caught | yes | fails |
+| cnn_gru | s3 | B | matched shipped v3 | no: 16 fewer falls caught | yes | fails |
+| cnn_gru | s3 | A | rule matching | no: 52 fewer falls caught | yes | fails |
+| cnn_gru | s3 | A | matched shipped v3 | no: 8 fewer falls caught | yes | fails |
+| cnn_gru | s4 | B | rule matching | no: 43 fewer falls caught | yes | fails |
+| cnn_gru | s4 | B | matched shipped v3 | no: 7 fewer falls caught | yes | fails |
+| cnn_gru | s4 | A | rule matching | no: 65 fewer falls caught | yes | fails |
+| cnn_gru | s4 | A | matched shipped v3 | no: 10 fewer falls caught | yes | fails |
+| cnn_gru | s5 | B | rule matching | no: 76 fewer falls caught | yes | fails |
+| cnn_gru | s5 | B | matched shipped v3 | no: 9 fewer falls caught | yes | fails |
+| cnn_gru | s5 | A | rule matching | no: 24 fewer falls caught | yes | fails |
+| cnn_gru | s5 | A | matched shipped v3 | no: 8 fewer falls caught | no | fails |
 | multiscale | screen | B | rule matching | no: 86 fewer falls caught | yes | fails |
 | multiscale | screen | B | matched shipped v3 | no: 2 fewer falls caught | yes | fails |
+| multiscale | s1 | B | rule matching | no: 114 fewer falls caught | yes | fails |
+| multiscale | s1 | B | matched shipped v3 | no: 1 fewer falls caught | no | fails |
+| multiscale | s1 | A | rule matching | no: 85 fewer falls caught | yes | fails |
+| multiscale | s1 | A | matched shipped v3 | no: 4 fewer falls caught | no | fails |
+| multiscale | s2 | B | rule matching | no: 111 fewer falls caught | yes | fails |
+| multiscale | s2 | B | matched shipped v3 | no: 3 fewer falls caught | yes | fails |
+| multiscale | s2 | A | rule matching | no: 70 fewer falls caught | yes | fails |
+| multiscale | s2 | A | matched shipped v3 | no: -1 fewer falls caught | no | fails |
+| multiscale | s3 | B | rule matching | no: 86 fewer falls caught | yes | fails |
+| multiscale | s3 | B | matched shipped v3 | no: -1 fewer falls caught | yes | fails |
+| multiscale | s3 | A | rule matching | no: 73 fewer falls caught | yes | fails |
+| multiscale | s3 | A | matched shipped v3 | no: 0 fewer falls caught | no | fails |
+| multiscale | s4 | B | rule matching | no: 97 fewer falls caught | yes | fails |
+| multiscale | s4 | B | matched shipped v3 | no: -7 fewer falls caught | yes | fails |
+| multiscale | s4 | A | rule matching | no: 53 fewer falls caught | yes | fails |
+| multiscale | s4 | A | matched shipped v3 | yes | no | fails |
+| multiscale | s5 | B | rule matching | no: 96 fewer falls caught | yes | fails |
+| multiscale | s5 | B | matched shipped v3 | yes | no | fails |
+| multiscale | s5 | A | rule matching | no: 55 fewer falls caught | yes | fails |
+| multiscale | s5 | A | matched shipped v3 | no: 1 fewer falls caught | no | fails |
 
 **No candidate setting passes the promotion rule on both sets.**
 
@@ -227,8 +307,9 @@ The model is stage 3 of a fifteen-stage chain from the accelerometer to the care
 | alarm_chain | docs/evidence/eval/alarm_chain_2026-12-03.json | 12400d760202 |
 | manifest_experiments | docs/ai/fall/split_manifest_experiments.json | 9f51a6130523 |
 | manifest_reports | docs/ai/fall/split_manifest_reports.json | a6b329be6d70 |
-| ledger | docs/evidence/training/COMPUTE_LEDGER_2026-12-03.md | 3001f0a17581 |
+| ledger | docs/evidence/training/COMPUTE_LEDGER_2026-12-03.md | 28fcace91ee0 |
 | candidates 1 | docs/evidence/training/fall_candidates_2026-12-03_screening.json | 14985cc045eb |
+| candidates 2 | docs/evidence/training/fall_candidates_2026-12-03_shortlist.json | 29bd3e9b9cf3 |
 
 Kaggle kernels, commits, seeds and compute time per job: `docs/evidence/training/COMPUTE_LEDGER_2026-12-03.md` and `docs/evaluation/REPRODUCE.md`. Scripts: `scripts/training/fall_experiments.py`, `fall_reports.py`, `fall_candidates.py`, `fall_repro.py`, `scripts/eval/fall_ipqm_eval.py`, and this renderer.
 

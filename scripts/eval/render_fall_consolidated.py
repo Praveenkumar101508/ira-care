@@ -245,14 +245,18 @@ def fig_fold_spread(rep, cand):
                 for exp, r in exps.items():
                     if "skipped" in r:
                         continue
-                    pts.append(r["at_rule_matching_threshold"]["weda_fall_young"]["sensitivity"])
+                    pts.append(r["at_matched_shipped_v3_threshold"]["weda_fall_young"]["sensitivity"])
             ax.scatter([i] * len(pts), pts, s=28, color=PALETTE[1], zorder=3, edgecolor="white", linewidth=1)
             if pts:
                 ax.hlines(np.mean(pts), i - 0.25, i + 0.25, color=TEXT, linewidth=1.5)
+        ref = cand.get("reference_shipped_v3", {}).get("weda_fall_young", {}).get("sensitivity")
+        if ref:
+            ax.axhline(ref, color=PALETTE[0], linewidth=1.2, linestyle="--", zorder=1)
+            ax.text(len(names) - 0.55, ref + 0.006, f"shipped v3 {ref:.3f}", color=PALETTE[0], fontsize=8, ha="right")
         ax.set_xticks(range(len(names))); ax.set_xticklabels(names, rotation=20)
-        ax.set_ylim(0.5, 1.02); ax.set_ylabel("WEDA-FALL sensitivity"); ax.grid(axis="x", visible=False)
-        seeds = cand.get("seeds", [])
-        ax.set_title(f"Candidate round: {len(seeds)} seed{'s' if len(seeds) != 1 else ''} per candidate", loc="left", fontsize=10)
+        ax.set_ylim(0.9, 1.005); ax.set_ylabel("WEDA-FALL sensitivity (matched)"); ax.grid(axis="x", visible=False)
+        runs = sum(1 for key in names for seed, exps in results[key].items() for exp, r in exps.items() if "skipped" not in r)
+        ax.set_title(f"Candidates: a point per seed and setting ({runs} runs)", loc="left", fontsize=10)
     fig.tight_layout()
     return _save(plt, fig, "fall_seed_and_fold_spread.png")
 
@@ -792,6 +796,7 @@ def main(argv=None) -> int:
             raise SystemExit(f"{p}: no candidate_round block")
         if cand is None:
             cand = {"describe": block.get("describe", {}), "seeds": [], "experiments": [], "results": {}}
+        cand.setdefault("reference_shipped_v3", d.get("reference_shipped_v3", {}))
         cand["seeds"] = sorted(set(cand["seeds"]) | set(block["seeds"]))
         cand["experiments"] = sorted(set(cand["experiments"]) | set(block["experiments"]))
         for key, seeds in block["results"].items():
