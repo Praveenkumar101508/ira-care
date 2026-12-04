@@ -17,6 +17,7 @@ import argparse
 import base64
 import datetime as dt
 import json
+import re
 import os
 import sys
 import time
@@ -169,8 +170,15 @@ def push(job: dict, workdir: Path, fill: dict | None = None) -> None:
     (workdir / "kernel-metadata.json").write_text(json.dumps(meta, indent=2))
     out = subprocess.run(["kaggle", "kernels", "push", "-p", str(workdir)], capture_output=True, text=True)
     print(out.stdout.strip() or out.stderr.strip())
-    if out.returncode != 0:
-        raise SystemExit(out.returncode)
+    if push_refused(out.returncode, out.stdout + out.stderr):
+        raise SystemExit(out.returncode or 1)
+
+
+def push_refused(returncode: int, text: str) -> bool:
+    """Did Kaggle refuse the push? The CLI exits 0 on "Kernel push error: Maximum weekly GPU quota of 30.00 hours
+    reached." (4 December 2026), and the launcher then read the PREVIOUS run's output and wrote it under the new run's
+    evidence names. A refused push must stop the launcher."""
+    return returncode != 0 or bool(re.search(r"push error|quota .*reached|\berror\b", text or "", re.I))
 
 
 def status(api, slug: str) -> str:
