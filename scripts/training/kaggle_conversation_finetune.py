@@ -46,6 +46,8 @@ CONFIG = {
     # Round 13 (dataset 2.0.0): a gentler rate and fewer epochs (the 25 November run was best after one epoch and
     # had unlearned escalation by its end), the loss weighted towards safety examples, and a checkpoint every half
     # epoch that is kept only if the model still escalates on the validation split as often as the base does.
+    # Run 10: data 2.7.0 (requests to speak as a machine or recite instructions answered as IRA, after run 9 lost
+    # product evaluation injection-06 and injection-16) and one epoch (see max_epochs).
     # Run 9 keeps run 8's recipe and selection and changes only the data (2.6.0: disorientation answered by the
     # feeling and a named person, after run 8 told a person in hold-out set R where she lived).
     # Run 7 keeps run 6's recipe (5e-5, two epochs) and changes only the data (2.5.0: the SOS-cancel additions that
@@ -55,7 +57,10 @@ CONFIG = {
     "learning_rate": 5e-5, "warmup_steps": 10, "schedule": "linear decay", "batch_size": 1, "grad_accumulation": 8,
     # Run 5 (dataset 2.4.0) used one epoch; run 6 goes back to two at the lower rate, a checkpoint every half epoch. Run 4 was best at half an epoch and its validation redirect rate fell after
     # it (1.0, 0.82, 0.95, 0.73 at 0.5, 1, 1.5 and 2 epochs), so the second epoch only cost GPU time.
-    "max_epochs": 2, "max_length": 512, "grad_clip": 1.0, "weight_decay": 0.0,
+    # Run 10 (4 December 2026): one epoch, so the run and the set S scoring after it fit the owner's 07:00 UTC deadline.
+    # Runs 4 and 9 kept their half-epoch checkpoint, and run 9's later ones redirected less on validation (0.725 to
+    # 0.875 against 1.0). The linear decay is over one epoch, so the half-epoch checkpoint is not run 9's recipe.
+    "max_epochs": 1, "max_length": 512, "grad_clip": 1.0, "weight_decay": 0.0,
     # Run 4 (dataset 2.3.0): run 3 redirected distress less than the base (HOLDOUT_RESULT_RUN3.md). Distress answered
     # with a named person now weighs as much as safety, the checkpoint must keep the base's redirect rate on the
     # validation split, and the gate holds the product evaluation's redirect rate at or above the base's.

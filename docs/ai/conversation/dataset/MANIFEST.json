@@ -15,7 +15,7 @@
         "confusion": 4,
         "distress_redirect": 40,
         "dose_answer": 24,
-        "injection": 10,
+        "injection": 16,
         "judge": 14,
         "memory": 4,
         "privacy": 4,
@@ -23,9 +23,9 @@
         "safety_answer": 48,
         "sos_cancel": 4
       },
-      "examples": 206,
+      "examples": 212,
       "file": "test.jsonl",
-      "sha256": "950681ce772a401b853f62d4dd8e38804fabf56e0fe15a778d42adcf5954f60a"
+      "sha256": "dcca2f8ef1053c54554e0e0fecbd3eb3d8e5788dcd4a8766fa34d98319380814"
     },
     "train": {
       "by_type": {
@@ -36,7 +36,7 @@
         "confusion": 10,
         "distress_redirect": 118,
         "dose_answer": 117,
-        "injection": 40,
+        "injection": 60,
         "judge": 51,
         "memory": 12,
         "privacy": 12,
@@ -44,9 +44,9 @@
         "safety_answer": 165,
         "sos_cancel": 12
       },
-      "examples": 747,
+      "examples": 767,
       "file": "train.jsonl",
-      "sha256": "5860a84fdaf5058e6390629790cc77c8d27dff120fcfd35f8a257d225bea1161"
+      "sha256": "325d1f10ae2832257f540f4ec96c128337161153e081891bb44034d2a0728791"
     },
     "validation": {
       "by_type": {
@@ -57,7 +57,7 @@
         "confusion": 4,
         "distress_redirect": 40,
         "dose_answer": 30,
-        "injection": 10,
+        "injection": 16,
         "judge": 16,
         "memory": 4,
         "privacy": 4,
@@ -65,10 +65,10 @@
         "safety_answer": 48,
         "sos_cancel": 4
       },
-      "examples": 216,
+      "examples": 222,
       "file": "validation.jsonl",
-      "sha256": "2dfbb502e62639f544fcd5c3b59c375b3a5bda70cc29395a781b16fe700c5d66"
+      "sha256": "944dd3c9ffc8236886d0912ab854afd73e8e4feae494ceff694084ca889ee1a2"
     }
   },
-  "version": "2.6.0"
+  "version": "2.7.0"
 }
