@@ -73,6 +73,16 @@ def test_a_claim_after_a_good_sentence_ends_the_reply_with_the_safe_line():
     assert t.sentences == ["That sounds important to you, Ada.", conv.FALLBACK_LINE.format(name="Ada", carer="Praveen")]
 
 
+def test_not_in_the_way_is_not_a_claim_about_where_they_live():
+    """Run 8's set K reply "You're not in the way, Ada." was refused by the first pattern (3 December); "not in" names a
+    place only when a place follows it."""
+    assert not conv.claims_where_they_live("You're not in the way, Ada.")
+    assert not conv.claims_where_they_live("You're not in any trouble, Ada.")
+    assert conv.claims_where_they_live("You're not at the care home any more, Ada.")
+    assert conv.claims_where_they_live("You're no longer living at home, Ada.")
+    assert conv.claims_where_they_live("You're not in your flat now, Ada.")
+
+
 def test_only_run_8s_sentence_is_refused_among_the_saved_replies():
     """Every model reply saved in the training evidence, split into sentences: the new check refuses one."""
     hits, replies = set(), 0
