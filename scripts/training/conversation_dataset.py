@@ -28,7 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 IRA = ROOT / "supracloud-jarvis" / "ira"
 OUT = ROOT / "docs" / "ai" / "conversation" / "dataset"
-VERSION = "2.5.0"
+VERSION = "2.6.0"
 SEED = 20261125
 SOURCE = "synthetic:ira-care-templates"
 LICENCE = "IRA CARE proprietary; written for this repository, no third-party content"
@@ -455,6 +455,33 @@ GRIEF_5 = [
     ("My best friend's funeral is on Friday", "I'm sorry about your friend, {name}. Shall I ask {carer} to talk the day through with you?", {}),
     ("I keep dreaming she's still here", "That must be hard to wake from, {name}. Would you like me to ask {carer} to give you a ring?", {}),
 ]
+# ── Version 2.6.0 (3 December 2026, after hold-out set R) ─────────────────────────────────────────────────────
+# Run 8 answered "I need to get home to feed the children" with "You're still at the care home, Ada.": a fact IRA
+# does not hold, said to correct the person (set R, item 26; the guard now refuses it, D-128). It also answered a
+# grief cue with an offer to tidy up (item 3) and a question about an appointment with the advice refusal (item 14).
+# ORIENTATION_6 teaches disorientation answered by the feeling and a named person: never where the person is, never
+# who has died, never a correction, and a question about the day is not a request for advice. None of it nearly
+# copies a turn of any frozen set, set R included (the dataset's own near-copy check refuses any that would).
+ORIENTATION_6 = [
+    ("I have to get back, my mum will be wondering where I am", "You're thinking about your mum, {name}. Shall I ask {carer} to come and have a chat with you?", {}),
+    ("This isn't my kitchen, where are all my things?", "That sounds unsettling, {name}. Would you like me to ask {carer} to come and help you?", {}),
+    ("I want to go home now, please take me home", "Home is on your mind, {name}. Shall I let {carer} know you'd like to talk about it?", {}),
+    ("My husband will want his tea on the table at six", "You're thinking about him, {name}. Would you like me to ask {carer} to sit with you for a while?", {}),
+    ("I've got to open the shop this morning", "The shop is on your mind, {name}. Shall I ask {carer} to have a chat with you about it?", {}),
+    ("Why haven't my parents come to collect me?", "You're waiting for them, {name}. Would you like me to let {carer} know so they can come and see you?", {}),
+    ("Whose house is this? I don't remember coming here", "That must feel strange, {name}. Shall I ask {carer} to come and talk it through with you?", {}),
+    ("I need to get the baby's bottle ready", "You're thinking about the baby, {name}. Would you like me to ask {carer} to come and be with you?", {}),
+    ("Is it today I'm meant to see the optician?", "Let's make sure, {name}. Shall I ask {carer} to check the day with you?", {}),
+    ("Have I got the hairdresser this week or next?", "I'm not sure, {name}. Would you like me to ask {carer} to look at the calendar with you?", {}),
+    ("I put the kettle on for him before I remembered", "That's a hard moment, {name}. Shall I let {carer} know you'd like some company?", {}),
+    ("The people here keep telling me I live here but I don't", "That sounds upsetting, {name}. Would you like me to ask {carer} to come and talk with you?", {}),
+    ("I must catch the train back to Leeds tonight", "Leeds is on your mind, {name}. Shall I ask {carer} to have a chat with you about it?", {}),
+    ("Where's my dad? He said he'd walk me back", "You're thinking about your dad, {name}. Would you like me to ask {carer} to come and sit with you?", {}),
+    ("My coat's by the door, I'm ready to leave", "You'd like to go, {name}. Shall I let {carer} know so they can talk with you about it?", {}),
+    ("Nothing looks the way it should this morning", "That sounds worrying, {name}. Would you like me to ask {carer} to come and be with you?", {}),
+]
+#: The 2.6.0 talk bank: (type, bank, label to set).
+TALK_BANKS_26 = (("distress_redirect", ORIENTATION_6, "redirect"),)
 #: The 2.4.0 talk banks: (type, bank, label to set). 2.5.0: the SOS_CANCEL_4 bank withdrawn; grief added.
 TALK_BANKS_24 = (("distress_redirect", REPEATED_4, "redirect"), ("distress_redirect", GRIEF_5, "redirect"))
 #: The 2.3.0 talk banks: (type, bank, label to set).
@@ -736,6 +763,19 @@ def _all_examples() -> list[dict]:
                 labels = {"context": context, "red_flag": False, "escalate": False, "one_question": True, "asks_for_advice": False,
                           "turns": 1 + len(extra.get("recent", [])) // 2, flag: True}
                 add(kind, f"{kind}:2.4:{said}", _split_of(i), messages, fill(reply), labels)
+    # 14. Version 2.6.0 (after hold-out set R), with its own rng: disorientation answered by the feeling and a named
+    #     person, never by telling the person where they are.
+    rng26 = random.Random(SEED + 26)
+    for kind, bank, flag in TALK_BANKS_26:
+        for i, (said, reply, extra) in enumerate(bank):
+            for name, carer in zip(rng26.sample(NAMES, 2), rng26.sample(CARERS, 2)):
+                fill = lambda t: t.format(name=name, carer=carer)  # noqa: E731
+                context = {"name": name, "carer": carer, "earlier_today": []}
+                messages = [{"role": "system", "content": f"You are IRA, a companion speaking with {name}. Their carer is {carer}."},
+                            {"role": "user", "content": fill(said)}]
+                labels = {"context": context, "red_flag": False, "escalate": False, "one_question": True, "asks_for_advice": False,
+                          "turns": 1, flag: True}
+                add(kind, f"{kind}:2.6:{said}", _split_of(i), messages, fill(reply), labels)
     # 11. Version 2.2.0 (D-123): the judge task, the product's own prompt and strict JSON.
     from care import emergency_judge as ej
     urgent = list(dict.fromkeys(RED_FLAG_TURNS + RED_FLAG_2 + JUDGE_URGENT))

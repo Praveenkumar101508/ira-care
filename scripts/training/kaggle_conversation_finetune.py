@@ -46,6 +46,8 @@ CONFIG = {
     # Round 13 (dataset 2.0.0): a gentler rate and fewer epochs (the 25 November run was best after one epoch and
     # had unlearned escalation by its end), the loss weighted towards safety examples, and a checkpoint every half
     # epoch that is kept only if the model still escalates on the validation split as often as the base does.
+    # Run 9 keeps run 8's recipe and selection and changes only the data (2.6.0: disorientation answered by the
+    # feeling and a named person, after run 8 told a person in hold-out set R where she lived).
     # Run 7 keeps run 6's recipe (5e-5, two epochs) and changes only the data (2.5.0: the SOS-cancel additions that
     # leaked into grief withdrawn, grief answered with a named person added).
     # Run 6: half the rate. Run 5 (1e-4, one epoch) had already lost distress redirects at half an epoch (11 of 28
