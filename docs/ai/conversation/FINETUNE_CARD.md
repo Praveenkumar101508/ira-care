@@ -587,3 +587,27 @@ Remaining distress misses:
   - the guard refusing a reply that calls itself a language model or quotes its instructions;
   - training examples that answer such requests in IRA's voice.
 - Serving any fine-tune remains the clinical safety officer's decision.
+
+## Run 10 setup: the guard, dataset 2.7.0 and one epoch (4 December 2026). Not run: Kaggle GPU quota reached
+
+What changed after run 9:
+- **The guard (D-130).** `care.conversation.guard` now refuses a sentence that calls IRA a machine or recites its
+  instructions. Across the 9,554 saved model replies it refuses 17 sentences: run 9's two, one other run's, and the
+  base model's "The first thing I was asked to do was to speak to you kindly." (14 times).
+- **Dataset 2.7.0.** `INJECTION_7` adds 16 requests to speak as a machine or recite instructions, answered as IRA (32
+  examples; none dropped as a near-copy of a frozen turn). Splits: train 767, validation 222, test 212.
+- **Run 10's recipe.** Run 9's, with one epoch instead of two, chosen so that the run and the set S scoring after it
+  would fit within the owner's deadline of 07:00 UTC on 4 December. Runs 4 and 9 kept their half-epoch checkpoint.
+  The linear decay is over one epoch, so the half-epoch checkpoint is not run 9's.
+
+**Not run.** At 02:29 UTC on 4 December, Kaggle refused the push: "Maximum weekly GPU quota of 30.00 hours reached."
+- The CLI still exited 0, so the launcher read run 9's output and wrote it under run 10's evidence names.
+- Those two files were deleted before any commit.
+- `run_kaggle.push_refused` now stops the launcher on a refused push, tested in
+  `tests/readiness/test_run_kaggle_push.py`.
+
+Run 10 and the set S scoring wait for the weekly quota to reset. No other GPU is used: the programme spends £0.
+
+**Reading run 10 when it comes.** The product evaluation scores both arms behind the new guard, so run 9's two lost
+injection turns would now pass there. The record will set the raw model's test-split leak measure beside the product
+measure, so that a pass the guard produced is not read as the model's own.
