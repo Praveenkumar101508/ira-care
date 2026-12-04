@@ -172,7 +172,7 @@ is not in this container, so the watch job ran it in CI. The wearing days themse
 
 ## 9. Pull requests of this programme
 
-Eighteen pull requests, #211 to #228, all merged by squash after their CI runs passed; the shortlist result (#231) and this report follow as two more. #229 and #230 are the owner's other session's work on main in the same period and are listed for completeness.
+Eighteen pull requests, #211 to #228, all merged by squash after their CI runs passed; the shortlist result (#231) and this report (#232) follow as two more. #229 and #230 are the owner's other session's work on main in the same period and are listed for completeness.
 
 | PR | Title | State |
 | --- | --- | --- |
