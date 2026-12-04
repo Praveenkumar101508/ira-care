@@ -90,9 +90,15 @@ class Syncer(private val deps: CareDependencies) {
             }
             return deps.api.sendUrgent(event.path, event.body, event.idempotencyKey)
         }
-        override fun delivered(event: care.ira.watch.outbox.UrgentEvent, body: String) = deps.onUrgentDelivered(event, body)
+        override fun delivered(event: care.ira.watch.outbox.UrgentEvent, body: String) {
+            care.ira.watch.core.WearEvents.record(care.ira.watch.core.WearEvents.URGENT_DELIVERED)
+            deps.onUrgentDelivered(event, body)
+        }
         override fun refused(event: care.ira.watch.outbox.UrgentEvent, status: Int) = deps.onUrgentRefused(event, status)
-        override fun waiting(event: care.ira.watch.outbox.UrgentEvent) = deps.onUrgentWaiting(event)
+        override fun waiting(event: care.ira.watch.outbox.UrgentEvent) {
+            care.ira.watch.core.WearEvents.record(care.ira.watch.core.WearEvents.URGENT_WAITING)
+            deps.onUrgentWaiting(event)
+        }
         override fun unauthorised() = deps.onUnauthorised()
     })
 

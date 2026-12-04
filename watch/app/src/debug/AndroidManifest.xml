@@ -11,6 +11,12 @@
      model (guide item D18). No release build carries any. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:networkSecurityConfig="@xml/network_security_config">
+        <!-- Installs the wear-event record at process start (docs/device/ORDINARY_WEAR_PROTOCOL.md); not exported. -->
+        <provider
+            android:name="care.ira.watch.debug.WearLog$Init"
+            android:authorities="${applicationId}.wearlog"
+            android:exported="false"
+            android:initOrder="100" />
         <receiver
             android:name="care.ira.watch.debug.SyntheticFallReceiver"
             android:exported="true">

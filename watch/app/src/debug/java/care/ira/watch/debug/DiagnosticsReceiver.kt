@@ -73,6 +73,7 @@ class DiagnosticsReceiver : BroadcastReceiver() {
     private fun start(context: Context) {
         val prefs = prefs(context)
         prefs.edit().putLong(KEY_STARTED, System.currentTimeMillis()).putString(KEY_SAMPLES, "[]").apply()
+        WearLog.clear(context)
         addSample(context)
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             WORK, ExistingPeriodicWorkPolicy.UPDATE, PeriodicWorkRequestBuilder<BatterySampler>(15, TimeUnit.MINUTES).build())
@@ -139,6 +140,7 @@ class DiagnosticsReceiver : BroadcastReceiver() {
             backgroundKillsSinceStart = DeviceDiagnostics.backgroundKills(exits, started ?: 0L),
             ignoringBatteryOptimisations = pm.isIgnoringBatteryOptimizations(context.packageName),
             standbyBucket = usage?.appStandbyBucket,
+            wearEvents = started?.let { WearLog.summary(WearLog.events(context), samples, it, System.currentTimeMillis()) },
         )
         val text = DeviceDiagnostics.json.encodeToString(DiagnosticsReport.serializer(), report)
         val dir = context.getExternalFilesDir(null) ?: context.filesDir

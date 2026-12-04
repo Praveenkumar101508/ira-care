@@ -1,0 +1,42 @@
+{
+  "protocol": "docs/device/ORDINARY_WEAR_PROTOCOL.md, frozen 2026-12-03",
+  "device_label": "stand-in device: Samsung Galaxy Watch 4 (SM-R8xx), Wear OS",
+  "watch_model": null,
+  "wear_os_version": null,
+  "app_build": null,
+  "test_server_run": null,
+  "protocol_started_at": null,
+  "wearer_note": "fictional care record; the experimental app is not emergency protection; nobody fell and nothing was dropped",
+  "days": [
+    {
+      "date": null,
+      "on_wrist_from": null,
+      "on_wrist_until": null,
+      "off_wrist_periods": [{"from": null, "until": null, "reason": null}],
+      "suspected_falls": [{"time": null, "what_i_was_doing": null, "cancelled_by": "voice | tap | not cancelled", "escalated": false}],
+      "help_pressed": [],
+      "check_ins_answered": null,
+      "offline_periods_noticed": [],
+      "restarts_or_reboots": [],
+      "battery_start_percent": null,
+      "battery_end_percent": null,
+      "diagnostics_file": null,
+      "notes": ""
+    }
+  ],
+  "totals_from_the_last_report": {
+    "wearing_hours": null,
+    "suspected_falls": null,
+    "suspected_falls_per_wearing_hour": null,
+    "suspected_falls_per_day": null,
+    "countdowns_cancelled": null,
+    "falls_escalated": null,
+    "help_pressed": null,
+    "urgent_delivered": null,
+    "urgent_waiting": null,
+    "service_starts": null,
+    "data_gaps": null,
+    "background_kills_since_start": null,
+    "battery_drain_per_hour": null
+  }
+}
