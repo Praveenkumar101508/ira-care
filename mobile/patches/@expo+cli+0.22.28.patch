@@ -1,16 +1,33 @@
 diff --git a/node_modules/@expo/cli/build/src/utils/npm.js b/node_modules/@expo/cli/build/src/utils/npm.js
-index b861322..d35fbdb 100644
+index b861322..2509bcb 100644
 --- a/node_modules/@expo/cli/build/src/utils/npm.js
 +++ b/node_modules/@expo/cli/build/src/utils/npm.js
-@@ -170,7 +170,7 @@ async function extractNpmTarballAsync(stream, props) {
+@@ -170,12 +170,19 @@ async function extractNpmTarballAsync(stream, props) {
      transformStream.on("data", (chunk)=>{
          hash.update(chunk);
      });
 -    await pipeline(stream, transformStream, _tar().default.extract({
-+    await pipeline(stream, transformStream, (_tar().default ?? _tar()).extract({
-         cwd,
-         filter,
-         onentry: (0, _createFileTransform.createEntryResolver)(name),
+-        cwd,
+-        filter,
+-        onentry: (0, _createFileTransform.createEntryResolver)(name),
+-        strip: strip ?? 1
+-    }, fileList));
++    // tar 8's extract() takes the archive stream as `input` and returns a promise, where tar 7's returned
++    // the writable to pipe into; the download is piped through the hashing stream and extracted from it.
++    const tarModule = _tar().default ?? _tar();
++    await Promise.all([
++        pipeline(stream, transformStream),
++        tarModule.extract({
++            input: transformStream,
++            cwd,
++            filter,
++            onentry: (0, _createFileTransform.createEntryResolver)(name),
++            strip: strip ?? 1
++        }, fileList)
++    ]);
+     return hash.digest("hex");
+ }
+ 
 diff --git a/node_modules/@expo/cli/build/src/utils/tar.js b/node_modules/@expo/cli/build/src/utils/tar.js
 index 8bf12d8..9575eae 100644
 --- a/node_modules/@expo/cli/build/src/utils/tar.js

@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 // The build tooling runs on patched versions that Expo SDK 52 does not ask for: npm
-// `overrides` in package.json pin tar 7 and image-size 2 (audit advisories in tar 6 and
+// `overrides` in package.json pin tar 8 and image-size 2 (audit advisories in tar 6 and 7 and
 // image-size 1), and patch-package adapts the two callers to the new module shapes
 // (patches/). These tests fail if either override or either patch goes missing: Metro then
 // cannot size an image asset, and `expo prebuild` cannot unpack its project template.
@@ -29,7 +29,7 @@ describe('build tooling on the patched dependency versions', () => {
   it('runs the patched versions, not the ones with advisories', () => {
     const version = (name: string): string =>
       JSON.parse(fs.readFileSync(path.join(MODULES, name, 'package.json'), 'utf8')).version;
-    expect(version('tar')).toBe('7.5.23');
+    expect(version('tar')).toBe('8.1.2');
     expect(version('image-size')).toBe('2.1.0');
   });
 
@@ -51,7 +51,7 @@ describe('build tooling on the patched dependency versions', () => {
       fs.writeFileSync(path.join(src, 'package', 'android', 'helloworld', 'Main.kt'), 'main');
       fs.writeFileSync(path.join(src, 'package', 'gitignore'), 'node_modules\n');
       const tarball = path.join(work, 'template.tgz');
-      tar.create({ gzip: true, file: tarball, cwd: src, sync: true }, ['package']);
+      tar.createSync({ gzip: true, file: tarball, cwd: src }, ['package']); // tar 8: create() is async
 
       const out = path.join(work, 'out');
       await npmUtils.extractLocalNpmTarballAsync(tarball, { cwd: out, name: 'IraCare' });
