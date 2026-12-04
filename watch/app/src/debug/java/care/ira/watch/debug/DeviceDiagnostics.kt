@@ -102,7 +102,7 @@ data class SensorInfo(
 @Serializable
 data class DiagnosticsReport(
     val report: String = "ira-watch-device-diagnostics",
-    @SerialName("report_version") val reportVersion: Int = 1,
+    @SerialName("report_version") val reportVersion: Int = 2,
     @SerialName("written_at") val writtenAt: String,
     val device: Map<String, String?>,
     @SerialName("app_version") val appVersion: String,
@@ -122,4 +122,6 @@ data class DiagnosticsReport(
     @SerialName("background_kills_since_start") val backgroundKillsSinceStart: Int,
     @SerialName("ignoring_battery_optimisations") val ignoringBatteryOptimisations: Boolean,
     @SerialName("standby_bucket") val standbyBucket: Int?,
+    /** The ordinary-wear protocol's counts since diagnostics started (report version 2). */
+    @SerialName("wear_events") val wearEvents: WearSummary? = null,
 )

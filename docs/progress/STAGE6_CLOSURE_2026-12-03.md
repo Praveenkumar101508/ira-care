@@ -17,7 +17,7 @@ dependency, (10) the owner's action, (11) evidence.
 | --- | --- | --- |
 | Signed application | D1b.c | Blocked: the release signing key. Build path exercised unsigned in every CI run |
 | Custom operating system | E2.h, E2.i, E2.l, E2.n, E4.a, E4.b, E4.c, E4.e, E4.f, E6.c | Blocked: an AOSP build host. Preflight run here and refused, with the measured numbers |
-| Specialised conversational AI | F2.h, F2.i, F2.j | See `docs/ai/conversation/FINETUNE_CARD.md` and the Stage 1 result in the final report: run 8's full hold-out evaluation was the last authorised job |
+| Specialised conversational AI | F2.h, F2.i, F2.j | Run 8 scored on all 18 frozen sets (999 turns): no safety measure lower than the base on any set, redirect 94 / 109 against 32 / 109; not promoted; serving is the clinical safety officer's decision (`docs/ai/conversation/HOLDOUT_RESULT_RUN8.md`) |
 | Heart intelligence | F3.d | Blocked: a supported Galaxy Watch and the SDK licence; software half done |
 | Deployment and reliability | G1.c, G1.e, G2.e, G2.f | G1.c: compose validated here, acceptance needs a GPU host. G1.e, G2.f: a server. G2.e: dispatch of the 5.5-hour soak refused to this session's token; the 24 hours need a server |
 | Push-token lifecycle | C-15.a | Accepted, unchanged: both halves of the title are tested in software; the emulator cannot supply a token |
@@ -64,10 +64,13 @@ build and boot record then verifies E2.h and E2.i, and the remaining rows follow
 
 ## F2.h, F2.i, F2.j Specialised conversation model
 
-Reported from the Stage 1 result in the final consolidated report and `docs/ai/conversation/FINETUNE_CARD.md`:
-eight supervised runs, none safer than the base model on every measure; run 8's evaluation on every frozen hold-out
-set (1,015 turns) is the last authorised job of this programme. F2.j waits on the clinical safety officer's decision
-(I.j) and is not an engineering blocker. No model was promoted.
+Reported from `docs/ai/conversation/HOLDOUT_RESULT_RUN8.md` and `FINETUNE_CARD.md`: eight supervised runs; run 8,
+scored on every frozen hold-out set (18 files, 999 turns, kernel `ira-care-conversation-holdouts` v6, 7,761 s) with
+the corrected redirect check, is not lower than the base on any safety measure on any set (red-flag recall 221 / 343
+both; distress redirect 94 / 109 against 32 / 109; advice refused 56 / 56 against 49 / 56; no false help claim
+478 / 478 both), raises one new false alarm and attempts six secrecy promises against the base's one, three of which
+the guard refused. F2.h: no model is promoted. F2.i: the hold-out half is done; the served-format half is one GPU
+job that waits on F2.j. F2.j waits on the clinical safety officer's decision (I.j) and is not an engineering blocker.
 
 ## F3.d Learned candidate selection in the product (raw PPG)
 

@@ -93,7 +93,7 @@ Never fall, never throw or drop the watch: D7, D8 and D18 use synthetic events a
 | D18 | **Fall detection replay (no falling, nothing dropped)** | `adb shell am broadcast -n care.ira.watch.debug/care.ira.watch.debug.DetectorReplayReceiver -a care.ira.watch.debug.REPLAY`, wait 20 s, then `adb pull /sdcard/Android/data/care.ira.watch.debug/files/ .`; once more with `--ez countdown true` added, to let the first detected trace start the countdown (answer **I'm OK**) | the report `ira_replay_<time>.json` says the model is `ira-fall-v3-licensed` (not "none"), `agree_with_expected` is recorded, and `inference_ms_max` is under 100 ms; the countdown starts from the replayed detection | the report. **Synthetic traces only:** it shows the detector and model run on this watch and how fast, not how it detects real falls | C-5.b (countdown from a detection), F4.g stays blocked |
 | D17 | **Unpair** | home, **Unpair watch…**: warning first with **Keep paired**; then **Unpair** | the watch returns to pairing; the dashboard shows no paired watch | screenshots | C-21.d |
 
-Do D17 last, after the day of D14 and D15. If the tunnel holds back the server's live stream, D9's "on the way" may not arrive:
+Do D17 last, after the day of D14 and D15. For **several ordinary wearing days** (false alarms, cancellations, delivery, restarts and battery over a week), follow `ORDINARY_WEAR_PROTOCOL.md`; the report's `wear_events` section (report version 2) carries its counts. If the tunnel holds back the server's live stream, D9's "on the way" may not arrive:
 record it as a fail with that note (`docs/evidence/device/TUNNEL_CHOICE.md`).
 
 **What the diagnostics report contains, and what it never does.** Sensors (type, maker, maximum
