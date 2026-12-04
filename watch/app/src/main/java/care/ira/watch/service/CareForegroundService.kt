@@ -22,6 +22,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import care.ira.watch.checkin.CheckinController
 import care.ira.watch.checkin.FallCountdown
+import care.ira.watch.core.WearEvents
 import care.ira.watch.checkin.ReminderButtons
 import care.ira.watch.checkin.ReminderChoice
 import care.ira.watch.sensors.FallConfirmation
@@ -64,6 +65,7 @@ class CareForegroundService : LifecycleService() {
 
     override fun onCreate() {
         super.onCreate()
+        WearEvents.record(WearEvents.SERVICE_STARTED)
         deps = CareDependencies.get(this)
         controller = CheckinController(deps.clock)
         fallCountdown = FallCountdown(deps.clock)
@@ -246,6 +248,7 @@ class CareForegroundService : LifecycleService() {
                 FallCountdown.Action.Vibrate -> vibrate()
                 is FallCountdown.Action.Speak -> deps.speaker.speak(action.text, louder = true)
                 is FallCountdown.Action.ReportFallStarted -> {
+                    WearEvents.record(WearEvents.SUSPECTED_FALL)
                     // Through the outbox: it reaches the server even if the link is down right now.
                     // Keyed by the incident (FallOutbox): a later detection attaches to the same alert.
                     FallOutbox.started(deps.outbox, action)
@@ -253,13 +256,17 @@ class CareForegroundService : LifecycleService() {
                     deps.sync.drainOutbox()
                 }
                 is FallCountdown.Action.ReportFallOk -> {
+                    WearEvents.record(WearEvents.COUNTDOWN_CANCELLED)
                     FallOutbox.ok(deps.outbox, action)
                     deps.status.value = deps.status.value.copy(sos = SosState.Idle, urgentPending = deps.outbox.size())
                     deps.sync.drainOutbox()
                     // Not when a later detection means the person is being asked again (D-092).
                     if (fallCountdown.state !is FallCountdown.State.Counting) deps.speaker.speak("Good. I will leave you be.", louder = false)
                 }
-                is FallCountdown.Action.RequestHelp -> perform(listOf(CheckinController.Action.RequestHelp("fall", action.incidentId)))
+                is FallCountdown.Action.RequestHelp -> {
+                    WearEvents.record(WearEvents.FALL_ESCALATED)
+                    perform(listOf(CheckinController.Action.RequestHelp("fall", action.incidentId)))
+                }
             }
         }
         deps.status.value = deps.status.value.copy(fallCountdown = fallCountdown.secondsLeft)
@@ -330,6 +337,7 @@ class CareForegroundService : LifecycleService() {
                     syncNow()   // the server's sensor check needs the latest readings
                 }
                 is CheckinController.Action.RequestHelp -> {
+                    if (action.via != "fall") WearEvents.record(WearEvents.HELP_PRESSED)
                     // Written to the outbox first, so a kill or a reboot cannot lose it; then
                     // the person is told the truth: it is being sent, not that help is coming.
                     // Nothing slow comes before the outbox: a location fix waits at most
