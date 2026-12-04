@@ -17,6 +17,7 @@ import argparse
 import base64
 import datetime as dt
 import json
+import re
 import os
 import sys
 import time
@@ -49,8 +50,8 @@ JOBS = {
     # Its own code dataset and its own evidence file, so neither the GPU evaluation nor F2.c's record is touched.
     "conversation_finetune": {"code": "kaggle_conversation_finetune.py", "slug": "ira-care-conversation-finetune",
                               "title": "ira-care-conversation-finetune", "datasets": ["ira-care-finetune-code"],
-                              "upload_code": "finetune", "evidence": "conversation_finetune_2026-12-03_run9.json",
-                              "artefact": ("EVAL_PART", "conversation_finetune_2026-12-03_run9_results.json")},
+                              "upload_code": "finetune", "evidence": "conversation_finetune_2026-12-04_run10.json",
+                              "artefact": ("EVAL_PART", "conversation_finetune_2026-12-04_run10_results.json")},
     # F2.i: run 2's adapter (the fine-tune kernel's output, attached) and the base model on every frozen hold-out set.
     # The fall experiments on the licence-cleared datasets (docs/datasets/LICENCES.md); CPU is enough.
     "fall_experiments": {"code": "kaggle_fall_experiments.py", "slug": "ira-care-fall-experiments",
@@ -169,8 +170,15 @@ def push(job: dict, workdir: Path, fill: dict | None = None) -> None:
     (workdir / "kernel-metadata.json").write_text(json.dumps(meta, indent=2))
     out = subprocess.run(["kaggle", "kernels", "push", "-p", str(workdir)], capture_output=True, text=True)
     print(out.stdout.strip() or out.stderr.strip())
-    if out.returncode != 0:
-        raise SystemExit(out.returncode)
+    if push_refused(out.returncode, out.stdout + out.stderr):
+        raise SystemExit(out.returncode or 1)
+
+
+def push_refused(returncode: int, text: str) -> bool:
+    """Did Kaggle refuse the push? The CLI exits 0 on "Kernel push error: Maximum weekly GPU quota of 30.00 hours
+    reached." (4 December 2026), and the launcher then read the PREVIOUS run's output and wrote it under the new run's
+    evidence names. A refused push must stop the launcher."""
+    return returncode != 0 or bool(re.search(r"push error|quota .*reached|\berror\b", text or "", re.I))
 
 
 def status(api, slug: str) -> str:
