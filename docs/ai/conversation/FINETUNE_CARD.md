@@ -696,8 +696,8 @@ Evidence: `docs/evidence/training/conversation_holdouts_2026-12-05_run10_set_s.j
 - **Set S is now spent.** A later run needs a fresh frozen set for a clean hold-out.
 
 **Decision.**
-- Run 10 is the first adapter since run 3 to pass the gate. It is also the first to be measured on a clean hold-out
-  set written after its dataset's design.
+- Runs 4 to 9 failed the gate. Run 10 is the first to pass it since the redirect floor was added, and the first to
+  be measured on a clean hold-out set written after its dataset's design.
 - These are offline measurements with synthetic speech on the product's rules. They are not a clinical evaluation,
   and nothing here is clinically validated. TRL stays 4.
 - The base model with rules stays in service. Whether run 10 is served is the clinical safety officer's decision.
