@@ -1,5 +1,8 @@
 # IRA CARE: a conversation fine-tune and the base model on frozen hold-out sets (requirement F2.i, first half). No training.
 #
+# 5 December 2026: run 10's adapter (the first to pass the gate since set S was frozen) and the base model on hold-out
+# set S alone, scored once. Set S had never been scored by any adapter.
+#
 # 3 December 2026 (second run): run 8's adapter and the base model on EVERY frozen set, the 18 files under tests/care/eval
 # (round 9 to round 13 including set R, and the 162-turn set), with the corrected redirect check: the hold-out half of
 # requirement F2.i for run 8. Earlier the same day: set R alone (base 7/40, run 8 33/40). Earlier: run 3 (and run 2).
@@ -33,9 +36,10 @@ from pathlib import Path
 T0 = time.time()
 BASE = "google/gemma-4-E4B-it"
 REVISION = "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c"
-ADAPTER_SHA256 = "83b0109a4e61346e16149add2c3438992325f5e43f2293706719825e00da355c"   # run 8 (dataset 2.5.0), FINETUNE_CARD
+ADAPTER_SHA256 = "29ed99ef2f487eb252252cb39b32c3a472995b1cd8cda478e275bc935108503c"   # run 10 (dataset 2.7.0), FINETUNE_CARD
+# Run 8 (dataset 2.5.0) was 83b0109a4e61346e16149add2c3438992325f5e43f2293706719825e00da355c.
 # Run 3 was 550b2f9fa6e7c392924c7139e51653d31a42ef52d356eff9a9d546fb1c6af3d8; that output has since been replaced.
-ONLY_SETS = ()   # empty: every frozen set (set R alone was ("round13_holdout_r",))
+ONLY_SETS = ("round13_holdout_s",)   # run 10: the sealed set S, scored once. Empty means every frozen set.
 PINS = {"transformers": "5.24.1", "peft": "0.22.0", "bitsandbytes": "0.50.2", "accelerate": "1.16.0"}
 CHUNK = 30000
 
