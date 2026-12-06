@@ -11,6 +11,7 @@ each pack's decision table says so, and the four items are `accepted` in the reg
 | F3.c Heart model card | [`REVIEW_PACK_F3c_HEART_MODEL_CARD.md`](REVIEW_PACK_F3c_HEART_MODEL_CARD.md) | the project's technical reviewer (ML) |
 | F7.a Activity dataset selection | [`REVIEW_PACK_F7a_ACTIVITY_DATASET.md`](REVIEW_PACK_F7a_ACTIVITY_DATASET.md) | the same |
 | F7.e Activity model card | [`REVIEW_PACK_F7e_ACTIVITY_MODEL_CARD.md`](REVIEW_PACK_F7e_ACTIVITY_MODEL_CARD.md) | the same |
+| Emergency intelligence layers (for I.j) | [`REVIEW_PACK_EMERGENCY_INTELLIGENCE_2026-12-06.md`](REVIEW_PACK_EMERGENCY_INTELLIGENCE_2026-12-06.md) | the clinical safety officer; decision pending (6 December 2026) |
 | F8.a Speech engine licences | [`REVIEW_PACK_F8a_SPEECH_LICENCES.md`](REVIEW_PACK_F8a_SPEECH_LICENCES.md) | the same, with the owner for the commercial-use decision |
 
 How to record a decision: fill in the last section of the pack (name, date, decision, changes
