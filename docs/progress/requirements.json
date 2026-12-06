@@ -3122,11 +3122,19 @@
      "ref": "docs/evidence/training/conversation_holdouts_2026-12-05_run10_set_s.json"
     },
     {
+     "kind": "model_eval",
+     "ref": "docs/evidence/training/conversation_holdouts_2026-12-06_run10_all_sets.json"
+    },
+    {
+     "kind": "docs_only",
+     "ref": "docs/ai/conversation/HOLDOUT_RESULT_RUN10.md"
+    },
+    {
      "kind": "docs_only",
      "ref": "docs/evidence/training/COMPUTE_LEDGER_2026-12-06.md"
     }
    ],
-   "note": "Both kernels take the candidate (run 10) from CANDIDATE.json since 6 December 2026 (D-132). The hold-out half is complete for run 8 (18 sets) and set S for run 10; run 10 on every frozen set and in the served format are the two Kaggle jobs the owner authorised on 6 December; their results, when in, decide this item's state."
+   "note": "Both kernels take the candidate (run 10) from CANDIDATE.json since 6 December 2026 (D-132). The hold-out half is complete for run 10 on every frozen set (20 sets, 1,099 turns, 6 December: not lower than the base on any safety measure on any set; HOLDOUT_RESULT_RUN10.md). The served-format half is the second authorised Kaggle job; its result decides this item's state."
   },
   {
    "id": "F2.j",

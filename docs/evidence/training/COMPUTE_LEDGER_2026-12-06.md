@@ -29,11 +29,13 @@ evaluation jobs the owner authorised on 6 December for run 10 only (no further t
 | 7 | 2026-12-04 02:29 | ira-care-conversation-finetune | Run 10 setup | **refused**: "Maximum weekly GPU quota of 30.00 hours reached" | 0 | No run. The CLI exited 0 and the launcher wrote run 9's output under run 10's names; the files were deleted before any commit and `push_refused` now stops the launcher | card, run 10 setup; `tests/readiness/test_run_kaggle_push.py` |
 | 8 | 2026-12-05 00:32 | ira-care-conversation-finetune | Run 10: dataset 2.7.0, one epoch | complete 03:06 | 8,992 | Gate passed; adapter sha256 `29ed99ef…` | `conversation_finetune_2026-12-04_run10.json`; card, run 10 |
 | 9 | 2026-12-05 03:07 | ira-care-conversation-holdouts | Run 10 and the base on the sealed set S, once | complete (fetched 03:54) | 605 | Base 2/40, run 10 35/40; set S spent | `conversation_holdouts_2026-12-05_run10_set_s.json`; card |
+| 10 | 2026-12-06 02:22 | ira-care-conversation-holdouts v8 | Run 10 and the base on every frozen set (20 sets, 1,099 turns); the first authorised evaluation job | queued on the free pool until 04:52; complete 07:15 | 8,495 | Not lower than the base on any safety measure on any set; redirect 128/149 against 32/149; three new false alarms; not promoted | `conversation_holdouts_2026-12-06_run10_all_sets.json`; `HOLDOUT_RESULT_RUN10.md` |
+| 11 | 2026-12-06 07:17 | ira-care-conversation-served v5 | Run 10 merged and quantised, served by Ollama, on every frozen set; the second authorised evaluation job | running at 07:17 (result below when read back) | – | – | `conversation_served_2026-12-06_run10.json` when complete; `SERVED_RESULT_RUN10.md` |
 
-Three executions and one refused push since the round closed. The weekly quota reset between the refusal (Friday 4
-December, 02:29) and run 10's start (Saturday 5 December, 00:32). Since that reset the record shows **9,597 GPU
-seconds (2 h 40 min) used** on this account's kernels, if nothing ran outside this programme; the balance itself cannot
-be read from here.
+Three executions and one refused push since the round closed, then the two authorised evaluation jobs (pushes 10 and 11). The weekly quota reset between the refusal (Friday 4
+December, 02:29) and run 10's start (Saturday 5 December, 00:32). Since that reset the record showed **9,597 GPU
+seconds (2 h 40 min) used** before the two evaluation jobs; push 10 added 8,495 s (18,092 s, 5 h 1 min, with push 11 still to
+add), if nothing ran outside this programme; the balance itself cannot be read from here.
 
 ## The one run that never completed
 

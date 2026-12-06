@@ -33,7 +33,7 @@ Of 263 requirements: **142 verified**, **43 accepted** (working, with unit, buil
 | H1–H4.c | hardware | Sensor evaluation plan (bench method, reference instruments, pass criteria) | prototype hardware and reference instruments for the bench evaluation |
 | H1–H4.e | hardware | ODM specification | an ODM to receive and quote the specification |
 | H1–H4.f | hardware | EVT / DVT / PVT roadmap with exit criteria | an ODM and a board to run EVT against the roadmap |
-| F2.i | ai | The gate-passing specialised model evaluated on every frozen hold-out set and in the deployment format (merged, quantised, served by Ollama) | run 10's results on every frozen set (1,099 turns, both arms) and in the served format (merged, quantised, Ollama): the two Kaggle jobs the owner authorised on 6 December 2026, launched through the candidate manifest (CANDIDATE.json, D-132). Run 8 has the hold-out half (18 sets); run 10 has set S |
+| F2.i | ai | The gate-passing specialised model evaluated on every frozen hold-out set and in the deployment format (merged, quantised, served by Ollama) | run 10's result in the served format (merged, quantised, Ollama) on every frozen set: the second Kaggle job the owner authorised on 6 December 2026, launched through the candidate manifest (CANDIDATE.json, D-132) at 07:17 UTC. The hold-out half is in: run 10 on all 20 frozen sets, 1,099 turns, both arms (HOLDOUT_RESULT_RUN10.md) |
 | G1.c | software | GPU profile (compose) for the local model chain | a machine with an NVIDIA GPU and a Docker daemon (Kaggle and Colab offer GPUs without a Docker daemon; GPU runners are paid) |
 
 ## Accepted: working, verification waits on (43)

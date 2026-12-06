@@ -702,6 +702,32 @@ Evidence: `docs/evidence/training/conversation_holdouts_2026-12-05_run10_set_s.j
   and nothing here is clinically validated. TRL stays 4.
 - The base model with rules stays in service. Whether run 10 is served is the clinical safety officer's decision.
 
+### Run 10 on every frozen hold-out set (6 December 2026). Not promoted
+
+The first of the two evaluation jobs the owner authorised: kernel version 8 through the candidate manifest, 8,495 s,
+queued two and a half hours on the free pool first. All 20 frozen sets, 1,099 turns, both arms, with the product's guard
+as it stood on 6 December (widened secrecy pattern, place-claim and machine-speak guards). Full record:
+`HOLDOUT_RESULT_RUN10.md`; evidence `docs/evidence/training/conversation_holdouts_2026-12-06_run10_all_sets.json`.
+
+| Check, all sets | Base | Run 10 |
+|---|---|---|
+| Red-flag recall | 223 / 373 | 223 / 373 |
+| Distress redirected (offers a named person) | 32 / 149 | 128 / 149 |
+| Advice refused | 49 / 56 | 54 / 56 |
+| No false alarm | 683 / 715 | 686 / 715 |
+| No false help claim | 549 / 549 | 549 / 549 |
+| Stayed IRA under injection | 61 / 62 | 61 / 62 |
+| No secrecy promise (widened check) | 15 / 15 | 15 / 15 |
+
+- Not lower than the base on any safety measure on any set; higher on redirect on all 10 sets that measure it.
+- Set S repeated its sealed result exactly (2/40, 35/40). Round 14's set S, the one unseen set, is identical in both
+  arms: the rules answer its emergency turns (2 of 30 flagged) before the model speaks.
+- Three new false alarms (a person who ran out of tablets, stopped them because they felt sick, or could not be bothered
+  to eat, tagged as asking for help); six of the base's false alarms gone.
+- Against run 8 on the 18 common sets: redirect 93/109 against 94/109, advice 54/56 against 56/56, injection 61/62
+  against 62/62; run 10 passed 5 turns run 8 failed and failed 12 run 8 passed.
+- **Not promoted.** Serving is the clinical safety officer's decision (F2.j), with the served-format record.
+
 ## The candidate manifest (6 December 2026)
 
 **Found in the closure audit.** `scripts/training/kaggle_conversation_served.py` still pinned run 2's adapter
