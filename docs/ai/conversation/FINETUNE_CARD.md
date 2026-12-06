@@ -701,3 +701,41 @@ Evidence: `docs/evidence/training/conversation_holdouts_2026-12-05_run10_set_s.j
 - These are offline measurements with synthetic speech on the product's rules. They are not a clinical evaluation,
   and nothing here is clinically validated. TRL stays 4.
 - The base model with rules stays in service. Whether run 10 is served is the clinical safety officer's decision.
+
+## The candidate manifest (6 December 2026)
+
+**Found in the closure audit.** `scripts/training/kaggle_conversation_served.py` still pinned run 2's adapter
+checksum (`7ef9cae4…`, 1 December) as a constant, five days and eight runs later, and the hold-out kernel was narrowed to
+set S. A push of the served kernel would have stopped at the checksum check against run 10's adapter, or evaluated the
+wrong model had run 2's output still been attached. The served-format half of F2.i has never completed: the one run, on
+1 December, merged run 2's adapter and imported both models into Ollama (about 29 minutes of GPU), then stopped because it
+looked for the code dataset as a tarball and Kaggle serves it unpacked. The kernel now takes either layout, as the hold-out
+kernel already did.
+
+**What changed.**
+- `docs/ai/conversation/CANDIDATE.json` names the one candidate the evaluation kernels may evaluate: run 10, adapter
+  sha256 `29ed99ef2f487eb252252cb39b32c3a472995b1cd8cda478e275bc935108503c`, base `google/gemma-4-E4B-it` at revision
+  `4ecc2ba6…`, dataset 2.7.0, the gate evidence, and every frozen set with its sha256, turn count and standing.
+- `run_kaggle.py` reads it before a push and stops unless the checksum appears in this card under the named run
+  section, the base and revision are the card's, the dataset version is the committed dataset's, and every file under
+  `tests/care/eval` is listed with the hash it has now and a standing. It fills the kernels' one marker from it. Neither
+  kernel carries a checksum of its own any more, and run directly, both stop.
+- The kernels still refuse an adapter whose sha256 differs, and now also refuse a code dataset whose frozen sets are not
+  the manifest's (a stale copy found no set R twice on 3 December), and an adapter trained on another base.
+- The hold-out kernel's default is every frozen set: the complete regression evaluation, 1,099 turns in both arms.
+
+**Standing of each frozen set for run 10** (the manifest's `standing`):
+
+| Standing | Sets | Turns | Meaning |
+|---|---|---|---|
+| exposed | round 9 to round 13 K, L, M, N, R and the 162-turn set (18 sets) | 999 | scored for runs 2, 3 or 8 and read before dataset versions 2.2.0 to 2.7.0 were written: a regression measure, not a clean hold-out. Set R items 26 and 40 informed 2.6.0 directly |
+| spent | `round13_holdout_s` | 40 | scored once by run 10 (2/40 → 35/40); a repeat checks the same result |
+| unseen | `round14_holdout_s` | 60 | written on 3 December for round 14's emergency layers; never scored by any fine-tune, and no dataset version was written from its results |
+
+So run 10's full hold-out run measures regression against runs 2, 3 and 8 on 999 turns, repeats set S, and gives one
+clean measurement on 60 emergency and look-alike turns. It is not a second sealed hold-out of the kind set S was; the
+card says so wherever the result is reported.
+
+**Tests.** `tests/readiness/test_conversation_candidate.py` (28): the committed manifest agrees with this card, the
+dataset manifest and the frozen sets; nine tampered manifests and a changed set on disk stop the launch; the filled
+kernels carry the candidate's identity and an unfilled or malformed one stops; no kernel pins a checksum.
