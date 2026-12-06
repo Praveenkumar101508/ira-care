@@ -44,11 +44,47 @@ def summarise(record: dict) -> dict:
                        "download_url": f.get("download_url")} for f in record.get("files") or []]}
 
 
-def verdict(summary: dict, expect_licence: str, checked: list[dict]) -> dict:
-    """Pass only if the licence is the expected one and every file matched figshare's MD5 (pure, tested)."""
+def licence_from_record(summary: dict, expect_licence: str, checked: list[dict], recorded: dict | None) -> str | None:
+    """When figshare's answer carries no licence at all (every licence field empty, as on 3 December 2026, which failed
+    the dataset-provenance workflow on #221 and the fall screening job), the licence recorded from figshare earlier
+    (docs/evidence/dataset_provenance/umafall_v8_provenance.json, 30 November 2026) stands in, and only for the very
+    files whose checksums were recorded then: the same article, version and DOI, the recorded licence equal to the
+    expected one and passed, and every file checked now matching the recorded file's MD5 (figshare's own) by name.
+    Returns the record's read_at when it stands in, else None. A stated licence that differs is never overridden
+    (pure, tested; mirrors scripts/fetch_umafall.licence_ok)."""
+    if (summary.get("licence") or summary.get("licence_url")) or not recorded:
+        return None
+    if (recorded.get("licence") or "").strip().lower() != expect_licence.strip().lower():
+        return None
+    if not (recorded.get("verdict") or {}).get("licence_ok") or not (recorded.get("verdict") or {}).get("passed"):
+        return None
+    if recorded.get("doi") != summary.get("doi") or recorded.get("version") != summary.get("version"):
+        return None
+    by_name = {f.get("name"): f for f in recorded.get("files") or []}
+    if not checked:
+        return None
+    for c in checked:
+        r = by_name.get(c.get("name"))
+        if not r:
+            return None
+        now = c.get("md5") if c.get("downloaded") else c.get("md5_figshare")
+        then = r.get("md5") if r.get("downloaded", True) else r.get("md5_figshare")
+        if not now or now != then:
+            return None
+    return recorded.get("read_at") or "an earlier run"
+
+
+def verdict(summary: dict, expect_licence: str, checked: list[dict], recorded: dict | None = None) -> dict:
+    """Pass only if the licence is the expected one and every file matched figshare's MD5 (pure, tested). A missing
+    licence may be stood in for by the recorded provenance (licence_from_record); the verdict says so."""
     licence_ok = (summary.get("licence") or "").strip().lower() == expect_licence.strip().lower()
+    stood_in = None if licence_ok else licence_from_record(summary, expect_licence, checked, recorded)
     files_ok = bool(checked) and all(c.get("md5_matches") for c in checked)
-    return {"licence_ok": licence_ok, "files_ok": files_ok, "passed": licence_ok and files_ok}
+    out = {"licence_ok": licence_ok or bool(stood_in), "files_ok": files_ok, "passed": (licence_ok or bool(stood_in)) and files_ok}
+    if stood_in:
+        out["licence_from_record_read_at"] = stood_in
+        out["note"] = "figshare's answer carried no licence field; the licence recorded earlier stands in for the files whose checksums match that record"
+    return out
 
 
 def download_and_hash(url: str, folder: Path, keep_as: str | None = None) -> tuple[str, str, int]:
@@ -104,9 +140,15 @@ def main(argv=None) -> int:
     ap.add_argument("--skip", default="video", help="files whose name contains this (case-insensitive) are listed with "
                     "figshare's own checksum but never downloaded; UMAFall's video archives show the participants "
                     "(the owner's rule, 1 December 2026: never download them). Empty to download everything")
+    ap.add_argument("--recorded", default="", help="an earlier provenance record of the same version; when figshare's "
+                    "answer carries no licence field, its licence stands in for files whose checksums match it")
     a = ap.parse_args(argv)
     pair = [x.strip() for x in a.compare.split(",") if x.strip()]
     summary = summarise(get_json(f"{API}/articles/{a.article}/versions/{a.version}"))
+    if not (summary.get("licence") or summary.get("licence_url")):
+        time.sleep(20)   # one re-read: figshare's answer of 3 December 2026 carried no licence field at all
+        summary = summarise(get_json(f"{API}/articles/{a.article}/versions/{a.version}"))
+    recorded = json.loads(Path(a.recorded).read_text()) if a.recorded else None
     checked, comparison = [], None
     with tempfile.TemporaryDirectory() as tmp:
         for i, f in enumerate(summary["files"]):
@@ -128,7 +170,7 @@ def main(argv=None) -> int:
         c.pop("_kept", None)
     out = {"source": f"{API}/articles/{a.article}/versions/{a.version}", "read_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
            **{k: v for k, v in summary.items() if k != "files"}, "files": checked,
-           "verdict": verdict(summary, a.expect_licence, checked), "comparison": comparison, "data_kept": False}
+           "verdict": verdict(summary, a.expect_licence, checked, recorded), "comparison": comparison, "data_kept": False}
     Path(a.out).write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(out, indent=1))
     return 0 if out["verdict"]["passed"] else 1
