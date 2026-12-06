@@ -65,18 +65,94 @@ JOBS = {
     # The per-dataset report evaluations (docs/evaluation/); CPU is enough.
     "fall_reports": {"code": "kaggle_fall_reports.py", "slug": "ira-care-fall-reports", "title": "ira-care-fall-reports",
                      "gpu": False, "fill_commit": True, "evidence": "fall_reports_2026-12-03_sisfall.json", "artefact": None},
+    # F2.i, first half: the candidate's adapter (the fine-tune kernel's output, attached) and the base model on the
+    # frozen hold-out sets. The candidate comes from docs/ai/conversation/CANDIDATE.json (fill_candidate), never from a
+    # constant in the kernel; {date} and {run} in the names are filled at launch. --sets narrows the sets.
     "conversation_holdouts": {"code": "kaggle_conversation_holdouts.py", "slug": "ira-care-conversation-holdouts",
                               "title": "ira-care-conversation-holdouts", "datasets": ["ira-care-finetune-code"],
-                              "kernels": ["ira-care-conversation-finetune"], "upload_code": "finetune",
-                              "evidence": "conversation_holdouts_2026-12-05_run10_set_s.json",
-                              "artefact": ("HOLDOUT_PART", "conversation_holdouts_2026-12-05_run10_set_s_reports.json")},
-    # F2.i: run 2 merged, imported into Ollama and quantised as the base is, then the product evaluation on every set.
+                              "kernels": ["ira-care-conversation-finetune"], "upload_code": "finetune", "fill_candidate": True,
+                              "evidence": "conversation_holdouts_{date}_run{run}_all_sets.json",
+                              "artefact": ("HOLDOUT_PART", "conversation_holdouts_{date}_run{run}_all_sets_reports.json")},
+    # F2.i, second half: the candidate merged, imported into Ollama and quantised as the base is, then the product
+    # evaluation on every frozen set. Same candidate manifest.
     "conversation_served": {"code": "kaggle_conversation_served.py", "slug": "ira-care-conversation-served",
                             "title": "ira-care-conversation-served", "datasets": ["ira-care-finetune-code"],
-                            "kernels": ["ira-care-conversation-finetune"],
-                            "evidence": "conversation_served_2026-12-01.json",
-                            "artefact": ("SERVED_PART", "conversation_served_2026-12-01_reports.json")},
+                            "kernels": ["ira-care-conversation-finetune"], "fill_candidate": True,
+                            "evidence": "conversation_served_{date}_run{run}.json",
+                            "artefact": ("SERVED_PART", "conversation_served_{date}_run{run}_reports.json")},
 }
+
+CANDIDATE = ROOT / "docs" / "ai" / "conversation" / "CANDIDATE.json"
+FINETUNE_CARD = ROOT / "docs" / "ai" / "conversation" / "FINETUNE_CARD.md"
+DATASET_MANIFEST = ROOT / "docs" / "ai" / "conversation" / "dataset" / "MANIFEST.json"
+EVAL_SETS = ROOT / "supracloud-jarvis" / "ira" / "tests" / "care" / "eval"
+HEX64 = re.compile(r"^[0-9a-f]{64}$")
+
+
+def load_candidate(path: Path = CANDIDATE, card: Path = FINETUNE_CARD, dataset_manifest: Path = DATASET_MANIFEST,
+                   eval_sets: Path = EVAL_SETS) -> dict:
+    """The one fine-tune candidate the evaluation kernels may evaluate, checked against the records it must agree
+    with (6 December 2026). Until then kaggle_conversation_served.py carried run 2's adapter checksum as a constant
+    while runs 3 to 10 came and went, so a push of it would have evaluated the wrong model or stopped. Now the
+    checksum, base revision, dataset version and the frozen sets come from CANDIDATE.json, and a launch stops when:
+      - the adapter checksum is not 64 hex digits, or does not appear in FINETUNE_CARD.md under the named section;
+      - the base model or its revision is not the one the card records for that run;
+      - the dataset version is not the committed dataset's;
+      - a frozen set under tests/care/eval is missing from the manifest, or its sha256 differs, or the manifest
+        names a set that is not there, or a set has no standing (exposed / spent / unseen)."""
+    c = json.loads(Path(path).read_text())
+    problems = []
+    sha = c.get("adapter_sha256", "")
+    if not HEX64.match(sha):
+        problems.append("adapter_sha256 is not 64 hex digits")
+    if not HEX64.match(c.get("revision", "") + "0" * 24):
+        problems.append("revision is not a 40-hex git commit")
+    text = Path(card).read_text()
+    section = c.get("card_section", "")
+    if section and section in text:
+        body = text.split(section, 1)[1]
+        nxt = re.search(r"\n## Run \d+", body)
+        body = body[:nxt.start()] if nxt else body
+        if sha not in body:
+            problems.append(f"the card's section {section!r} does not record adapter sha256 {sha[:12]}…")
+        if c.get("base", "") not in text or c.get("revision", "") not in text:
+            problems.append("the card does not record this base model and revision")
+        if f"dataset {c.get('dataset_version')}" not in section and f"dataset {c.get('dataset_version')}" not in body:
+            problems.append(f"the card's section does not say dataset {c.get('dataset_version')}")
+    else:
+        problems.append(f"card_section {section!r} is not a heading of FINETUNE_CARD.md")
+    dm = json.loads(Path(dataset_manifest).read_text())
+    if dm.get("version") != c.get("dataset_version"):
+        problems.append(f"dataset_version {c.get('dataset_version')} is not the committed dataset's {dm.get('version')}")
+    import hashlib
+    on_disk = {p.stem: hashlib.sha256(p.read_bytes()).hexdigest() for p in Path(eval_sets).glob("*.jsonl")}
+    listed = c.get("frozen_sets", {})
+    for name in sorted(set(on_disk) | set(listed)):
+        if name not in listed:
+            problems.append(f"frozen set {name} is not in the manifest")
+        elif name not in on_disk:
+            problems.append(f"the manifest names {name}, which is not under tests/care/eval")
+        elif listed[name].get("sha256") != on_disk[name]:
+            problems.append(f"frozen set {name} has changed since the manifest was written")
+        elif listed[name].get("standing") not in ("exposed", "spent", "unseen"):
+            problems.append(f"frozen set {name} has no standing")
+    if problems:
+        raise SystemExit("CANDIDATE.json does not agree with the records:\n  - " + "\n  - ".join(problems))
+    return c
+
+
+def candidate_fill(c: dict, sets: list[str] | None = None) -> dict:
+    """The one marker the two evaluation kernels carry, and its value for this candidate (compact JSON). `sets` narrows the
+    hold-out run to those frozen sets (every set in the manifest when empty); a name not in the manifest stops."""
+    chosen = list(sets or [])
+    unknown = [s for s in chosen if s not in c["frozen_sets"]]
+    if unknown:
+        raise SystemExit(f"not frozen sets of the candidate manifest: {unknown}")
+    return {"__CANDIDATE_JSON__": json.dumps({
+        "candidate": c["candidate"], "run": c["run"], "adapter_sha256": c["adapter_sha256"], "base": c["base"],
+        "revision": c["revision"], "dataset_version": c["dataset_version"], "only_sets": chosen,
+        "frozen_sets_sha256": {k: v["sha256"] for k, v in sorted(c["frozen_sets"].items())}}, sort_keys=True)}
+
 
 CODE_DATASET = "ira-care-code"
 
@@ -217,17 +293,28 @@ def main() -> int:
     ap.add_argument("--seeds", default="screen", help="fall_candidates: the predefined seed names, comma-separated")
     ap.add_argument("--candidate-experiments", default="B", help="fall_candidates: training settings B and/or A")
     ap.add_argument("--evidence", default="", help="write the METRICS line to this evidence file name instead of the job's")
+    ap.add_argument("--sets", default="", help="conversation_holdouts: only these frozen sets, comma-separated (default: every set in CANDIDATE.json)")
+    ap.add_argument("--date", default="", help="the date in a {date} evidence name (default: today, UTC)")
     args = ap.parse_args()
     job = dict(JOBS[args.job])
     if args.with_sisfall:
         job["datasets"] = list(job.get("datasets", [])) + ["sisfall"]
-    if args.evidence:
-        job["evidence"] = args.evidence
     fill = None
     if job.get("fill_round"):
         if not args.candidates:
             raise SystemExit("fall_candidates needs --candidates (fall_candidates.py CANDIDATES)")
         fill = {"__CANDIDATES__": args.candidates, "__SEEDS__": args.seeds, "__SETTINGS__": args.candidate_experiments.upper()}
+    if job.get("fill_candidate"):
+        candidate = load_candidate()
+        fill = candidate_fill(candidate, [s for s in args.sets.split(",") if s])
+        names = {"date": args.date or f"{dt.datetime.now(dt.UTC):%Y-%m-%d}", "run": candidate["run"]}
+        job["evidence"] = job["evidence"].format(**names)
+        job["artefact"] = (job["artefact"][0], job["artefact"][1].format(**names))
+        print(f"candidate {candidate['candidate']}: adapter {candidate['adapter_sha256'][:12]}… on "
+              f"{len(json.loads(fill['__CANDIDATE_JSON__'])['only_sets']) or len(candidate['frozen_sets'])} frozen sets; "
+              f"evidence {job['evidence']}")
+    if args.evidence:
+        job["evidence"] = args.evidence
     api = kaggle_api()
     started = dt.datetime.now(dt.UTC)
     if not args.fetch:

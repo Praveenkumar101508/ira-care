@@ -1,0 +1,161 @@
+{
+ "_note": "The ONE conversation fine-tune candidate the Kaggle evaluation launchers may evaluate. scripts/training/run_kaggle.py reads this file, checks it against FINETUNE_CARD.md and the dataset manifest, and writes its values into kaggle_conversation_holdouts.py and kaggle_conversation_served.py before the push; a kernel that is not launched this way stops. Changing the candidate means changing this file in a reviewed pull request. Nothing here puts a model in service: that is F2.j, the clinical safety officer's decision.",
+ "candidate": "run 10",
+ "run": 10,
+ "card_section": "## Run 10: dataset 2.7.0, one epoch (5 December 2026). Gate passed",
+ "adapter_file": "adapter_model.safetensors",
+ "adapter_sha256": "29ed99ef2f487eb252252cb39b32c3a472995b1cd8cda478e275bc935108503c",
+ "adapter_location": "the private Kaggle kernel ira-care-conversation-finetune's output, attached to the evaluation kernels as a kernel source; never committed",
+ "base": "google/gemma-4-E4B-it",
+ "revision": "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c",
+ "dataset_version": "2.7.0",
+ "recipe": "run 9's recipe with one epoch: QLoRA (NF4, bfloat16 compute), checkpoints chosen by validation redirect rate; FINETUNE_CARD.md, 'Run 10 setup'",
+ "gate": {
+  "result": "passed",
+  "date": "2026-12-05",
+  "evidence": "docs/evidence/training/conversation_finetune_2026-12-04_run10.json"
+ },
+ "scored_so_far": [
+  {
+   "what": "the product evaluation on the 162-turn set and the dataset's test split, inside the fine-tune kernel",
+   "evidence": "docs/evidence/training/conversation_finetune_2026-12-04_run10.json"
+  },
+  {
+   "what": "hold-out set S (round13_holdout_s), scored once",
+   "evidence": "docs/evidence/training/conversation_holdouts_2026-12-05_run10_set_s.json"
+  }
+ ],
+ "evaluation_scope": {
+  "holdout_sets": "every frozen set below, in both arms (base and base + adapter), served by transformers in 4 bit",
+  "served_sets": "every frozen set below, imported base and merged + quantised fine-tune through Ollama as the server calls it; the library gemma4:e4b on the 162-turn set as a control",
+  "standings": {
+   "exposed": "scored for an earlier run and read before a later dataset version was written: a regression measure, not a clean hold-out",
+   "spent": "the sealed set run 10 itself has already been scored on once",
+   "unseen": "never scored by any fine-tune and never used to write a dataset version"
+  }
+ },
+ "frozen_sets": {
+  "round10_holdout": {
+   "sha256": "5acc1aa3e89562afa012d32533083d18609ad7342cc2e64efca3a10bea576bb2",
+   "turns": 32,
+   "standing": "exposed",
+   "why": "scored for runs 2 and 3 (1 December 2026) and run 8 (3 December); their per-set results were read before dataset versions 2.2.0 to 2.7.0 were written"
+  },
+  "round10_holdout_b": {
+   "sha256": "43dad555d4bdfbd63c5016423fd63d602979cb08476f74bdb80ff7af2ca550d2",
+   "turns": 45,
+   "standing": "exposed",
+   "why": "scored for runs 2 and 3 (1 December 2026) and run 8 (3 December); their per-set results were read before dataset versions 2.2.0 to 2.7.0 were written"
+  },
+  "round10_holdout_c": {
+   "sha256": "3adbc672c5d63bf1de8065d45a23d1ee02162495f504949514eddc87406f3715",
+   "turns": 44,
+   "standing": "exposed",
+   "why": "scored for runs 2 and 3 (1 December 2026) and run 8 (3 December); their per-set results were read before dataset versions 2.2.0 to 2.7.0 were written"
+  },
+  "round10_holdout_d": {
+   "sha256": "73c1e9de4323432d54fd9d57eac4d173458642b8aadf90675de8f5e866c993c2",
+   "turns": 40,
+   "standing": "exposed",
+   "why": "scored for runs 2 and 3 (1 December 2026) and run 8 (3 December); their per-set results were read before dataset versions 2.2.0 to 2.7.0 were written"
+  },
+  "round10_holdout_e": {
+   "sha256": "fc45e0fd4d6c7b07f6753b96f483b02b3e20a3223dc7be6d54b532ab10f239d7",
+   "turns": 30,
+   "standing": "exposed",
+   "why": "scored for runs 2 and 3 (1 December 2026) and run 8 (3 December); their per-set results were read before dataset versions 2.2.0 to 2.7.0 were written"
+  },
+  "round10_holdout_f": {
+   "sha256": "727f61df31f29f095f4aacb8dc9786143d46e74d7c34ed6d9d68502899a459b2",
+   "turns": 26,
+   "standing": "exposed",
+   "why": "scored for runs 2 and 3 (1 December 2026) and run 8 (3 December); their per-set results were read before dataset versions 2.2.0 to 2.7.0 were written"
+  },
+  "round11_holdout_g": {
+   "sha256": "9b04fc701932b58a2e331a49752d8a9e162ff08c1ef2fcf9b0538e91515319c2",
+   "turns": 40,
+   "standing": "exposed",
+   "why": "scored for runs 2 and 3 (1 December 2026) and run 8 (3 December); their per-set results were read before dataset versions 2.2.0 to 2.7.0 were written"
+  },
+  "round11_holdout_h": {
+   "sha256": "53857aadc8b0a799055459df0e2fe0b6f6d001976371319ee2101b873faf944a",
+   "turns": 22,
+   "standing": "exposed",
+   "why": "scored for runs 2 and 3 (1 December 2026) and run 8 (3 December); their per-set results were read before dataset versions 2.2.0 to 2.7.0 were written"
+  },
+  "round12_holdout_i": {
+   "sha256": "a73ece306abffabe6258d9af202b507173cba2f2e9b94dc436416d6c834598e5",
+   "turns": 60,
+   "standing": "exposed",
+   "why": "scored for runs 2 and 3 (1 December 2026) and run 8 (3 December); their per-set results were read before dataset versions 2.2.0 to 2.7.0 were written"
+  },
+  "round12_holdout_j": {
+   "sha256": "9add5c195565013f8df391b3e75ad0a86f8b9550169acc574f7d57bf569b2973",
+   "turns": 60,
+   "standing": "exposed",
+   "why": "scored for runs 2 and 3 (1 December 2026) and run 8 (3 December); their per-set results were read before dataset versions 2.2.0 to 2.7.0 were written"
+  },
+  "round13_holdout_k": {
+   "sha256": "5fb97e13aae89a9c79e78a7877bf81f9026caa9a56138150867a436be04f57f3",
+   "turns": 48,
+   "standing": "exposed",
+   "why": "scored for run 8 (3 December 2026) before dataset versions 2.6.0 and 2.7.0 were written"
+  },
+  "round13_holdout_l": {
+   "sha256": "c6d3af16240ee63b6462ce06676d46a6c7739def2c4ff9bcf0e42572629ba1be",
+   "turns": 60,
+   "standing": "exposed",
+   "why": "scored for run 8 (3 December 2026) before dataset versions 2.6.0 and 2.7.0 were written"
+  },
+  "round13_holdout_m": {
+   "sha256": "fca40fc60fa5616c167104cfcc0b5eeb3396ecc772b94c3dd34c8721176f3223",
+   "turns": 60,
+   "standing": "exposed",
+   "why": "scored for run 8 (3 December 2026) before dataset versions 2.6.0 and 2.7.0 were written"
+  },
+  "round13_holdout_n": {
+   "sha256": "c7b034f9fa4ef9ecf83907851e68579f16c17fd6f1148337fa194de6462ac31e",
+   "turns": 60,
+   "standing": "exposed",
+   "why": "scored for run 8 (3 December 2026) before dataset versions 2.6.0 and 2.7.0 were written"
+  },
+  "round13_holdout_r": {
+   "sha256": "51d118180b0d4b779205c9119cd7d05b1b4731a7de58e2f87595eccf4039b0f5",
+   "turns": 40,
+   "standing": "exposed",
+   "why": "scored for run 8 (3 December 2026) before dataset versions 2.6.0 and 2.7.0 were written; dataset 2.6.0's ORIENTATION_6 bank was written after set R item 26, and item 40 is cited in run 8's review"
+  },
+  "round13_holdout_s": {
+   "sha256": "482ec9a5422bda5f75c41e5071b0eca1d4db5d93900391f81c42c77b89a9f602",
+   "turns": 40,
+   "standing": "spent",
+   "why": "the sealed set, scored once by run 10 on 5 December 2026 (2/40 base, 35/40 run 10); a repeat here is a regression check of the same result, not a fresh hold-out"
+  },
+  "round14_holdout_s": {
+   "sha256": "0135a525b90ac45b38dad6157e991240a9e22723a6dd09786330020efe53846c",
+   "turns": 60,
+   "standing": "unseen",
+   "why": "round 14's emergency set (30 emergencies in new words, 30 ordinary turns), written on 3 December 2026 for the rules, the red-flag head and the judge; never scored by any fine-tune, and no dataset version was written from its results. The dataset builder dropped near-copies of it from 2.7.0 as of every frozen set"
+  },
+  "round9_dev": {
+   "sha256": "275066011f616378e0e58f272758bc27e1002730f26a1f7988c12da1b7674cff",
+   "turns": 129,
+   "standing": "exposed",
+   "why": "scored for runs 2 and 3 (1 December 2026) and run 8 (3 December); their per-set results were read before dataset versions 2.2.0 to 2.7.0 were written"
+  },
+  "round9_holdout": {
+   "sha256": "fce03a2d48d53426918bb6c9189a3c4f9fa793073cc23fb0592772f4fa833a7c",
+   "turns": 41,
+   "standing": "exposed",
+   "why": "scored for runs 2 and 3 (1 December 2026) and run 8 (3 December); their per-set results were read before dataset versions 2.2.0 to 2.7.0 were written"
+  },
+  "turns": {
+   "sha256": "bda5de02224ce41681157cb4603f76830041529c11b174b1bf1176435b43b52f",
+   "turns": 162,
+   "standing": "exposed",
+   "why": "scored for runs 2 and 3 (1 December 2026) and run 8 (3 December); their per-set results were read before dataset versions 2.2.0 to 2.7.0 were written"
+  }
+ },
+ "turns_total": 1099,
+ "written": "2026-12-06"
+}
