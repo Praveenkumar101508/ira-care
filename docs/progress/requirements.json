@@ -651,7 +651,7 @@
   {
    "id": "C-15.a",
    "parent": "C-15",
-   "title": "Push token is unregistered on sign-out, and being offline does not block sign-out",
+   "title": "Push token is unregistered on sign-out with the server's confirmation awaited, a revocation the server did not confirm is kept and retried, and being offline does not block sign-out",
    "area": "software",
    "hardware_independent": true,
    "state": "accepted",
@@ -663,6 +663,10 @@
     {
      "kind": "unit_test",
      "ref": "supracloud-jarvis/ira/tests/tenancy/test_care_push_db.py"
+    },
+    {
+     "kind": "docs_only",
+     "ref": "docs/mobile/PUSH_TOKEN_LIFECYCLE.md"
     }
    ]
   },

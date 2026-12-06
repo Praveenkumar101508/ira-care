@@ -730,7 +730,7 @@ async def register_push(body: schemas.PushRegistration, p: Principal = Depends(r
         reg = await push.register(conn, p, body.token, body.platform, body.person_id)
     if reg.memberships == 0:
         raise HTTPException(status_code=404, detail="This account is not a member of any care circle here.")
-    return {"memberships": reg.memberships, "tokens": reg.tokens}
+    return {"memberships": reg.memberships, "tokens": reg.tokens, "handed_over": reg.handed_over}
 
 
 @router.delete("/push/register")

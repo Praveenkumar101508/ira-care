@@ -83,7 +83,7 @@ export default function App() {
     c.onRenewed = (accessToken) => { void saveSession({ ...session, accessToken }); };
     client.current = c;
     const mine = generation.current;
-    void registerForPush(c).then((ok) => { if (generation.current === mine) setPushRegistered(ok); });
+    void registerForPush(c, { baseUrl: session.baseUrl, username: session.username }).then((ok) => { if (generation.current === mine) setPushRegistered(ok); });
   }, [session]);
 
   /** Everything the last account could see, gone: data, selection, overlays, appearance, pending writes. */
@@ -99,13 +99,14 @@ export default function App() {
    *  always completes, online or not. */
   const signOut = useCallback(async (because = '') => {
     const c = client.current;
+    const who = session ? { baseUrl: session.baseUrl, username: session.username } : undefined;
     forgetAccount();
-    await Promise.all([unregisterForPush(c), signOutOnServer(c)]);
+    await Promise.all([unregisterForPush(c, who), signOutOnServer(c)]);
     await clearAppearance();
     await saveSession(null);
     setSignedOutBecause(because);
     setSession(null);
-  }, [forgetAccount]);
+  }, [forgetAccount, session]);
 
   const person = useMemo(() => pickPerson(people, memberships, personId ?? appearance.selected_person_id), [people, memberships, personId, appearance.selected_person_id]);
 
@@ -231,7 +232,7 @@ export default function App() {
       onAccessNotes={(al) => c.accessNotes(al.id)} />
   ) : (
     <SettingsTab appearance={appearance} onAppearance={changeAppearance} experience={experience} person={person} device={status?.devices[0]}
-      circle={circle} consents={consents} pushRegistered={pushRegistered} onRegisterPush={() => { void registerForPush(c).then(setPushRegistered); }}
+      circle={circle} consents={consents} pushRegistered={pushRegistered} onRegisterPush={() => { void registerForPush(c, { baseUrl: session.baseUrl, username: session.username }).then(setPushRegistered); }}
       username={session.username} server={session.baseUrl} onSignOut={() => { void signOut(); }} onPairWatch={() => setOverlay({ name: 'pair' })}
       onOpenCare={() => setTab('care')} onPickPhoto={pickPhoto} />
   );

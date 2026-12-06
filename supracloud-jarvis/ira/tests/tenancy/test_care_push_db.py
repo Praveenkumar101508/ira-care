@@ -262,3 +262,54 @@ async def test_a_settled_receipt_is_not_reprocessed_by_later_passes(client, fami
     client.act_as(a, "member", "member")
     pushes = [x for x in (await client.get(f"{C}/alerts/{alert_id}")).json()["attempts"] if x["channel"] == "push"]
     assert pushes[0]["delivery"] == "delivered"
+
+
+# ── C-15.a, 6 December 2026: a sign-out the server never heard about ─────────
+
+async def test_a_revocation_retried_later_is_idempotent_and_the_token_stays_dead(client, families):
+    """The phone signed out offline: its DELETE never arrived. It retries at the next sign-in; the retry is an
+    ordinary DELETE that revokes the token the first time and is harmless the second time."""
+    a = families["a"]
+    p = await _setup(client, a)
+    await _register(client, a, TOKEN_A)
+    client.act_as(a, "member", "member")
+    r = await client.request("DELETE", f"{C}/push/register", json={"token": TOKEN_A})
+    assert r.status_code == 200 and r.json()["revoked"] == 1
+    r = await client.request("DELETE", f"{C}/push/register", json={"token": TOKEN_A})
+    assert r.status_code == 200 and r.json()["revoked"] == 0
+    await _help(client, p)
+    fake = FakePush()
+    await escalation.run_workspace(p["jp"], provider=providers.LogOnlyProvider(), push_provider=fake)
+    assert fake.tokens == []
+
+
+async def test_another_account_registering_the_same_phone_revokes_the_first_accounts_token(client, families):
+    """Account A signed out offline, so its token is still active on the server. Account B signs in on the same
+    phone and registers the same token: A's rows for that token are revoked, and A's next alert does not reach
+    the phone B now holds. B's own registration is untouched."""
+    a = families["a"]
+    p = await _setup(client, a)
+    await _register(client, a, TOKEN_A, who="member")
+    # The admin is also a circle member here, so they can register a phone.
+    client.act_as(a, "admin", "workspace_admin")
+    r = await client.post(f"{C}/people/{p['id']}/circle", json={
+        "display_name": "Admin as family", "role": "family", "user_id": str(a["admin"]), "phone": "+440000000002"})
+    assert r.status_code == 201, r.text
+    reg = await _register(client, a, TOKEN_A, who="admin")
+    assert reg["handed_over"] == 1
+    async with workspace_connection(p["jp"]) as conn:
+        rows = await conn.fetch("SELECT user_id, status, revoked_reason FROM care_push_tokens WHERE token = $1 ORDER BY status", TOKEN_A)
+    by_user = {str(r["user_id"]): (r["status"], r["revoked_reason"]) for r in rows}
+    assert by_user[str(a["member"])] == ("revoked", "the phone registered this token for another account")
+    assert by_user[str(a["admin"])][0] == "active"
+    # Only the admin's registration gets the next alert; the phone receives it once, for the account that holds it.
+    await _help(client, p)
+    fake = FakePush()
+    await escalation.run_workspace(p["jp"], provider=providers.LogOnlyProvider(), push_provider=fake)
+    assert fake.tokens == [TOKEN_A]
+    # A's own retry, when A next signs in, finds nothing left to revoke and does not touch B's row.
+    client.act_as(a, "member", "member")
+    r = await client.request("DELETE", f"{C}/push/register", json={"token": TOKEN_A})
+    assert r.status_code == 200 and r.json()["revoked"] == 0
+    async with workspace_connection(p["jp"]) as conn:
+        assert await conn.fetchval("SELECT count(*) FROM care_push_tokens WHERE token = $1 AND status = 'active'", TOKEN_A) == 1
