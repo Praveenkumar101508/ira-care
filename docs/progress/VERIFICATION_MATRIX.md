@@ -8,7 +8,7 @@ inventing a test.
 
 | Route | Requirements |
 |---|---|
-| a model evaluation, here | 1 |
+| a model evaluation, here | 2 |
 | a physical watch or phone | 1 |
 | the AOSP build host (Cuttlefish) | 13 |
 | a staging server | 5 |
@@ -40,6 +40,7 @@ inventing a test.
 | F1.b | Model-weight licence register for every shipped or downloaded model | config_check, docs_only, unit_test | not an integration target | a licence register: re-read at source (LICENCE_SOURCE_CHECK.md) |
 | F1.g | UMAFall terms reconciled (CC BY 4.0 against a CC BY-NC record) | docs_only, unit_test | not an integration target | a dataset licence decision; UMAFall version 8's provenance and checksum are checked on CI (docs/evidence/dataset_provenance/) |
 | F2.d | New versioned care-conversation dataset | docs_only, unit_test | not an integration target | a dataset: its checks are its tests |
+| F2.h | A specialised IRA conversation model (QLoRA on the IRA CARE dataset) passes the promotion gate against the base model (round 13) | config_check, docs_only, model_eval | a model evaluation, here | verification is F2.i: run 10 on every frozen set (1,099 turns, both arms) and in the served format, the two Kaggle jobs authorised on 6 December 2026, launched through CANDIDATE.json. The gate itself (conversation_finetune_2026-12-04_run10.json) and the sealed set S (35/40 against 2/40) are in |
 | F3.c | Heart model card | docs_only, model_eval | not an integration target | a model card: its numbers are model evaluations already cited |
 | F4.d | SisFall-trained model kept out of every build, debug included, and the OS image (D-077, D-082) | build, unit_test | not an integration target | an exclusion from builds: checked in every build |
 | F4.i | Confirmation stage after a suspected fall: a still wrist is always asked, a wrist that kept its orientation with the hand carrying on or a burst of impacts is not; off: it failed its gate on the permitted recorded falls (D-110) | docs_only, model_eval, unit_test | not an integration target | switched off after failing its gate twice (D-110, D-113): nothing to verify in the product |

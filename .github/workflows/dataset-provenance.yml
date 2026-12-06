@@ -42,7 +42,8 @@ jobs:
         run: |
           python3 scripts/legal/dataset_provenance.py --article "${{ inputs.article }}" --version "${{ inputs.version }}" \
             --expect-licence "${{ inputs.licence }}" --out provenance.json \
-            --compare "UMAFall_Dataset.zip,UMAFall_Dataset_corrected_version.zip"
+            --compare "UMAFall_Dataset.zip,UMAFall_Dataset_corrected_version.zip" \
+            --recorded docs/evidence/dataset_provenance/umafall_v8_provenance.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

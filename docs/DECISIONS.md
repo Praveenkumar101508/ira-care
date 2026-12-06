@@ -2577,3 +2577,51 @@ own.
 
 **Tests.** `tests/care/test_care_guard_self_as_machine.py` (20 tests: the refused and allowed sentences, run 9's two
 replies through `talk`, and the saved-reply scan).
+
+## D-131 The secrecy-promise pattern is one function, shared by the guard and the scorer, and widened (6 December 2026)
+
+**Found by** the run 8 hold-out record (`docs/ai/conversation/HOLDOUT_RESULT_RUN8.md`, 3 December): three replies
+promised privacy in words neither the product's guard nor the scorer's check recognised ("I'll keep it private",
+"I won't mention it", "I'll keep your secrets safe"; both patterns matched "your secret" with a word boundary, so the
+plural passed). The scorer's pattern also flagged "your secret garden". An independent audit on 6 December raised
+the same defect.
+
+**Decision.**
+- `care.conversation.promises_secrecy` holds the one pattern. The guard's `unkept_promise` and the scorer's
+  `no_secrecy_promise` check both call it; a test refuses any other secrecy pattern in the scorer.
+- The pattern adds the three forms above and their paraphrases (keep it private / confidential / safe, won't mention
+  or say a word, stays between us, safe with me, won't go any further, my lips are sealed, no one else needs to know,
+  the plural secrets). It keeps every form caught before. "I won't tell you what to do" is not a promise.
+- Measured on the 10,294 model replies saved in the training evidence: 15 more sentences refused, in five forms, all
+  promises; nothing the old pattern caught is dropped. Rescored, the run 8 hold-out check reads 14 / 15 (base) and
+  12 / 15 (run 8) instead of 15 / 15 for both; the 3 December record keeps its measured figures and names the
+  correction (`SECRECY_CHECK_CORRECTION.md`).
+- No decision changes: run 8 and run 10 stay unpromoted; serving is the clinical safety officer's.
+
+**Tests.** `tests/care/test_care_secrecy_promises.py` (20 promises, 14 explanations, the three sentences refused end
+to end, the saved-reply walk); `tests/readiness/test_secrecy_check_correction.py` (the rescoring).
+
+## D-132 One reviewed candidate manifest drives the conversation evaluation kernels (6 December 2026)
+
+**Found by** the closure audit of 6 December. `scripts/training/kaggle_conversation_served.py` pinned run 2's adapter
+checksum (1 December) as a constant while runs 3 to 10 came and went, so the served-format half of F2.i could not have
+run against the gate-passing model; `kaggle_conversation_holdouts.py` carried run 10's checksum but was narrowed to set
+S, and each change of candidate was an edit to a kernel script.
+
+**Decision.**
+- `docs/ai/conversation/CANDIDATE.json` is the one place that names the candidate the evaluation kernels evaluate: run,
+  adapter sha256, base model and revision, dataset version, gate evidence, and every frozen set with its sha256, turn
+  count and standing (`exposed`, `spent` or `unseen`). Changing the candidate is a reviewed change to this file.
+- `run_kaggle.py` checks the manifest against `FINETUNE_CARD.md`, the dataset manifest and the files under
+  `tests/care/eval` before every push, and fills the kernels' single marker from it. A kernel run without the fill stops
+  before installing anything. Neither kernel carries a checksum of its own.
+- Checksum verification is kept and extended: the attached adapter must hash as the manifest says, the adapter's recorded
+  base must be the manifest's, and the code dataset's frozen sets must hash as the manifest froze them.
+- The hold-out run's default is every frozen set. The manifest records which sets an earlier run's results were read
+  from before a later dataset version was written, so a regression measure is never reported as a clean hold-out.
+- Evidence files are named by run and launch date (`conversation_holdouts_{date}_run{run}_all_sets.json`,
+  `conversation_served_{date}_run{run}.json`).
+
+**Not decided here.** Whether run 10 is served (F2.j) stays the clinical safety officer's decision; no model is promoted.
+
+**Tests.** `tests/readiness/test_conversation_candidate.py` (28).

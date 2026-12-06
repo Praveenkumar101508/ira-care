@@ -293,10 +293,11 @@
   "route": "image builds in CI; the API image is imported and its care scheduler built there with every care job"
  },
  "F2.i": {
-  "missing": "a gate-passing candidate to evaluate: none since run 3 (hold-outs failed, HOLDOUT_RESULT_RUN3.md). The hold-out and served kernels are ready and run as soon as one passes"
+  "missing": "run 10's results on every frozen set (1,099 turns, both arms) and in the served format (merged, quantised, Ollama): the two Kaggle jobs the owner authorised on 6 December 2026, launched through the candidate manifest (CANDIDATE.json, D-132). Run 8 has the hold-out half (18 sets); run 10 has set S"
  },
  "F2.h": {
-  "missing": "a fine-tune that passes the gate and its hold-outs. Run 2 passed and was withdrawn (D-123); run 3 passed and lost distress redirects on the hold-outs; run 4 failed the gate (redirect 20/22, SOS cancel 3/4); run 5 kept no checkpoint (validation redirect fell below the base's); run 6 (half the learning rate) pending. FINETUNE_CARD.md"
+  "route_group": "a model evaluation, here",
+  "route": "verification is F2.i: run 10 on every frozen set (1,099 turns, both arms) and in the served format, the two Kaggle jobs authorised on 6 December 2026, launched through CANDIDATE.json. The gate itself (conversation_finetune_2026-12-04_run10.json) and the sealed set S (35/40 against 2/40) are in"
  },
  "F1.f": {
   "missing": "the owner's acceptance of the recorded terms as the legal record (the archive is in use since 3 December 2026; docs/evaluation/SISFALL_EXPERIMENTS.md)"

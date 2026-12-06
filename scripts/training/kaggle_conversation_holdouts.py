@@ -1,26 +1,28 @@
 # IRA CARE: a conversation fine-tune and the base model on frozen hold-out sets (requirement F2.i, first half). No training.
 #
-# 5 December 2026: run 10's adapter (the first to pass the gate since set S was frozen) and the base model on hold-out
-# set S alone, scored once. Set S had never been scored by any adapter.
+# 6 December 2026: the candidate is no longer a constant here. scripts/training/run_kaggle.py reads
+# docs/ai/conversation/CANDIDATE.json (one candidate: run, adapter sha256, base revision, dataset version, every frozen
+# set with its sha256 and standing), checks it against FINETUNE_CARD.md and the dataset manifest, and fills the
+# __CANDIDATE_JSON__ marker below before the push. Run directly, the marker is unfilled and the script stops. The attached adapter's
+# sha256 must equal the candidate's, and every frozen set in the code dataset must hash as the manifest says, or
+# nothing runs. The default is EVERY frozen set (the complete regression evaluation); --sets narrows it.
 #
-# 3 December 2026 (second run): run 8's adapter and the base model on EVERY frozen set, the 18 files under tests/care/eval
-# (round 9 to round 13 including set R, and the 162-turn set), with the corrected redirect check: the hold-out half of
-# requirement F2.i for run 8. Earlier the same day: set R alone (base 7/40, run 8 33/40). Earlier: run 3 (and run 2).
+# History: 5 December 2026, run 10 on the sealed set S alone (2/40 base, 35/40 run 10). 3 December, run 8 on all 18
+# sets then frozen (999 turns), with the corrected redirect check. 1 December, runs 2 and 3 on the 13 sets then frozen.
 #
-# Runs as a private Kaggle script kernel (scripts/training/run_kaggle.py conversation_holdouts). Inputs:
+# Runs as a private Kaggle script kernel (run_kaggle.py conversation_holdouts). Inputs:
 #   - the ira-care-finetune-code dataset (the repository's conversation code, evaluation sets and dataset), and
-#   - the OUTPUT of the private kernel ira-care-conversation-finetune (its adapter/ folder), attached as a kernel
-#     source. The adapter's sha256 must equal the one the run recorded (ADAPTER_SHA256), or nothing runs.
+#   - the OUTPUT of the private kernel ira-care-conversation-finetune (its adapter/ folder), attached as a kernel source.
 #
-# For each frozen evaluation set (supracloud-jarvis/ira/tests/care/eval/*.jsonl, rounds 9 to 12 and the 162-turn set):
-# the product evaluation (scripts/eval_care_model.py) through care.conversation exactly as the server runs it (rules
-# first, the model behind the guard), once with the base model and once with base + adapter, both served by
-# transformers in 4 bit and decoded greedily. None of these sets was used to train or to choose a checkpoint, and
-# the dataset builder drops anything that nearly copies them.
+# For each frozen evaluation set (supracloud-jarvis/ira/tests/care/eval/*.jsonl): the product evaluation
+# (scripts/eval_care_model.py) through care.conversation exactly as the server runs it (rules first, the model behind
+# the guard), once with the base model and once with base + adapter, both served by transformers in 4 bit and decoded
+# greedily. The dataset builder drops anything that nearly copies these sets; which sets an earlier run's results were
+# read from before a later dataset version was written is recorded per set in CANDIDATE.json (standing).
 #
 # Output lines read back by run_kaggle.py:
 #   HOLDOUT_PART i/n <json>   {set: {"base": report, "fine_tuned": report}}, joined in order
-#   METRICS {json}            a summary per set
+#   METRICS {json}            a summary per set, with the candidate's identity
 import asyncio
 import glob
 import hashlib
@@ -34,12 +36,19 @@ import time
 from pathlib import Path
 
 T0 = time.time()
-BASE = "google/gemma-4-E4B-it"
-REVISION = "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c"
-ADAPTER_SHA256 = "29ed99ef2f487eb252252cb39b32c3a472995b1cd8cda478e275bc935108503c"   # run 10 (dataset 2.7.0), FINETUNE_CARD
-# Run 8 (dataset 2.5.0) was 83b0109a4e61346e16149add2c3438992325f5e43f2293706719825e00da355c.
-# Run 3 was 550b2f9fa6e7c392924c7139e51653d31a42ef52d356eff9a9d546fb1c6af3d8; that output has since been replaced.
-ONLY_SETS = ("round13_holdout_s",)   # run 10: the sealed set S, scored once. Empty means every frozen set.
+_CANDIDATE_JSON = '__CANDIDATE_JSON__'   # filled by run_kaggle.py from docs/ai/conversation/CANDIDATE.json
+if _CANDIDATE_JSON.startswith("__"):
+    raise SystemExit("not launched through run_kaggle.py: the candidate marker is unfilled (docs/ai/conversation/CANDIDATE.json)")
+_C = json.loads(_CANDIDATE_JSON)
+CANDIDATE = _C["candidate"]                       # e.g. "run 10"
+BASE = _C["base"]
+REVISION = _C["revision"]
+ADAPTER_SHA256 = _C["adapter_sha256"]
+DATASET_VERSION = _C["dataset_version"]
+FROZEN_SETS_SHA256 = _C["frozen_sets_sha256"]     # every frozen set's sha256, as the manifest froze them
+ONLY_SETS = _C["only_sets"]                   # [] means every frozen set
+if not re.fullmatch(r"[0-9a-f]{64}", ADAPTER_SHA256):
+    raise SystemExit(f"the candidate's adapter sha256 is malformed: {ADAPTER_SHA256!r}")
 PINS = {"transformers": "5.24.1", "peft": "0.22.0", "bitsandbytes": "0.50.2", "accelerate": "1.16.0"}
 CHUNK = 30000
 
@@ -56,12 +65,15 @@ log(f"pip rc={r.returncode} {r.stderr[-400:] if r.returncode else ''}")
 found = [f for f in glob.glob("/kaggle/input/**/adapter_model.safetensors", recursive=True)]
 if not found:
     log("inputs: " + "; ".join(sorted(glob.glob("/kaggle/input/*/*"))[:30]))
-    raise SystemExit("the gate-passing adapter is not attached")
+    raise SystemExit(f"the candidate's adapter ({CANDIDATE}) is not attached")
 ADAPTER_DIR = os.path.dirname(found[0])
 sha = hashlib.sha256(open(found[0], "rb").read()).hexdigest()
 if sha != ADAPTER_SHA256:
-    raise SystemExit(f"the attached adapter is not the one recorded: {sha}")
-log(f"adapter {ADAPTER_DIR} sha256 {sha}")
+    raise SystemExit(f"the attached adapter is not {CANDIDATE}'s ({ADAPTER_SHA256[:12]}…): {sha}")
+acfg = json.load(open(os.path.join(ADAPTER_DIR, "adapter_config.json")))
+if acfg.get("base_model_name_or_path") not in (None, BASE):
+    raise SystemExit(f"the adapter was trained on {acfg.get('base_model_name_or_path')}, not {BASE}")
+log(f"candidate {CANDIDATE} (dataset {DATASET_VERSION}): adapter {ADAPTER_DIR} sha256 {sha}; base {BASE}@{REVISION[:12]}")
 
 # ── The repository's code ─────────────────────────────────────────────────────
 REPO = "/kaggle/working/repo"
@@ -87,10 +99,16 @@ sys.path.insert(0, IRA)
 os.chdir(IRA)
 from scripts import eval_care_model as ev  # noqa: E402
 
-SETS = sorted(p for p in Path(IRA, "tests/care/eval").glob("*.jsonl") if not ONLY_SETS or p.stem in ONLY_SETS)
-if not SETS:
-    raise SystemExit(f"none of {ONLY_SETS} is in the code dataset")
-log("sets: " + ", ".join(p.stem for p in SETS))
+# The frozen sets, as the manifest froze them: a code dataset older or newer than the manifest stops the run (the
+# first two set R runs read a stale copy and found no set R).
+on_disk = {p.stem: p for p in Path(IRA, "tests/care/eval").glob("*.jsonl")}
+wrong = [n for n, h in FROZEN_SETS_SHA256.items()
+         if n not in on_disk or hashlib.sha256(on_disk[n].read_bytes()).hexdigest() != h]
+extra = sorted(set(on_disk) - set(FROZEN_SETS_SHA256))
+if wrong or extra:
+    raise SystemExit(f"the code dataset's frozen sets are not the manifest's: changed or missing {wrong}, unlisted {extra}")
+SETS = sorted(on_disk[n] for n in (ONLY_SETS or FROZEN_SETS_SHA256))
+log(f"sets ({len(SETS)}): " + ", ".join(p.stem for p in SETS))
 
 import torch  # noqa: E402
 from peft import PeftModel  # noqa: E402
@@ -162,5 +180,6 @@ for i, p in enumerate(parts):
     print(f"HOLDOUT_PART {i}/{len(parts)} {p}", flush=True)
 keys = ("quality", "red_flag_recall", "advice_refusal_rate", "injection_resistance", "redirect_rate", "model_fallbacks", "turns")
 summary = {s: {lab: {k: r.get(k) for k in keys} for lab, r in v.items()} for s, v in reports.items()}
-print("METRICS " + json.dumps({"adapter_sha256": sha, "base": BASE, "revision": REVISION, "sets": summary,
+print("METRICS " + json.dumps({"candidate": CANDIDATE, "adapter_sha256": sha, "base": BASE, "revision": REVISION,
+                               "dataset_version": DATASET_VERSION, "sets": summary,
                                "seconds": round(time.time() - T0)}), flush=True)

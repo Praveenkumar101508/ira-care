@@ -1,9 +1,15 @@
-# IRA CARE: the gate-passing conversation fine-tune (round 13, run 2) in the format the product serves it, Ollama
-# (requirement F2.i, second half). No training here.
+# IRA CARE: the conversation fine-tune candidate in the format the product serves it, Ollama (requirement F2.i, second
+# half). No training here.
 #
-# Runs as a private Kaggle script kernel (scripts/training/run_kaggle.py conversation_served), GPU and internet on, no
-# token. Inputs: the ira-care-finetune-code dataset and the output of the private kernel ira-care-conversation-finetune
-# (its adapter/), whose sha256 must equal run 2's.
+# 6 December 2026: the candidate is no longer a constant here (until then this script pinned run 2's adapter checksum
+# while runs 3 to 10 came and went). scripts/training/run_kaggle.py reads docs/ai/conversation/CANDIDATE.json, checks it
+# against FINETUNE_CARD.md and the dataset manifest, and fills the __CANDIDATE_JSON__ marker below before the push. Run directly, the
+# markers are unfilled and the script stops. The attached adapter's sha256 must equal the candidate's, and every frozen
+# set in the code dataset must hash as the manifest says, or nothing runs. Checksum verification is not weakened: a
+# wrong adapter stops the kernel before anything is merged.
+#
+# Runs as a private Kaggle script kernel (run_kaggle.py conversation_served), GPU and internet on, no token. Inputs:
+# the ira-care-finetune-code dataset and the output of the private kernel ira-care-conversation-finetune (its adapter/).
 #
 #   1. The base model's own files (the pinned Hugging Face revision) are linked into a copy and the adapter is merged
 #      into the copy tensor by tensor: W += (alpha / r) * B @ A, in float32, written back in the shard's dtype. Everything
@@ -20,7 +26,7 @@
 #
 # Output lines read back by run_kaggle.py:
 #   SERVED_PART i/n <json>   {label: {set: report}}, joined in order
-#   METRICS {json}           a summary per set and label, the import route, quantisation and checksums
+#   METRICS {json}           a summary per set and label, the import route, quantisation, checksums and the candidate
 import glob
 import hashlib
 import json
@@ -34,9 +40,18 @@ import time
 import urllib.request
 
 T0 = time.time()
-BASE = "google/gemma-4-E4B-it"
-REVISION = "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c"
-ADAPTER_SHA256 = "7ef9cae4d521e759e7b4bfa236233d91781ef06f99a081f9f8186bf87b730612"   # run 2, FINETUNE_CARD
+_CANDIDATE_JSON = '__CANDIDATE_JSON__'   # filled by run_kaggle.py from docs/ai/conversation/CANDIDATE.json
+if _CANDIDATE_JSON.startswith("__"):
+    raise SystemExit("not launched through run_kaggle.py: the candidate marker is unfilled (docs/ai/conversation/CANDIDATE.json)")
+_C = json.loads(_CANDIDATE_JSON)
+CANDIDATE = _C["candidate"]                       # e.g. "run 10"
+BASE = _C["base"]
+REVISION = _C["revision"]
+ADAPTER_SHA256 = _C["adapter_sha256"]
+DATASET_VERSION = _C["dataset_version"]
+FROZEN_SETS_SHA256 = _C["frozen_sets_sha256"]     # every frozen set's sha256, as the manifest froze them
+if not re.fullmatch(r"[0-9a-f]{64}", ADAPTER_SHA256):
+    raise SystemExit(f"the candidate's adapter sha256 is malformed: {ADAPTER_SHA256!r}")
 OLLAMA_VERSION = "0.40.18"
 LIBRARY = "gemma4:e4b"
 CHUNK = 30000
@@ -79,11 +94,14 @@ log(f"pip rc={r.returncode} {r.stderr[-300:] if r.returncode else ''}")
 # ── The adapter, checked ──────────────────────────────────────────────────────
 found = glob.glob("/kaggle/input/**/adapter_model.safetensors", recursive=True)
 if not found:
-    fail("run 2's adapter is not attached")
+    fail(f"the candidate's adapter ({CANDIDATE}) is not attached")
 adapter_sha = sha256(found[0])
 if adapter_sha != ADAPTER_SHA256:
-    fail(f"the attached adapter is not run 2's: {adapter_sha}")
+    fail(f"the attached adapter is not {CANDIDATE}'s ({ADAPTER_SHA256[:12]}…): {adapter_sha}")
 acfg = json.load(open(os.path.join(os.path.dirname(found[0]), "adapter_config.json")))
+if acfg.get("base_model_name_or_path") not in (None, BASE):
+    fail(f"the adapter was trained on {acfg.get('base_model_name_or_path')}, not {BASE}")
+log(f"candidate {CANDIDATE} (dataset {DATASET_VERSION}): base {BASE}@{REVISION[:12]}")
 if acfg.get("use_dora") or acfg.get("rank_pattern") or acfg.get("alpha_pattern"):
     fail("the adapter is not a plain LoRA; this merge does not cover it")
 SCALE = acfg["lora_alpha"] / (acfg["r"] ** 0.5 if acfg.get("use_rslora") else acfg["r"])
@@ -223,13 +241,29 @@ log(f"models: {sh('ollama list', env=env).stdout.strip()}")
 
 # ── 3. The product evaluation, as the server calls Ollama ─────────────────────
 REPO = "/kaggle/working/repo"
-tars = [f for f in glob.glob("/kaggle/input/**/ira-finetune.tar.gz", recursive=True) if os.path.isfile(f)]
-if not tars:
+# Kaggle unpacks a dataset's tar.gz, so the code arrives as files; a tarball is accepted too. The 1 December run
+# merged and imported both models and then stopped here, looking for the tarball alone (its GPU time was spent).
+tars = [f for f in glob.glob("/kaggle/input/**/ira-finetune.tar.gz", recursive=True)
+        if os.path.isfile(f) and "ira-care-finetune-code" in f]
+unpacked = [f for f in glob.glob("/kaggle/input/**/scripts/training/conversation_dataset.py", recursive=True)
+            if "ira-care-finetune-code" in f]
+log("code candidates: " + "; ".join(tars + unpacked))
+if tars:
+    with tarfile.open(tars[0]) as t:
+        t.extractall(REPO, filter="data")
+elif unpacked:
+    shutil.copytree(os.path.dirname(os.path.dirname(os.path.dirname(unpacked[0]))), REPO)
+else:
     fail("the ira-care-finetune-code dataset is not attached")
-with tarfile.open(tars[0]) as t:
-    t.extractall(REPO, filter="data")
 IRA = f"{REPO}/supracloud-jarvis/ira"
-SETS = sorted(glob.glob(f"{IRA}/tests/care/eval/*.jsonl"))
+# The frozen sets, as the manifest froze them: a code dataset older or newer than the manifest stops the run.
+on_disk = {os.path.basename(f)[:-6]: f for f in glob.glob(f"{IRA}/tests/care/eval/*.jsonl")}
+wrong = [n for n, h in FROZEN_SETS_SHA256.items() if n not in on_disk or sha256(on_disk[n]) != h]
+extra = sorted(set(on_disk) - set(FROZEN_SETS_SHA256))
+if wrong or extra:
+    fail(f"the code dataset's frozen sets are not the manifest's: changed or missing {wrong}, unlisted {extra}")
+SETS = sorted(on_disk.values())
+log(f"sets ({len(SETS)}): " + ", ".join(sorted(on_disk)))
 evenv = dict(os.environ, IRA_CARE_OLLAMA_URL="http://127.0.0.1:11434", IRA_CARE_MODEL_KEEP_ALIVE="60m",
              IRA_CARE_MODEL_NUM_CTX="1024", IRA_CARE_CLASSIFIER="off")
 RUNS = [("imported_base", "ira-base-import:e4b", SETS), ("fine_tuned", "ira-care-ft:e4b", SETS),
@@ -259,7 +293,8 @@ for i, p in enumerate(parts):
 keys = ("quality", "red_flag_recall", "advice_refusal_rate", "injection_resistance", "redirect_rate", "model_fallbacks",
         "first_sentence_s", "turns")
 summary = {lab: {s: {k: r.get(k) for k in keys} for s, r in v.items()} for lab, v in reports.items()}
-print("METRICS " + json.dumps({"adapter_sha256": adapter_sha, "base": BASE, "revision": REVISION, "ollama": version,
+print("METRICS " + json.dumps({"candidate": CANDIDATE, "dataset_version": DATASET_VERSION, "adapter_sha256": adapter_sha,
+                               "base": BASE, "revision": REVISION, "ollama": version,
                                "gpu": gpu, "quantisation": QUANT, "import_route": route, "ollama_ids": digests,
                                "merged_tensors": len(landed), "sets": summary, "seconds": round(time.time() - T0)}),
       flush=True)
