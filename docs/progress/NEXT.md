@@ -1,6 +1,7 @@
 # IRA CARE: next step
 
-**Round 13 closed on 2 December 2026.** What was done, the measures (expanded scope and the original
+**Closure of 6 December 2026:** `docs/progress/CLOSURE_REPORT_2026-12-06.md` is the latest record (what was fixed,
+what the two authorised Kaggle jobs found, the owner's checklist). **Round 13 closed on 2 December 2026.** What was done, the measures (expanded scope and the original
 242-requirement scope side by side) and what is left are in `docs/progress/ROUND13_REPORT.md`. What each open item
 waits for is in `docs/progress/OPEN_ITEMS.md`, generated from the register by `scripts/open_items.py`.
 

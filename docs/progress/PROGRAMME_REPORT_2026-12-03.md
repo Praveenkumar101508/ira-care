@@ -219,3 +219,28 @@ Eighteen pull requests, #211 to #228, all merged by squash after their CI runs p
   recorded.
 
 The programme stops here; nothing further is started before the owner replies.
+
+## 12. Corrections and additions from the closure audit of 6 December 2026
+
+This report is kept as written on 3 and 4 December; the audit of 6 December found these statements that need correcting
+or completing. The full closure record is `CLOSURE_REPORT_2026-12-06.md`.
+
+- **Section 9 says #211 to #228 were "all merged by squash after their CI runs passed".** Not quite: on #221 the job
+  `dataset-provenance / Record the dataset's licence and checksums` **failed** (figshare's answer carried no licence
+  field; the data checksums matched), and the pull request was merged with that job red. Every other job on #221
+  passed. CI results are reported from here on as passed, failed, skipped and cancelled separately, never as "green".
+  The provenance script now falls back to the licence recorded on 30 November for the very files whose checksums match
+  it (#237); on that pull request the job passed, and its log shows figshare's answer still carries no licence on
+  6 December, so the record stood in. The owner may wish to confirm the licence on figshare's own page.
+- **Section 3 says the served-format half of F2.i "was not run" because it waits on F2.j.** It also could not have
+  run: `kaggle_conversation_served.py` pinned run 2's adapter checksum, and its one run (1 December) stopped before
+  scoring because it looked for the code dataset as a tarball. Both kernels now take the candidate from
+  `docs/ai/conversation/CANDIDATE.json` (D-132, #236).
+- **Section 3's secrecy wording gap** is closed by D-131 (#234): the three sentences and their forms are refused and
+  the scorer counts them; the hold-out records are rescored in `SECRECY_CHECK_CORRECTION.md`.
+- **Section 7 says C-15.a was accepted unchanged.** A defect in the phone's sign-out was found and fixed (#235): a
+  revocation the server did not confirm within the 3-second bound was dropped, not retried.
+- **Section 2's ledger** continues in `docs/evidence/training/COMPUTE_LEDGER_2026-12-06.md`: run 9, the refused run 10
+  push, run 10 (gate passed) and set S, and the two evaluation jobs for run 10 the owner authorised on 6 December.
+- **Section 10, action 1** now has a review pack for the emergency layers
+  (`docs/ai/review/REVIEW_PACK_EMERGENCY_INTELLIGENCE_2026-12-06.md`) and the candidate for F2.j is run 10, not run 8.

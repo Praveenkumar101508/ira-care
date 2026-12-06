@@ -166,3 +166,26 @@ to the register.
   directive asks for.
 - Pull request 221: round 14, the judge's gate measured on fresh sets with the local judge as a control.
 - The register's figures were not changed by this stage: no row moved state on 3 December under this checklist.
+
+## Addendum, 6 December 2026: what the closure audit changed
+
+- **F2.h.** Run 10 (dataset 2.7.0, one epoch) passed the gate on 5 December and scored 35 of 40 on the sealed set S
+  against the base's 2 of 40 (`FINETUNE_CARD.md`, run 10). The item is `accepted` on that model evaluation: the gate
+  the requirement names was passed. It is not a promotion, and no model is served.
+- **F2.i.** The served-format kernel had carried run 2's adapter checksum as a constant since 1 December, so the served
+  half could not have run against any later candidate; the hold-out kernel was narrowed to set S. Both now take the one
+  reviewed candidate from `docs/ai/conversation/CANDIDATE.json` (D-132, #236), with the frozen sets' hashes and each
+  set's standing (exposed, spent, unseen). Run 10 on every frozen set and in the served format are the two Kaggle jobs
+  the owner authorised on 6 December; the item stays `implemented` until their results are in
+  (`docs/evidence/training/COMPUTE_LEDGER_2026-12-06.md`).
+- **F2.j.** Its dependency now says the order plainly: the clinical safety officer decides with F2.i's complete results
+  in hand; F2.i finishes first; the base model with the rules stays in service until then.
+- **C-15.a.** Reopened on a defect found by the audit, not on the emulator question: `unregisterForPush` dropped the
+  token before the server confirmed, so a revocation lost to a 3-second timeout was never retried. Fixed in #235: the
+  server's confirmation is awaited, an unconfirmed revocation is kept and retried at the next registration, being
+  offline still does not block sign-out, and the server revokes a token another account registers on the same phone.
+  The title now says so (`docs/mobile/PUSH_TOKEN_LIFECYCLE.md`); the state stays `accepted` on the same grounds as
+  above (a real push token still needs a device and provider credentials).
+- **The secrecy wording gap** recorded above for the officer is closed: the guard's pattern is one function shared with
+  the scorer and widened to the three missed sentences and their forms (D-131, #234); run 8's and run 3's hold-out
+  records carry the rescored figures (`docs/ai/conversation/SECRECY_CHECK_CORRECTION.md`).
