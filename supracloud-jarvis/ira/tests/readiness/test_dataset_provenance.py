@@ -68,3 +68,53 @@ def test_video_archives_are_never_downloaded_by_default(p):
     assert 'ap.add_argument("--skip", default="video"' in src
     wf = (ROOT / ".github" / "workflows" / "dataset-provenance.yml").read_text()
     assert "--skip" not in wf or '--skip ""' not in wf   # the workflow never turns the skip off
+
+
+RECORDED = {"doi": "10.6084/m9.figshare.4214283.v8", "version": 8, "licence": "CC BY 4.0", "read_at": "2026-11-30T01:38:49Z",
+            "verdict": {"licence_ok": True, "files_ok": True, "passed": True},
+            "files": [{"name": "UMAFall.zip", "md5": "abc", "downloaded": True},
+                      {"name": "videos_FALL.zip", "md5_figshare": "vid", "downloaded": False}]}
+NO_LICENCE = {**RECORD, "license": {"name": "", "value": None, "url": ""}}
+CHECKED = [{"name": "UMAFall.zip", "md5": "abc", "downloaded": True, "md5_matches": True},
+           {"name": "videos_FALL.zip", "md5_figshare": "vid", "downloaded": False, "md5_matches": True}]
+
+
+def test_a_missing_licence_is_stood_in_for_by_the_record_for_the_same_files(p):
+    """figshare's answer of 3 December 2026 carried no licence field; the dataset-provenance workflow failed on #221
+    (licence_ok false, files_ok true) and the fall screening job stopped. The licence recorded on 30 November stands in,
+    for the very files whose checksums match that record, and the verdict says so."""
+    v = p.verdict(p.summarise(NO_LICENCE), "CC BY 4.0", CHECKED, RECORDED)
+    assert v["passed"] and v["licence_ok"] and v["licence_from_record_read_at"] == "2026-11-30T01:38:49Z"
+    assert "stands in" in v["note"]
+    plain = p.verdict(p.summarise(RECORD), "CC BY 4.0", CHECKED, RECORDED)
+    assert plain["passed"] and "licence_from_record_read_at" not in plain   # a stated licence needs no record
+
+
+@pytest.mark.parametrize("why,summary,checked,recorded", [
+    ("no record", NO_LICENCE, CHECKED, None),
+    ("a stated licence that differs is never overridden", {**RECORD, "license": {"name": "CC BY-NC 4.0", "url": "u"}}, CHECKED, RECORDED),
+    ("the record is another version", NO_LICENCE, CHECKED, {**RECORDED, "version": 7, "doi": "10.6084/m9.figshare.4214283.v7"}),
+    ("the record's licence is not the expected one", NO_LICENCE, CHECKED, {**RECORDED, "licence": "CC BY-NC 4.0"}),
+    ("the record's own verdict did not pass", NO_LICENCE, CHECKED, {**RECORDED, "verdict": {"licence_ok": False, "passed": False}}),
+    ("a file's checksum differs from the record", NO_LICENCE, [{**CHECKED[0], "md5": "zzz"}, CHECKED[1]], RECORDED),
+    ("a file the record never saw", NO_LICENCE, CHECKED + [{"name": "new.zip", "md5": "n", "downloaded": True, "md5_matches": True}], RECORDED),
+    ("nothing checked", NO_LICENCE, [], RECORDED),
+])
+def test_the_record_does_not_stand_in_when(p, why, summary, checked, recorded):
+    v = p.verdict(p.summarise(summary), "CC BY 4.0", checked, recorded)
+    assert not v["licence_ok"] and not v["passed"], why
+
+
+def test_the_workflow_passes_the_recorded_provenance(p):
+    wf = (ROOT / ".github" / "workflows" / "dataset-provenance.yml").read_text()
+    assert "--recorded docs/evidence/dataset_provenance/umafall_v8_provenance.json" in wf
+
+
+def test_the_committed_record_can_stand_in_for_itself(p):
+    """The real record, replayed: the files it lists with their own checksums, and a figshare answer with no licence."""
+    import json
+    rec = json.loads((ROOT / "docs" / "evidence" / "dataset_provenance" / "umafall_v8_provenance.json").read_text())
+    summary = {"doi": rec["doi"], "version": rec["version"], "licence": None, "licence_url": None}
+    checked = [{"name": f["name"], "md5": f.get("md5"), "md5_figshare": f.get("md5_figshare"), "downloaded": f.get("downloaded", True),
+                "md5_matches": True} for f in rec["files"]]
+    assert p.verdict(summary, "CC BY 4.0", checked, rec)["passed"]
