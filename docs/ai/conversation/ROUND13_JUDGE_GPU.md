@@ -7,7 +7,7 @@ evidence `docs/evidence/training/gpu_judge.json` and `gpu_judge_load.json`). It 
 Two Ollama 0.40.18 servers, both pinned to one Tesla T4 (15 GB). GPU use over the run: mean 22.3 %, peak 98 %,
 at most 7,673 MB of memory.
 
-The judge stays **off for real users** (D-122). This is **not** Docker Compose GPU acceptance (G1.c), **not** a
+The judge stays **off for real users** (D-118). This is **not** Docker Compose GPU acceptance (G1.c), **not** a
 capacity test of a representative deployment (G2.f), and **not** evidence of the judge's accuracy.
 
 ## Judgements answered within the budget
