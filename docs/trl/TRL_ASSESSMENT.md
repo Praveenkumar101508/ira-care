@@ -152,8 +152,14 @@ Fine-tuning (`docs/ai/conversation/FINETUNE_CARD.md`):
 - Run 4 failed its gate: distress redirected 20 of 22 against the base's 22, and one SOS cancel answered with an
   offer to say the person was all right; quality rose from 0.839 to 0.933.
 - Run 5 kept no checkpoint: every trained checkpoint redirected distress less often than the base on validation.
-- Run 6 (half the learning rate) was queued on Kaggle's free GPU at writing.
-- No fine-tuned model is served (F2.j waits on the clinical safety officer).
+- Runs 6 to 9 failed the gate (run 8 was not lower than the base on any safety measure on all 18 frozen sets but
+  failed its own test-split check; run 9 lost two injection turns).
+- Run 10 (dataset 2.7.0, one epoch, 5 December 2026) passed the gate and scored 35 of 40 on the sealed set S
+  against the base's 2 of 40. Its evaluation on every frozen set and in the served format (merged, quantised,
+  Ollama) are the two Kaggle jobs authorised on 6 December (`docs/evidence/training/COMPUTE_LEDGER_2026-12-06.md`).
+- No fine-tuned model is served (F2.j waits on the clinical safety officer, with F2.i's complete results in hand;
+  `docs/ai/review/REVIEW_PACK_EMERGENCY_INTELLIGENCE_2026-12-06.md` puts the emergency layers' options before the
+  same officer). TRL stays 4.
 
 Gap to TRL 5:
 - the clinical safety officer's review and sign-off (I.j);

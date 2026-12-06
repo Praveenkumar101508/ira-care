@@ -101,7 +101,13 @@ Since the round 13 close:
 - red-flag rules widened from fresh set L (D-125);
 - the head as a gate for the judge, off by default (D-126);
 - head v2 rejected;
-- dependency audit.
+- dependency audit;
+- the closure programme of 3 to 4 December (`PROGRAMME_REPORT_2026-12-03.md`, #211 to #232): no model promoted;
+- fine-tune run 10 passed the gate and scored the sealed set S once (#233); the secrecy-promise guard widened and
+  shared with the scorer (D-131, #234); the push token's revocation awaited, kept and retried (C-15.a, #235); one
+  reviewed candidate manifest for the evaluation kernels and the compute ledger reconciled (D-132, #236); the
+  dataset-provenance check falls back to the recorded licence when figshare's answer has none (#237); the emergency
+  intelligence review pack for the clinical safety officer (#238). Closure record: `CLOSURE_REPORT_2026-12-06.md`.
 
 ## Round 13 (1 to 2 December 2026)
 

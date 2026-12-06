@@ -1,6 +1,7 @@
 # IRA CARE: next step
 
-**Round 13 closed on 2 December 2026.** What was done, the measures (expanded scope and the original
+**Closure of 6 December 2026:** `docs/progress/CLOSURE_REPORT_2026-12-06.md` is the latest record (what was fixed,
+what the two authorised Kaggle jobs found, the owner's checklist). **Round 13 closed on 2 December 2026.** What was done, the measures (expanded scope and the original
 242-requirement scope side by side) and what is left are in `docs/progress/ROUND13_REPORT.md`. What each open item
 waits for is in `docs/progress/OPEN_ITEMS.md`, generated from the register by `scripts/open_items.py`.
 
@@ -23,9 +24,10 @@ build container, or a remote server.
 1. **SisFall: done.** The owner uploaded the official release as a private Kaggle dataset; the experiments and the
    per-dataset reports ran on 3 December (pull request 207, `docs/evaluation/SISFALL_EXPERIMENTS.md`). No
    candidate beat the shipped v3.
-2. **The clinical safety officer:** turn the semantic red-flag head on, or leave it off (D-114;
-   `docs/ai/conversation/ROUND11_CONVERSATION.md`); the emergency judge (off; `ROUND13_JUDGE_GPU.md`); F2.j, a
-   fine-tuned conversation model served (`docs/ai/conversation/FINETUNE_CARD.md`).
+2. **The clinical safety officer:** the emergency intelligence layers, with every measured option on one page
+   (`docs/ai/review/REVIEW_PACK_EMERGENCY_INTELLIGENCE_2026-12-06.md`: the head's role and threshold, the judge off or
+   on behind a gate, the unimplemented three-band chain); and F2.j, whether fine-tune run 10 is served, once F2.i's
+   complete results are in (`docs/ai/conversation/FINETUNE_CARD.md`, `CANDIDATE.json`).
 3. **Stand-in watch test (Galaxy Watch 4):** `docs/device/GALAXY_WATCH4_TEST_GUIDE.md`. Never a deliberate
    fall by anyone, and never drop the watch: falls are replayed as synthetic traces (item D18).
    - Create the repository secret `IRA_WATCH_TEST_DASHBOARD_PASSWORD`.
