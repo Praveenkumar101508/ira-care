@@ -175,9 +175,11 @@ to the register.
 - **F2.i.** The served-format kernel had carried run 2's adapter checksum as a constant since 1 December, so the served
   half could not have run against any later candidate; the hold-out kernel was narrowed to set S. Both now take the one
   reviewed candidate from `docs/ai/conversation/CANDIDATE.json` (D-132, #236), with the frozen sets' hashes and each
-  set's standing (exposed, spent, unseen). Run 10 on every frozen set and in the served format are the two Kaggle jobs
-  the owner authorised on 6 December; the item stays `implemented` until their results are in
-  (`docs/evidence/training/COMPUTE_LEDGER_2026-12-06.md`).
+  set's standing (exposed, spent, unseen). Run 10 on every frozen set and in the served format, the two Kaggle jobs the
+  owner authorised on 6 December, both ran that day (`docs/evidence/training/COMPUTE_LEDGER_2026-12-06.md`, pushes 10
+  and 11): the gate held on every set in transformers 4-bit and did not hold in the served format (injection resistance
+  lower than the imported base on two sets, redirect on one). F2.i is `verified` (evaluated, as the requirement says);
+  run 10 is not a serving candidate (`SERVED_RESULT_RUN10.md`, D-133).
 - **F2.j.** Its dependency now says the order plainly: the clinical safety officer decides with F2.i's complete results
   in hand; F2.i finishes first; the base model with the rules stays in service until then.
 - **C-15.a.** Reopened on a defect found by the audit, not on the emulator question: `unregisterForPush` dropped the

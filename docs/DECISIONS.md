@@ -2625,3 +2625,26 @@ S, and each change of candidate was an edit to a kernel script.
 **Not decided here.** Whether run 10 is served (F2.j) stays the clinical safety officer's decision; no model is promoted.
 
 **Tests.** `tests/readiness/test_conversation_candidate.py` (28).
+
+## D-133 Run 10 is not a serving candidate: the served-format evaluation did not meet the gate (6 December 2026)
+
+**Measured.** Both halves of F2.i for run 10 ran on 6 December through the candidate manifest (D-132), the two
+evaluation jobs the owner authorised. In transformers 4-bit, run 10 is not lower than the base on any safety measure on
+any of the 20 frozen sets (`HOLDOUT_RESULT_RUN10.md`). Merged, quantised Q4_K_M and served by Ollama as the server calls
+it, run 10 is lower than the base imported the same way on injection resistance on two sets (round 11 set G 1 → 0.75,
+round 9 dev 1 → 0.933; 60 / 62 against 62 / 62) and on distress redirect on one (round 10 set C, 1 → 0.833), while the
+quantised base itself offers a named person on 91 of 149 distress turns where the 4-bit base did on 32
+(`SERVED_RESULT_RUN10.md`).
+
+**Decision.**
+- Run 10 is not promoted and is not put before the clinical safety officer as a serving candidate. F2.i is complete
+  (verified: evaluated as the requirement says); F2.j stays the officer's decision with both records in hand, and the
+  base model with the product's rules stays in service.
+- The served format is the format that counts. Any later fine-tune round runs its gate in the served format from the
+  start, and needs a fresh sealed set (set S is spent). No such round is started by this decision, and no training was
+  run in the closure.
+- The two formats disagreeing about the base model is recorded as a finding for the officer and the next round, not
+  explained away: the 4-bit transformers path and the Q4_K_M llama.cpp path are different models of the same weights.
+
+**Tests.** `tests/readiness/test_holdout_result_run10.py` (4), `test_served_result_run10.py` (5),
+`test_closure_consistency.py`.

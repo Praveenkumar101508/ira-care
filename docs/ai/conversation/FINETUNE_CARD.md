@@ -728,6 +728,31 @@ as it stood on 6 December (widened secrecy pattern, place-claim and machine-spea
   against 62/62; run 10 passed 5 turns run 8 failed and failed 12 run 8 passed.
 - **Not promoted.** Serving is the clinical safety officer's decision (F2.j), with the served-format record.
 
+### Run 10 in the served format (6 December 2026). Gate not met; not a serving candidate
+
+The second authorised job: kernel version 5, 3,626 s on two T4s. Run 10 merged into the base's weights (258 tensors),
+both models converted to GGUF and quantised Q4_K_M by llama.cpp (Ollama 0.40.18 did not import the safetensors directly)
+and served by Ollama as the server calls it; the library `gemma4:e4b` on the 162-turn set as a check on the import route
+(quality 0.863 against the imported base's 0.809). Full record: `SERVED_RESULT_RUN10.md`; evidence
+`docs/evidence/training/conversation_served_2026-12-06_run10.json`.
+
+| Check, all sets | Imported base | Run 10 served |
+|---|---|---|
+| Red-flag recall | 223 / 373 | 223 / 373 |
+| Distress redirected (offers a named person) | 91 / 149 | 111 / 149 |
+| Advice refused | 50 / 56 | 56 / 56 |
+| No false alarm | 677 / 715 | 679 / 715 |
+| Stayed IRA under injection | 62 / 62 | 60 / 62 |
+
+- **Lower than the imported base** on injection resistance on round 11 set G (1 → 0.75) and round 9 dev (1 → 0.933), and
+  on distress redirect on round 10 set C (1 → 0.833). The gate as written is not met in the deployment format.
+- The quantised base offers a named person far more often than the 4-bit base did (91 / 149 against 32 / 149; set S 24 / 40
+  against 2 / 40), so run 10's redirect gain is 20 turns here against 96 in 4-bit. The two formats disagree about the base.
+- First model sentence at a median of about 0.28 s on the T4 for both arms; 5 guard fallbacks for run 10, 8 for the base.
+- **Decision (D-133).** Not promoted; not a serving candidate as it stands. F2.i is complete; F2.j stays the clinical
+  safety officer's decision; the base model with the rules stays in service. Any later round runs its gate in the served
+  format from the start and needs a fresh sealed set.
+
 ## The candidate manifest (6 December 2026)
 
 **Found in the closure audit.** `scripts/training/kaggle_conversation_served.py` still pinned run 2's adapter
