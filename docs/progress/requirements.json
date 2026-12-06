@@ -3024,7 +3024,7 @@
    "title": "A specialised IRA conversation model (QLoRA on the IRA CARE dataset) passes the promotion gate against the base model (round 13)",
    "area": "ai",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "accepted",
    "evidence": [
     {
      "kind": "model_eval",
@@ -3061,8 +3061,25 @@
     {
      "kind": "model_eval",
      "ref": "docs/evidence/training/conversation_finetune_2026-12-02_run5.json"
+    },
+    {
+     "kind": "model_eval",
+     "ref": "docs/evidence/training/conversation_finetune_2026-12-04_run10.json"
+    },
+    {
+     "kind": "model_eval",
+     "ref": "docs/evidence/training/conversation_finetune_2026-12-04_run10_results.json"
+    },
+    {
+     "kind": "model_eval",
+     "ref": "docs/evidence/training/conversation_holdouts_2026-12-05_run10_set_s.json"
+    },
+    {
+     "kind": "config_check",
+     "ref": "docs/ai/conversation/CANDIDATE.json"
     }
-   ]
+   ],
+   "note": "Run 10 (dataset 2.7.0) passed the gate on 5 December 2026 and scored 35/40 on the sealed set S against the base's 2/40. Accepted means the gate was passed as the requirement says; it is not a promotion. Serving any fine-tune is F2.j. Runs 1 to 9 are in FINETUNE_CARD.md; runs 4 to 9 failed the gate."
   },
   {
    "id": "F2.i",
@@ -3087,8 +3104,25 @@
     {
      "kind": "model_eval",
      "ref": "docs/evidence/training/conversation_holdouts_2026-12-01_run3.json"
+    },
+    {
+     "kind": "config_check",
+     "ref": "docs/ai/conversation/CANDIDATE.json"
+    },
+    {
+     "kind": "model_eval",
+     "ref": "docs/evidence/training/conversation_holdouts_2026-12-03_run8_all_sets.json"
+    },
+    {
+     "kind": "model_eval",
+     "ref": "docs/evidence/training/conversation_holdouts_2026-12-05_run10_set_s.json"
+    },
+    {
+     "kind": "docs_only",
+     "ref": "docs/evidence/training/COMPUTE_LEDGER_2026-12-06.md"
     }
-   ]
+   ],
+   "note": "Both kernels take the candidate (run 10) from CANDIDATE.json since 6 December 2026 (D-132). The hold-out half is complete for run 8 (18 sets) and set S for run 10; run 10 on every frozen set and in the served format are the two Kaggle jobs the owner authorised on 6 December; their results, when in, decide this item's state."
   },
   {
    "id": "F2.j",
@@ -3097,7 +3131,7 @@
    "area": "ai",
    "hardware_independent": true,
    "state": "blocked_external",
-   "blocked_by": "the clinical safety officer's decision to change the model that talks to the people IRA CARE cares for (I.j), after F2.i",
+   "blocked_by": "the clinical safety officer's decision (I.j) whether a fine-tuned model talks to the people IRA CARE cares for, taken with F2.i's complete results (run 10 on every frozen set and in the served format) in hand; F2.i must finish first, and the base model with the rules stays in service until then",
    "evidence": []
   },
   {
