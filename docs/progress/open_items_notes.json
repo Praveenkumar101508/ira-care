@@ -20,7 +20,7 @@
  },
  "C-15.a": {
   "route_group": "a physical watch or phone",
-  "route": "the server half is tested against PostgreSQL (test_care_push_db.py: a revoked token gets nothing, the rest still go) and the phone half in unit tests (push_signout.test.ts: sign-out unregisters; offline does not block). Not shown: the phone obtaining a real token from Firebase or APNs, which needs a device and push credentials"
+  "route": "the server half is tested against PostgreSQL (test_care_push_db.py: a revoked token gets nothing, the rest still go; a retried revocation is idempotent; another account registering the same phone revokes the first account's token) and the phone half in unit tests (push_signout.test.ts: the server's confirmation is awaited, an offline or expired sign-out keeps a pending revocation and retries it at the next sign-in, and signing out never blocks). The window that remains while a signed-out phone is offline is stated in docs/mobile/PUSH_TOKEN_LIFECYCLE.md. Not shown: the phone obtaining a real token from Firebase or APNs, which needs a device and push credentials"
  },
  "C-17.a": {
   "route_group": "a physical watch or phone",

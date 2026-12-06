@@ -63,3 +63,40 @@ export async function saveAppearance(a: object): Promise<void> {
     // Not fatal: the server copy is the one that counts.
   }
 }
+
+const PUSH_TOKEN_KEY = 'ira_care_push_token';
+const PUSH_PENDING_KEY = 'ira_care_push_pending_revocation';
+
+/** A push revocation the server has not confirmed yet: which server, which account, which token. No
+ *  credential is kept with it; the retry uses the next sign-in's own credentials. */
+export interface PendingRevocation { baseUrl: string; username: string; token: string; since: string }
+
+export async function loadPushToken(): Promise<string | null> {
+  try { return await SecureStore.getItemAsync(PUSH_TOKEN_KEY); } catch { return null; }
+}
+
+export async function savePushToken(token: string | null): Promise<void> {
+  try {
+    if (token) await SecureStore.setItemAsync(PUSH_TOKEN_KEY, token);
+    else await SecureStore.deleteItemAsync(PUSH_TOKEN_KEY);
+  } catch {
+    // Not fatal: without it, a sign-out after a restart has no token to revoke and says so.
+  }
+}
+
+export async function loadPendingRevocation(): Promise<PendingRevocation | null> {
+  try {
+    const raw = await SecureStore.getItemAsync(PUSH_PENDING_KEY);
+    return raw ? (JSON.parse(raw) as PendingRevocation) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function savePendingRevocation(p: PendingRevocation): Promise<void> {
+  try { await SecureStore.setItemAsync(PUSH_PENDING_KEY, JSON.stringify(p)); } catch { /* not fatal */ }
+}
+
+export async function clearPendingRevocation(): Promise<void> {
+  try { await SecureStore.deleteItemAsync(PUSH_PENDING_KEY); } catch { /* not fatal */ }
+}

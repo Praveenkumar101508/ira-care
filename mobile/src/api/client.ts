@@ -47,6 +47,9 @@ export class CareClient {
     this.session = { ...session };
   }
 
+  /** The server this client talks to (no credentials). */
+  get baseUrl(): string { return this.session.baseUrl; }
+
   /** Renew the access token with the refresh token. Shared by concurrent callers; never loops.
    *  'expired' when the server refuses it (revoked, ended, or too old): the person signs in again.
    *  'offline' when the server could not be reached: nothing is signed out for that. */

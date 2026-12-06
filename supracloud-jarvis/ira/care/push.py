@@ -154,6 +154,9 @@ def _mask(token: str) -> str:
 class Registration:
     memberships: int = 0
     tokens: list = field(default_factory=list)
+    #: Active rows of the same token that belonged to other accounts and were revoked by this registration:
+    #: the phone now belongs to this account (C-15.a, account switching).
+    handed_over: int = 0
 
 
 async def register(conn, principal: Principal, token: str, platform: str = "",
@@ -176,11 +179,21 @@ async def register(conn, principal: Principal, token: str, platform: str = "",
             RETURNING id, member_id, person_id, status
             """, principal.user_id, r["id"], r["person_id"], token.strip(), platform or "")
         reg.tokens.append(dict(row))
+    # One phone, one token: if another account on this phone left its registration behind (it signed out
+    # offline, or its sign-in had expired, so its revocation never reached the server), that account's rows
+    # for this token are revoked now. The alerts of a previous account never follow the phone to the next one.
+    if rows:
+        tag = await conn.execute(
+            "UPDATE care_push_tokens SET status = 'revoked', revoked_at = NOW(), "
+            "revoked_reason = 'the phone registered this token for another account' "
+            "WHERE token = $1 AND user_id <> $2 AND status = 'active'", token.strip(), principal.user_id)
+        reg.handed_over = int(str(tag).rsplit(" ", 1)[-1] or 0)
     return reg
 
 
 async def unregister(conn, principal: Principal, token: str) -> int:
-    """The phone signed out or turned push off: its token is revoked for this account."""
+    """The phone signed out or turned push off: its token is revoked for this account. Idempotent: a retry of
+    a revocation the phone could not confirm (it signed out offline) revokes nothing more and still succeeds."""
     tag = await conn.execute(
         "UPDATE care_push_tokens SET status = 'revoked', revoked_at = NOW(), revoked_reason = 'unregistered by the phone' "
         "WHERE user_id = $1 AND token = $2 AND status = 'active'", principal.user_id, token.strip())

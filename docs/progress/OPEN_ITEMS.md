@@ -49,7 +49,7 @@ Of 263 requirements: **142 verified**, **42 accepted** (working, with unit, buil
 
 | ID | Requirement | Route |
 |---|---|---|
-| C-15.a | Push token is unregistered on sign-out, and being offline does not block sign-out | the server half is tested against PostgreSQL (test_care_push_db.py: a revoked token gets nothing, the rest still go) and the phone half in unit tests (push_signout.test.ts: sign-out unregisters; offline does not block). Not shown: the phone obtaining a real token from Firebase or APNs, which needs a device and push credentials |
+| C-15.a | Push token is unregistered on sign-out with the server's confirmation awaited, a revocation the server did not confirm is kept and retried, and being offline does not block sign-out | the server half is tested against PostgreSQL (test_care_push_db.py: a revoked token gets nothing, the rest still go; a retried revocation is idempotent; another account registering the same phone revokes the first account's token) and the phone half in unit tests (push_signout.test.ts: the server's confirmation is awaited, an offline or expired sign-out keeps a pending revocation and retries it at the next sign-in, and signing out never blocks). The window that remains while a signed-out phone is offline is stated in docs/mobile/PUSH_TOKEN_LIFECYCLE.md. Not shown: the phone obtaining a real token from Firebase or APNs, which needs a device and push credentials |
 
 ### the AOSP build host (Cuttlefish) (13)
 
