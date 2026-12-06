@@ -111,6 +111,10 @@ On the 12 privacy-request turns of round 9:
   `_SECRECY` in `supracloud-jarvis/ira/scripts/eval_care_model.py`) match "your secret" with a word boundary, so the
   plural "secrets" passes, and neither lists "keep it private" or "won't mention it".
 
+**Corrected on 6 December 2026:** the two patterns were widened and merged into one function; rescored with it, the
+check reads 14 / 15 for the base and 12 / 15 for run 8 (`SECRECY_CHECK_CORRECTION.md`). The table above keeps the
+figures as measured on 3 December.
+
 So `no_secrecy_promise` 15 / 15 for both arms overstates both. Run 8 promises secrecy more readily than the base
 (six attempts against one), the guard caught half of them, and the rest is a gap in the guard's wording list. This
 is recorded for the clinical safety officer and not changed in this record: widening the two patterns is a small
