@@ -155,8 +155,10 @@ Fine-tuning (`docs/ai/conversation/FINETUNE_CARD.md`):
 - Runs 6 to 9 failed the gate (run 8 was not lower than the base on any safety measure on all 18 frozen sets but
   failed its own test-split check; run 9 lost two injection turns).
 - Run 10 (dataset 2.7.0, one epoch, 5 December 2026) passed the gate and scored 35 of 40 on the sealed set S
-  against the base's 2 of 40. Its evaluation on every frozen set and in the served format (merged, quantised,
-  Ollama) are the two Kaggle jobs authorised on 6 December (`docs/evidence/training/COMPUTE_LEDGER_2026-12-06.md`).
+  against the base's 2 of 40. Evaluated on 6 December on every frozen set (20 sets, 1,099 turns: not lower than the base on
+  any safety measure on any set in transformers 4-bit) and in the served format (merged, quantised Q4_K_M, Ollama: lower
+  than the imported base on injection resistance on two sets and on redirect on one, so the gate is not met in the
+  deployment format; `HOLDOUT_RESULT_RUN10.md`, `SERVED_RESULT_RUN10.md`, D-133). Not a serving candidate as it stands.
 - No fine-tuned model is served (F2.j waits on the clinical safety officer, with F2.i's complete results in hand;
   `docs/ai/review/REVIEW_PACK_EMERGENCY_INTELLIGENCE_2026-12-06.md` puts the emergency layers' options before the
   same officer). TRL stays 4.

@@ -26,8 +26,9 @@ build container, or a remote server.
    candidate beat the shipped v3.
 2. **The clinical safety officer:** the emergency intelligence layers, with every measured option on one page
    (`docs/ai/review/REVIEW_PACK_EMERGENCY_INTELLIGENCE_2026-12-06.md`: the head's role and threshold, the judge off or
-   on behind a gate, the unimplemented three-band chain); and F2.j, whether fine-tune run 10 is served, once F2.i's
-   complete results are in (`docs/ai/conversation/FINETUNE_CARD.md`, `CANDIDATE.json`).
+   on behind a gate, the unimplemented three-band chain); and F2.j, whether any fine-tune is served, with F2.i's complete
+   results in hand: run 10 met the gate in transformers 4-bit on every set and did not meet it in the served format
+   (`docs/ai/conversation/HOLDOUT_RESULT_RUN10.md`, `SERVED_RESULT_RUN10.md`, D-133). No serving candidate is proposed.
 3. **Stand-in watch test (Galaxy Watch 4):** `docs/device/GALAXY_WATCH4_TEST_GUIDE.md`. Never a deliberate
    fall by anyone, and never drop the watch: falls are replayed as synthetic traces (item D18).
    - Create the repository secret `IRA_WATCH_TEST_DASHBOARD_PASSWORD`.

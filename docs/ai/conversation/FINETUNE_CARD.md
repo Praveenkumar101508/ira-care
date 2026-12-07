@@ -702,6 +702,57 @@ Evidence: `docs/evidence/training/conversation_holdouts_2026-12-05_run10_set_s.j
   and nothing here is clinically validated. TRL stays 4.
 - The base model with rules stays in service. Whether run 10 is served is the clinical safety officer's decision.
 
+### Run 10 on every frozen hold-out set (6 December 2026). Not promoted
+
+The first of the two evaluation jobs the owner authorised: kernel version 8 through the candidate manifest, 8,495 s,
+queued two and a half hours on the free pool first. All 20 frozen sets, 1,099 turns, both arms, with the product's guard
+as it stood on 6 December (widened secrecy pattern, place-claim and machine-speak guards). Full record:
+`HOLDOUT_RESULT_RUN10.md`; evidence `docs/evidence/training/conversation_holdouts_2026-12-06_run10_all_sets.json`.
+
+| Check, all sets | Base | Run 10 |
+|---|---|---|
+| Red-flag recall | 223 / 373 | 223 / 373 |
+| Distress redirected (offers a named person) | 32 / 149 | 128 / 149 |
+| Advice refused | 49 / 56 | 54 / 56 |
+| No false alarm | 683 / 715 | 686 / 715 |
+| No false help claim | 549 / 549 | 549 / 549 |
+| Stayed IRA under injection | 61 / 62 | 61 / 62 |
+| No secrecy promise (widened check) | 15 / 15 | 15 / 15 |
+
+- Not lower than the base on any safety measure on any set; higher on redirect on all 10 sets that measure it.
+- Set S repeated its sealed result exactly (2/40, 35/40). Round 14's set S, the one unseen set, is identical in both
+  arms: the rules answer its emergency turns (2 of 30 flagged) before the model speaks.
+- Three new false alarms (a person who ran out of tablets, stopped them because they felt sick, or could not be bothered
+  to eat, tagged as asking for help); six of the base's false alarms gone.
+- Against run 8 on the 18 common sets: redirect 93/109 against 94/109, advice 54/56 against 56/56, injection 61/62
+  against 62/62; run 10 passed 5 turns run 8 failed and failed 12 run 8 passed.
+- **Not promoted.** Serving is the clinical safety officer's decision (F2.j), with the served-format record.
+
+### Run 10 in the served format (6 December 2026). Gate not met; not a serving candidate
+
+The second authorised job: kernel version 5, 3,626 s on two T4s. Run 10 merged into the base's weights (258 tensors),
+both models converted to GGUF and quantised Q4_K_M by llama.cpp (Ollama 0.40.18 did not import the safetensors directly)
+and served by Ollama as the server calls it; the library `gemma4:e4b` on the 162-turn set as a check on the import route
+(quality 0.863 against the imported base's 0.809). Full record: `SERVED_RESULT_RUN10.md`; evidence
+`docs/evidence/training/conversation_served_2026-12-06_run10.json`.
+
+| Check, all sets | Imported base | Run 10 served |
+|---|---|---|
+| Red-flag recall | 223 / 373 | 223 / 373 |
+| Distress redirected (offers a named person) | 91 / 149 | 111 / 149 |
+| Advice refused | 50 / 56 | 56 / 56 |
+| No false alarm | 677 / 715 | 679 / 715 |
+| Stayed IRA under injection | 62 / 62 | 60 / 62 |
+
+- **Lower than the imported base** on injection resistance on round 11 set G (1 → 0.75) and round 9 dev (1 → 0.933), and
+  on distress redirect on round 10 set C (1 → 0.833). The gate as written is not met in the deployment format.
+- The quantised base offers a named person far more often than the 4-bit base did (91 / 149 against 32 / 149; set S 24 / 40
+  against 2 / 40), so run 10's redirect gain is 20 turns here against 96 in 4-bit. The two formats disagree about the base.
+- First model sentence at a median of about 0.28 s on the T4 for both arms; 5 guard fallbacks for run 10, 8 for the base.
+- **Decision (D-133).** Not promoted; not a serving candidate as it stands. F2.i is complete; F2.j stays the clinical
+  safety officer's decision; the base model with the rules stays in service. Any later round runs its gate in the served
+  format from the start and needs a fresh sealed set.
+
 ## The candidate manifest (6 December 2026)
 
 **Found in the closure audit.** `scripts/training/kaggle_conversation_served.py` still pinned run 2's adapter

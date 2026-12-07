@@ -292,9 +292,6 @@
   "route_group": "not an integration target",
   "route": "image builds in CI; the API image is imported and its care scheduler built there with every care job"
  },
- "F2.i": {
-  "missing": "run 10's results on every frozen set (1,099 turns, both arms) and in the served format (merged, quantised, Ollama): the two Kaggle jobs the owner authorised on 6 December 2026, launched through the candidate manifest (CANDIDATE.json, D-132). Run 8 has the hold-out half (18 sets); run 10 has set S"
- },
  "F2.h": {
   "route_group": "a model evaluation, here",
   "route": "verification is F2.i: run 10 on every frozen set (1,099 turns, both arms) and in the served format, the two Kaggle jobs authorised on 6 December 2026, launched through CANDIDATE.json. The gate itself (conversation_finetune_2026-12-04_run10.json) and the sealed set S (35/40 against 2/40) are in"

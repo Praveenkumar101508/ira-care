@@ -35,8 +35,10 @@ def test_the_registers_f2_rows_cite_the_candidates_run_and_nothing_newer():
 def test_f2h_is_accepted_on_the_gate_run_and_f2j_waits_for_f2i():
     h, i, j = BY_ID["F2.h"], BY_ID["F2.i"], BY_ID["F2.j"]
     assert h["state"] == "accepted" and f"Run {RUN}" in h["note"]
-    assert i["state"] == "implemented"           # until the two authorised jobs are read back
+    assert i["state"] == "verified"              # both authorised jobs read back on 6 December 2026
+    assert "SERVED_RESULT_RUN10.md" in i["note"] and "not met" in i["note"]
     assert j["state"] == "blocked_external" and "F2.i" in j["blocked_by"] and "I.j" in j["blocked_by"]
+    assert "did not meet it in the served format" in j["blocked_by"]
     assert "stays in service" in j["blocked_by"]
 
 
@@ -68,9 +70,9 @@ def test_the_programme_report_corrects_its_ci_claim_and_counts_results_separatel
 
 def test_the_open_items_notes_say_what_f2_waits_for_now():
     notes = json.loads(text("docs/progress/open_items_notes.json"))
-    assert f"run {RUN}" in notes["F2.i"]["missing"].lower()
+    assert "F2.i" not in notes                            # verified on 6 December: nothing is missing
     assert notes["F2.h"]["route_group"] == "a model evaluation, here"
-    assert "pending" not in notes["F2.i"]["missing"]      # the stale "run 6 pending" is gone
+    assert f"run {RUN}" in notes["F2.h"]["route"].lower()
 
 
 def test_the_ledger_continuation_names_every_push_since_the_round_closed():

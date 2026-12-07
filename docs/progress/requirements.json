@@ -3091,7 +3091,7 @@
    "title": "The gate-passing specialised model evaluated on every frozen hold-out set and in the deployment format (merged, quantised, served by Ollama)",
    "area": "ai",
    "hardware_independent": true,
-   "state": "implemented",
+   "state": "verified",
    "evidence": [
     {
      "kind": "config_check",
@@ -3122,11 +3122,27 @@
      "ref": "docs/evidence/training/conversation_holdouts_2026-12-05_run10_set_s.json"
     },
     {
+     "kind": "model_eval",
+     "ref": "docs/evidence/training/conversation_holdouts_2026-12-06_run10_all_sets.json"
+    },
+    {
+     "kind": "docs_only",
+     "ref": "docs/ai/conversation/HOLDOUT_RESULT_RUN10.md"
+    },
+    {
+     "kind": "model_eval",
+     "ref": "docs/evidence/training/conversation_served_2026-12-06_run10.json"
+    },
+    {
+     "kind": "docs_only",
+     "ref": "docs/ai/conversation/SERVED_RESULT_RUN10.md"
+    },
+    {
      "kind": "docs_only",
      "ref": "docs/evidence/training/COMPUTE_LEDGER_2026-12-06.md"
     }
    ],
-   "note": "Both kernels take the candidate (run 10) from CANDIDATE.json since 6 December 2026 (D-132). The hold-out half is complete for run 8 (18 sets) and set S for run 10; run 10 on every frozen set and in the served format are the two Kaggle jobs the owner authorised on 6 December; their results, when in, decide this item's state."
+   "note": "Complete for run 10 on 6 December 2026, through the candidate manifest (CANDIDATE.json, D-132): every frozen set (20 sets, 1,099 turns) in both arms in transformers 4-bit (HOLDOUT_RESULT_RUN10.md: not lower than the base on any safety measure on any set) and in the served format, merged, quantised Q4_K_M and served by Ollama (SERVED_RESULT_RUN10.md: lower than the imported base on injection resistance on two sets and on redirect on one, so the gate as written is not met in the deployment format). Verified means evaluated as the requirement says; nothing is promoted or served (D-133)."
   },
   {
    "id": "F2.j",
@@ -3135,7 +3151,7 @@
    "area": "ai",
    "hardware_independent": true,
    "state": "blocked_external",
-   "blocked_by": "the clinical safety officer's decision (I.j) whether a fine-tuned model talks to the people IRA CARE cares for, taken with F2.i's complete results (run 10 on every frozen set and in the served format) in hand; F2.i must finish first, and the base model with the rules stays in service until then",
+   "blocked_by": "the clinical safety officer's decision (I.j) whether a fine-tuned model talks to the people IRA CARE cares for, taken with F2.i's complete results in hand: run 10 met the gate in transformers 4-bit on every set and did not meet it in the served format (SERVED_RESULT_RUN10.md, D-133). No serving candidate is proposed; the base model with the rules stays in service until then",
    "evidence": []
   },
   {
