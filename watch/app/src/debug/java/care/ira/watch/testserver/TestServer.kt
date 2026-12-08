@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,6 +36,7 @@ import androidx.wear.compose.material.ButtonDefaults
 import androidx.wear.compose.material.Text
 import care.ira.watch.BuildConfig
 import care.ira.watch.api.ServerAddress
+import care.ira.watch.ui.KeyboardButton
 
 /**
  * Debug builds only: the care server's address for a test on a real watch, typed on the watch
@@ -82,8 +85,9 @@ private fun TestServerScreen(onDone: () -> Unit) {
     val context = LocalContext.current
     var text by remember { mutableStateOf(TestServer.stored(context) ?: "https://") }
     var message by remember { mutableStateOf("Now: " + TestServer.baseUrl(context)) }
+    // Scrolls: with the Keyboard button the screen is taller than a small round face.
     Column(
-        modifier = Modifier.fillMaxSize().padding(14.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("Test server", fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
@@ -95,6 +99,14 @@ private fun TestServerScreen(onDone: () -> Unit) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
             textStyle = TextStyle(color = Color.White, fontSize = 11.sp),
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Test server address" },
+        )
+        Spacer(Modifier.height(6.dp))
+        // The watch keyboard does not reach the field above on Galaxy watches (WatchKeyboard).
+        KeyboardButton(
+            title = "Test server address",
+            description = "Type the test server address on the watch keyboard",
+            onText = { text = it },
+            onUnavailable = { message = "No keyboard on this watch. Use the box above." },
         )
         Spacer(Modifier.height(6.dp))
         Button(
