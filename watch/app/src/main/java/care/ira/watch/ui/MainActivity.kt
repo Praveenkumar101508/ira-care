@@ -221,7 +221,7 @@ class MainActivity : ComponentActivity() {
                 Button(
                     onClick = onTestServer,
                     colors = ButtonDefaults.secondaryButtonColors(),
-                    modifier = Modifier.fillMaxWidth().height(32.dp).semantics { contentDescription = "Test server address. Test build only." },
+                    modifier = Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "Test server address. Test build only." },
                 ) { Text("Test server…", fontSize = 11.sp) }
             }
         }

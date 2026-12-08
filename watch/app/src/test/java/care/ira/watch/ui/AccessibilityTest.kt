@@ -28,4 +28,27 @@ class AccessibilityTest {
         assertTrue(source.contains("liveRegion = LiveRegionMode.Assertive"))
         assertTrue(Regex("height\\((2\\d|3\\d)\\.dp\\)").findAll(source.substringAfter("fun HomeScreen(")).none())
     }
+
+    /**
+     * Every full-width control on every screen, not only the home screen: the pairing screen's Test
+     * server button (32 dp), and the test-server screen's Save (40 dp) and Back (36 dp), were under the
+     * 44 dp minimum the emulator journey's accessibility check applies (scripts/emulator/watch_smoke.py,
+     * MIN_TARGET_DP), found by the button sweep of 8 December 2026. Spacers use Modifier.height alone,
+     * so fillMaxWidth().height(…) is the shape of a control, on the main and the debug sources alike.
+     */
+    @Test
+    fun `every full-width control on every screen is at least 44 dp tall`() {
+        val files = listOf(
+            File("src/main/java/care/ira/watch/ui/MainActivity.kt"),
+            File("src/main/java/care/ira/watch/ui/WatchKeyboard.kt"),
+            File("src/debug/java/care/ira/watch/testserver/TestServer.kt"),
+        )
+        val small = files.flatMap { f ->
+            Regex("fillMaxWidth\\(\\)\\.height\\((\\d+)\\.dp\\)").findAll(f.readText())
+                .map { it.groupValues[1].toInt() }.filter { it < 44 }.map { "${'$'}{f.name}: ${'$'}it dp" }.toList()
+        }
+        assertTrue("controls under 44 dp: ${'$'}small", small.isEmpty())
+        // The rule has teeth: the files hold controls at all.
+        assertTrue(files.all { Regex("fillMaxWidth\\(\\)\\.height\\(\\d+\\.dp\\)").containsMatchIn(it.readText()) })
+    }
 }

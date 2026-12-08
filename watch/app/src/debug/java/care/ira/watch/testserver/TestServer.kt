@@ -119,13 +119,13 @@ private fun TestServerScreen(onDone: () -> Unit) {
         Spacer(Modifier.height(6.dp))
         Button(
             onClick = save,
-            modifier = Modifier.fillMaxWidth().height(40.dp).semantics { contentDescription = "Save the test server address" },
+            modifier = Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "Save the test server address" },
         ) { Text("Save", fontSize = 13.sp) }
         Spacer(Modifier.height(4.dp))
         Button(
             onClick = onDone,
             colors = ButtonDefaults.secondaryButtonColors(),
-            modifier = Modifier.fillMaxWidth().height(36.dp).semantics { contentDescription = "Back to pairing. Nothing changes." },
+            modifier = Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "Back to pairing. Nothing changes." },
         ) { Text("Back", fontSize = 12.sp) }
         Text(message, fontSize = 10.sp, textAlign = TextAlign.Center,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
