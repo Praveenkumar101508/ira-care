@@ -20,7 +20,7 @@ class WatchKeyboardTest {
     @Test
     fun `the fields ask the keyboard for letter-by-letter entry with no suggestions`() {
         assertEquals(KeyboardType.Password, WatchFieldOptions.keyboardType)
-        assertFalse(WatchFieldOptions.autoCorrectEnabled)
+        assertEquals(false, WatchFieldOptions.autoCorrectEnabled)
         assertEquals(ImeAction.Done, WatchFieldOptions.imeAction)
     }
 
