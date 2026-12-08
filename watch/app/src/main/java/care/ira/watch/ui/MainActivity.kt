@@ -50,6 +50,7 @@ import care.ira.watch.outbox.SosState
 import care.ira.watch.checkin.ReminderButtons
 import care.ira.watch.checkin.ReminderChoice
 import care.ira.watch.outbox.VisitState
+import care.ira.watch.pairing.PairingHint
 import care.ira.watch.pairing.PairingStore
 import care.ira.watch.pairing.Unpairing
 import care.ira.watch.service.CareDependencies
@@ -126,7 +127,7 @@ class MainActivity : ComponentActivity() {
         val pair: () -> Unit = {
             scope.launch {
                 message = "Pairing…"
-                val outcome = withContext(Dispatchers.IO) { deps.api.pair(code.text.trim(), BuildConfig.VERSION_NAME) }
+                val outcome = withContext(Dispatchers.IO) { deps.api.pair(PairingStore.normalise(code.text), BuildConfig.VERSION_NAME) }
                 message = when (outcome) {
                     is ApiOutcome.Ok -> {
                         deps.pairing.save(outcome.value.deviceToken, outcome.value.id, outcome.value.personId)
@@ -162,6 +163,9 @@ class MainActivity : ComponentActivity() {
                 enabled = PairingStore.looksLikePairingCode(code.text),
                 onClick = pair,
             ) { Text(getString(R.string.pair_button)) }
+            // Says why Pair is still grey, rather than nothing happening (8 December 2026).
+            val typedHint = PairingHint.of(code.text)
+            if (typedHint.isNotEmpty() && message.isEmpty()) Text(typedHint, fontSize = 11.sp, textAlign = TextAlign.Center, color = Color(0xFFB0BEC5))
             if (message.isNotEmpty()) Text(message, fontSize = 12.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
             // The watch keyboard does not reach the field above on Galaxy watches (WatchKeyboard):
