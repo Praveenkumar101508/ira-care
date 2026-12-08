@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,15 +17,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +32,8 @@ import androidx.wear.compose.material.Text
 import care.ira.watch.BuildConfig
 import care.ira.watch.api.ServerAddress
 import care.ira.watch.ui.KeyboardButton
+import care.ira.watch.ui.WatchTextField
+import care.ira.watch.ui.fieldValue
 
 /**
  * Debug builds only: the care server's address for a test on a real watch, typed on the watch
@@ -83,7 +80,8 @@ object TestServer {
 @Composable
 private fun TestServerScreen(onDone: () -> Unit) {
     val context = LocalContext.current
-    var text by remember { mutableStateOf(TestServer.stored(context) ?: "https://") }
+    // A TextFieldValue, not a String: it keeps the keyboard's composing word (WatchFieldOptions).
+    var text by remember { mutableStateOf(fieldValue(TestServer.stored(context) ?: "https://")) }
     var message by remember { mutableStateOf("Now: " + TestServer.baseUrl(context)) }
     // Scrolls: with the Keyboard button the screen is taller than a small round face.
     Column(
@@ -94,24 +92,25 @@ private fun TestServerScreen(onDone: () -> Unit) {
         Spacer(Modifier.height(4.dp))
         Text("Test build only. Type the https:// address.", fontSize = 11.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
-        BasicTextField(
-            value = text, onValueChange = { text = it }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-            textStyle = TextStyle(color = Color.White, fontSize = 11.sp),
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Test server address" },
+        WatchTextField(
+            value = text,
+            onValueChange = { text = it },
+            description = "Test server address",
+            placeholder = "https://…",
+            fontSize = 11.sp,
         )
         Spacer(Modifier.height(6.dp))
-        // The watch keyboard does not reach the field above on Galaxy watches (WatchKeyboard).
+        // A second way in: Wear OS's own input screen (WatchKeyboard).
         KeyboardButton(
             title = "Test server address",
             description = "Type the test server address on the watch keyboard",
-            onText = { text = it },
+            onText = { text = fieldValue(it) },
             onUnavailable = { message = "No keyboard on this watch. Use the box above." },
         )
         Spacer(Modifier.height(6.dp))
         Button(
             onClick = {
-                when (val check = TestServer.save(context, text)) {
+                when (val check = TestServer.save(context, text.text)) {
                     is ServerAddress.Check.Ok -> { message = "Saved."; onDone() }
                     is ServerAddress.Check.Refused -> message = check.reason
                 }

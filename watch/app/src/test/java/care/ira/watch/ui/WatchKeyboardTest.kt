@@ -1,5 +1,8 @@
 package care.ira.watch.ui
 
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -8,12 +11,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Typing on a real watch goes through Wear OS's input screen (WatchKeyboard). These checks hold
- * the intent to the names androidx.wear:wear-input's RemoteInputIntentHelper uses, the cleaning of
- * what comes back, the plain Android build showing no button, and both typing screens offering
- * the button beside their text field (read from the source: there is no device here).
+ * Typing on a real watch (WatchKeyboard): the fields keep the keyboard's composing word and ask
+ * for letter-by-letter entry, the Keyboard button's intent uses the names Wear OS's input screen
+ * answers to, what comes back is cleaned, the plain Android build shows no button, and both typing
+ * screens use the shared field and the button (read from the source: there is no device here).
  */
 class WatchKeyboardTest {
+    @Test
+    fun `the fields ask the keyboard for letter-by-letter entry with no suggestions`() {
+        assertEquals(KeyboardType.Password, WatchFieldOptions.keyboardType)
+        assertFalse(WatchFieldOptions.autoCorrectEnabled)
+        assertEquals(ImeAction.Done, WatchFieldOptions.imeAction)
+    }
+
+    @Test
+    fun `text that arrives at once puts the cursor at its end`() {
+        val v = fieldValue("https://example.test")
+        assertEquals("https://example.test", v.text)
+        assertEquals(TextRange(20), v.selection)
+    }
+
     @Test
     fun `the intent uses the names Wear OS's input screen answers to`() {
         assertEquals("android.support.wearable.input.action.REMOTE_INPUT", WatchKeyboard.ACTION_REMOTE_INPUT)
@@ -37,13 +54,15 @@ class WatchKeyboardTest {
     }
 
     @Test
-    fun `the pairing and test server screens offer the keyboard next to their field`() {
+    fun `the pairing and test server screens use the shared field and the keyboard button`() {
         val pairing = File("src/main/java/care/ira/watch/ui/MainActivity.kt").readText()
             .substringAfter("fun PairingScreen(").substringBefore("fun UnpairScreen(")
         val testServer = File("src/debug/java/care/ira/watch/testserver/TestServer.kt").readText()
             .substringAfter("fun TestServerScreen(")
         for ((name, screen) in listOf("pairing" to pairing, "test server" to testServer)) {
-            assertTrue("$name: text field kept for adb input", screen.contains("BasicTextField("))
+            assertTrue("$name: shared field", screen.contains("WatchTextField("))
+            assertFalse("$name: no String-driven field of its own", screen.contains("BasicTextField("))
+            assertTrue("$name: field value, not String", screen.contains("TextFieldValue") || screen.contains("fieldValue("))
             assertTrue("$name: keyboard button", screen.contains("KeyboardButton("))
             assertTrue("$name: scrolls on a small face", screen.contains("verticalScroll(rememberScrollState())"))
         }

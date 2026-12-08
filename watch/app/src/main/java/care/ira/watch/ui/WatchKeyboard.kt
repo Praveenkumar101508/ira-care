@@ -5,12 +5,28 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material.Button
@@ -30,9 +46,9 @@ import care.ira.watch.BuildConfig
  * RemoteInputIntentHelper puts on that intent, used here directly so the app takes on no new
  * library.
  *
- * The text field stays next to the button: `adb shell input text` (the emulator journey, and a
- * phone with Bugjaeger on a real watch) types into it, and the plain Android build, which has no
- * input screen, keeps using it with its own keyboard.
+ * The text field ([WatchTextField]) stays next to the button and is typed into directly as well:
+ * `adb shell input text` (the emulator journey, and a phone with Bugjaeger on a real watch) uses
+ * it, and the plain Android build, which has no input screen, keeps using it with its keyboard.
  */
 object WatchKeyboard {
     const val ACTION_REMOTE_INPUT = "android.support.wearable.input.action.REMOTE_INPUT"
@@ -58,6 +74,65 @@ object WatchKeyboard {
     /** Keyboards and dictation leave stray spaces and line breaks around the text that was meant. */
     fun cleaned(text: CharSequence?): String? = text?.toString()?.trim()?.takeIf { it.isNotEmpty() }
 }
+
+/**
+ * How the typing screens' text fields ask the keyboard to behave.
+ *
+ * The Samsung keyboard builds each word in its suggestion strip and hands it to the field as a
+ * "composing" word. A Compose field driven by a plain String loses that composing word on every
+ * recomposition, so only the first letter arrived and the rest stayed in the strip (8 December
+ * 2026, Galaxy Watch6 and Galaxy Watch 4). Two things fix it, and both are used:
+ * - the fields hold a TextFieldValue, which carries the composing range across recompositions;
+ * - the keyboard is asked for a password-style entry, which Samsung's keyboard types letter by
+ *   letter with no suggestion strip and no learning. A pairing code is a one-time secret that
+ *   no keyboard should learn either; the text stays visible because no visual transformation
+ *   hides it.
+ */
+val WatchFieldOptions = KeyboardOptions(
+    capitalization = KeyboardCapitalization.None,
+    autoCorrectEnabled = false,
+    keyboardType = KeyboardType.Password,
+    imeAction = ImeAction.Done,
+)
+
+/**
+ * The text field of the typing screens: visible on a black face (an outlined box, a white
+ * cursor, and [placeholder] while it is empty), typed into with [WatchFieldOptions], and [onDone]
+ * when the keyboard's Done key is pressed. `adb shell input text` still types into it.
+ */
+@Composable
+fun WatchTextField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    description: String,
+    placeholder: String,
+    onDone: () -> Unit = {},
+    fontSize: TextUnit = 12.sp,
+) {
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        keyboardOptions = WatchFieldOptions,
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        textStyle = TextStyle(color = Color.White, fontSize = fontSize),
+        cursorBrush = SolidColor(Color.White),
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = description },
+        decorationBox = { inner ->
+            Box(
+                Modifier.fillMaxWidth()
+                    .border(1.dp, Color.Gray, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+            ) {
+                if (value.text.isEmpty()) Text(placeholder, color = Color.Gray, fontSize = fontSize)
+                inner()
+            }
+        },
+    )
+}
+
+/** [text] as a field value with the cursor at its end, for text that arrives all at once. */
+fun fieldValue(text: String): TextFieldValue = TextFieldValue(text, TextRange(text.length))
 
 /**
  * The button that opens the watch's input screen and puts what was typed into [onText]. Nothing

@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -118,13 +119,14 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun PairingScreen(deps: CareDependencies, onTestServer: (() -> Unit)? = null) {
-        var code by remember { mutableStateOf("") }
+        // A TextFieldValue, not a String: it keeps the keyboard's composing word (WatchFieldOptions).
+        var code by remember { mutableStateOf(TextFieldValue("")) }
         var message by remember { mutableStateOf("") }
         val scope = rememberCoroutineScope()
         val pair: () -> Unit = {
             scope.launch {
                 message = "Pairing…"
-                val outcome = withContext(Dispatchers.IO) { deps.api.pair(code.trim(), BuildConfig.VERSION_NAME) }
+                val outcome = withContext(Dispatchers.IO) { deps.api.pair(code.text.trim(), BuildConfig.VERSION_NAME) }
                 message = when (outcome) {
                     is ApiOutcome.Ok -> {
                         deps.pairing.save(outcome.value.deviceToken, outcome.value.id, outcome.value.personId)
@@ -148,14 +150,16 @@ class MainActivity : ComponentActivity() {
             Spacer(Modifier.height(6.dp))
             Text(getString(R.string.pair_hint), fontSize = 12.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
-            androidx.compose.foundation.text.BasicTextField(
-                value = code, onValueChange = { code = it }, singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp),
-                modifier = Modifier.fillMaxWidth(),
+            WatchTextField(
+                value = code,
+                onValueChange = { code = it },
+                description = "Code from the family app",
+                placeholder = "Tap here to type",
+                onDone = { if (PairingStore.looksLikePairingCode(code.text)) pair() },
             )
             Spacer(Modifier.height(8.dp))
             Button(
-                enabled = PairingStore.looksLikePairingCode(code),
+                enabled = PairingStore.looksLikePairingCode(code.text),
                 onClick = pair,
             ) { Text(getString(R.string.pair_button)) }
             if (message.isNotEmpty()) Text(message, fontSize = 12.sp, textAlign = TextAlign.Center)
@@ -168,7 +172,7 @@ class MainActivity : ComponentActivity() {
                 title = "Code from the family app",
                 description = "Type the code on the watch keyboard",
                 onText = { typed ->
-                    code = typed
+                    code = fieldValue(typed)
                     val looksRight = PairingStore.looksLikePairingCode(typed)
                     message = if (looksRight) "" else "That does not look like a code. Check it and try again."
                     if (looksRight) pair()
