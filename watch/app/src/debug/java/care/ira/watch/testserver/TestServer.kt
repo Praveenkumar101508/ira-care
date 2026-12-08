@@ -85,19 +85,28 @@ private fun TestServerScreen(onDone: () -> Unit) {
     var message by remember { mutableStateOf("Now: " + TestServer.baseUrl(context)) }
     // Scrolls: with the Keyboard button the screen is taller than a small round face.
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 28.dp),
+        // Room under the last button: on a round face Save sat on the curved edge and taps missed it
+        // (8 December 2026, Galaxy Watch 4).
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 28.dp, bottom = 56.dp),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("Test server", fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(4.dp))
         Text("Test build only. Type the https:// address.", fontSize = 11.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
+        val save: () -> Unit = {
+            when (val check = TestServer.save(context, text.text)) {
+                is ServerAddress.Check.Ok -> { message = "Saved."; onDone() }
+                is ServerAddress.Check.Refused -> message = check.reason
+            }
+        }
         WatchTextField(
             value = text,
             onValueChange = { text = it },
             description = "Test server address",
             placeholder = "https://…",
             fontSize = 11.sp,
+            onDone = save,   // the keyboard's Done key saves too
         )
         Spacer(Modifier.height(6.dp))
         // A second way in: Wear OS's own input screen (WatchKeyboard).
@@ -109,12 +118,7 @@ private fun TestServerScreen(onDone: () -> Unit) {
         )
         Spacer(Modifier.height(6.dp))
         Button(
-            onClick = {
-                when (val check = TestServer.save(context, text.text)) {
-                    is ServerAddress.Check.Ok -> { message = "Saved."; onDone() }
-                    is ServerAddress.Check.Refused -> message = check.reason
-                }
-            },
+            onClick = save,
             modifier = Modifier.fillMaxWidth().height(40.dp).semantics { contentDescription = "Save the test server address" },
         ) { Text("Save", fontSize = 13.sp) }
         Spacer(Modifier.height(4.dp))

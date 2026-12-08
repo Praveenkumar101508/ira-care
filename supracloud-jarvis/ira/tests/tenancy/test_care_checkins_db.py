@@ -228,7 +228,7 @@ async def test_the_watch_side_over_the_real_routes(client, families, pool):
     r = await client.post(f"{C}/devices/me/checkins/{due['id']}/answer", headers=h,
                           json={"text": "", "via": "button"})
     assert r.status_code == 200 and r.json()["status"] == "answered"
-    assert r.json()["answer_summary"] == "No answer." or r.json()["answered_via"] == "button"
+    assert r.json()["answer_summary"] == "Pressed I'm OK." and r.json()["answered_via"] == "button"
     # Second answer to the same check-in: no longer open.
     r = await client.post(f"{C}/devices/me/checkins/{due['id']}/answer", headers=h, json={"text": "yes"})
     assert r.status_code == 404
