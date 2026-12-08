@@ -84,3 +84,18 @@ test('the headline never says All well while it does not know, or while IRA is s
   expect(headline({ ...base, devices: [] }, null, now)).toMatch(/^Needs a look: no watch paired/);
   expect(headline({ ...base, devices: [{ last_sync_at: '2026-11-25T09:55:00Z', on_wrist: false }] }, null, now)).toMatch(/^Needs a look: watch off the wrist/);
 });
+
+
+test('a record the server refused outright is said to be unavailable, not "trying again"', () => {
+  const now = new Date('2026-12-08T12:00:00Z');
+  const gone = liveWords({ lastOk: null, failures: 1, refused: 404 }, now);
+  expect(gone.state).toBe('refused');
+  expect(gone.words).toBe('This record is not available to this account. It may belong to another care organisation, or access to it may not have been given.');
+  expect(gone.words).not.toMatch(/Trying again|404/);
+  const forbidden = liveWords({ lastOk: null, failures: 1, refused: 403 }, now);
+  expect(forbidden.state).toBe('refused');
+  // A refusal after the record had loaded (access withdrawn) is still a refusal, never "reconnecting".
+  expect(liveWords({ lastOk: new Date(now.getTime() - 10_000), failures: 1, refused: 403 }, now).state).toBe('refused');
+  // Negative control: an ordinary failure is still offline/reconnecting.
+  expect(liveWords({ lastOk: null, failures: 1 }, now).state).toBe('offline');
+});

@@ -17,8 +17,8 @@ import type {
   AccessEntry, Alert, Checkin, CircleMember, ConsentList, Device, HomeUpdate, InvitationOut, Medication, Memory, MedicationEvent, Person, PersonStatus, Reminder, Report, Routine, SafetySettings, SearchResponse, Transcript, Visit, VisitOutcome, CommunicationProfile, Permissions, CarePlan,
 } from '@/lib/types';
 import { VISIT_OUTCOME_WORDS } from '@/lib/types';
-import { VISIT_WORDS, byDay, checkinCounts, circleWords, freshness, headline, series, sortAlerts, timeAgo, timeline, visitLine, wristState } from '@/lib/view';
-import { LiveGate, REFRESH_MS, liveWords, settleAll, type LiveStatus } from '@/lib/live';
+import { VISIT_WORDS, byDay, checkinCounts, circleWords, freshness, headline, series, sortAlerts, timeAgo, timeline, visitLine, wristState, visitWindowProblem } from '@/lib/view';
+import { LiveGate, REFRESH_MS, REFUSED_STATUSES, liveWords, settleAll, type LiveStatus } from '@/lib/live';
 
 /** What was looked at, in a reader's words; who looked, in their role's words rather than a raw identifier. */
 const ACCESS_WORDS: Record<string, string> = { vitals: 'readings', checkins: 'check-ins', medication: 'medication', transcripts: 'transcripts', access_notes: 'entry instructions', reports: 'reports', memory: 'what IRA remembers', alerts: 'alerts' };
@@ -74,6 +74,8 @@ export default function PersonPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState<LiveStatus>({ lastOk: null, failures: 0 });
+  // Set once the server has refused this record outright (403, 404, 410): no further loads until the reader moves on.
+  const refusedRef = useRef(false);
   const [ops, setOps] = useState<{ monitoring_paused: boolean; delivery?: { delivery_problem: boolean } } | null>(null);
   const [partial, setPartial] = useState<string[]>([]);
   const [clock, setClock] = useState(() => new Date());
@@ -85,11 +87,11 @@ export default function PersonPage() {
     setStatus(null); setAlerts([]); setCheckins({ checkins: [], answers_included: false }); setVitals([]); setRoutines([]);
     setMeds([]); setMedEvents([]); setCircle([]); setSettings(null); setConsents(null); setMemory([]); setTranscripts(null);
     setAccess([]); setReports([]); setVisits([]); setCarePlan(null); setPlanHistory([]); setProfile(null); setReminders([]); setEntry(null); setFound(null);
-    setPairing(null); setError(''); setPartial([]); setLive({ lastOk: null, failures: 0 });
+    setPairing(null); setError(''); setPartial([]); setLive({ lastOk: null, failures: 0 }); refusedRef.current = false;
   }, [id]);
 
   const load = useCallback(async () => {
-    if (!api) return;
+    if (!api || refusedRef.current) return;
     const ticket = gate.current.begin();
     if (ticket === null) return; // a load for this person is already running
     try {
@@ -130,7 +132,11 @@ export default function PersonPage() {
     } catch (e) {
       if (!gate.current.current(ticket)) return;
       if (e instanceof ApiError && e.status === 401) { window.location.href = '/login'; return; }
-      setLive((l) => ({ ...l, failures: l.failures + 1 }));
+      // A refusal (not for this account) is final: said once, in words, and not asked again (D-135).
+      // A connection problem is retried, and the record says it is trying.
+      const refused = e instanceof ApiError && REFUSED_STATUSES.has(e.status) ? e.status : undefined;
+      if (refused !== undefined) refusedRef.current = true;
+      setLive((l) => ({ ...l, failures: l.failures + 1, ...(refused !== undefined ? { refused } : {}) }));
       setError(e instanceof ApiError ? e.message : 'Could not load.');
     } finally {
       gate.current.end(ticket);
@@ -642,11 +648,14 @@ function PlanVisit({ circle, onPlan, busy }: { circle: CircleMember[]; onPlan: (
   const [member, setMember] = useState('');
   const [purpose, setPurpose] = useState('');
   const [tasks, setTasks] = useState('');
+  const [problem, setProblem] = useState('');
   const carers = circle.filter((m) => m.active !== false);
   return (
     <form className="card" onSubmit={(e) => {
       e.preventDefault();
-      if (!start || !end) return;
+      const why = visitWindowProblem(start, end);
+      setProblem(why ?? '');
+      if (why) return;
       const chosen = carers.find((m) => m.id === member);
       onPlan({ planned_start: new Date(start).toISOString(), planned_end: new Date(end).toISOString(), carer_member_id: member || null,
         carer_name: chosen?.display_name ?? '', purpose, tasks: tasks.split('\n').map((t) => t.trim()).filter(Boolean) });
@@ -661,6 +670,7 @@ function PlanVisit({ circle, onPlan, busy }: { circle: CircleMember[]; onPlan: (
       <label>Purpose <input value={purpose} onChange={(e) => setPurpose(e.target.value)} maxLength={200} /></label>
       <label>Tasks, one per line <textarea value={tasks} onChange={(e) => setTasks(e.target.value)} rows={3} /></label>
       <button type="submit" disabled={busy}>Plan the visit</button>
+      {problem ? <p className="error" role="alert">{problem}</p> : null}
       <p className="muted">With no arrival, the server marks the visit late after the set minutes (a notice) and missed at the window&apos;s end (an alert), and IRA asks the person an extra check-in.</p>
     </form>
   );

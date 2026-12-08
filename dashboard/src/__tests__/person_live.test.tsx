@@ -14,10 +14,12 @@ const person = (id: string, name: string) => ({
 });
 let onWrist: boolean | null = null;
 let failConsents = false;
+let refuseStatus: number | null = null;
 const statusCalls: string[] = [];
 const fakeApi = {
   status: vi.fn(async (id: string) => {
     statusCalls.push(id);
+    if (refuseStatus) throw new ApiError(refuseStatus, refuseStatus === 404 ? 'Person not found.' : 'Not allowed.');
     return {
       person: person(id, id === 'p1' ? 'Ada' : 'Bea'), latest_readings: [], open_alerts: [], last_checkin: null,
       devices: [{ id: 'd', platform: 'wearos', status: 'paired', battery_percent: 80, on_wrist: onWrist, background_sensor_permission: true, last_sync_at: new Date().toISOString() }],
@@ -33,8 +35,9 @@ const fakeApi = {
 vi.mock('@/components/useApi', () => ({ useApi: () => ({ api: fakeApi, session: { role: 'member' }, ready: true }), canManage: () => false }));
 
 import PersonPage from '@/app/people/[id]/page';
+import { ApiError } from '@/lib/api';
 
-beforeEach(() => { statusCalls.length = 0; onWrist = null; failConsents = false; personId = 'p1'; vi.useFakeTimers({ shouldAdvanceTime: true }); });
+beforeEach(() => { statusCalls.length = 0; onWrist = null; failConsents = false; refuseStatus = null; personId = 'p1'; vi.useFakeTimers({ shouldAdvanceTime: true }); });
 afterEach(() => { vi.useRealTimers(); });
 
 test('an unknown wrist state is shown as unknown, never as on the wrist', async () => {
@@ -77,4 +80,18 @@ test('with the system healthy and nothing wrong, the headline says All well', as
   render(<PersonPage />);
   const h = await screen.findByTestId('headline');
   await waitFor(() => expect(h).toHaveTextContent(/^All well/));
+});
+
+
+test('a record the server refuses (404) says it is not available to this account and stops asking', async () => {
+  // The viewer opened a person outside their caseload (button sweep, 8 December 2026): the page said
+  // "Not connected: this record could not be loaded. Trying again." and kept retrying a definite refusal.
+  refuseStatus = 404;
+  render(<PersonPage />);
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('This record is not available to this account.');
+  expect(alert).not.toHaveTextContent(/Not connected|Trying again|404/);
+  const before = statusCalls.length;
+  await act(async () => { await vi.advanceTimersByTimeAsync(61_000); });
+  expect(statusCalls.length).toBe(before);
 });

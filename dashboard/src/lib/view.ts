@@ -226,3 +226,12 @@ export function circleWords(tier: number): string {
 export function reachWords(tier: number): string {
   return tier <= 0 ? 'nobody told yet' : tier === 1 ? 'family and carers told' : tier === 2 ? 'care team told' : 'everyone told';
 }
+
+
+/** Why a planned visit cannot be sent yet, in words, or null when it can (D-135: said here, before the
+ *  server refuses it with a validation error the carer cannot read). */
+export function visitWindowProblem(start: string, end: string): string | null {
+  if (!start || !end) return 'Choose when the visit starts and ends.';
+  if (new Date(end).getTime() <= new Date(start).getTime()) return 'The visit must end after it starts.';
+  return null;
+}

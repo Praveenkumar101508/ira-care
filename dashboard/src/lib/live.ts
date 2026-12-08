@@ -43,9 +43,18 @@ export class LiveGate {
 export interface LiveStatus {
   lastOk: Date | null;
   failures: number;
+  /** The status of a definite refusal (403, 404, 410): the record is not for this account, and asking
+   *  again will not change that. Not set for a connection problem, which is retried. */
+  refused?: number;
 }
 
-export function liveWords(s: LiveStatus, now = new Date()): { state: 'live' | 'reconnecting' | 'offline' | 'loading'; words: string } {
+/** Statuses that mean "not for you", not "not reachable" (D-135). */
+export const REFUSED_STATUSES = new Set([403, 404, 410]);
+
+export function liveWords(s: LiveStatus, now = new Date()): { state: 'live' | 'reconnecting' | 'offline' | 'loading' | 'refused'; words: string } {
+  if (s.refused !== undefined) {
+    return { state: 'refused', words: 'This record is not available to this account. It may belong to another care organisation, or access to it may not have been given.' };
+  }
   if (!s.lastOk) return s.failures > 0 ? { state: 'offline', words: 'Not connected: this record could not be loaded. Trying again.' } : { state: 'loading', words: 'Loading…' };
   const age = Math.max(0, Math.round((now.getTime() - s.lastOk.getTime()) / 1000));
   const ago = age < 60 ? `${age} s ago` : `${Math.round(age / 60)} min ago`;

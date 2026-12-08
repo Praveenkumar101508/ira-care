@@ -228,12 +228,31 @@ async function bodyOf(r: Response): Promise<unknown> {
   try { return await r.json(); } catch { return undefined; }
 }
 
-/** The server's message: `detail` as a string, or `detail.message` when it is an object. */
-function detailOf(body: unknown, status: number): string {
-  const d = body && typeof body === 'object' ? (body as { detail?: unknown }).detail : undefined;
+/** A field name from the server, as words: "planned_end" reads "planned end". */
+function fieldWords(field: unknown): string {
+  return String(field).replace(/[_.]/g, ' ').trim();
+}
+
+/** The server's reason, in words (D-135: a refusal is explained, never shown as a bare status number).
+ *  The care API wraps every error as {error_code, message, safe_details?} (core/runtime/errors.py); a
+ *  validation refusal names the fields it could not accept in safe_details.fields. Older shapes carry
+ *  `detail` as a string or as {message}. With no words at all, the status is a detail after the words. */
+export function detailOf(body: unknown, status: number): string {
+  const b = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+  const details = b.safe_details && typeof b.safe_details === 'object' ? (b.safe_details as Record<string, unknown>) : {};
+  if (b.error_code === 'validation_error' && Array.isArray(details.fields) && details.fields.length) {
+    return `Something in the form was not accepted: ${details.fields.map(fieldWords).join(', ')}. Check those and try again.`;
+  }
+  if (typeof b.message === 'string' && b.message) return b.message;
+  const d = b.detail;
   if (typeof d === 'string') return d;
   if (d && typeof d === 'object' && typeof (d as { message?: unknown }).message === 'string') return (d as { message: string }).message;
-  return `The server answered ${status}.`;
+  if (Array.isArray(d) && d.length && typeof d[0] === 'object') {
+    // FastAPI's own validation shape, when the envelope is not installed: [{loc, msg}].
+    const fields = d.map((x) => fieldWords(((x as { loc?: unknown[] }).loc ?? []).slice(-1)[0] ?? 'a field'));
+    return `Something in the form was not accepted: ${fields.join(', ')}. Check those and try again.`;
+  }
+  return `The server could not do that: it answered with status ${status}. Try again; if it keeps happening, tell the care team.`;
 }
 
 export type { Reading } from './types';

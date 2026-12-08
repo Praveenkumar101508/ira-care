@@ -2648,3 +2648,26 @@ quantised base itself offers a named person on 91 of 149 distress turns where th
 
 **Tests.** `tests/readiness/test_holdout_result_run10.py` (4), `test_served_result_run10.py` (5),
 `test_closure_consistency.py`.
+
+## D-135 A refusal is explained in words, never shown as a status number, and is not retried (8 December 2026)
+
+**Context.** The button sweep of 8 December 2026 (`e2e/button_sweep.spec.ts`, `docs/evidence/BUTTON_SWEEP_2026-12.md`)
+pressed every control of the dashboard as each role. Three kinds of refusal reached the screen as developer words:
+"The server answered 404." when a watch code was wrong (the server had said "No watch is showing that code…" in its
+error envelope, `core/runtime/errors.py`, which the dashboard did not read); "The server answered 422." when a visit
+ended before it started or a safety setting was out of range; and "Not connected: this record could not be loaded.
+Trying again." when a viewer opened a person outside their caseload, where the server's 404 was final and the page kept
+asking every 30 seconds.
+
+**Decision.**
+- The dashboard reads the server's envelope (`message`, and `safe_details.fields` for a validation refusal) and shows
+  those words. A validation refusal names the fields as words ("planned end", not `planned_end`). Only when the server
+  sent no words at all does the message carry the status, after the words.
+- A definite refusal (403, 404, 410) of a person's record is said once ("This record is not available to this
+  account…") and is not asked again until the reader moves to another person. A connection problem is still retried
+  and still says so.
+- What the page can check itself is said before anything is sent: a visit must end after it starts.
+- The sweep fails a form whose refusal is shown as a status number (`refused with a status number instead of words`).
+
+**Tests.** `dashboard/src/__tests__/api.test.ts` (envelope, validation fields, no words), `live.test.ts` (refused state),
+`person_live.test.tsx` (a refused record stops asking), `view.test.ts` (visit window).
