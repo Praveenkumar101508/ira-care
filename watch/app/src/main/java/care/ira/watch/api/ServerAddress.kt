@@ -25,8 +25,9 @@ object ServerAddress {
     }
 
     fun check(text: String): Check {
-        // An address never holds a space; keyboards add one after each "." (8 December 2026).
-        val trimmed = text.filterNot { it.isWhitespace() }
+        // Keyboards add a space after each "." (8 December 2026): those go. Any other space
+        // inside the address still makes it refused.
+        val trimmed = text.trim().replace(Regex("""\.\s+"""), ".")
         if (trimmed.isEmpty()) return Check.Refused("Type the test server's https:// address.")
         val uri = try { URI(trimmed) } catch (e: URISyntaxException) { return Check.Refused("That is not an address.") }
         val scheme = uri.scheme?.lowercase() ?: return Check.Refused("Start the address with https://")
