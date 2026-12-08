@@ -88,7 +88,7 @@ async def _register(client, fam, token, who="member"):
 async def test_a_second_family_never_receives_the_first_familys_alert(client, families):
     a, b = families["a"], families["b"]
     pa = await _setup(client, a, name="Tess")
-    pb = await _setup(client, b, name="Bert")
+    pb = await _setup(client, b, name="Uday")
     assert (await _register(client, a, TOKEN_A))["memberships"] == 1
     assert (await _register(client, b, TOKEN_B))["memberships"] == 1
     alert_id = await _help(client, pa)

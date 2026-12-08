@@ -378,7 +378,7 @@ def test_an_edge_cannot_join_entities_in_two_workspaces(db, two_worlds):
     with db.cursor() as cur:
         bind(cur, tenant=a["tenant"], workspace=a["ws1"])
         cur.execute("INSERT INTO entities (type, name, workspace_id) VALUES"
-                    " ('person','Ada',%s) RETURNING id", (a["ws1"],))
+                    " ('person','Praveen',%s) RETURNING id", (a["ws1"],))
         here = cur.fetchone()[0]
         # Written from ws2, because since 049 a ws1 connection cannot create a
         # ws2 row. The endpoint still ends up where this test needs it; only the
@@ -403,7 +403,7 @@ def test_an_edge_within_one_workspace_is_permitted(db, two_worlds):
     with db.cursor() as cur:
         bind(cur, tenant=a["tenant"], workspace=a["ws1"])
         cur.execute("INSERT INTO entities (type, name, workspace_id) VALUES"
-                    " ('person','Ada',%s) RETURNING id", (a["ws1"],))
+                    " ('person','Praveen',%s) RETURNING id", (a["ws1"],))
         src = cur.fetchone()[0]
         cur.execute("INSERT INTO entities (type, name, workspace_id) VALUES"
                     " ('person','Grace',%s) RETURNING id", (a["ws1"],))
@@ -451,7 +451,7 @@ def test_the_composite_fk_can_no_longer_be_dodged_with_a_null_workspace(db, two_
     with db.cursor() as cur:
         bind(cur, tenant=a["tenant"], workspace=a["ws1"])
         cur.execute("INSERT INTO entities (type, name, workspace_id) VALUES"
-                    " ('person','Ada',%s) RETURNING id", (a["ws1"],))
+                    " ('person','Praveen',%s) RETURNING id", (a["ws1"],))
         src = cur.fetchone()[0]
         bind(cur, tenant=a["tenant"], workspace=a["ws2"])
         cur.execute("INSERT INTO entities (type, name, workspace_id) VALUES"

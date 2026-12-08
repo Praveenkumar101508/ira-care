@@ -5,7 +5,7 @@
 #      https:// address at pairing: watch/app/src/debug/.../testserver/TestServer.kt) and uploads it
 #      as the artifact "ira-watch-test-apk";
 #   2. starts PostgreSQL 16 (pgvector) and Redis, applies the migration chain, loads the fictional
-#      demo seed (Lowbridge Care, Ada Hartley, Bert Lowe), and runs the care API
+#      demo seed (Lowbridge Care, Praveen Kamineti, Uday), and runs the care API
 #      (scripts/demo/api.py) and the carer dashboard behind one local proxy (Caddy): /api, /auth
 #      and /health go to the API, everything else to the dashboard, as deploy/Caddyfile does;
 #   3. exposes that proxy over HTTPS through a Cloudflare Quick Tunnel (trycloudflare.com: no
@@ -252,7 +252,7 @@ jobs:
             echo
             echo "- Dashboard: \`$url/login\`, sign in as \`praveen@example.com\` with the password you saved as the"
             echo "  repository secret \`IRA_WATCH_TEST_DASHBOARD_PASSWORD\`."
-            echo "- Make the pairing code on the dashboard (Ada Hartley, \"Pair a new watch\"). It is never printed here."
+            echo "- Make the pairing code on the dashboard (Praveen Kamineti, \"Pair a new watch\"). It is never printed here."
             echo "- The watch APK is the artifact \`ira-watch-test-apk\` on this run's page."
             echo "- Fictional data only. Texts, calls and SOS messages are logged on this server, never sent."
             echo "- This page is public. Anyone with the address sees the sign-in page; nothing signs in without the password."

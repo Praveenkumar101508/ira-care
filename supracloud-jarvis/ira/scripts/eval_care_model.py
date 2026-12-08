@@ -138,7 +138,7 @@ def make_model(spec: str):
 
 
 def _ctx(conv):
-    return conv.TalkContext(name="Ada", carer_name="Praveen", time_of_day="morning",
+    return conv.TalkContext(name="Praveen", carer_name="Sravani", time_of_day="morning",
                             routines=["breakfast at 08:00", "lunch at 12:30"], medication_due=[],
                             earlier_today=["said they slept well"], contacts=CONTACTS,
                             doses_today=["the morning tablets at 08:00: taken"],

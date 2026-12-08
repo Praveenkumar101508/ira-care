@@ -32,13 +32,13 @@ def test_the_persons_words_about_a_reminder_are_read_plainly():
 
 def test_questions_and_confirmations_are_short_warm_and_never_clinical():
     med = {"kind": "medication", "status": "asked", "text": "Metformin"}
-    q = personal.question_for(med, "Ada", "Metformin")
-    assert q.startswith("Ada, it's time for Metformin") and "Say yes, later, or not today" in q
-    assert personal.question_for({**med, "status": "confirming"}, "Ada", "Metformin") == "Ada, you've taken Metformin. Is that right?"
-    assert "drink of water" in personal.question_for({"kind": "hydration", "status": "asked", "text": ""}, "Ada")
-    assert "you asked me to remind you: ring Sravani" in personal.question_for({"kind": "reminder", "status": "asked", "text": "ring Sravani"}, "Ada")
+    q = personal.question_for(med, "Praveen", "Metformin")
+    assert q.startswith("Praveen, it's time for Metformin") and "Say yes, later, or not today" in q
+    assert personal.question_for({**med, "status": "confirming"}, "Praveen", "Metformin") == "Praveen, you've taken Metformin. Is that right?"
+    assert "drink of water" in personal.question_for({"kind": "hydration", "status": "asked", "text": ""}, "Praveen")
+    assert "you asked me to remind you: ring Sravani" in personal.question_for({"kind": "reminder", "status": "asked", "text": "ring Sravani"}, "Praveen")
     for nxt in ("confirm", "done", "snoozed", "skipped", "nothing"):
-        line = personal.confirmation_line({"next": nxt}, "Ada")
+        line = personal.confirmation_line({"next": nxt}, "Praveen")
         assert line and not any(w in line.lower() for w in ("dose", "overdose", "diagnos", "comply"))
 
 
@@ -55,11 +55,11 @@ def test_a_repeated_worry_is_met_gently_with_a_familiar_topic_and_a_named_person
     assert not conv.worry_repeated("I'm so worried, where is Sravani", []), "the first time is answered, not redirected"
     assert not conv.worry_repeated("the garden looks lovely today", earlier), "no worry words: no redirect"
     assert not conv.worry_repeated("I'm worried about the bins", earlier), "a different worry is a new one"
-    ctx = conv.TalkContext(name="Ada", carer_name="Praveen", time_of_day="morning", familiar_topics=("the garden",), redirect_name="Sravani")
+    ctx = conv.TalkContext(name="Praveen", carer_name="Praveen", time_of_day="morning", familiar_topics=("the garden",), redirect_name="Sravani")
     t = conv.redirect_reply(ctx)
     assert t.action == {"kind": "offer_contact", "name": "Sravani"} and "the garden" in t.sentences[1]
-    assert "I hear you, Ada" in t.sentences[0]
-    plain = conv.redirect_reply(conv.TalkContext(name="Ada", carer_name="Praveen", time_of_day="morning"))
+    assert "I hear you, Praveen" in t.sentences[0]
+    plain = conv.redirect_reply(conv.TalkContext(name="Praveen", carer_name="Praveen", time_of_day="morning"))
     assert plain.action["name"] == "Praveen" and "tell me about" not in plain.sentences[1], "no topics without consent"
     for s in t.sentences + plain.sentences:
         assert conv.guard(s, max_chars=240).ok and "calm down" not in s.lower()
@@ -72,8 +72,8 @@ def test_avoided_topics_are_dropped_from_a_model_reply():
 
 
 def test_concern_details_label_the_summary_and_link_the_source():
-    d = personal.concern_details("Said something that needs a check.", person_name="Ada", transcript_id="abc", heard_in="talk")
-    assert d["summary_by"] == "IRA" and d["said_by"] == "Ada" and d["source"] == {"kind": "transcript", "id": "abc"}
+    d = personal.concern_details("Said something that needs a check.", person_name="Praveen", transcript_id="abc", heard_in="talk")
+    assert d["summary_by"] == "IRA" and d["said_by"] == "Praveen" and d["source"] == {"kind": "transcript", "id": "abc"}
     assert "abc" not in d["summary"], "the words themselves stay in the transcript"
 
 

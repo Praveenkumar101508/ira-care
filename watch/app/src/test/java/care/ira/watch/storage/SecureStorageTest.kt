@@ -112,14 +112,14 @@ class SecureStorageTest {
         var person: String? = "ada"
         val files = WearerFiles(d, "outbox") { person }
         val box = Outbox({ files.current() }, clock, sealer = sealer)
-        box.enqueue("help", "/h", "{}") // Ada asked for help while offline
-        person = "bea"                   // the watch is re-paired to Bea
-        assertEquals("nothing of Ada's to send as Bea", 0, box.size())
+        box.enqueue("help", "/h", "{}") // Praveen asked for help while offline
+        person = "bea"                   // the watch is re-paired to Uday
+        assertEquals("nothing of Praveen's to send as Uday", 0, box.size())
         box.enqueue("fall_ok", "/x", "{}")
         assertEquals(1, box.size())
         assertEquals(listOf("outbox-ada.jsonl"), files.others().map { it.name })
         person = "ada"
-        assertEquals("Ada's event is still kept, under Ada", 1, box.pending().count { it.kind == "help" })
+        assertEquals("Praveen's event is still kept, under Praveen", 1, box.pending().count { it.kind == "help" })
     }
 
     @Test

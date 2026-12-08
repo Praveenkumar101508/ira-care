@@ -1,5 +1,7 @@
 # How the film was recorded (25 November 2026)
 
+> **Names.** This record keeps the names as they were on the day. Since 8 December 2026 (D-134) the demonstration names only the team: Praveen Kamineti, Uday and Sravani Perni.
+
 `docs/film/ira_care.mp4` was re-recorded on the remediated stack: `main` at `c6e31dd`, after PRs
 #63 to #90. Everything in it is a real screen from a stack brought up from a clean clone of that
 commit, with the made-up people of the demonstration. Nothing was sent outside the machine: the

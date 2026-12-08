@@ -1,5 +1,7 @@
 # Talk as it arrives, and moving between people mid-load, in a real browser (28 November 2026)
 
+> **Names.** This record keeps the names as they were on the day. Since 8 December 2026 (D-134) the demonstration names only the team: Praveen Kamineti, Uday and Sravani Perni.
+
 Headless Chromium (Playwright 1.63.0), against the running care server (`scripts/demo/api.py`,
 PostgreSQL 16 with pgvector, Redis 7), the production dashboard build and the phone app's web build
 (`npx expo export --platform web`), on the build machine. Fictional people only. **2 of 2 passed.**

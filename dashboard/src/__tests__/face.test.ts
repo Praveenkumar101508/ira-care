@@ -4,12 +4,12 @@ const visit = { state: 'here', carer_name: 'Praveen', planned_start: '2026-11-24
 
 test('a carer in the room outranks a closed SOS, and a live SOS outranks everything but a fall', () => {
   expect(faceWords({ fallCountdown: null, sos: { state: 'closed', alert_id: 'a', responder_name: null }, sosPending: null, question: null, visit }).words).toBe('Praveen is here.');
-  expect(faceWords({ fallCountdown: null, sos: { state: 'on_the_way', alert_id: 'a', responder_name: 'Sravani' }, sosPending: null, question: 'Ada, are you OK?', visit }).words).toBe('Sravani is on the way.');
+  expect(faceWords({ fallCountdown: null, sos: { state: 'on_the_way', alert_id: 'a', responder_name: 'Sravani' }, sosPending: null, question: 'Praveen, are you OK?', visit }).words).toBe('Sravani is on the way.');
   expect(faceWords({ fallCountdown: 12, sos: { state: 'on_the_way', alert_id: 'a', responder_name: 'Sravani' }, sosPending: null, question: null, visit }).words).toMatch(/Help in 12 s/);
 });
 
 test('a question comes before a visit, a closed SOS is still said when nothing else is happening', () => {
-  expect(faceWords({ fallCountdown: null, sos: null, sosPending: null, question: 'Ada, are you OK?', visit }).words).toBe('Ada, are you OK?');
+  expect(faceWords({ fallCountdown: null, sos: null, sosPending: null, question: 'Praveen, are you OK?', visit }).words).toBe('Praveen, are you OK?');
   expect(faceWords({ fallCountdown: null, sos: { state: 'closed', alert_id: 'a', responder_name: null }, sosPending: null, question: null, visit: null }).words).toBe('This is now resolved.');
   expect(faceWords({ fallCountdown: null, sos: null, sosPending: null, question: null, visit: null }).words).toBe('All well');
 });
