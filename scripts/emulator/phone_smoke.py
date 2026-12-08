@@ -38,9 +38,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from adbkit import (  # noqa: E402
-    ALL_WELL_WORDS, STALE_WORDS, WEARER_ONLY_IDS, adb_text, app_sessions, carer_home_problems, find_id, has_text, is_selected,
-    nothing_revealed_problems, offline_problems, person_record_problems, plan_problems, recovered_problems,
-    revocation_problems,
+    ALL_WELL_WORDS, STALE_WORDS, WEARER_ONLY_IDS, adb_text, app_sessions, carer_home_problems, control_outcome, find_id, has_text,
+    is_selected, nothing_revealed_problems, offline_problems, person_record_problems, plan_problems, recovered_problems,
+    revocation_problems, screen_ids,
 )
 from watch_smoke import app_crashes, centre, find, parse_nodes, visible_text  # noqa: E402
 
@@ -48,6 +48,34 @@ from watch_smoke import app_crashes, centre, find, parse_nodes, visible_text  # 
 OWN_AGENT = "ira-care-phone-journey/1"
 
 PACKAGE = "care.ira.family"
+
+#: The button pass (press_everything): (test id, the id it must bring up, where to go next). Ids are the
+#: app's testIDs (mobile/src/shell/*.tsx, mobile/src/screens/*.tsx). "home" goes back to the Home tab;
+#: "stay" stays; any other value is the id to tap to come back (Back to settings, a tab).
+FAMILY_PRESSES: list[tuple] = [
+    ("tab-care", "tab-plan", "stay"),                      # the person's record, with its own tabs
+    ("tab-visits", None, "stay"), ("tab-ira", None, "stay"), ("tab-history", None, "stay"),
+    ("tab-reports", None, "stay"), ("tab-contacts", None, "stay"), ("tab-consent", None, "stay"),
+    ("tab-status", "ask-now", "stay"), ("ask-now", None, "home"),
+    ("tab-alerts", None, "home"),
+    ("home-sharing", "settings-appearance", "stay"),         # Who sees what → the settings tab
+    ("settings-appearance", "mode-light", "stay"), ("mode-light", None, "stay"), ("mode-system", None, "settings-back"),
+    ("settings-accessibility", "contrast", "stay"), ("contrast", None, "stay"), ("contrast", None, "stay"),
+    ("motion", None, "stay"), ("motion", None, "settings-back"),
+    ("settings-notifications", "register-push", "stay"), ("register-push", None, "settings-back"),
+    ("settings-contacts", "settings-back", "settings-back"),
+    ("settings-privacy", "privacy-care", "stay"), ("privacy-care", "tab-plan", "home"),
+    ("tab-settings", "settings-watch", "stay"), ("settings-watch", "watch-setup", "stay"), ("watch-setup", "pair-create", "home"),
+    ("tab-settings", "settings-licences", "stay"), ("settings-licences", "licences", "stay"), ("licences-back", "settings-licences", "home"),
+]
+WEARER_PRESSES: list[tuple] = [
+    ("home-talk", "talk-input", "stay"), ("talk-aloud", None, "stay"), ("talk-speak", None, "home"),
+    ("tab-care", "tab-plan", "stay"), ("open-talk", "talk-input", "home"),
+]
+CARER_PRESSES: list[tuple] = [
+    ("tab-care", None, "stay"), ("tab-alerts", None, "stay"), ("tab-home", "card-people", "stay"),
+    ("tab-settings", "settings-account", "stay"), ("settings-account", "sign-out", "settings-back"),
+]
 #: What the sign-in screen must show (mobile/src/screens/LoginScreen.tsx).
 SIGN_IN_TEXT = "Sign in with the account your care circle gave you."
 
@@ -572,7 +600,77 @@ class PhoneSmoke:
             nodes = self.wait_for(lambda n: find_id(n, "card-people") is not None, a.ui_timeout)
             problems = carer_home_problems(nodes)
             self.step("carer_home_isolated", not problems, t0, missing=problems, screenshot=self.shot("carer_home"))
+            self.press_everything("carer", CARER_PRESSES)
             self.sign_out_app()
+
+        # 10. Every button on every screen, as each account (Task B, December 2026): each press must change
+        # the screen, bring up what it promises and never show a crash. The steps above already press
+        # sign-in, home-care, tab-plan, home-on-my-way, mode-dark, settings-back, home-talk, talk-send and
+        # sign-out; these are the rest.
+        if self.sign_in_app(self.family, "family_buttons"):
+            self.press_everything("family", FAMILY_PRESSES + self.person_tab_presses())
+            self.sign_out_app()
+        if self.sign_in_app(self.wearer, "wearer_buttons"):
+            self.press_everything("wearer", WEARER_PRESSES)
+            self.sign_out_app()
+
+    def go_home(self) -> bool:
+        """Back to a screen with the tab bar: the app's own Back button first, then the system key."""
+        for _ in range(5):
+            nodes = self.dump()
+            if find_id(nodes, "tab-home") is not None:
+                return True
+            back = find(nodes, text="Back") or find(nodes, desc_prefix="Back") or find_id(nodes, "settings-back") or find_id(nodes, "licences-back")
+            if back is not None:
+                self.adb("shell", "input", "tap", *map(str, centre(back)))
+            elif not self.app_in_front():
+                self.adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
+            else:
+                self.adb("shell", "input", "keyevent", "KEYCODE_BACK")
+            time.sleep(2)
+        return find_id(self.dump(), "tab-home") is not None
+
+    def person_tab_presses(self) -> list[tuple]:
+        """The second person's chip on the family home: pressing it must show that person."""
+        others = [p for p in self.creds["people"] if p["id"] != self.person["id"]]
+        return [(f"switch-{p['id']}", None, "home") for p in others[:1]]
+
+    def press_everything(self, who: str, presses: list[tuple]) -> None:
+        """One press per control: (test id, the id it must bring up or None, where to go next: "home",
+        "stay" or a test id to tap to come back). Recorded as one step with a row per control, failing
+        if any press changed nothing, missed what it promised, or showed a crash; a control not on
+        screen (and not found by scrolling) is a failure too, since the screen list says it is there."""
+        t0 = time.time()
+        rows = []
+        for rid, expect, then in presses:
+            before = self.dump()
+            found = find_id(before, rid) is not None
+            if not found and self.scroll_to_id(rid):
+                before = self.dump()
+                found = True
+            if found:
+                self.tap_id(rid, before)
+                time.sleep(2.5)
+                after = self.wait_for(lambda n: expect is None or find_id(n, expect) is not None, 20) if expect else self.dump()
+                out = control_outcome(before, after, expect)
+            else:
+                after = before
+                out = {"changed": False, "expected_seen": False, "crash": None, "ok": False, "ids_after": screen_ids(before)[:12]}
+            rows.append({"control": rid, "found": found, **out, "words": visible_text(after)[:5]})
+            if not out["ok"]:
+                self.shot(f"{who}_press_{rid}")
+            if then == "home":
+                self.go_home()
+                self.tap_id("tab-home")
+                time.sleep(1.5)
+            elif then != "stay":
+                if find_id(self.dump(), then) is None:
+                    self.scroll_to_id(then)
+                self.tap_id(then)
+                time.sleep(1.5)
+        failed = [r["control"] for r in rows if not r["ok"]]
+        self.step(f"every_button_{who}", not failed, t0, pressed=len(rows), failed=failed, controls=rows,
+                  screenshot=self.shot(f"{who}_buttons_done"))
 
     def install_voice(self) -> dict:
         """Puts the open speech engine and recogniser on the emulator (test only) and makes them the defaults."""

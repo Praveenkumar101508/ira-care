@@ -107,6 +107,37 @@ def medication_line(m: dict) -> str:
     return f"{m['name']}{' · ' + m['dose'] if m.get('dose') else ''}{' · ' + times if times else ''}"
 
 
+# ── every button (Task B, December 2026) ────────────────────────────────────
+
+#: Words that mean the app broke rather than answered (a React Native red box, a thrown error shown as text).
+CRASH_WORDS = ("Something went wrong", "TypeError", "ReferenceError", "undefined is not", "is not a function", "Unhandled")
+
+
+def screen_ids(nodes: list[dict]) -> list[str]:
+    """The React Native test ids on screen, bare, in order, without repeats."""
+    out: list[str] = []
+    for n in nodes:
+        rid = n.get("resource-id", "")
+        bare = rid.rsplit("/", 1)[-1].split(":id/")[-1] if rid else ""
+        if bare and bare not in out:
+            out.append(bare)
+    return out
+
+
+def control_outcome(before: list[dict], after: list[dict], expect: str | None = None) -> dict:
+    """What a press did, from the screen before and after it: whether anything changed (ids or words),
+    whether the id it should bring up is there, and whether the app showed a crash. A press that changes
+    nothing is a dead button; a crash word is a bug whatever else happened."""
+    ids_before, ids_after = screen_ids(before), screen_ids(after)
+    words_before = [n.get("text", "") for n in before if n.get("text")]
+    words_after = [n.get("text", "") for n in after if n.get("text")]
+    crash = next((w for w in words_after for c in CRASH_WORDS if c in w), None)
+    expected_seen = expect is None or any(i == expect for i in ids_after)
+    changed = ids_before != ids_after or words_before != words_after
+    return {"changed": changed, "expected_seen": expected_seen, "crash": crash,
+            "ok": changed and expected_seen and crash is None, "ids_after": ids_after[:12]}
+
+
 # ── step checks ─────────────────────────────────────────────────────────────
 
 def person_record_problems(nodes: list[dict], name: str, status: dict) -> list[str]:

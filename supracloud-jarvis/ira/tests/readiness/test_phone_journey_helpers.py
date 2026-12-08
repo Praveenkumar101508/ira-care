@@ -4,6 +4,7 @@ with a recorded shape of the app's screens. Nothing here touches adb or a server
 from __future__ import annotations
 
 import importlib.util
+import re
 import pathlib
 import struct
 import zlib
@@ -259,3 +260,40 @@ def test_the_recogniser_is_up_or_released_by_its_own_service_record():
     assert p.recogniser_live(up)
     assert not p.recogniser_live("ACTIVITY MANAGER SERVICES (dumpsys activity services)\n  (nothing)\n")
     assert not p.recogniser_live("  * ServiceRecord{x u0 com.elishaazaria.sayboard/.ime.IMEService}\n")
+
+
+# ── every button (Task B, December 2026) ────────────────────────────────────
+
+def test_a_press_must_change_the_screen_bring_up_what_it_promises_and_never_crash(kit):
+    home = [node("Home", rid="tab-home"), node("Who sees what", rid="card-sharing"), node("Sharing and privacy", rid="home-sharing")]
+    settings = [node("Settings", rid="tab-settings"), node("Appearance", rid="settings-appearance"), node("Accessibility", rid="settings-accessibility")]
+    assert kit.screen_ids(home) == ["tab-home", "card-sharing", "home-sharing"]
+    assert kit.screen_ids([node("x", rid=f"{PKG}:id/tab-home"), node("y", rid="tab-home")]) == ["tab-home"]   # qualified or bare, once
+    out = kit.control_outcome(home, settings, expect="settings-appearance")
+    assert out["ok"] and out["changed"] and out["expected_seen"] and out["crash"] is None
+    # Negative controls: the same screen again is a dead button; the promised id missing fails; a crash word fails
+    # even though the screen changed.
+    assert kit.control_outcome(home, home)["ok"] is False and kit.control_outcome(home, home)["changed"] is False
+    assert kit.control_outcome(home, settings, expect="mode-dark")["ok"] is False
+    broken = kit.control_outcome(home, [node("Something went wrong", rid="error")])
+    assert broken["ok"] is False and broken["crash"] == "Something went wrong"
+    # A toggle that only changes words (a switch's state) still counts as a change.
+    assert kit.control_outcome([node("High contrast off", rid="contrast")], [node("High contrast on", rid="contrast")])["ok"]
+
+
+def test_the_phone_journey_presses_every_listed_control_as_each_account():
+    text = (ROOT / "scripts/emulator/phone_smoke.py").read_text(encoding="utf-8")
+    assert "def press_everything(" in text and 'self.step(f"every_button_{who}"' in text
+    for who in ("family", "wearer", "carer"):
+        assert f'self.press_everything("{who}"' in text, who
+    # Every id the pass presses exists in the app's sources (a renamed testID would otherwise be a silent miss).
+    sources = "".join(f.read_text(encoding="utf-8") for f in (ROOT / "mobile/src").rglob("*.tsx"))
+    blocks = re.findall(r"_PRESSES: list\[tuple\] = \[(.*?)\n\]", text, re.S)   # the three press lists
+    assert len(blocks) == 3
+    listed = {m for b in blocks for m in re.findall(r'\("([a-z][a-z-]*[a-z])",', b)}   # the first field of every press tuple
+    assert {"tab-care", "home-sharing", "settings-licences", "licences-back", "talk-speak", "watch-setup", "ask-now"} <= listed
+    for rid in sorted(listed):
+        # A literal testID, or a templated one (testID={`mode-${m}`}) whose value is a quoted word in the sources.
+        head, _, tail = rid.partition("-")
+        templated = f"testID={{`{head}-$" in sources and (f"'{tail}'" in sources or f'"{tail}"' in sources)
+        assert f'testID="{rid}"' in sources or templated, rid
