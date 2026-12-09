@@ -16,7 +16,7 @@ jest.mock('../storage', () => ({
   clearAppearance: async () => { mockEvents.push('appearance cleared'); },
 }));
 jest.mock('../push', () => ({
-  registerForPush: async () => true,
+  registerForPush: async () => ({ registered: true }),
   unregisterForPush: async () => { mockEvents.push('push unregistered'); },
 }));
 const mockPerson = (id: string, name: string) => ({ id, display_name: name, preferred_name: name, timezone: 'UTC', status: 'active' });
