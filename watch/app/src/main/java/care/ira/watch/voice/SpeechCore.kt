@@ -96,6 +96,24 @@ object RecogniserErrors {
     }
 }
 
+/**
+ * How long the recogniser waits for an older speaker (Task E, 9 December 2026). Android's defaults end
+ * a turn after about a second of silence, which cut people off mid-sentence when they paused to think.
+ * The recognisers that honour these extras (Google's, Samsung's) wait this long; one that ignores them
+ * keeps its own default, and the slow-start rule below still applies.
+ */
+object ListeningWindow {
+    /** Silence after speech before the turn is complete. */
+    const val COMPLETE_SILENCE_MS = 2_500L
+    /** Silence after speech before the turn is probably complete. */
+    const val POSSIBLY_COMPLETE_SILENCE_MS = 2_000L
+    /**
+     * "No speech yet" (error 6) ends a try after about five seconds on most recognisers. Someone who
+     * takes longer to start gets one more try in the same time limit, so they have about ten seconds.
+     */
+    const val SLOW_START_TRIES = 1
+}
+
 class RecognizerListener(
     private val factory: RecognizerFactory,
     private val main: CoroutineDispatcher,
@@ -128,10 +146,21 @@ class RecognizerListener(
                     why = NotHeard.NO_RECOGNISER
                     return@withTimeoutOrNull null
                 }
-                for (preferOffline in listOf(true, false)) {
+                val tries = ArrayDeque(listOf(true, false))
+                var slowStarts = 0
+                while (tries.isNotEmpty()) {
+                    val preferOffline = tries.removeFirst()
                     val (text, code) = once(preferOffline)
                     if (!text.isNullOrBlank()) return@withTimeoutOrNull text
                     why = if (code == null) NotHeard.SILENCE else RecogniserErrors.why(code)
+                    if (code == RecogniserErrors.SPEECH_TIMEOUT && slowStarts < ListeningWindow.SLOW_START_TRIES) {
+                        // Nothing said yet: the person may be slow to start. Listen once more, same way.
+                        slowStarts++
+                        factory.log("again why=no_speech_yet offline=$preferOffline")
+                        delay(RETRY_PAUSE_MS)
+                        tries.addFirst(preferOffline)
+                        continue
+                    }
                     val retry = preferOffline && (code == null || code in RecogniserErrors.RETRY_ONLINE)
                     if (!retry) break
                     factory.log("retry prefer_offline=false after=${code ?: "empty"}")
