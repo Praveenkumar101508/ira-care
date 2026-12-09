@@ -30,7 +30,7 @@ MISAKI_WHEEL_SHA256 = "90e2eeb169786c014c429e5058d2ea6bcd02d651f2a24450ba6c9ffc0
 #: name in the voice directory -> (where it comes from, its SHA-256)
 FILES = {
     "model.onnx": (f"{HF}/onnx/model.onnx", "8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb"),
-    "tokenizer.json": (f"{HF}/tokenizer.json", "77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34"),
+    "tokenizer.json": (f"{HF}/tokenizer.json", "77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34"),  # gitleaks:allow (a public file's SHA-256, not a key)
     "bf_emma.bin": (f"{HF}/voices/bf_emma.bin", "669fe0647f9dd04fcab92f1439a40eeb4c8b4ab1f82e4996fe3d918ce4a63b73"),
     "gb_gold.json": ("misaki/data/gb_gold.json", "29e62f4b60261c88f7f3c2c7811ca3825978948090b72d2b27d565b729282f71"),
     "gb_silver.json": ("misaki/data/gb_silver.json", "48131e2d92ccc41655f4543e87e0f938e71463eb5a54be7f0693bb712ebb6bce"),
