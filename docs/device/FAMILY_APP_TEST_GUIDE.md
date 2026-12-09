@@ -27,6 +27,11 @@ Allow about **1 hour** for sections 1 to 4 with the server already up; **2 hours
    `ira-family-test.apk`: the family app's Android build, signed with the build machine's debug
    key, arm64 only (any phone since about 2017). Installable on your own phone, never for a
    person's: it is not the Play Store build (Task G) and Android will warn you about it.
+4. HTTPS to the test server needs nothing special: the build allows only HTTPS (Expo's Android
+   default, no cleartext), and `trycloudflare.com` certificates come from public authorities
+   Android trusts. The watch build already reaches the same addresses (watch guide, section 3).
+   If the sign-in says the server could not be reached, check the address first (it changes every
+   run), then that the phone is not on a Wi-Fi network that blocks Cloudflare.
 
 ## 2A. Install from the phone itself (5 minutes)
 
@@ -62,6 +67,21 @@ test is `adb logcat -c` before and `adb logcat -d > F03_log.txt` after.
 4. Never type either password anywhere public, and never post a screenshot of the sign-in screen
    with the password visible.
 
+## 3B. Invite a real family member and join with the invitation (10 minutes)
+
+The sample family account sees the whole sample family. A real family member sees one person
+only, through an invitation. To test that path with a second e-mail address of your own:
+
+1. Dashboard (`<address>/login`, carer's sign-in): the person, **Care circle**, **Invite by link**:
+   e-mail address, name, relationship, role **family**. The page shows the invitation link
+   (the test server logs mail instead of sending it, so copy the link from the page). It works
+   once, for that address only, and is never posted anywhere public.
+2. Phone, sign-in screen: **I have an invitation link**. Paste the link (or its code), type the
+   invited e-mail address and a password of your choosing, **Sign in and join**. The app says
+   "You have joined the care circle." and opens Home with that one person.
+3. Record F18 below. Sign out afterwards and sign back in as the sample family member for the
+   rest.
+
 ## 4. The phone checklist
 
 For each item: do the steps, decide pass or fail against the criterion, and record what the
@@ -83,19 +103,21 @@ account looks after is the first person shown on **Home** (the seed names them;
 | F9 | **Resolve the alert** | the alert, **Resolved: all well** (or **Resolved: needed help**) | the alert leaves the open list; Home returns to "all well"; the dashboard agrees | screenshot | D1.j |
 | F10 | **Carer's view** | sign out; sign in as praveen@example.com | Home lists the people being looked after; alerts and the person's record open; the family-only **Sharing and privacy** button is not shown | screenshot | C-21.d |
 | F11 | **Who sees what** | as the family member: Home, **Sharing and privacy** (or Settings, **Privacy**) | the consents list says in plain words who may see which part of the person's record; nothing can be changed by the family member alone | screenshot | C-21.d |
-| F12 | **Pair a watch from the phone** | Settings, **The watch**, **Pair a watch (step by step)**, **Create a pairing code**; type it on the watch's pairing screen | the watch pairs; the phone's watch card shows it connected within a minute | screenshot | D1.j |
+| F12 | **Pair a watch from the phone** | Settings, **The watch**, **Pair a watch (step by step)**. Watch: open IRA CARE, it shows a short code like K7P-4QX. Phone: type it under **Code shown on the watch**, **Pair the watch that shows this code** | "Done. The watch pairs itself within a few seconds."; the watch pairs; step 5 on the phone shows the first sync within a minute | screenshot | D1.j |
+| F12b | **Pair the other way round** | unpair the watch (watch, **Unpair watch…**); phone, same screen, **Create a pairing code**; type it on the watch | the watch pairs; a wrong code typed on the phone under **Code shown on the watch** says "No watch is showing that code." | screenshot | D1.j |
 | F13 | **Offline** | aeroplane mode on; open each tab; press **Ask IRA to check in now**; aeroplane mode off | the app says it is offline and keeps the last screen readable (no blank page, no spinner forever); the queued check-in goes once connected, **once** | screenshots; the count on the Timeline | D1.j |
 | F14 | **Large text and screen reader** | phone Settings: font size largest, **TalkBack** on; swipe through Home and Alerts; TalkBack off afterwards | every button is read with its label; nothing is cut off or overlaps at the largest size | pass/fail per screen; a screenshot at the largest size | C-23.e |
 | F15 | **Dark and light** | Settings, **Appearance**: Light, Dark, System | both modes are readable; the status colours (green well, amber attention, red help) keep their meaning | screenshots | C-23.e |
 | F16 | **Open-source licences** | Settings, **Open-source licences**, scroll to the end, **Back** | the full notice list opens and Back returns to Settings | pass/fail | — |
 | F17 | **Sign out** | Settings, **Account**, **Sign out** | the sign-in screen returns; reopening the app does not sign in by itself | screenshot | C-19.b |
+| F18 | **Invited family member sees one person** | section 3B | Home shows only the invited person; the sample family's other person is nowhere; the link refused a second use | screenshot | C-21.d |
 
 If the tunnel holds back the server's live stream, F7 and F8 may take longer than a minute:
 record the seconds, and note `docs/evidence/device/TUNNEL_CHOICE.md`.
 
 ## 5. Sending the results back
 
-1. Make a copy of `docs/evidence/device/RESULTS_TEMPLATE.json`, replace the D rows with F1 to F17,
+1. Make a copy of `docs/evidence/device/RESULTS_TEMPLATE.json`, replace the D rows with F1 to F18,
    fill in each item's `result` (`pass`, `fail` or `not run`) and `notes`, and name the screenshots
    by item (`F07_alert.png`). Say the phone's make, model and Android version at the top.
 2. Paste or send them back. They are filed as `docs/evidence/device/family_phone_<date>/`, and
