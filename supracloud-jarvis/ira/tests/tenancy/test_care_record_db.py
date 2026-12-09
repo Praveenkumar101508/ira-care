@@ -156,7 +156,7 @@ async def test_sample_watches_and_sample_alerts_are_marked_and_never_a_reason_fo
     ov = (await client.get(f"{C}/overview")).json()
     theirs = [a for a in ov["alerts"] if a["person_id"] == other["id"]]
     assert theirs and all(a["sample"] is True for a in theirs)
-    assert not any(x["person_id"] == other["id"] for x in ov["attention"])
+    assert not any(x["person_id"] == other["id"] for x in ov["attention"]), ov["attention"]
     listed = [a for a in (await client.get(f"{C}/alerts?open_only=true")).json()["alerts"] if a["person_id"] == other["id"]]
     assert listed and all(a["sample"] is True for a in listed)
     one = (await client.get(f"{C}/alerts/{listed[0]['id']}")).json()
