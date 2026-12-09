@@ -2909,3 +2909,32 @@ each number came from. IRA CARE has no clearance to report blood oxygen as a hea
 
 **Not claimed.** These numbers are what Samsung Health, Health Connect or the watch report. IRA CARE does not
 validate them, and nothing is to be acted on clinically.
+
+## D-143 One version and one upload key for both apps; a manual workflow makes the Play bundles, debug-signed until the owner adds the key (9 December 2026)
+
+**Decision.**
+- One version for each release of the watch and the phone app, in the `VERSION` file; Play's version code
+  is MAJOR × 10000 + MINOR × 100 + PATCH, the same for both (`scripts/release/version.py`). Each version
+  has its section in `docs/launch/RELEASE_NOTES.md`, and the workflow refuses to run without it.
+- One upload key signs both apps, held only as four GitHub secrets the owner adds (`IRA_UPLOAD_*`). Play
+  App Signing keeps the app signing keys, so a lost upload key can be reset. The workflow writes the key
+  only to the runner's temporary folder, deletes it, and prints nothing from it but the certificate's
+  public SHA-256 fingerprint.
+- Without the secrets the workflow still runs and signs with a debug key, which Play refuses: the build
+  is proved before the owner acts, and nothing can be uploaded by mistake.
+- The release workflow is run by hand and never uploads to Play by itself: the owner uploads.
+- The phone's "Advanced" care-server field exists only in development builds; release builds use the
+  address set at build time (https only), as the watch already did.
+- `CALL_PHONE` is removed from the phone app and blocked: calls open the dialler, which needs no
+  permission.
+
+**Why.** The task asked for signed bundles from a manual workflow with owner-held secrets, one version
+per release, and only the permissions in use. A shared key halves what the owner has to keep safe; Play
+allows one upload key for several apps.
+
+**Open.** The phone app's target API level is below Play's bar until it is raised with
+`expo-build-properties` (arrives with PR #269) and checked on Android 15; the server images are not yet
+built for Arm, which the £0 hosting option needs. Both are build tasks, listed in
+`docs/launch/PLAY_REQUIREMENTS.md` and `docs/launch/SERVER_HOSTING.md`.
+
+**Where.** `.github/workflows/release-bundles.yml`, `scripts/release/`, `docs/launch/`.

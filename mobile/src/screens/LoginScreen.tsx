@@ -44,8 +44,10 @@ export function LoginScreen({ defaultBaseUrl, onLoggedIn, onJoin, notice = '' }:
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <BigButton label={busy ? 'Signing in…' : 'Sign in'} onPress={submit} disabled={busy || !username || !password} testID="sign-in" />
         {onJoin ? <BigButton label="I have an invitation link" color={colors.muted} onPress={onJoin} testID="open-join" /> : null}
-        <Text onPress={() => setAdvanced((v) => !v)} accessibilityRole="button" accessibilityLabel="Advanced" style={{ color: colors.muted, marginTop: 12 }} testID="advanced">Advanced</Text>
-        {advanced ? <TextInput style={styles.input} placeholder="Care server" accessibilityLabel="Care server" autoCapitalize="none" autoCorrect={false} spellCheck={false} keyboardType="url" value={baseUrl} onChangeText={setBaseUrl} testID="server" /> : null}
+        {/* The care server address can be changed only in a development build; a store build always
+            talks to the server it was built for (docs/launch/PLAY_REQUIREMENTS.md). */}
+        {__DEV__ ? <Text onPress={() => setAdvanced((v) => !v)} accessibilityRole="button" accessibilityLabel="Advanced" style={{ color: colors.muted, marginTop: 12 }} testID="advanced">Advanced</Text> : null}
+        {__DEV__ && advanced ? <TextInput style={styles.input} placeholder="Care server" accessibilityLabel="Care server" autoCapitalize="none" autoCorrect={false} spellCheck={false} keyboardType="url" value={baseUrl} onChangeText={setBaseUrl} testID="server" /> : null}
       </Card>
       <View style={{ height: 8 }} />
       <Muted>Family see alerts and summaries. Conversations stay private unless the person agrees.</Muted>
