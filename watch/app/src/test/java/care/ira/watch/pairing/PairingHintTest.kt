@@ -18,4 +18,13 @@ class PairingHintTest {
         assertEquals("A code has only two dots. Check it.", PairingHint.of("cp1.a.b.c"))
         assertTrue(PairingHint.of("cp1.scope.AB").startsWith("Keep typing: the code is not finished."))
     }
+
+    @Test
+    fun `no connection says why, and keeps the reason`() {
+        assertEquals("Too many tries. Wait a minute. (429)", PairingHint.why("server answered 429"))
+        assertEquals("The server had a problem. (502)", PairingHint.why("server answered 502"))
+        assertTrue(PairingHint.why("UnknownHostException").endsWith("(UnknownHostException)"))
+        assertTrue(PairingHint.why("SSLHandshakeException").startsWith("A secure connection"))
+        assertEquals("(ConnectException)", PairingHint.why("ConnectException"))
+    }
 }

@@ -165,3 +165,17 @@ test('with nothing open, family read one calm true line, Check in now and Alerts
   const nobody = render(<HomeTab d={data({ experience: 'family', alerts: [], person: undefined })} a={actions()} />);
   expect(byId(nobody, 'home-check-in')).toBeUndefined();
 });
+
+test('the notifications section shows in words what the last Register press did', () => {
+  const el = (note: string | null) => (
+    <ThemeProvider appearance={DEFAULT_APPEARANCE}>
+      <SettingsTab appearance={DEFAULT_APPEARANCE} onAppearance={() => {}} experience="family" circle={[]} consents={null} pushRegistered={false} pushNote={note}
+        onRegisterPush={() => {}} username="sravani@example.com" server="https://care.example.org" onSignOut={() => {}} onPairWatch={() => {}} onOpenCare={() => {}} onPickPhoto={async () => null} />
+    </ThemeProvider>
+  );
+  const r = renderer.create(el(null));
+  press(r, 'settings-notifications');
+  expect(byId(r.toJSON() as Node, 'push-outcome')).toBeUndefined();
+  act(() => { r.update(el('This is not a phone, so alerts cannot reach it.')); });
+  expect(text(byId(r.toJSON() as Node, 'push-outcome'))).toContain('This is not a phone');
+});
