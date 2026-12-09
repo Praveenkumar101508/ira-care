@@ -909,3 +909,20 @@ def test_api_wrist_shows_about_talk_and_not_today(smoke, tmp_path):
     state["due"] = {"checkin": None}
     assert w.tap("Help") == "Help"
     assert posts[-1][0].endswith("/devices/me/help")
+
+
+def test_the_test_server_now_line_is_read_below_the_fold_and_a_bottom_edge_button_is_lifted_before_the_tap(smoke):
+    """Run 48204489053 (the real Wear OS image, 454 px): the Test server screen's "Now: …" line comes after
+    Back, below the fold, so it was never seen and the whole pairing-screen group was skipped; About was
+    drawn on the round face's bottom edge and the tap there opened nothing."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    opened = text[text.index("def test_server_screen("):text.index("def read_now_line(")]
+    assert "self.read_now_line()" in opened
+    reader = text[text.index("def read_now_line("):text.index("def back_to_pairing(")]
+    assert '.startswith("Now: ")' in reader and reader.count('"input", "swipe"') == 2, "scrolls down to the line and back up"
+    scroller = text[text.index("def scroll_to_text("):text.index("def inject_fall(")]
+    assert "on_screen(n, size)" in scroller, "a found button is lifted off the bottom edge before it is returned"
+    assert 'self.step("about_shown", title is not None, t0, tapped=tapped, button_bounds=' in text
+    # on_screen: the bottom tenth of the face is the edge.
+    assert smoke.on_screen({"bounds": "[40,400][414,444]"}, (454, 454)) is False
+    assert smoke.on_screen({"bounds": "[40,300][414,344]"}, (454, 454)) is True

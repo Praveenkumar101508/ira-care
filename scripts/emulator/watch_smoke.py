@@ -853,9 +853,18 @@ class AdbWrist:
         def look():
             nodes = self.s.dump()
             return next((n for n in (contains_text(nodes, p) for p in parts) if n is not None), None)
+        size = screen_size(self.s.adb("shell", "wm", "size", check=False))
         for _ in range(swipes + 1):
             n = look()
             if n is not None:
+                # Drawn, but on the round face's bottom edge, where a tap misses (run 48204489053: About was
+                # tapped there and nothing opened): a short swipe lifts it, up to three times.
+                for _ in range(3):
+                    if on_screen(n, size):
+                        break
+                    self.s.adb("shell", "input", "swipe", "227", "300", "227", "180", "300")
+                    time.sleep(1.5)
+                    n = look() or n
                 return n
             self.s.adb("shell", "input", "swipe", "227", "400", "227", "120", "300")
             time.sleep(1.5)
@@ -1622,9 +1631,26 @@ class Smoke:
         """Opens the Test server screen from the pairing screen: its title node and the "Now: …" line."""
         btn = self.bring_into_view(text=TEST_SERVER_BUTTON)
         title = self.wait_for(min(self.a.ui_timeout, 120), text=TEST_SERVER_TITLE) if self.tap_node(btn) else None
-        nodes = parse_nodes(self.last_xml)
-        now_line = next((n.get("text") for n in nodes if (n.get("text") or "").startswith("Now: ")), None)
+        now_line = self.read_now_line() if title is not None else None
         return title, now_line
+
+    def read_now_line(self) -> str | None:
+        """The Test server screen's "Now: …" line. It comes after Back, below the fold of a 454 px face (run
+        48204489053: the dump holds only what is drawn), so the screen is scrolled down to it, read, and
+        scrolled back up so the buttons above are where the next press expects them."""
+        size = screen_size(self.adb("shell", "wm", "size", check=False)) or (454, 454)
+        w, h = size
+        line, swipes = None, 0
+        for swipes in range(4):
+            line = next((n.get("text") for n in self.dump() if (n.get("text") or "").startswith("Now: ")), None)
+            if line is not None:
+                break
+            self.adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.7)), str(w // 2), str(int(h * 0.4)), "300", check=False)
+            time.sleep(1)
+        for _ in range(swipes + 1):   # back to the top (one more than down: over-scrolling is harmless)
+            self.adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.4)), str(w // 2), str(int(h * 0.7)), "300", check=False)
+            time.sleep(1)
+        return line
 
     def back_to_pairing(self) -> dict | None:
         """The pairing screen, from the Test server screen (its Back button) or wherever the face is."""
@@ -3039,7 +3065,7 @@ class Smoke:
         tapped = w.tap("About") if btn is not None else None
         title = w.wait_text(ABOUT_TITLE, self.a.ui_timeout) if tapped else None
         snap = w.snapshot("about")
-        if not self.step("about_shown", title is not None, t0, tapped=tapped, **snap):
+        if not self.step("about_shown", title is not None, t0, tapped=tapped, button_bounds=(btn or {}).get("bounds"), **snap):
             return
         t0 = time.time()
         back = w.tap("Back")
