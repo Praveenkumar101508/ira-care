@@ -6,6 +6,9 @@ import type { Appearance } from '../appearance/theme';
 import type { Membership } from '../model/experience';
 
 /** What went wrong, in a way a screen can show. */
+/** The longest line the care server reads aloud (care/schemas.py `Say`). */
+export const SPEECH_MAX_CHARS = 400;
+
 export class ApiError extends Error {
   constructor(public readonly status: number, message: string) {
     super(message);
@@ -324,6 +327,25 @@ export class CareClient {
   async sendHealth(personId: string, origin: 'health_connect' | 'apple_health', app: string,
                    readings: { kind: HealthKind; value: number; recorded_at: string }[]): Promise<{ stored: number; not_shared: HealthKind[] }> {
     return this.request('POST', `/api/v1/care/people/${personId}/health`, { origin, origin_app: app.slice(0, 60), readings });
+  }
+
+  /** IRA's own voice (the care server's Kokoro voice): the line as a WAV file, or null when the server has
+   *  no voice, refuses, or does not answer within `timeoutMs`. Never throws: the phone's own voice is then used. */
+  async speech(text: string, speed = 1, timeoutMs = 4_000): Promise<ArrayBuffer | null> {
+    if (!this.session.workspaceId || !text.trim() || text.length > SPEECH_MAX_CHARS) return null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), timeoutMs); });
+    const call = (async () => {
+      try {
+        const response = await this.send('POST', '/api/v1/care/speech', () => ({
+          Authorization: `Bearer ${this.session.accessToken}`, Accept: 'audio/wav',
+          'X-Workspace-ID': this.session.workspaceId!, 'Content-Type': 'application/json',
+        }), { text, speed });
+        if (!response.ok || !(response.headers.get('content-type') ?? '').startsWith('audio/wav')) return null;
+        return await response.arrayBuffer();
+      } catch { return null; }
+    })();
+    try { return await Promise.race([call, timeout]); } finally { clearTimeout(timer); }
   }
 
   async askNow(personId: string): Promise<void> {

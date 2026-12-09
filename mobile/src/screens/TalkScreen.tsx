@@ -3,6 +3,7 @@ import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-na
 import type { Person, TalkReply } from '../api/types';
 import { telLink } from '../model/format';
 import { BigButton, Card, Muted, Screen , useColors, type Palette } from '../ui';
+import { makeIraSpeaker, makeWavPlayer, type VoiceSource } from '../voice/iraVoice';
 import { heardWords, makeListener, makeSpeaker, type Listener, type Speaker } from '../voice/voice';
 
 /**
@@ -10,12 +11,20 @@ import { heardWords, makeListener, makeSpeaker, type Listener, type Speaker } fr
  * today", "did I take my tablets", "call my daughter". A call shows the
  * contact and the phone dials only when the person taps: their own action.
  */
-export function TalkScreen({ person, onSend, onBack, voice }: {
+export function TalkScreen({ person, onSend, onBack, voice, irasVoice }: {
   person: Person; onSend: (text: string, onSentence: (sentence: string) => void) => Promise<TalkReply>; onBack: () => void;
   /** The phone's speech, out and in (voice/voice.ts). Tests pass their own. */
   voice?: { speaker: Speaker; listener: Listener };
+  /** IRA's own voice from the care server (voice/iraVoice.ts); without it, or where this phone cannot
+   *  play it, replies are read in the phone's own voice. */
+  irasVoice?: VoiceSource;
 }) {
-  const { speaker, listener } = useMemo(() => voice ?? { speaker: makeSpeaker(), listener: makeListener() }, [voice]);
+  const { speaker, listener } = useMemo(() => {
+    if (voice) return voice;
+    const phone = makeSpeaker();
+    const player = irasVoice ? makeWavPlayer() : null;
+    return { speaker: irasVoice && player ? makeIraSpeaker(irasVoice, player, phone) : phone, listener: makeListener() };
+  }, [voice, irasVoice]);
   const canListen = useMemo(() => listener.available(), [listener]);
   const [aloud, setAloud] = useState(true);
   const [listening, setListening] = useState(false);

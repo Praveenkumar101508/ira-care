@@ -32,7 +32,7 @@ class AndroidListener(context: Context) :
 /**
  * The recogniser's lifecycle, one line per event under the tag [TAG]: `available value=`, `create id=`,
  * `start id= offline=`, `ready id=`, `result id= chars=`, `error id= code=`, `cancel id=`, `destroy id=`, and the
- * listener's own decisions: `refused why=`, `retry prefer_offline=false after=`, `fallback screen ...`,
+ * listener's own decisions: `refused why=`, `again why=no_speech_yet`, `retry prefer_offline=false after=`, `fallback screen ...`,
  * `not_heard why=`. Read them on a real watch with `adb logcat -d -t 2000 -s IraListen`. Never
  * the words heard: a result is logged by its length only. The emulator journey reads these lines to
  * check, against a real recogniser, that each session is destroyed and that none overlaps (C-17.a).
@@ -85,6 +85,9 @@ private class AndroidRecognizer(private val rec: SpeechRecognizer, private val i
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, preferOffline)
+            // Older speakers pause mid-sentence: wait longer before the turn ends (ListeningWindow).
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, ListeningWindow.COMPLETE_SILENCE_MS)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, ListeningWindow.POSSIBLY_COMPLETE_SILENCE_MS)
         }
         ListenLog.line("start id=$id offline=$preferOffline")
         rec.startListening(intent)

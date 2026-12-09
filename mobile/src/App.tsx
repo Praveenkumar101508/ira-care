@@ -217,7 +217,8 @@ export default function App() {
   };
 
   const body = overlay?.name === 'talk' && person && isWearerOf(memberships, person.id) ? (
-    <TalkScreen person={person} onSend={(t, onSentence) => c.talk(person.id, t, onSentence)} onBack={() => setOverlay(null)} />
+    <TalkScreen person={person} onSend={(t, onSentence) => c.talk(person.id, t, onSentence)} onBack={() => setOverlay(null)}
+      irasVoice={(t, speed) => c.speech(t, speed)} />
   ) : overlay?.name === 'health' && person && isWearerOf(memberships, person.id) ? (
     <MyHealthScreen person={person} store={healthStore} api={c} onHelp={help} onTalk={() => setOverlay({ name: 'talk' })} onBack={() => setOverlay(null)} />
   ) : overlay?.name === 'pair' && person ? (

@@ -8460,6 +8460,29 @@
       "version": "11.0.5"
     },
     {
+      "bom-ref": "pkg:npm/expo-av@15.0.2",
+      "copyright": "Author (package.json): 650 Industries, Inc.",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "name": "expo-av",
+      "properties": [
+        {
+          "name": "ira:licence-status",
+          "value": "allowed"
+        },
+        {
+          "name": "ira:where",
+          "value": "production dependency tree"
+        }
+      ],
+      "purl": "pkg:npm/expo-av@15.0.2",
+      "type": "library",
+      "version": "15.0.2"
+    },
+    {
       "bom-ref": "pkg:npm/expo-build-properties@0.13.3",
       "copyright": "Author (package.json): 650 Industries, Inc.",
       "licenses": [
@@ -18731,6 +18754,7 @@
         "pkg:npm/execa@5.1.1",
         "pkg:npm/expo-application@6.0.2",
         "pkg:npm/expo-asset@11.0.5",
+        "pkg:npm/expo-av@15.0.2",
         "pkg:npm/expo-build-properties@0.13.3",
         "pkg:npm/expo-constants@17.0.8",
         "pkg:npm/expo-device@7.0.3",
