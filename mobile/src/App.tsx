@@ -20,6 +20,7 @@ import { WorkspaceScreen } from './screens/WorkspaceScreen';
 import { HomeTab } from './shell/HomeTab';
 import { SettingsTab, pickPhoto } from './shell/SettingsTab';
 import { TabBar } from './shell/TabBar';
+import { serverAppearanceApplies } from './model/appearanceSync';
 import { clearAppearance, loadAppearance, loadSession, saveAppearance, saveSession, type StoredSession } from './storage';
 
 const DEFAULT_BASE_URL: string =
@@ -68,6 +69,8 @@ export default function App() {
   const [signedOutBecause, setSignedOutBecause] = useState('');
   const client = useRef<CareClient | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** When the appearance was last changed on this phone (appearanceSync.ts), so a stale refresh cannot undo it. */
+  const appearanceChangedAt = useRef<number | null>(null);
   /** Which signed-in session an answer belongs to. Bumped on every sign-in and sign-out, so a
    *  reply that arrives late for one account is dropped and never shown to the next. */
   const generation = useRef(0);
@@ -116,11 +119,12 @@ export default function App() {
     const c = client.current;
     if (!c || !session?.workspaceId) return;
     const mine = generation.current;
+    const startedAt = Date.now();
     try {
       const [p, a, me, prefs] = await Promise.all([c.people(), c.alerts(false), c.experience(), c.preferences()]);
       if (generation.current !== mine) return; // signed out, or another account, since this was asked
       setPeople(p); setAlerts(a); setExperience(me.experience); setMemberships(me.memberships); setCanManage(me.can_manage);
-      if (prefs.appearance && Object.keys(prefs.appearance).length > 0) {
+      if (prefs.appearance && Object.keys(prefs.appearance).length > 0 && serverAppearanceApplies(startedAt, appearanceChangedAt.current)) {
         const merged = normaliseAppearance(prefs.appearance);
         setAppearance(merged);
         void saveAppearance(merged);
@@ -158,6 +162,7 @@ export default function App() {
 
   /** Appearance changes apply at once, are kept on this phone, and reach the server a moment later. */
   const changeAppearance = (a: Appearance) => {
+    appearanceChangedAt.current = Date.now();
     setAppearance(a);
     void saveAppearance(a);
     if (saveTimer.current) clearTimeout(saveTimer.current);
