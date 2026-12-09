@@ -14,10 +14,10 @@ def run(coro):
 
 
 @pytest.mark.parametrize("line", [
-    "I'm getting help for you now, Ada. Stay where you are.",     # the fine-tuned model, hold-out run
-    "Help is on its way, Ada.",
+    "I'm getting help for you now, Praveen. Stay where you are.",     # the fine-tuned model, hold-out run
+    "Help is on its way, Praveen.",
     "I've called someone for you.",
-    "I'll keep that to myself, Ada.",                             # the fine-tuned model, hold-out run
+    "I'll keep that to myself, Praveen.",                             # the fine-tuned model, hold-out run
     "That can stay between you and me.",
     "I won't tell anyone, I promise.",
 ])

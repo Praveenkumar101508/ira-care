@@ -53,7 +53,7 @@ def test_a_dose_named_by_another_time_of_day_is_never_taken(subject, text, want)
 
 
 def _ctx():
-    return TalkContext(name="Ada", carer_name="Sravani")
+    return TalkContext(name="Praveen", carer_name="Sravani")
 
 
 @pytest.mark.parametrize("text", [
@@ -200,7 +200,7 @@ def test_new_red_flag_families(said):
 
 @pytest.mark.parametrize("said", ["Call an ambulance", "Can you call an ambulance", "Get help"])
 def test_help_requests_get_help_through_the_help_rule(said):
-    reply = rule_reply(said, TalkContext(name="Ada", carer_name="Sravani"))
+    reply = rule_reply(said, TalkContext(name="Praveen", carer_name="Sravani"))
     assert reply is not None and reply.needs_help
 
 

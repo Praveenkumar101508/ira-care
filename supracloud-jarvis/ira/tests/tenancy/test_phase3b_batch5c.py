@@ -650,7 +650,7 @@ async def test_an_edge_cannot_reference_an_entity_in_another_workspace(world, mo
     async with workspace_connection(in_a) as conn:
         theirs = await conn.fetchval(
             "INSERT INTO entities (tenant_id, workspace_id, type, name) "
-            "VALUES ($1, $2, 'person', 'Ada') RETURNING id",
+            "VALUES ($1, $2, 'person', 'Praveen') RETURNING id",
             world.tenant, world.ws_a)
 
     in_b = await resolve_workspace_principal("someone", str(world.ws_b))

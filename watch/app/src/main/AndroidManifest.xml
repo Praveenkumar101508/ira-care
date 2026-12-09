@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <uses-feature android:name="android.hardware.type.watch" />
+    <!-- A watch app only: installing it on a phone gave a stretched, useless screen (the owner, 8 December
+         2026). required="true" keeps it off phones in Play and in a plain install alike. -->
+    <uses-feature android:name="android.hardware.type.watch" android:required="true" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

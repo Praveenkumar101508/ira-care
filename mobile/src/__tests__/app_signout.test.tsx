@@ -26,7 +26,7 @@ jest.mock('../api/client', () => {
     mockToken: string;
     constructor(mockSession: { accessToken: string }) { this.mockToken = mockSession.accessToken; }
     onRenewed?: (t: string) => void;
-    people() { return this.mockToken === 'A' ? mockLateA.promise : Promise.resolve([mockPerson('pB', 'Bea')]); }
+    people() { return this.mockToken === 'A' ? mockLateA.promise : Promise.resolve([mockPerson('pB', 'Uday')]); }
     alerts() { return Promise.resolve([]); }
     experience() { return Promise.resolve({ experience: 'family', memberships: [], can_manage: false }); }
     preferences() { return Promise.resolve({ appearance: {} }); }
@@ -94,10 +94,10 @@ test('a slow answer for the account that signed out never reaches the next accou
   await act(async () => { type('username', 'b'); type('password', 'pw'); });
   await act(async () => { press(r, 'sign-in'); });
   await tick();
-  expect(text(r.toJSON())).toContain('Bea');
+  expect(text(r.toJSON())).toContain('Uday');
   // ... and only then does A's late answer arrive.
-  await act(async () => { mockLateA.resolve([mockPerson('pA', 'Ada-only-for-A')]); });
+  await act(async () => { mockLateA.resolve([mockPerson('pA', 'Praveen-only-for-A')]); });
   await tick();
-  expect(text(r.toJSON())).not.toContain('Ada-only-for-A');
+  expect(text(r.toJSON())).not.toContain('Praveen-only-for-A');
   await act(async () => { r.unmount(); });
 });

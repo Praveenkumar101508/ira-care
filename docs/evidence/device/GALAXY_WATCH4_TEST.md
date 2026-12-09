@@ -1,5 +1,7 @@
 # Stand-in device test: Samsung Galaxy Watch 4
 
+> **Names.** This record keeps the names as they were on the day. Since 8 December 2026 (D-134) the demonstration names only the team: Praveen Kamineti, Uday and Sravani Perni.
+
 The full guide, with a Windows route, the device diagnostics report and the complete device
 checklist, is `docs/device/GALAXY_WATCH4_TEST_GUIDE.md`; this page stays as the phone-only care
 journey it builds on.

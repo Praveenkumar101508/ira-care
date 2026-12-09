@@ -10,7 +10,8 @@ export interface HomeUpdate {
   emergency_summary?: string; access_notes?: string;
 }
 export interface AccessNotes { allowed: boolean; access_notes: string; emergency_summary: string; home_address: string }
-export interface Reading { kind: string; value: number; unit: string; recorded_at: string }
+/** `source` is 'watch' for what a device sent; 'simulator' marks sample data (the demo seed), shown with a badge. */
+export interface Reading { kind: string; value: number; unit: string; recorded_at: string; source?: string }
 export interface Device {
   id: string; platform: string; status: string; battery_percent: number | null; on_wrist: boolean | null;
   background_sensor_permission: boolean | null; last_sync_at: string | null; pairing_code?: string;

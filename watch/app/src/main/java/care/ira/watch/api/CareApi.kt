@@ -232,15 +232,25 @@ class CareApi(
     private val baseUrlOf: () -> String,
     private val tokenProvider: () -> String?,
     private val client: OkHttpClient = defaultClient(),
+    /** How long the SOS stream may stay silent before the watch treats the link as dead and reconnects. */
+    private val streamReadTimeoutMs: Long = STREAM_READ_TIMEOUT_MS,
 ) {
-    constructor(baseUrl: String, tokenProvider: () -> String?, client: OkHttpClient = defaultClient()) :
-        this({ baseUrl }, tokenProvider, client)
+    constructor(baseUrl: String, tokenProvider: () -> String?, client: OkHttpClient = defaultClient(),
+                streamReadTimeoutMs: Long = STREAM_READ_TIMEOUT_MS) :
+        this({ baseUrl }, tokenProvider, client, streamReadTimeoutMs)
 
     private val baseUrl: String get() = baseUrlOf()
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
     private val mediaType = "application/json; charset=utf-8".toMediaType()
-    /** The SOS stream is held open; it must not be cut by the ordinary read timeout. */
-    private val streamClient: OkHttpClient = client.newBuilder().readTimeout(0, TimeUnit.MILLISECONDS).build()
+    /**
+     * The SOS stream is held open, so the ordinary read timeout does not apply; but a link that has
+     * gone dead without a close (a watch leaving Wi-Fi, a tunnel dropping the connection) must not hold
+     * the watch for ever either. The server writes a heartbeat line every 30 s (care/sos.py), so a
+     * stream silent for STREAM_READ_TIMEOUT_MS is dead: the read fails, the caller reconnects, and the
+     * reconnected stream hands the current state over at once. With no timeout at all (before
+     * 9 December 2026) a watch whose connection died silently never saw "[Name] is on the way".
+     */
+    private val streamClient: OkHttpClient = client.newBuilder().readTimeout(streamReadTimeoutMs, TimeUnit.MILLISECONDS).build()
 
     fun pair(code: String, appVersion: String): ApiOutcome<PairedDevice> =
         post("/api/v1/care/devices/pair", json.encodeToString(PairRequest(code, appVersion)), auth = false)
@@ -411,6 +421,8 @@ class CareApi(
     }
 
     companion object {
+        /** Three missed heartbeats (the server sends one every 30 s). */
+        const val STREAM_READ_TIMEOUT_MS = 90_000L
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)

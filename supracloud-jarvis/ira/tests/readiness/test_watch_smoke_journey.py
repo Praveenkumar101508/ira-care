@@ -274,7 +274,7 @@ def test_api_wrist_plays_the_watch_against_a_fake_server(smoke, tmp_path):
     fall_help = [p for p in posts if p[0].endswith("/help") and (p[1] or {}).get("via") == "fall"]
     assert len(fall_help) == 1 and fall_help[0][1]["incident_id"] == falls[0][1]["incident_id"]
     # A reminder's buttons: "Later" answers the open check-in with the choice, by button.
-    state["due"] = {"checkin": {"id": "c-1", "question_text": "Ada, it's time for the tablet.", "question_kind": "medication", "reminder_id": "r-1"}}
+    state["due"] = {"checkin": {"id": "c-1", "question_text": "Praveen, it's time for the tablet.", "question_kind": "medication", "reminder_id": "r-1"}}
     state["sos"] = {"state": "idle"}
     assert w.wait_text("Later", 0.1) is not None
     assert w.tap("Later") == "Later"
