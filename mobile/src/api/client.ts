@@ -1,3 +1,4 @@
+import type { HealthKind } from '../health/health';
 import type { AlertOutcome, AccessNotes, CarePlan, Medication, TalkLine, TalkReply,
   Alert, Checkin, CircleMember, CommunicationProfile, ConsentList, Device, LoginResponse, Memory, Person, PersonStatus, Reminder, Report, Visit, VisitOutcome, WorkspaceList,
 } from './types';
@@ -307,6 +308,22 @@ export class CareClient {
       throw new ApiError(0, 'The connection was lost before IRA finished answering.');
     }
     return out;
+  }
+
+  /** The wellness readings the person shares with their circle (D-142). */
+  async healthSharing(personId: string): Promise<{ shared: HealthKind[] }> {
+    return this.request<{ shared: HealthKind[] }>('GET', `/api/v1/care/people/${personId}/health/sharing`);
+  }
+
+  /** The person's own choice: the kinds named are shared, every other kind is not. */
+  async setHealthSharing(personId: string, kinds: HealthKind[]): Promise<{ shared: HealthKind[] }> {
+    return this.request<{ shared: HealthKind[] }>('PUT', `/api/v1/care/people/${personId}/health/sharing`, { kinds });
+  }
+
+  /** Readings from the person's own phone; the server stores only shared kinds and names the rest. */
+  async sendHealth(personId: string, origin: 'health_connect' | 'apple_health', app: string,
+                   readings: { kind: HealthKind; value: number; recorded_at: string }[]): Promise<{ stored: number; not_shared: HealthKind[] }> {
+    return this.request('POST', `/api/v1/care/people/${personId}/health`, { origin, origin_app: app.slice(0, 60), readings });
   }
 
   async askNow(personId: string): Promise<void> {

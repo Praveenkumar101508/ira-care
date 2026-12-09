@@ -1460,6 +1460,9 @@
     "expo-asset@11.0.5": [
       "Author (package.json): 650 Industries, Inc."
     ],
+    "expo-build-properties@0.13.3": [
+      "Author (package.json): 650 Industries, Inc."
+    ],
     "expo-constants@17.0.8": [
       "Author (package.json): 650 Industries, Inc."
     ],
@@ -1471,6 +1474,9 @@
     ],
     "expo-font@13.0.4": [
       "Author (package.json): 650 Industries, Inc."
+    ],
+    "expo-health-connect@0.1.1": [
+      "Author (package.json): matinzd"
     ],
     "expo-image-loader@5.0.0": [
       "Author (package.json): 650 Industries, Inc."
@@ -2248,6 +2254,9 @@
     ],
     "react-is@18.3.1": [
       "Copyright (c) Facebook, Inc. and its affiliates."
+    ],
+    "react-native-health-connect@3.3.3": [
+      "Copyright (c) 2022 Matin Zadeh Dolatabad"
     ],
     "react-native-web@0.19.13": [
       "Copyright (c) Nicolas Gallagher.",

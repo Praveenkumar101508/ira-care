@@ -17,6 +17,8 @@ import { PairWatchScreen } from './screens/PairWatchScreen';
 import { PersonScreen } from './screens/PersonScreen';
 import { TalkScreen } from './screens/TalkScreen';
 import { WorkspaceScreen } from './screens/WorkspaceScreen';
+import { makeHealthConnect } from './health/healthConnect';
+import { MyHealthScreen } from './screens/MyHealthScreen';
 import { HomeTab } from './shell/HomeTab';
 import { SettingsTab, pickPhoto } from './shell/SettingsTab';
 import { TabBar } from './shell/TabBar';
@@ -29,7 +31,7 @@ const DEFAULT_BASE_URL: string =
 /** How often the app refreshes while open. */
 export const REFRESH_MS = 30_000;
 
-type Overlay = { name: 'talk' } | { name: 'pair' } | null;
+type Overlay = { name: 'talk' } | { name: 'pair' } | { name: 'health' } | null;
 
 /** Tell the server the sign-in is over, so the refresh token cannot be used again. Bounded, like
  *  push: a phone with no connection still signs out at once. */
@@ -113,6 +115,8 @@ export default function App() {
     setSession(null);
   }, [forgetAccount, session]);
 
+  // Health Connect on Android; null on the web and on a phone without it (the screen says so).
+  const healthStore = useMemo(() => makeHealthConnect(), []);
   const person = useMemo(() => pickPerson(people, memberships, personId ?? appearance.selected_person_id), [people, memberships, personId, appearance.selected_person_id]);
 
   const refresh = useCallback(async () => {
@@ -214,12 +218,14 @@ export default function App() {
 
   const body = overlay?.name === 'talk' && person && isWearerOf(memberships, person.id) ? (
     <TalkScreen person={person} onSend={(t, onSentence) => c.talk(person.id, t, onSentence)} onBack={() => setOverlay(null)} />
+  ) : overlay?.name === 'health' && person && isWearerOf(memberships, person.id) ? (
+    <MyHealthScreen person={person} store={healthStore} api={c} onHelp={help} onTalk={() => setOverlay({ name: 'talk' })} onBack={() => setOverlay(null)} />
   ) : overlay?.name === 'pair' && person ? (
     <PairWatchScreen client={c} person={person} onBack={() => { setOverlay(null); void refreshPerson(); }} />
   ) : tab === 'home' ? (
     <HomeTab
       d={{ experience, memberships, people, person, device: status?.devices[0], alerts, visits, reminders, lastCheckin: status?.last_checkin, cardOrder: appearance.card_order, error }}
-      a={{ onHelp: help, onTalk: () => setOverlay({ name: 'talk' }), onAlerts: () => setTab('alerts'), onCare: () => setTab('care'), onSettings: () => setTab('settings'),
+      a={{ onHelp: help, onTalk: () => setOverlay({ name: 'talk' }), onHealth: person && isWearerOf(memberships, person.id) ? () => setOverlay({ name: 'health' }) : undefined, onAlerts: () => setTab('alerts'), onCare: () => setTab('care'), onSettings: () => setTab('settings'),
         onSwitchPerson: switchPerson, onOnMyWay: (al) => { void act(() => c.acknowledge(al.id)); },
         onArrive: (v) => { void act(() => c.arrive(v.id)); }, onDepart: () => setTab('care'),
         onReminder: (r, action) => { void act(() => c.actOnReminder(r.id, action)); },
