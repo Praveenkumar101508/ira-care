@@ -769,3 +769,10 @@ class ResearchHeartRun(BaseModel):
         if (self.sample is None) == (self.recording is None):
             raise ValueError("give either a sample name or a recording, not both")
         return self
+
+
+class SupportLookup(BaseModel):
+    """The operator console's Support page: find an organisation by name, short name, care team name
+    or a member's e-mail address, with the reason for looking (care/operator.py, D-136)."""
+    query: str = Field(..., min_length=2, max_length=120)
+    reason: str = Field(..., min_length=10, max_length=300)

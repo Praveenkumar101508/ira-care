@@ -61,6 +61,7 @@ export function TopBar() {
             <Link href="/search">Search</Link>
         {session.role === 'workspace_admin' ? <Link href="/billing">Plan</Link> : null}
         {session.role === 'workspace_admin' ? <Link href="/research/heart">Research</Link> : null}
+        {deploymentAdmin ? <Link href="/admin" data-testid="nav-operator">Operator</Link> : null}
         {deploymentAdmin ? <Link href="/admin/devices" data-testid="nav-deployment">Deployment</Link> : null}
           </nav>
           <span className="muted who">{session.workspaceName} · {roleWords(session.role)}</span>

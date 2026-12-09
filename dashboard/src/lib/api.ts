@@ -4,6 +4,7 @@ import type { AlertOutcome,
 } from './types';
 import type { ResearchResult, ResearchSample } from './research';
 import type { AdminMe, Instruction, StepUpResult } from './deviceAdmin';
+import type { AuditEntry, Fleet, Health, Lookup, Organisations, Updates } from './operator';
 
 /** `body` is the server's answer as sent, when it was readable, so a screen can read a code
  *  the message alone does not carry (a refusal that asks the person to confirm who they are). */
@@ -149,6 +150,14 @@ export class Api {
   memory(id: string) { return this.req<{ memory: Memory[] }>('GET', `/api/v1/care/people/${id}/memory`).then((o) => o.memory); }
   accessLog(id: string) { return this.req<{ entries: AccessEntry[] }>('GET', `/api/v1/care/people/${id}/access-log?limit=200`).then((o) => o.entries); }
   personDevices(id: string) { return this.req<{ devices: Device[]; count: number }>('GET', `/api/v1/care/people/${id}/devices`).then((o) => o.devices); }
+
+  /** The operator console (D-137): aggregates across every organisation, behind the same grant. */
+  operatorOrganisations() { return this.req<Organisations>('GET', '/api/v1/care/operator/organisations', undefined, false); }
+  operatorFleet() { return this.req<Fleet>('GET', '/api/v1/care/operator/fleet', undefined, false); }
+  operatorHealth() { return this.req<Health>('GET', '/api/v1/care/operator/health', undefined, false); }
+  operatorUpdates() { return this.req<Updates>('GET', '/api/v1/care/operator/updates', undefined, false); }
+  operatorAudit() { return this.req<{ entries: AuditEntry[]; count: number }>('GET', '/api/v1/care/operator/audit', undefined, false).then((o) => o.entries); }
+  operatorLookup(query: string, reason: string) { return this.req<Lookup>('POST', '/api/v1/care/operator/support/lookups', { query, reason }, false); }
 
   /** Deployment administration (D-085, D-089): a grant the operator writes, never a care role. */
   deploymentAdminMe() { return this.req<AdminMe>('GET', '/api/v1/care/deployment-admin/me'); }
