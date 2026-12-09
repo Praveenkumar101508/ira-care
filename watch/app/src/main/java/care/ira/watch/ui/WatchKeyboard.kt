@@ -9,12 +9,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -117,12 +119,15 @@ fun WatchTextField(
         keyboardActions = KeyboardActions(onDone = { onDone() }),
         textStyle = TextStyle(color = Color.White, fontSize = fontSize),
         cursorBrush = SolidColor(Color.White),
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = description },
+        // At least 44 dp tall, like every control (AccessibilityTest): at 11 sp with 8 dp of padding the box
+        // was 42 dp, under the emulator journey's minimum (run 48204489053, the test-server screen).
+        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics { contentDescription = description },
         decorationBox = { inner ->
             Box(
-                Modifier.fillMaxWidth()
+                Modifier.fillMaxWidth().heightIn(min = 44.dp)
                     .border(1.dp, Color.Gray, RoundedCornerShape(10.dp))
                     .padding(horizontal = 8.dp, vertical = 8.dp),
+                contentAlignment = Alignment.CenterStart,
             ) {
                 if (value.text.isEmpty()) Text(placeholder, color = Color.Gray, fontSize = fontSize)
                 inner()

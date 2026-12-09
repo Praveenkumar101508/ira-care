@@ -51,4 +51,15 @@ class AccessibilityTest {
         // The rule has teeth: the files hold controls at all.
         assertTrue(files.all { Regex("fillMaxWidth\\(\\)\\.height\\(\\d+\\.dp\\)").containsMatchIn(it.readText()) })
     }
+
+    /**
+     * The text field (the pairing code, the test-server address) is a control too, and Compose gives it
+     * no minimum touch size: at 11 sp with 8 dp of padding it was 42 dp (84 px at 320 dpi) on the
+     * test-server screen in the emulator journey of 9 December 2026 (run 48204489053).
+     */
+    @Test
+    fun `the watch text field is at least 44 dp tall`() {
+        val field = File("src/main/java/care/ira/watch/ui/WatchKeyboard.kt").readText().substringAfter("fun WatchTextField(")
+        assertTrue(field.contains("heightIn(min = 44.dp)"))
+    }
 }
