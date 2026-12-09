@@ -936,3 +936,11 @@ def test_the_test_server_now_line_is_read_below_the_fold_and_a_bottom_edge_butto
     # on_screen: the bottom tenth of the face is the edge.
     assert smoke.on_screen({"bounds": "[40,400][414,444]"}, (454, 454)) is False
     assert smoke.on_screen({"bounds": "[40,300][414,344]"}, (454, 454)) is True
+
+
+def test_the_test_server_screen_is_known_by_its_save_button_when_the_title_has_scrolled_away(smoke):
+    # Run 48264270091: a refused Save left the keyboard up and the title off the face; the journey took the
+    # screen for the pairing screen, never pressed Back, and typed the pairing code into the address field.
+    assert smoke.on_test_server([{"text": "Test server"}])
+    assert smoke.on_test_server([{"text": "Save"}, {"text": "Back"}])
+    assert not smoke.on_test_server([{"text": "Pair this watch"}, {"text": "Pair"}])

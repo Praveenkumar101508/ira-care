@@ -248,6 +248,12 @@ def screen_size(wm_size: str) -> tuple[int, int] | None:
     return (int(found[-1][0]), int(found[-1][1])) if found else None
 
 
+def on_test_server(nodes: list[dict]) -> bool:
+    """Whether the face shows the debug build's Test server screen: its title, or its Save button when the
+    column has scrolled the title away (the pairing screen has no Save)."""
+    return find(nodes, text=TEST_SERVER_TITLE) is not None or find(nodes, text="Save") is not None
+
+
 def has_bounds(node: dict | None) -> bool:
     """Whether a dumped node takes up any space: a node laid out past the edge of a column that does not
     scroll is in the dump with bounds [0,0][0,0], and no tap can reach it."""
@@ -1670,7 +1676,8 @@ class Smoke:
 
     def back_to_pairing(self) -> dict | None:
         """The pairing screen, from the Test server screen (its Back button) or wherever the face is."""
-        if find(self.dump(), text=TEST_SERVER_TITLE) is not None:
+        self.close_keyboard()
+        if on_test_server(self.dump()):
             self.tap_node(self.bring_into_view(text="Back"))
         return self.wait_for_app_screen(self.a.ui_timeout, text=PAIR_TITLE)
 
@@ -1724,8 +1731,11 @@ class Smoke:
             reason = self.read_message_line(lambda text: text in TEST_SERVER_REFUSALS)
             if reason is None:
                 time.sleep(2)
+        # A refused Save can leave the keyboard up, the column scrolled to the field and the title off the face
+        # (run 48264270091): close it, and know the screen by its title or its Save button.
+        self.close_keyboard()
         nodes = self.dump()
-        still = find(nodes, text=TEST_SERVER_TITLE) is not None
+        still = on_test_server(nodes)
         self.save_dump("test_server_refused")
         shot = self.shot("test_server_refused")
         self.step("test_server_refuses_bad_address", typed is not None and saved and reason is not None and still, t0,
