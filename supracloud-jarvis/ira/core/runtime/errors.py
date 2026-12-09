@@ -73,6 +73,10 @@ PAYLOAD_TOO_LARGE = ErrorCode("payload_too_large", 413, "The request body is too
 RATE_LIMITED = ErrorCode("rate_limited", 429, "Too many requests. Slow down.", retryable=True)
 QUOTA_EXCEEDED = ErrorCode("quota_exceeded", 429, "The usage quota for this plan is exhausted.")
 INTERNAL_ERROR = ErrorCode("internal_error", 500, "An internal error occurred.")
+SEALED_RECORD_UNREADABLE = ErrorCode(
+    "sealed_record_unreadable", 503,
+    "A sealed record could not be opened: it was sealed with a key this server does not hold. "
+    "Nothing was changed. Tell the care team.")
 NOT_IMPLEMENTED = ErrorCode("not_implemented", 501, "This capability is not available.")
 DEPENDENCY_UNAVAILABLE = ErrorCode(
     "dependency_unavailable", 503, "A required service is unavailable.", retryable=True)
@@ -242,6 +246,21 @@ def install_error_handlers(app) -> None:
     for _cls in _database_unreachable_errors():
         app.add_exception_handler(_cls, _database_unreachable)
 
+    try:
+        from core.connectors.care_access_notes import AccessNotesUnavailable
+    except Exception:  # noqa: BLE001 - a build without the care connectors still gets the rest
+        AccessNotesUnavailable = None  # type: ignore[assignment]
+
+    if AccessNotesUnavailable is not None:
+        @app.exception_handler(AccessNotesUnavailable)
+        async def _sealed_record(request: Request, exc: Exception):  # noqa: ARG001
+            # The sealed entry instructions could not be opened: the row was changed, or the
+            # server's key is not the one they were sealed with. Said in words, as a 503 that is
+            # not retryable (asking again changes nothing). Found by the button sweep of 9 December
+            # 2026, where it escaped as a 500 and the browser showed a CORS error in its place.
+            logger.error("sealed record could not be opened", extra={"error_code": SEALED_RECORD_UNREADABLE.code})
+            return _json(SEALED_RECORD_UNREADABLE.status, error_response(SEALED_RECORD_UNREADABLE), request)
+
     @app.exception_handler(Exception)
     async def _unhandled(request: Request, exc: Exception):  # noqa: ARG001
         # Full traceback to the internal log, where the redaction filter runs.
@@ -249,8 +268,53 @@ def install_error_handlers(app) -> None:
         logger.error("unhandled error", exc_info=True, extra={"error_code": INTERNAL_ERROR.code})
         return _json(INTERNAL_ERROR.status, error_response(INTERNAL_ERROR), request)
 
+    # The handler above runs in Starlette's ServerErrorMiddleware, which is outside every other
+    # layer, so its response never passes back through CORSMiddleware: a browser on another origin
+    # saw "blocked by CORS policy" and never the 500 or its request id. This layer answers the same
+    # envelope from inside the stack, so the headers are kept. Added here, before the application
+    # adds CORS, it sits inside it. The outer handler stays for errors raised by the layers above.
+    app.add_middleware(EnvelopeOnUnhandledError)
+
     # Keep FastAPI's HTTPException import used, and make the mapping explicit.
     _ = HTTPException
+
+
+class EnvelopeOnUnhandledError:
+    """Pure ASGI: an exception no handler took becomes the internal-error envelope from inside the
+    middleware stack, so CORS (and any other outer layer) still decorates the response. An error
+    after the response has started is re-raised; there is nothing left to say in its place."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        started = False
+
+        async def _send(message) -> None:
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, receive, _send)
+        except Exception:  # noqa: BLE001 - this is the catch-all, by design
+            if started:
+                raise
+            from fastapi.responses import JSONResponse
+            logger.error("unhandled error", exc_info=True, extra={"error_code": INTERNAL_ERROR.code})
+            # request.state is scope["state"], which survives the unwind; the ContextVar may not.
+            rid = (scope.get("state") or {}).get("request_id") or get_request_id()
+            body = error_response(INTERNAL_ERROR)
+            if rid:
+                body["request_id"] = rid
+            response = JSONResponse(status_code=INTERNAL_ERROR.status, content=body)
+            if rid:
+                response.headers["X-Request-ID"] = rid
+            await response(scope, receive, send)
 
 
 def _database_unreachable_errors() -> tuple[type, ...]:

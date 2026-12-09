@@ -2648,3 +2648,25 @@ quantised base itself offers a named person on 91 of 149 distress turns where th
 
 **Tests.** `tests/readiness/test_holdout_result_run10.py` (4), `test_served_result_run10.py` (5),
 `test_closure_consistency.py`.
+
+## D-136 An error that escapes a route still answers as the API does: in words, with its request id and its CORS headers (9 December 2026)
+
+**Context.** The button sweep of 9 December 2026 pressed "Show entry instructions" on a record whose
+sealed notes had been written by a server holding another encryption key. `AccessNotesUnavailable` escaped
+the route as a 500, and because Starlette answers an unhandled error in its outermost layer, outside
+`CORSMiddleware`, the browser reported "blocked by CORS policy" and showed neither the status nor the
+request id. (D-134 and D-135 are recorded on other branches of the same programme.)
+
+**Decision.**
+- A sealed record that cannot be opened is a `503 sealed_record_unreadable`, not retryable, saying in words
+  that it was sealed with a key this server does not hold and that nothing was changed. The handler lives
+  with the other envelope handlers in `core/runtime/errors.py`, so every route that opens sealed notes is
+  covered, now and later.
+- An exception no handler took is answered from inside the middleware stack (`EnvelopeOnUnhandledError`,
+  added by `install_error_handlers` before the application adds CORS), with the same internal-error
+  envelope and request id, so CORS and any other outer layer still decorate the response. Starlette's own
+  outer handler stays for errors raised by the layers above it. An error after the response has started is
+  re-raised: there is nothing left to say in its place.
+
+**Tests.** `tests/readiness/test_care_api_error_handlers.py`: a sealed record answers 503 in words; a crash
+answers 500 with `Access-Control-Allow-Origin` and `X-Request-ID`. Both fail before the change.
