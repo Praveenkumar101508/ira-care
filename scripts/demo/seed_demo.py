@@ -96,7 +96,8 @@ PEOPLE = [
 ]
 # Seeded readings are sample data, never anyone's real health: stored with this source so every
 # screen labels them "Sample reading". A real watch's readings arrive with source "watch".
-SAMPLE_SOURCE = sample_data.SAMPLE_READING_SOURCE
+SAMPLE_SOURCE = "simulator"
+assert SAMPLE_SOURCE == sample_data.SAMPLE_READING_SOURCE, "the seed and the server must agree on the sample source"
 
 
 def principal_for(user_id, tenant_id, workspace_id, role):
