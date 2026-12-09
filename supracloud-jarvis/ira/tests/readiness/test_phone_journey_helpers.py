@@ -367,4 +367,21 @@ def test_a_switch_that_only_changes_its_checked_state_counts_as_a_change_and_the
     # A press that promises nothing in particular is given time to show its change before it is called dead.
     text = (ROOT / "scripts/emulator/phone_smoke.py").read_text(encoding="utf-8")
     loop = text[text.index("def press_everything("):text.index("def install_voice(")]
-    assert 'self.wait_for(lambda n: control_outcome(before, n, expect)["changed"], 8)' in loop
+    assert 'self.wait_for(lambda n: control_outcome(before, n, expect)["ok"], 20 if expect else 8)' in loop
+
+
+def test_a_press_may_promise_a_selection_and_a_press_that_changed_nothing_is_tried_once_more(kit):
+    """Run 48227769496: the tap on Light did not take (the dump showed Follow the phone still selected; an
+    emulator drops a tap now and then), so Follow the phone, pressed next, changed nothing and was called
+    dead. A press can now promise which choice must be selected afterwards ("selected:mode-light"), and a
+    press that changed nothing after its wait is tapped once more, with the number of taps recorded."""
+    before = [node("Light", rid="mode-light"), node("Follow the phone", rid="mode-system", selected=True)]
+    after = [node("Light", rid="mode-light", selected=True), node("Follow the phone", rid="mode-system")]
+    assert kit.control_outcome(before, after, expect="selected:mode-light")["ok"]
+    assert kit.control_outcome(before, after, expect="selected:mode-system")["expected_seen"] is False
+    assert kit.control_outcome(before, after, expect="selected:mode-system")["ok"] is False
+    text = (ROOT / "scripts/emulator/phone_smoke.py").read_text(encoding="utf-8")
+    family = re.search(r"FAMILY_PRESSES: list\[tuple\] = \[(.*?)\n\]", text, re.S).group(1)
+    assert '("mode-light", "selected:mode-light", "stay")' in family and '("mode-system", "selected:mode-system",' in family
+    loop = text[text.index("def press_everything("):text.index("def install_voice(")]
+    assert "taps" in loop and "for taps in (1, 2):" in loop

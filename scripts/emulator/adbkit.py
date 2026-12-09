@@ -139,9 +139,10 @@ def screen_ids(nodes: list[dict]) -> list[str]:
 
 
 def control_outcome(before: list[dict], after: list[dict], expect: str | None = None) -> dict:
-    """What a press did, from the screen before and after it: whether anything changed (ids or words),
-    whether the id it should bring up is there, and whether the app showed a crash. A press that changes
-    nothing is a dead button; a crash word is a bug whatever else happened."""
+    """What a press did, from the screen before and after it: whether anything changed (ids, words, a
+    selection or a switch), whether what it promised is there (an id on screen, or "selected:<id>"), and
+    whether the app showed a crash. A press that changes nothing is a dead button; a crash word is a bug
+    whatever else happened."""
     ids_before, ids_after = screen_ids(before), screen_ids(after)
     words_before = [n.get("text", "") for n in before if n.get("text")]
     words_after = [n.get("text", "") for n in after if n.get("text")]
@@ -153,7 +154,13 @@ def control_outcome(before: list[dict], after: list[dict], expect: str | None = 
     checked_before = [bare(n) for n in before if n.get("checked") == "true"]
     checked_after = [bare(n) for n in after if n.get("checked") == "true"]
     crash = next((w for w in words_after for c in CRASH_WORDS if c in w), None)
-    expected_seen = expect is None or any(i == expect for i in ids_after)
+    # What the press promised: an id on screen, or "selected:<id>", that choice selected (run 48227769496).
+    if expect is None:
+        expected_seen = True
+    elif expect.startswith("selected:"):
+        expected_seen = expect[len("selected:"):] in chosen_after
+    else:
+        expected_seen = any(i == expect for i in ids_after)
     changed = (ids_before != ids_after or words_before != words_after
                or chosen_before != chosen_after or checked_before != checked_after)
     return {"changed": changed, "expected_seen": expected_seen, "crash": crash,

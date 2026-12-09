@@ -59,7 +59,7 @@ FAMILY_PRESSES: list[tuple] = [
     ("tab-status", "ask-now", "stay"), ("ask-now", None, "home"),
     ("tab-alerts", None, "home"),
     ("tab-settings", "settings-appearance", "stay"),         # the family home has no "Who sees what" card (run 48198865088)
-    ("settings-appearance", "mode-light", "stay"), ("mode-light", None, "stay"), ("mode-system", None, "settings-back"),
+    ("settings-appearance", "mode-light", "stay"), ("mode-light", "selected:mode-light", "stay"), ("mode-system", "selected:mode-system", "settings-back"),
     ("settings-accessibility", "contrast", "stay"), ("contrast", None, "stay"), ("contrast", None, "stay"),
     ("motion", None, "stay"), ("motion", None, "settings-back"),
     ("settings-notifications", "register-push", "stay"), ("register-push", None, "settings-back"),
@@ -665,18 +665,23 @@ class PhoneSmoke:
             if (not found or under_tab_bar(before, find_id(before, rid))) and self.scroll_to_id(rid, swipes=FAR_DOWN.get(rid, 4)):
                 before = self.dump()
                 found = True
+            taps = 0
             if found:
-                self.tap_id(rid, before)
-                time.sleep(2.5)
                 # What it promised, up to 20 s; or, promising nothing in particular, any change, up to 8 s more
-                # (run 48212842741: a selection that the dump showed late was called a dead button).
-                after = (self.wait_for(lambda n: find_id(n, expect) is not None, 20) if expect
-                         else self.wait_for(lambda n: control_outcome(before, n, expect)["changed"], 8))
-                out = control_outcome(before, after, expect)
+                # (run 48212842741: a selection that the dump showed late was called a dead button). A press
+                # that changed nothing by then is tapped once more (run 48227769496: the emulator dropped the
+                # tap on Light); the number of taps is recorded, so a second tap is never hidden.
+                for taps in (1, 2):
+                    self.tap_id(rid, before)
+                    time.sleep(2.5)
+                    after = self.wait_for(lambda n: control_outcome(before, n, expect)["ok"], 20 if expect else 8)
+                    out = control_outcome(before, after, expect)
+                    if out["changed"]:
+                        break
             else:
                 after = before
                 out = {"changed": False, "expected_seen": False, "crash": None, "ok": False, "ids_after": screen_ids(before)[:12]}
-            rows.append({"control": rid, "found": found, **out, "words": visible_text(after)[:5]})
+            rows.append({"control": rid, "found": found, "taps": taps, **out, "words": visible_text(after)[:5]})
             if not out["ok"]:
                 self.shot(f"{who}_press_{rid}")
             if then == "home":
