@@ -2649,6 +2649,40 @@ quantised base itself offers a named person on 91 of 149 distress turns where th
 **Tests.** `tests/readiness/test_holdout_result_run10.py` (4), `test_served_result_run10.py` (5),
 `test_closure_consistency.py`.
 
+## D-134 The demonstration names only the team, and seeded health data says it is sample data (8 December 2026)
+
+**Owner's choice.** On 8 December 2026 the owner asked that nothing in IRA CARE name anyone but the team: Praveen
+Kamineti (who wears the real test watch and coordinates care through the existing staff account), Uday (the second
+person looked after) and Sravani Perni (family and carer). The made-up people of D-064 (Ada Hartley, Bert Lowe) are
+gone from every screen, message, check-in question, seed row, journey and test fixture.
+
+**Decision.**
+- `scripts/demo/seed_demo.py` seeds Praveen Kamineti and Uday as the people looked after, with Sravani Perni and
+  Praveen in their circles. The wearer's own login (`praveen.watch@example.com`) is a second account for the same
+  person, linked to his circle with the relationship "self", so the phone app's wearer view can be signed into.
+  E-mail addresses stay at example.com and telephone numbers in the range reserved for fiction; no real contact
+  details are kept anywhere.
+- Seeded readings are sample data and are stored as such: `record_report` gains a `source` argument (checked against
+  the `care_vitals.source` values the schema already allows) and the seed records `simulator`; a device's report is
+  recorded as `watch`, as before, and no route lets a device choose its source. The seeded alert carries
+  `details.sample = true`. The dashboard and the family app show a "Sample reading" / "Sample alert" badge for these
+  and no badge for anything a real watch sent, so a reviewer can never mistake the sample week for a person's health.
+  No migration was needed.
+- `docs/BUILD_RULES.md` rule 1 and `supracloud-jarvis/ira/tests/test_demo_data_rules.py` enforce it: only the three
+  names in the demonstration files, the former names in none of the demonstration, emulator or browser journey files,
+  every seeded report recorded with the sample source. Unit-test fixtures across the server, dashboard, family app and
+  watch use the same names; a test that needs more distinct actors than three uses role words.
+- **Left as recorded.** The frozen evaluation corpora (`tests/care/eval/*.jsonl`), the conversation training set and
+  its name lists (`scripts/training/`), the round 9 scenario script, the evidence records under `docs/evidence/**` and
+  `docs/ai/conversation/`, the film as recorded, and earlier entries of this log keep the names of their day: they are
+  evidence of what ran, and editing them would change what the hashes and the hold-out results describe. Each
+  evidence page that names the old people carries a note saying the names changed under this decision. Code comments
+  that quote a recorded model reply keep the quotation.
+
+**Tests.** `tests/test_demo_data_rules.py` (8), `tests/tenancy/test_care_continuous_db.py`
+(`test_readings_record_their_source_and_a_watch_is_never_sample`), `dashboard/src/__tests__/{view,alertcard,person_live}`,
+`mobile/src/__tests__/model.test.ts`.
+
 ## D-135 A refusal is explained in words, never shown as a status number, and is not retried (8 December 2026)
 
 **Context.** The button sweep of 8 December 2026 (`e2e/button_sweep.spec.ts`, `docs/evidence/BUTTON_SWEEP_2026-12.md`)

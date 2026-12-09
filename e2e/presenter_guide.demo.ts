@@ -11,7 +11,7 @@ import { API, Api, DASH, appSignIn, dashboardSignIn, info, login } from './helpe
 const i = info();
 const coordinator = login(i, 'coordinator');
 const family = login(i, 'family');
-const ada = i.people.find((p) => p.display_name.startsWith('Ada'))!;
+const wearer = i.people.find((p) => p.display_name.startsWith('Praveen'))!;
 const OUTCOME = 'false_alarm';
 const OUT = process.env.PRESENTER_EVIDENCE ?? 'presenter-guide-evidence';
 mkdirSync(OUT, { recursive: true });
@@ -36,10 +36,10 @@ test.beforeAll(async ({ browser }) => {
 
 test.afterAll(async () => { await ctx?.close(); });
 
-test('check before the audience: the dashboard lists Ada Hartley and Bert Lowe', async () => {
+test('check before the audience: the dashboard lists Praveen Kamineti and Uday', async () => {
   await dashboardSignIn(dash, coordinator);
-  await expect(dash.getByText('Ada Hartley').first()).toBeVisible();
-  await expect(dash.getByText('Bert Lowe').first()).toBeVisible();
+  await expect(dash.getByText('Praveen Kamineti').first()).toBeVisible();
+  await expect(dash.getByText('Uday').first()).toBeVisible();
   await shot(dash, '01_people');
 });
 
@@ -47,20 +47,20 @@ test('check before the audience: the presenter page pairs the watch with the dev
   // The device key takes effect as it is typed (the Pair button is for a pairing code).
   const server = presenter.getByLabel('Server');
   if (!(await server.inputValue())) await server.fill(API);
-  await presenter.getByTestId('token').fill(ada.device_token);
+  await presenter.getByTestId('token').fill(wearer.device_token);
   await expect(presenter.getByTestId('link-state')).toHaveText('watch paired, online', { timeout: 60_000 });
   await expect(watch.getByTestId('watch-text')).toHaveText(/All well/, { timeout: 60_000 });
   await shot(presenter, '02_presenter_paired');
 });
 
-test('minute 0 to 1: Ada\'s record shows the watch line and the profile\'s address', async () => {
-  await dash.goto(`${DASH}/people/${ada.id}`); await dash.waitForLoadState('networkidle');
+test('minute 0 to 1: Praveen\'s record shows the watch line and the profile\'s address', async () => {
+  await dash.goto(`${DASH}/people/${wearer.id}`); await dash.waitForLoadState('networkidle');
   // The watch line fills in once the freshly paired watch has reported.
   await expect(async () => {
     await dash.reload(); await dash.waitForLoadState('networkidle');
     await expect(dash.getByText(/battery|on the wrist|last sync/i).first()).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 120_000 });
-  await dash.goto(`${DASH}/people/${ada.id}?tab=profile`); await dash.waitForLoadState('networkidle');
+  await dash.goto(`${DASH}/people/${wearer.id}?tab=profile`); await dash.waitForLoadState('networkidle');
   // The address is in the carer's editable home form (free text the carer controls).
   await expect(async () => {
     const values = await dash.locator('input, textarea').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
@@ -73,7 +73,7 @@ test('minute 1 to 3: a check-in asked now, answered on the watch, shown as a sum
   // The guide presses "Ask IRA to check in now" in the family app, signed in as Praveen.
   const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
   await appSignIn(phone, coordinator);
-  await phone.getByText(/^Ada/).first().click();
+  await phone.getByText(/^Praveen/).first().click();
   const tap = async () => {
     const asked = phone.waitForResponse((r) => r.url().includes('/checkins/ask-now') && r.request().method() === 'POST', { timeout: 30_000 });
     await phone.getByRole('button', { name: 'Ask IRA to check in now' }).click();
@@ -86,9 +86,9 @@ test('minute 1 to 3: a check-in asked now, answered on the watch, shown as a sum
     await shot(phone, '04a_family_quiet_hours');
     // The guide's advice for a demonstration at night: change the quiet hours first, then ask again.
     const api = await Api.signIn(i, coordinator);
-    const settings = await api.req<Record<string, unknown>>('GET', `/api/v1/care/people/${ada.id}/settings`);
+    const settings = await api.req<Record<string, unknown>>('GET', `/api/v1/care/people/${wearer.id}/settings`);
     const body = Object.fromEntries(Object.entries(settings).filter(([k]) => !['person_id', 'tenant_id', 'workspace_id', 'set_by', 'updated_at'].includes(k)));
-    await api.req('PUT', `/api/v1/care/people/${ada.id}/settings`, { ...body, quiet_start: '00:00', quiet_end: '00:00' });
+    await api.req('PUT', `/api/v1/care/people/${wearer.id}/settings`, { ...body, quiet_start: '00:00', quiet_end: '00:00' });
     status = await tap();
   }
   expect(status).toBe(201);
@@ -99,7 +99,7 @@ test('minute 1 to 3: a check-in asked now, answered on the watch, shown as a sum
   await watch.getByTestId('typed').fill("I'm fine, I had my tablet with breakfast");
   await watch.getByTestId('typed').press('Enter');
   await expect(watch.getByTestId('watch-text')).not.toHaveText(/\?$/, { timeout: 60_000 });
-  await dash.goto(`${DASH}/people/${ada.id}?tab=timeline`); await dash.waitForLoadState('networkidle');
+  await dash.goto(`${DASH}/people/${wearer.id}?tab=timeline`); await dash.waitForLoadState('networkidle');
   // A summary, never the person's words.
   await expect(dash.getByText(/taken the morning tablets|answered/i).first()).toBeVisible({ timeout: 60_000 });
   await expect(dash.getByText("I'm fine, I had my tablet with breakfast")).toHaveCount(0);
@@ -149,7 +149,7 @@ test('minute 3 to 6: three high readings ask "Are you OK?", then the server open
   await phone.context().close();
   // Close it so the fall section starts from a quiet watch.
   const api = await Api.signIn(i, coordinator);
-  const { alerts } = await api.req<{ alerts: { id: string; status: string }[] }>('GET', `/api/v1/care/alerts?person_id=${ada.id}`);
+  const { alerts } = await api.req<{ alerts: { id: string; status: string }[] }>('GET', `/api/v1/care/alerts?person_id=${wearer.id}`);
   for (const a of alerts.filter((x) => x.status !== 'resolved')) {
     await api.req('POST', `/api/v1/care/alerts/${a.id}/resolve`, { outcome: OUTCOME, resolution: 'Presenter guide run.' });
   }
@@ -168,7 +168,7 @@ test('minute 6 to 8: a fall left to run out carries the location 2 km from home;
   }).toPass({ timeout: 120_000 });
   await shot(dash, '13_fall_away_from_home');
   const api = await Api.signIn(i, coordinator);
-  const { alerts } = await api.req<{ alerts: { id: string; status: string }[] }>('GET', `/api/v1/care/alerts?person_id=${ada.id}`);
+  const { alerts } = await api.req<{ alerts: { id: string; status: string }[] }>('GET', `/api/v1/care/alerts?person_id=${wearer.id}`);
   for (const a of alerts.filter((x) => x.status !== 'resolved')) {
     await api.req('POST', `/api/v1/care/alerts/${a.id}/resolve`, { outcome: OUTCOME, resolution: 'Presenter guide run.' });
   }
@@ -179,7 +179,7 @@ test('minute 6 to 8: a fall left to run out carries the location 2 km from home;
     expect((await presenter.getByTestId('log').textContent())?.match(/may have fallen/gi)?.length ?? 0).toBeGreaterThan(said);
   }).toPass({ timeout: 60_000 });
   await watch.getByTestId('ok').click();
-  await dash.goto(`${DASH}/people/${ada.id}?tab=alerts`);
+  await dash.goto(`${DASH}/people/${wearer.id}?tab=alerts`);
   await expect(async () => {
     await dash.reload();
     await expect(dash.getByText(/answered the fall check: OK/i).first()).toBeVisible({ timeout: 5_000 });
@@ -189,11 +189,11 @@ test('minute 6 to 8: a fall left to run out carries the location 2 km from home;
 
 test('minute 8 to 9: the watch comes off; the presenter page records it and no SOS opens', async () => {
   const api = await Api.signIn(i, coordinator);
-  const before = (await api.req<{ alerts: { id: string; status: string; kind: string }[] }>('GET', `/api/v1/care/alerts?person_id=${ada.id}`)).alerts
+  const before = (await api.req<{ alerts: { id: string; status: string; kind: string }[] }>('GET', `/api/v1/care/alerts?person_id=${wearer.id}`)).alerts
     .filter((a) => a.status !== 'resolved').length;
   await presenter.getByTestId('inject-off').click();
   await presenter.waitForTimeout(15_000);
-  const after = (await api.req<{ alerts: { id: string; status: string; kind: string }[] }>('GET', `/api/v1/care/alerts?person_id=${ada.id}`)).alerts
+  const after = (await api.req<{ alerts: { id: string; status: string; kind: string }[] }>('GET', `/api/v1/care/alerts?person_id=${wearer.id}`)).alerts
     .filter((a) => a.status !== 'resolved' && ['help_requested', 'suspected_fall', 'heart_rate'].includes(a.kind)).length;
   expect(after).toBeLessThanOrEqual(before);
   await shot(presenter, '15_watch_removed');
@@ -201,10 +201,10 @@ test('minute 8 to 9: the watch comes off; the presenter page records it and no S
 });
 
 test('minute 9 to 10: yesterday\'s daily report, in summaries, with no diagnosis words', async () => {
-  await dash.goto(`${DASH}/people/${ada.id}?tab=reports`); await dash.waitForLoadState('networkidle');
+  await dash.goto(`${DASH}/people/${wearer.id}?tab=reports`); await dash.waitForLoadState('networkidle');
   const make = dash.getByRole('button', { name: /Yesterday's daily report/i });
   if (await make.isVisible().catch(() => false)) await make.click();
-  await expect(dash.getByText(/^Daily report for Ada Hartley/).first()).toBeVisible({ timeout: 60_000 });
+  await expect(dash.getByText(/^Daily report for Praveen Kamineti/).first()).toBeVisible({ timeout: 60_000 });
   await expect(dash.getByText(/Check-ins: \d+ answered/).first()).toBeVisible();
   const body = (await dash.locator('main').textContent()) ?? '';
   for (const word of ['diagnosis', 'diagnosed', 'arrhythmia', 'dementia', 'atrial fibrillation']) {

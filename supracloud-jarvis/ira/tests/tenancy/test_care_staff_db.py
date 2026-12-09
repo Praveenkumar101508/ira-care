@@ -53,9 +53,9 @@ def _window(hours_from_now: float, length_h: float = 1.0) -> dict:
 
 
 async def _team(client, fam):
-    """Ada (carer: the member, "Sam"), Bea (carer: the wearer account, "Kim")."""
-    ada = await _person(client, fam, "Ada Lovelace")
-    bea = await _person(client, fam, "Bea Morgan")
+    """Praveen (carer: the member, "Sam"), Uday (carer: the wearer account, "Kim")."""
+    ada = await _person(client, fam, "Praveen Kamineti")
+    bea = await _person(client, fam, "Uday")
     sam = await _join(client, fam, ada["id"], "member", "carer", "Sam Carer")
     kim = await _join(client, fam, bea["id"], "wearer", "carer", "Kim Carer")
     return ada, bea, sam, kim
@@ -70,7 +70,7 @@ async def test_a_coordinator_plans_visits_for_everyone_and_manages_nothing(clien
     fam = families["a"]
     ada, bea, sam, kim = await _team(client, fam)
 
-    # Before the designation Sam is Ada's carer only: Bea is "not found".
+    # Before the designation Sam is Praveen's carer only: Uday is "not found".
     client.act_as(fam, "member", "member")
     assert (await client.get(f"{C}/people/{bea['id']}")).status_code == 404
     assert (await client.post(f"{C}/people/{bea['id']}/visits",
@@ -84,7 +84,7 @@ async def test_a_coordinator_plans_visits_for_everyone_and_manages_nothing(clien
     assert perms["coordinator"] is True and perms["label"] == "Care coordinator" and perms["sees_everyone"] is True
     assert perms["can_manage"] is False
 
-    # Plans and moves a visit for Bea, whose circle Sam is not in.
+    # Plans and moves a visit for Uday, whose circle Sam is not in.
     r = await client.post(f"{C}/people/{bea['id']}/visits",
                           json={**_window(2), "purpose": "Lunch and tablets", "carer_member_id": kim["id"],
                                 "carer_name": "Kim Carer"})
@@ -95,12 +95,12 @@ async def test_a_coordinator_plans_visits_for_everyone_and_manages_nothing(clien
     assert r.status_code == 200 and r.json()["planned_start"].startswith(moved["planned_start"][:16]), r.text
 
     plan = (await client.get(f"{C}/visits")).json()["visits"]
-    assert {v["person_name"] for v in plan} == {"Bea Morgan"} and plan[0]["purpose"] == "Lunch and tablets"
+    assert {v["person_name"] for v in plan} == {"Uday"} and plan[0]["purpose"] == "Lunch and tablets"
     load = (await client.get(f"{C}/caseload")).json()
     assert load["everyone"] is True
     assert {c["name"] for c in load["carers"]} == {"Sam Carer", "Kim Carer"}
     kim_entry = next(c for c in load["carers"] if c["name"] == "Kim Carer")
-    assert kim_entry["people"][0]["name"] == "Bea Morgan" and kim_entry["people"][0]["next_visit"] is not None
+    assert kim_entry["people"][0]["name"] == "Uday" and kim_entry["people"][0]["next_visit"] is not None
 
     # And manages nothing: people, circle, watches, settings, care plan, coordinators. Reading
     # the safety settings is allowed to anyone who may see the person; changing them is not.
@@ -119,7 +119,7 @@ async def test_a_coordinator_plans_visits_for_everyone_and_manages_nothing(clien
         r = await client.request(method, path, json=body)
         assert r.status_code == 403, (method, path, r.status_code, r.text)
 
-    # The access notes on Bea's profile stay with the care manager.
+    # The access notes on Uday's profile stay with the care manager.
     r = await client.get(f"{C}/people/{bea['id']}/access-notes")
     assert r.status_code in (200, 403) and (r.status_code == 403 or r.json()["allowed"] is False), r.text
 
@@ -143,13 +143,13 @@ async def test_a_carer_sees_only_their_own_caseload_and_visits(client, families)
     load = (await client.get(f"{C}/caseload")).json()
     assert load["everyone"] is False
     assert [c["name"] for c in load["carers"]] == ["Sam Carer"]
-    assert [p["name"] for p in load["carers"][0]["people"]] == ["Ada Lovelace"]
-    assert {v["person_name"] for v in (await client.get(f"{C}/visits")).json()["visits"]} == {"Ada Lovelace"}
+    assert [p["name"] for p in load["carers"][0]["people"]] == ["Praveen Kamineti"]
+    assert {v["person_name"] for v in (await client.get(f"{C}/visits")).json()["visits"]} == {"Praveen Kamineti"}
 
     client.act_as(fam, "admin", "workspace_admin")  # the care manager sees both
     load = (await client.get(f"{C}/caseload")).json()
     assert load["everyone"] is True and {c["name"] for c in load["carers"]} == {"Sam Carer", "Kim Carer"}
-    assert {v["person_name"] for v in (await client.get(f"{C}/visits")).json()["visits"]} == {"Ada Lovelace", "Bea Morgan"}
+    assert {v["person_name"] for v in (await client.get(f"{C}/visits")).json()["visits"]} == {"Praveen Kamineti", "Uday"}
 
 
 async def test_a_viewer_is_offered_nothing_and_a_designation_does_not_change_that(client, families):
@@ -210,14 +210,14 @@ async def test_search_never_shows_a_person_outside_the_circle_and_logs_no_words(
 
     # The manager finds both people's visits.
     found = (await client.get(f"{C}/search", params={"q": "porridge"})).json()["results"]
-    assert {r["person_name"] for r in found} == {"Ada Lovelace", "Bea Morgan"} and {r["kind"] for r in found} == {"visit"}
+    assert {r["person_name"] for r in found} == {"Praveen Kamineti", "Uday"} and {r["kind"] for r in found} == {"visit"}
 
-    # Sam, Ada's carer, finds Ada's and never Bea's: not by name, not by her visit.
+    # Sam, Praveen's carer, finds Praveen's and never Uday's: not by name, not by her visit.
     client.act_as(fam, "member", "member")
-    for q in ("porridge", "Bea", "Morgan", "Kim"):
+    for q in ("porridge", "Uday", "Kim"):
         res = (await client.get(f"{C}/search", params={"q": q})).json()["results"]
-        assert all(r["person_name"] == "Ada Lovelace" for r in res), (q, res)
-    assert [r["kind"] for r in (await client.get(f"{C}/search", params={"q": "Lovelace"})).json()["results"]] == ["person"]
+        assert all(r["person_name"] == "Praveen Kamineti" for r in res), (q, res)
+    assert [r["kind"] for r in (await client.get(f"{C}/search", params={"q": "Kamineti"})).json()["results"]] == ["person"]
 
     # Typed literally: a LIKE wildcard matches only itself.
     client.act_as(fam, "admin", "workspace_admin")
@@ -243,5 +243,5 @@ async def test_search_is_rationed_per_address(client, families):
     await _team(client, fam)
     client.act_as(fam, "admin", "workspace_admin")
     budget = int(routes.SEARCH_LIMIT.split("/")[0])
-    codes = [(await client.get(f"{C}/search", params={"q": "Ada"})).status_code for _ in range(budget + 3)]
+    codes = [(await client.get(f"{C}/search", params={"q": "Praveen"})).status_code for _ in range(budget + 3)]
     assert codes[:budget] == [200] * budget and set(codes[budget:]) == {429}, codes

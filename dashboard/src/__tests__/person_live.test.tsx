@@ -17,13 +17,14 @@ let failConsents = false;
 let refuseStatus: number | null = null;
 const memoryRows: never[] = [];
 const mayChange = true;
+let latestReadings: { kind: string; value: number; unit: string; recorded_at: string; source?: string }[] = [];
 const statusCalls: string[] = [];
 const fakeApi = {
   status: vi.fn(async (id: string) => {
     statusCalls.push(id);
     if (refuseStatus) throw new ApiError(refuseStatus, refuseStatus === 404 ? 'Person not found.' : 'Not allowed.');
     return {
-      person: person(id, id === 'p1' ? 'Ada' : 'Bea'), latest_readings: [], open_alerts: [], last_checkin: null,
+      person: person(id, id === 'p1' ? 'Praveen' : 'Uday'), latest_readings: latestReadings, open_alerts: [], last_checkin: null,
       devices: [{ id: 'd', platform: 'wearos', status: 'paired', battery_percent: 80, on_wrist: onWrist, background_sensor_permission: true, last_sync_at: new Date().toISOString() }],
     };
   }),
@@ -39,7 +40,7 @@ vi.mock('@/components/useApi', () => ({ useApi: () => ({ api: fakeApi, session: 
 import PersonPage from '@/app/people/[id]/page';
 import { ApiError } from '@/lib/api';
 
-beforeEach(() => { statusCalls.length = 0; onWrist = null; failConsents = false; refuseStatus = null; personId = 'p1'; vi.useFakeTimers({ shouldAdvanceTime: true }); });
+beforeEach(() => { statusCalls.length = 0; onWrist = null; failConsents = false; refuseStatus = null; latestReadings = []; personId = 'p1'; vi.useFakeTimers({ shouldAdvanceTime: true }); });
 afterEach(() => { vi.useRealTimers(); });
 
 test('an unknown wrist state is shown as unknown, never as on the wrist', async () => {
@@ -96,4 +97,18 @@ test('a record the server refuses (404) says it is not available to this account
   const before = statusCalls.length;
   await act(async () => { await vi.advanceTimersByTimeAsync(61_000); });
   expect(statusCalls.length).toBe(before);
+});
+
+test('a seeded reading is labelled Sample reading on the record; a real watch reading is not', async () => {
+  onWrist = true;
+  latestReadings = [{ kind: 'heart_rate', value: 72, unit: 'bpm', recorded_at: new Date().toISOString(), source: 'simulator' }];
+  const { unmount } = render(<PersonPage />);
+  await screen.findByTestId('headline');
+  expect(screen.getAllByTestId('sample-reading').length).toBeGreaterThan(0);
+  expect(screen.getAllByTestId('sample-reading')[0]).toHaveTextContent('Sample reading');
+  unmount();
+  latestReadings = [{ kind: 'heart_rate', value: 72, unit: 'bpm', recorded_at: new Date().toISOString(), source: 'watch' }];
+  render(<PersonPage />);
+  await screen.findByTestId('headline');
+  expect(screen.queryAllByTestId('sample-reading')).toHaveLength(0);
 });

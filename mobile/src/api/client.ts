@@ -317,6 +317,12 @@ export class CareClient {
     return this.request<Device>('POST', `/api/v1/care/people/${personId}/devices`, { platform: 'wearos' });
   }
 
+  /** Pairs the watch that shows this short code (K7P-4QX) with the person; the watch collects its own pairing
+   *  (server: care/watch_codes.py). The server's reason is the error when it refuses. */
+  async claimWatch(personId: string, code: string): Promise<Device> {
+    return this.request<Device>('POST', `/api/v1/care/people/${personId}/devices/claim`, { code: code.trim().toUpperCase() });
+  }
+
   async reports(personId: string): Promise<Report[]> {
     const out = await this.request<{ reports: Report[] }>('GET', `/api/v1/care/people/${personId}/reports?kind=weekly_family&limit=12`);
     return out.reports;

@@ -235,7 +235,8 @@ measures are in `completion_history.json` ("round 9"). The founder actions that 
 ## Round 3, phase 13 (founder-demo-data), measured locally (24 November 2026)
 
 - The seed creates four accounts (Praveen Kamineti, coordinator; Sravani Perni, family; Ada
-  Hartley, the wearer; a read-only viewer) and the two made-up people with their circles;
+  Hartley, the wearer; a read-only viewer) and the two made-up people with their circles
+  (names as they were then; since D-134 the seed names only the team: Praveen, Uday, Sravani);
   it ran against the local demo database. `test_demo_data_rules.py`: 6 tests pass.
 - `scripts/screens/capture.mjs` retook 68 screenshots (34 screens × phone and desktop),
   none wider than the phone; the wearer's home, care, alerts and settings screens are new.

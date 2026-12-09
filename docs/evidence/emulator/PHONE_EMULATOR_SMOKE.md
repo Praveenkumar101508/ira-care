@@ -1,5 +1,7 @@
 # Family phone app on an Android phone emulator (26 November 2026)
 
+> **Names.** This record keeps the names as they were on the day. Since 8 December 2026 (D-134) the demonstration names only the team: Praveen Kamineti, Uday and Sravani Perni.
+
 The family app's Android release build ran on an Android phone emulator for the first time, on
 GitHub's standard Linux runner with KVM (free while the repository is public).
 

@@ -11,7 +11,7 @@ const all = (n: Node | Node[] | string | null, out: Node[] = []): Node[] => {
   return out;
 };
 const text = (n: Node): string => (n.children ?? []).map((c) => (typeof c === 'string' ? c : text(c))).join('');
-const person = { id: 'p1', display_name: 'Ada Lovelace', preferred_name: 'Ada' } as unknown as Person;
+const person = { id: 'p1', display_name: 'Praveen Kamineti', preferred_name: 'Praveen' } as unknown as Person;
 
 function fakeVoice(heard: Heard = { text: 'what is on today' }, available = true) {
   const spoken: string[] = [];
@@ -35,16 +35,16 @@ test('IRA reads each sentence aloud as it arrives, in order', async () => {
   const v = fakeVoice();
   let mid: string[] = [];
   const onSend = async (_t: string, onSentence: (s: string) => void) => {
-    onSentence('Good morning, Ada.');
+    onSentence('Good morning, Praveen.');
     mid = [...v.spoken];
     onSentence('The carer comes at ten.');
-    return reply(['Good morning, Ada.', 'The carer comes at ten.']);
+    return reply(['Good morning, Praveen.', 'The carer comes at ten.']);
   };
   const s = screen(onSend, v.voice);
   await renderer.act(async () => { (s.find('talk-input')!.props.onChangeText as (t: string) => void)('hello'); });
   await renderer.act(async () => { (s.find('talk-input')!.props.onSubmitEditing as () => void)(); });
-  expect(mid).toEqual(['Good morning, Ada.']); // spoken before the second sentence came
-  expect(v.spoken).toEqual(['Good morning, Ada.', 'The carer comes at ten.']);
+  expect(mid).toEqual(['Good morning, Praveen.']); // spoken before the second sentence came
+  expect(v.spoken).toEqual(['Good morning, Praveen.', 'The carer comes at ten.']);
 });
 
 test('with Read aloud off IRA is silent, and turning it off stops IRA mid-sentence', async () => {

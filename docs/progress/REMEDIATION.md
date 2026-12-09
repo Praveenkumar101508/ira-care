@@ -127,7 +127,7 @@ duplicates: 8 messages for 4 recipients.
 Group C: the 9 new tests were run against the original `App.tsx`, `push.ts`, `storage.ts`,
 `client.ts` and `LoginScreen.tsx`: 8 fail and 1 passes. The one that passes is "a 401 with no
 refresh token is final", which the old code also met. In the late-reply test the old app showed
-account A's person ("Ada-only-for-A") on account B's home screen.
+account A's person ("Praveen-only-for-A") on account B's home screen.
 
 Group B: the three page tests in `person_live.test.tsx` all fail against the original page and
 `view.ts`: unknown wrist shown as worn, no refresh, and a failed section blanking the record.

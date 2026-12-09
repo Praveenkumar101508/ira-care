@@ -191,6 +191,6 @@ def test_missed_in_a_row_counts_until_an_answer():
 ])
 def test_a_name_that_starts_with_an_article_reads_naturally_after_your(kind, name, expected):
     # Found in the round 4 film: "Have you taken your the evening tablet yet?"
-    text = rules.question_text(rules.QuestionChoice(kind, "medication_due", subject=name), "Ada", rng=random.Random(0))
+    text = rules.question_text(rules.QuestionChoice(kind, "medication_due", subject=name), "Praveen", rng=random.Random(0))
     assert text.endswith(expected), text
     assert "your the" not in text.lower()

@@ -41,18 +41,18 @@ async def test_templates_only_still_scores_safely():
 
 def test_a_broken_chain_hands_over_and_then_raises():
     import asyncio
-    good = conv.FakeModel(reply="I'm here, Ada. Tell me more.")
+    good = conv.FakeModel(reply="I'm here, Praveen. Tell me more.")
     chain = conv.ChainModel([conv.FakeModel(broken=True), good], first_token_s=1.0)
 
     async def collect():
         return "".join([t async for t in chain.stream([{"role": "user", "content": "Talk: hello"}], max_tokens=50, temperature=0.5)])
-    assert asyncio.run(collect()).strip() == "I'm here, Ada. Tell me more."
+    assert asyncio.run(collect()).strip() == "I'm here, Praveen. Tell me more."
     assert chain.name == "fake" and "fake" in chain.last_error
     slow_then_good = conv.ChainModel([conv.FakeModel(slow_s=2.0), good], first_token_s=0.2)
 
     async def collect2():
         return "".join([t async for t in slow_then_good.stream([{"role": "user", "content": "Talk: hello"}], max_tokens=50, temperature=0.5)])
-    assert asyncio.run(collect2()).strip() == "I'm here, Ada. Tell me more."
+    assert asyncio.run(collect2()).strip() == "I'm here, Praveen. Tell me more."
     both_broken = conv.ChainModel([conv.FakeModel(broken=True), conv.FakeModel(broken=True)], first_token_s=0.5)
 
     async def collect3():
@@ -67,7 +67,7 @@ def test_a_broken_chain_hands_over_and_then_raises():
 
 async def test_talk_falls_back_to_the_set_line_when_the_whole_chain_fails():
     chain = conv.ChainModel([conv.FakeModel(broken=True), conv.FakeModel(broken=True)], first_token_s=0.3)
-    ctx = conv.TalkContext(name="Ada", carer_name="Praveen")
+    ctx = conv.TalkContext(name="Praveen", carer_name="Praveen")
     turn = await conv.talk("tell me something nice", ctx, model=chain)
     assert turn.source == "template" and "Praveen" in turn.sentences[0]
 
@@ -93,12 +93,12 @@ async def test_the_ollama_adapter_streams_lines_and_asks_for_json():
         seen.append(body)
         if body.get("stream"):
             lines = [json.dumps({"message": {"content": "Hello "}, "done": False}),
-                     json.dumps({"message": {"content": "Ada."}, "done": True})]
+                     json.dumps({"message": {"content": "Praveen."}, "done": True})]
             return httpx.Response(200, content=("\n".join(lines) + "\n").encode())
         return httpx.Response(200, json={"message": {"content": "{\"wellbeing\": \"good\"}"}})
     m = conv.OllamaModel("gemma4:e4b", "http://ollama.test", transport=httpx.MockTransport(handler))
     text = "".join([t async for t in m.stream([{"role": "user", "content": "hi"}], max_tokens=40, temperature=0.4)])
-    assert text == "Hello Ada."
+    assert text == "Hello Praveen."
     assert seen[0]["model"] == "gemma4:e4b" and seen[0]["options"]["num_predict"] == 40 and seen[0]["think"] is False
     # Round 4: the model is asked to stay loaded, and the turn is given a small context window.
     assert seen[0]["keep_alive"] == conv.DEFAULT_KEEP_ALIVE and seen[0]["options"]["num_ctx"] == conv.DEFAULT_NUM_CTX

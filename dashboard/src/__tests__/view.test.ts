@@ -1,5 +1,5 @@
 import type { Alert, Checkin, Reading } from '@/lib/types';
-import { visitWindowProblem, alertWords, byDay, checkinCounts, polyline, series, sortAlerts, timeAgo, worstOpenAlert } from '@/lib/view';
+import { visitWindowProblem, alertWords, byDay, checkinCounts, isSampleAlert, isSampleReading, polyline, series, sortAlerts, timeAgo, worstOpenAlert } from '@/lib/view';
 
 const base: Alert = {
   id: 'a', person_id: 'p1', kind: 'low_battery', severity: 'notice', status: 'open', opened_at: '2026-11-21T10:00:00Z',
@@ -143,4 +143,16 @@ test('a visit must end after it starts, said in words before anything is sent', 
   expect(visitWindowProblem('2026-12-09T11:00', '2026-12-09T10:00')).toBe('The visit must end after it starts.');
   expect(visitWindowProblem('', '2026-12-09T10:00')).toBe('Choose when the visit starts and ends.');
   expect(visitWindowProblem('2026-12-09T10:00', '2026-12-09T10:30')).toBeNull();
+});
+
+test('seeded sample data is recognised by its source or flag; a real watch reading is not', () => {
+  const r: Reading = { kind: 'heart_rate', value: 70, unit: 'bpm', recorded_at: '2026-12-08T10:00:00Z' };
+  expect(isSampleReading({ ...r, source: 'simulator' })).toBe(true);
+  expect(isSampleReading({ ...r, source: 'watch' })).toBe(false);
+  expect(isSampleReading(r)).toBe(false);
+  expect(isSampleReading(null)).toBe(false);
+  expect(isSampleAlert({ ...base, details: { sample: true } })).toBe(true);
+  expect(isSampleAlert({ ...base, details: { demo: true } })).toBe(true);
+  expect(isSampleAlert({ ...base, details: { summary: 'real' } })).toBe(false);
+  expect(isSampleAlert({ ...base, details: null as unknown as Record<string, unknown> })).toBe(false);
 });

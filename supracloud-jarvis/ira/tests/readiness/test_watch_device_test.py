@@ -8,7 +8,9 @@ repository, so its logs and summary are public. These checks keep it:
 - reading exactly one repository secret (IRA_WATCH_TEST_DASHBOARD_PASSWORD), generating and masking
   every other secret before its first use, and printing neither the API's log nor a pairing code;
 - configuring no text, call or SOS provider (log-only), and checking the tunnel client's digest;
-- shut down by itself, and building only the debug APK (the release build is untouched).
+- shut down by itself, and building only the debug APK (the release build is untouched);
+- building the family app's test APK too (debug-signed, uploaded as ira-family-test-apk), and
+  naming both apps' sign-ins in the summary.
 
 scripts/ci/check_watch_release_server.py (the built APKs) and the seed's coordinator password are
 checked here too, each with a negative control.
@@ -87,6 +89,13 @@ def problems(doc: dict) -> list[str]:
     apk = " ".join(s.get("run", "") for s in _steps(doc, "watch-apk"))
     if "assembleWearosDebug" not in apk or "Release" in apk:
         out.append("the APK job builds the debug (test) build only")
+    family = _steps(doc, "family-apk")
+    family_run = " ".join(s.get("run", "") for s in family)
+    upload = next((s for s in family if "upload-artifact" in str(s.get("uses", ""))), {})
+    if "expo prebuild --platform android" not in family_run or (upload.get("with") or {}).get("name") != "ira-family-test-apk":
+        out.append("the family app job must prebuild the Android project and upload ira-family-test-apk")
+    if "signingConfig" in family_run or "IRA_UPLOAD_KEYSTORE" in yaml.safe_dump(doc):
+        out.append("the family test APK is debug-signed: no store key here")
     return out
 
 
@@ -104,6 +113,8 @@ def test_the_device_test_workflow_follows_its_rules():
     (lambda d: _steps(d, "test-server").insert(3, {"uses": "actions/upload-artifact@x", "with": {"path": "x"}}), "uploads files"),
     (lambda d: _steps(d, "test-server").pop(), "shut everything down"),
     (lambda d: _steps(d, "watch-apk")[3].update({"run": "./gradlew assembleWearosRelease"}), "debug (test) build only"),
+    (lambda d: d["jobs"].update({"family-apk": {"steps": []}}), "ira-family-test-apk"),
+    (lambda d: d["jobs"]["family-apk"].update({"env": {"KS": "${{ secrets.IRA_UPLOAD_KEYSTORE_BASE64 }}"}}), "exactly one repository secret"),
 ])
 def test_negative_controls(mutate, expect):
     doc = copy.deepcopy(_doc())
@@ -125,6 +136,7 @@ def test_the_summary_names_the_secret_and_never_a_code():
     text = WORKFLOW.read_text(encoding="utf-8")
     summary = text[text.index("## IRA CARE watch test server"):text.index('>> "$GITHUB_STEP_SUMMARY"')]
     assert SECRET_NAME in summary and "praveen@example.com" in summary
+    assert "sravani@example.com" in summary and "ira-family-test-apk" in summary and "FAMILY_APP_TEST_GUIDE.md" in summary
     assert "cp1." not in summary and "${{ secrets" not in summary
 
 
@@ -188,4 +200,20 @@ def test_seed_takes_the_coordinator_password_from_the_environment(monkeypatch):
     with pytest.raises(SystemExit):
         fn()
     src = (ROOT / "scripts" / "demo" / "seed_demo.py").read_text(encoding="utf-8")
-    assert 'coordinator_password() if key == "coordinator" else fresh_password()' in src
+    assert 'coordinator_password() if key == "coordinator" else family_password() if key == "family" else fresh_password()' in src
+
+
+def test_seed_takes_the_family_password_from_the_environment(monkeypatch):
+    src = (ROOT / "scripts" / "demo" / "seed_demo.py").read_text(encoding="utf-8")
+    body = src[src.index("FAMILY_PASSWORD_ENV ="):src.index("def family_password()")]
+    body += src[src.index("def family_password()"):src.index("    return given", src.index("def family_password()")) + len("    return given")]
+    ns: dict = {"os": __import__("os"), "fresh_password": lambda: "random-abc-def"}
+    exec(body, ns)  # noqa: S102 - our own source, a pure function
+    fn = ns["family_password"]
+    monkeypatch.delenv("IRA_DEMO_FAMILY_PASSWORD", raising=False)
+    assert fn() == "random-abc-def"
+    monkeypatch.setenv("IRA_DEMO_FAMILY_PASSWORD", "a-long-enough-pass")
+    assert fn() == "a-long-enough-pass"
+    monkeypatch.setenv("IRA_DEMO_FAMILY_PASSWORD", "short")
+    with pytest.raises(SystemExit):
+        fn()

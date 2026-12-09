@@ -73,11 +73,11 @@ def test_reading_labels_match_what_the_app_draws(kit):
 
 def test_the_person_record_needs_the_name_and_every_latest_reading(kit):
     status = {"latest_readings": [{"kind": "heart_rate", "value": 72}, {"kind": "battery", "value": 64}]}
-    shown = [node("Ada Hartley"), node("Heart rate 72 bpm · 10:00"), node("Battery 64 %")]
-    assert kit.person_record_problems(shown, "Ada Hartley", status) == []
-    assert "reading 'Battery 64 %' not shown" in kit.person_record_problems(shown[:2], "Ada Hartley", status)
-    assert kit.person_record_problems(shown, "Bert Lowe", status)[0].startswith("title")
-    assert kit.person_record_problems(shown, "Ada Hartley", {"latest_readings": []}) == [
+    shown = [node("Praveen Kamineti"), node("Heart rate 72 bpm · 10:00"), node("Battery 64 %")]
+    assert kit.person_record_problems(shown, "Praveen Kamineti", status) == []
+    assert "reading 'Battery 64 %' not shown" in kit.person_record_problems(shown[:2], "Praveen Kamineti", status)
+    assert kit.person_record_problems(shown, "Uday", status)[0].startswith("title")
+    assert kit.person_record_problems(shown, "Praveen Kamineti", {"latest_readings": []}) == [
         "the API reports no latest readings to compare with"]
 
 
@@ -115,9 +115,9 @@ def test_the_carers_home_has_the_carers_cards_and_nothing_of_the_family_experien
 
 
 def test_after_sign_out_nothing_of_the_account_may_remain(kit):
-    assert kit.nothing_revealed_problems([node("Sign in")], ("Ada",)) == []
-    assert kit.nothing_revealed_problems([node("Ada"), node(rid="tab-home")], ("Ada",)) == [
-        "private words shown: 'Ada'", "signed-in element tab-home shown"]
+    assert kit.nothing_revealed_problems([node("Sign in")], ("Praveen",)) == []
+    assert kit.nothing_revealed_problems([node("Praveen"), node(rid="tab-home")], ("Praveen",)) == [
+        "private words shown: 'Praveen'", "signed-in element tab-home shown"]
 
 
 def test_every_live_app_session_must_be_revoked_by_sign_out(kit):

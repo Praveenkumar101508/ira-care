@@ -20,7 +20,7 @@ const press = (r: renderer.ReactTestRenderer, id: string) => {
   act(() => { (n.props.onPress as () => void)(); });
 };
 
-const person: Person = { id: 'p1', display_name: 'Ada Hartley', preferred_name: 'Ada', timezone: 'Europe/London', status: 'active' };
+const person: Person = { id: 'p1', display_name: 'Praveen Kamineti', preferred_name: 'Praveen', timezone: 'Europe/London', status: 'active' };
 const meds = [
   { id: 'm1', person_id: 'p1', name: 'the morning tablets', dose: 'one', times: ['08:00:00'], notes: '', active: true },
   { id: 'm2', person_id: 'p1', name: 'the evening tablet', dose: 'one', times: ['20:00:00'], notes: '', active: true },

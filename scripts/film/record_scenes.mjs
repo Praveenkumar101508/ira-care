@@ -163,7 +163,7 @@ async function quietWatch() {
   await answerDue();
   for (let i = 0; i < 70; i++) { const s = await dev('GET', '/api/v1/care/devices/me/sos'); if (!s || s.state === 'idle') return; await new Promise((r) => setTimeout(r, 10000)); }
 }
-/** Answer whatever the watch is asking, as Ada would: the tablet taken, lunch eaten, all well. */
+/** Answer whatever the watch is asking, as Praveen would: the tablet taken, lunch eaten, all well. */
 const ANSWERS = { medication: 'Yes, I have taken it', meal: 'Yes, I have eaten, thank you', safety: 'I am OK' };
 async function answerDue() {
   for (let i = 0; i < 5; i++) {
@@ -182,7 +182,7 @@ const settings = await co('GET', `/api/v1/care/people/${ada.id}/settings`);
 await co('PUT', `/api/v1/care/people/${ada.id}/settings`, { ...settings, heart_rate_min: 45, heart_rate_max: 130, quiet_start: '00:00', quiet_end: '00:00' });
 const watchText = (page) => page.getByTestId('watch-text');
 
-// 03. The watch asks a check-in, composed by the model, and Ada answers; IRA replies.
+// 03. The watch asks a check-in, composed by the model, and Praveen answers; IRA replies.
 await quietWatch();
 await scene('03-watch-asks', { viewport: WATCH }, async (page, context) => {
   const presenter = await pairWatch(page, context);
@@ -198,9 +198,9 @@ await scene('03-watch-asks', { viewport: WATCH }, async (page, context) => {
   await page.getByTestId('typed').press('Enter');
   await watchText(page).filter({ hasNotText: asked ?? '' }).waitFor({ timeout: 60000 }).catch(() => null);
   mark('answered');
-  // The model reads the answer first (one request at a time on this machine); then Ada talks.
+  // The model reads the answer first (one request at a time on this machine); then Praveen talks.
   await pause(page, 9000);
-  // Then Ada talks to IRA, and IRA answers back: the instant acknowledgement, then the model's words.
+  // Then Praveen talks to IRA, and IRA answers back: the instant acknowledgement, then the model's words.
   const before = await page.evaluate(() => (window.__spoken ?? []).length);
   await page.getByTestId('typed').fill('I think I will sit in the garden this afternoon'); await pause(page, 1500);
   await page.getByTestId('typed').press('Enter'); mark('talk');

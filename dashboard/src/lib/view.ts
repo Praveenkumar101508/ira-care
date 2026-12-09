@@ -235,3 +235,11 @@ export function visitWindowProblem(start: string, end: string): string | null {
   if (new Date(end).getTime() <= new Date(start).getTime()) return 'The visit must end after it starts.';
   return null;
 }
+/** Sample data (the demo seed) is never anyone's real health: readings with source 'simulator' and alerts
+ *  whose details say so are labelled on every screen. A real watch's readings carry source 'watch'. */
+export function isSampleReading(reading: { source?: string | null } | null | undefined): boolean {
+  return reading?.source === 'simulator';
+}
+export function isSampleAlert(alert: { details?: Record<string, unknown> | null } | null | undefined): boolean {
+  return alert?.details?.sample === true || alert?.details?.demo === true;
+}

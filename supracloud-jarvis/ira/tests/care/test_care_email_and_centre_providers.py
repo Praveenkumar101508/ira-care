@@ -103,15 +103,15 @@ def _provider(port):
 
 def test_email_is_accepted_not_delivered_and_its_words_are_never_logged(smtp, caplog):
     caplog.set_level(logging.DEBUG)
-    body = "Ada Lovelace asked for help from the watch. She is at 12 Example Road."
-    d = asyncio.run(_provider(smtp.port).send_email("daughter@example.invalid", "IRA CARE alert for Ada", body))
+    body = "Praveen Kamineti asked for help from the watch. She is at 12 Example Road."
+    d = asyncio.run(_provider(smtp.port).send_email("daughter@example.invalid", "IRA CARE alert for Praveen", body))
     assert d.outcome == "accepted", "the server took it: that is all we know"
     assert d.outcome != "delivered"
     assert d.provider_ref.startswith("<"), "the Message-ID is kept as the reference"
     assert len(smtp.messages) == 1 and smtp.messages[0]["to"] == ["daughter@example.invalid"]
     assert "Example Road" in smtp.messages[0]["data"]
     logged = " ".join(r.getMessage() for r in caplog.records)
-    assert "Ada" not in logged and "Example Road" not in logged and "daughter" not in logged
+    assert "Praveen" not in logged and "Example Road" not in logged and "daughter" not in logged
 
 
 def test_an_address_that_is_not_one_is_skipped_and_nothing_is_sent(smtp):
@@ -171,7 +171,7 @@ SECRET = "arc-test-secret-only"
 def test_the_centre_gets_a_signed_request_with_one_key_per_alert(centre):
     arc = providers.WebhookMonitoringCentre(f"http://127.0.0.1:{centre.server_port}/alarms", SECRET, timeout=5)
     for _ in range(2):  # tier 3 repeating: the same alarm, the same key
-        d = asyncio.run(arc.raise_alarm(person_label="Ada", summary="No answer and no movement.",
+        d = asyncio.run(arc.raise_alarm(person_label="Praveen", summary="No answer and no movement.",
                                         reference="alert-1", idempotency_key="ira-alert-alert-1",
                                         callback_url="https://care.example.invalid/cb"))
         assert d.outcome == "accepted" and d.provider_ref == "ARC-1"
@@ -187,7 +187,7 @@ def test_the_centre_gets_a_signed_request_with_one_key_per_alert(centre):
 def test_a_centre_that_refuses_is_recorded_as_failed(centre):
     _Centre.answer = 500
     arc = providers.WebhookMonitoringCentre(f"http://127.0.0.1:{centre.server_port}/alarms", SECRET, timeout=5)
-    d = asyncio.run(arc.raise_alarm(person_label="Ada", summary="s", reference="r"))
+    d = asyncio.run(arc.raise_alarm(person_label="Praveen", summary="s", reference="r"))
     assert d.outcome == "failed" and "500" in d.detail
 
 

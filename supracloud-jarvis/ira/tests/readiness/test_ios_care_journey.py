@@ -27,7 +27,7 @@ def j():
 TREE = {"attributes": {}, "children": [
     {"attributes": {"resource-id": "tab-home", "accessibilityText": "Home", "selected": "true"}, "children": []},
     {"attributes": {"resource-id": "card-person", "accessibilityText": "", "text": ""}, "children": [
-        {"attributes": {"text": "Ada", "accessibilityText": ""}, "children": []}]},
+        {"attributes": {"text": "Praveen", "accessibilityText": ""}, "children": []}]},
     {"attributes": {"resource-id": "mode-dark", "accessibilityText": "Dark", "selected": "false"}, "children": []},
     {"attributes": {"text": "Cannot reach the care server. Alerts may be out of date."}, "children": []},
     {"attributes": {"bounds": "[0,0][10,10]"}, "children": []},
@@ -38,7 +38,7 @@ def test_the_tree_becomes_nodes_the_shared_checks_read(j):
     from adbkit import find_id, has_text, is_selected, offline_problems
     nodes = j.nodes_from_hierarchy(TREE)
     assert find_id(nodes, "tab-home") is not None and find_id(nodes, "card-person") is not None
-    assert has_text(nodes, "Ada")
+    assert has_text(nodes, "Praveen")
     assert is_selected(find_id(nodes, "tab-home")) and not is_selected(find_id(nodes, "mode-dark"))
     assert offline_problems(nodes) == []
     assert all(n["text"] or n["content-desc"] or n["resource-id"] for n in nodes), "empty nodes are dropped"
