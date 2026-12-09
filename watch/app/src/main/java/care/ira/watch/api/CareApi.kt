@@ -174,6 +174,17 @@ data class ActivitySettingsDto(val sharing: Boolean = false)
 @Serializable
 data class ActivityReport(val periods: List<care.ira.watch.activity.ActivityPeriod>)
 
+/** A wellness reading for `/devices/me/health` (D-142): blood oxygen from a Galaxy Watch. */
+@Serializable
+data class HealthReadingDto(val kind: String, val value: Double, val recorded_at: String)
+
+@Serializable
+data class HealthReportDto(val readings: List<HealthReadingDto>)
+
+/** `not_shared` names the kinds the person does not share: the server stored none of those. */
+@Serializable
+data class HealthAck(val stored: Int = 0, val not_shared: List<String> = emptyList(), val shared: List<String> = emptyList())
+
 /** `sharing` false: the consent is not granted, nothing was stored, and the watch stops sending. */
 @Serializable
 data class ActivityAck(val accepted: Int = 0, val stored: Int = 0, val sharing: Boolean = false)
@@ -274,6 +285,11 @@ class CareApi(
     fun activity(periods: List<care.ira.watch.activity.ActivityPeriod>): ApiOutcome<ActivityAck> =
         post(PATH_ACTIVITY, json.encodeToString(ActivityReport(periods)))
             .map { json.decodeFromString<ActivityAck>(it) }
+
+    /** Wellness readings (blood oxygen, D-142). Stored only if the person shares that kind; never an alert. */
+    fun health(readings: List<HealthReadingDto>): ApiOutcome<HealthAck> =
+        post(PATH_HEALTH, json.encodeToString(HealthReportDto(readings)))
+            .map { json.decodeFromString<HealthAck>(it) }
 
     /** The watch's own record and the carer's fall settings; asked after each sync. */
     fun me(): ApiOutcome<DeviceMe> =
@@ -462,6 +478,7 @@ class CareApi(
         const val PATH_FALL = "/api/v1/care/devices/me/fall"
         const val PATH_FALL_OK = "/api/v1/care/devices/me/fall/ok"
         const val PATH_ACTIVITY = "/api/v1/care/devices/me/activity"
+        const val PATH_HEALTH = "/api/v1/care/devices/me/health"
         fun pathAnswer(checkinId: String) = "/api/v1/care/devices/me/checkins/$checkinId/answer"
         fun pathMissed(checkinId: String) = "/api/v1/care/devices/me/checkins/$checkinId/missed"
     }

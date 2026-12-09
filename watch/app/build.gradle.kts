@@ -7,6 +7,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+/** The Samsung Health Sensor SDK AAR, if this build was given one (-PIRA_SAMSUNG_HEALTH_SDK_AAR=/path). */
+val samsungHealthSdk: File? = (findProperty("IRA_SAMSUNG_HEALTH_SDK_AAR") as String?)?.trim()?.takeIf { it.isNotEmpty() }
+    ?.let { file(it) }?.also { require(it.isFile) { "IRA_SAMSUNG_HEALTH_SDK_AAR: no file at $it" } }
+
 android {
     namespace = "care.ira.watch"
     compileSdk = 35
@@ -60,6 +64,14 @@ android {
             buildConfigField("String", "PLATFORM", "\"aosp\"")
         }
     }
+    // Blood oxygen on a Galaxy Watch (D-142): only when the build is given the Samsung Health Sensor
+    // SDK's AAR, which the owner downloads from Samsung under Samsung's own terms and never commits
+    // (docs/security/SAMSUNG_HEALTH_SENSOR_SDK.md). Without it, and always on the aosp flavour, the
+    // watch has no blood oxygen and shows nothing about it.
+    defaultConfig.buildConfigField("boolean", "SPO2", "false")
+    productFlavors.getByName("wearos").buildConfigField("boolean", "SPO2", (samsungHealthSdk != null).toString())
+    sourceSets.getByName("wearos").java.srcDir(if (samsungHealthSdk != null) "src/spo2/java" else "src/nospo2/java")
+    sourceSets.getByName("aosp").java.srcDir("src/nospo2/java")
     // Simulated sensors (a scripted driver, no hardware) for the emulator, CI and the
     // presenter: IRA_WATCH_SIMULATED_SENSORS=1 at build time. Never on by default.
     defaultConfig.buildConfigField("boolean", "SIMULATED_SENSORS", (System.getenv("IRA_WATCH_SIMULATED_SENSORS") == "1").toString())
@@ -145,11 +157,34 @@ val checkFallModelAttribution by tasks.registering {
         if (missing.isNotEmpty()) throw GradleException("fall model dataset attribution missing:\n" + missing.joinToString("\n"))
     }
 }
+// Samsung Health Sensor SDK release gate (D-142). Without Samsung's partner approval the SDK works only
+// with Health Platform developer mode on: fine on the owner's own watch, not for anyone else. A release
+// build made with the SDK fails unless SAMSUNG_HEALTH_PARTNER_APPROVED=true, which the owner sets only
+// once Samsung has approved the partner request (docs/security/SAMSUNG_HEALTH_SENSOR_SDK.md).
+val checkSamsungHealthReleaseGate by tasks.registering {
+    description = "Refuses a release built with the Samsung Health Sensor SDK before Samsung's partner approval."
+    val withSdk = samsungHealthSdk != null
+    val approved = (findProperty("SAMSUNG_HEALTH_PARTNER_APPROVED") as String?)?.trim()?.lowercase() == "true"
+    inputs.property("withSdk", withSdk)
+    inputs.property("approved", approved)
+    doLast {
+        if (withSdk && !approved) {
+            throw GradleException("This release includes the Samsung Health Sensor SDK (blood oxygen). Set " +
+                "SAMSUNG_HEALTH_PARTNER_APPROVED=true only after Samsung approves the partner request; until then " +
+                "build a debug APK for the owner's own watch with Health Platform developer mode on.")
+        }
+    }
+}
 tasks.matching { it.name.startsWith("pre") && it.name.endsWith("ReleaseBuild") }.configureEach {
     dependsOn(checkSisfallReleaseGate, checkFallModelAttribution)
 }
+tasks.matching { it.name.startsWith("pre") && it.name.endsWith("ReleaseBuild") }.configureEach {
+    dependsOn(checkSamsungHealthReleaseGate)
+}
 
 dependencies {
+    // The Samsung Health Sensor SDK, only when given (blood oxygen, D-142); never from a repository.
+    samsungHealthSdk?.let { "wearosImplementation"(files(it)) }
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")

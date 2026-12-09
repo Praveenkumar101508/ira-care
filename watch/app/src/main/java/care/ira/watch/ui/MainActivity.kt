@@ -57,6 +57,9 @@ import care.ira.watch.pairing.PairingHint
 import care.ira.watch.pairing.PairingStore
 import care.ira.watch.pairing.Unpairing
 import care.ira.watch.service.CareDependencies
+import care.ira.watch.api.HealthReadingDto
+import care.ira.watch.health.BloodOxygen
+import care.ira.watch.health.Spo2Result
 import care.ira.watch.service.CareForegroundService
 import care.ira.watch.service.SyncWorker
 import care.ira.watch.service.WatchStatus
@@ -90,13 +93,18 @@ class MainActivity : ComponentActivity() {
                 val status by deps.statusFlow().collectAsStateWithLifecycle()
                 var unpairing by remember { mutableStateOf(false) }
                 var about by remember { mutableStateOf(false) }
+                var bloodOxygen by remember { mutableStateOf(false) }
                 // Debug builds only: the test server's address (src/debug TestServer). Null in release.
                 var testServer by remember { mutableStateOf(false) }
                 val addressScreen = TestServer.addressScreen
                 BackHandler(enabled = about) { about = false }
+                BackHandler(enabled = bloodOxygen) { deps.spo2.cancel(); bloodOxygen = false }
                 BackHandler(enabled = testServer) { testServer = false }
                 when {
                     about -> AboutScreen(onBack = { about = false })
+                    // Never over a fall countdown or a Help request: those always come first.
+                    bloodOxygen && status.fallCountdown == null && (status.sos is SosState.Idle || status.sos is SosState.Closed) ->
+                        BloodOxygenScreen(deps, onBack = { deps.spo2.cancel(); bloodOxygen = false })
                     testServer && !status.paired && addressScreen != null -> addressScreen { testServer = false }
                     !status.paired -> { unpairing = false; PairingScreen(deps, onTestServer = if (addressScreen != null) ({ testServer = true }) else null) }
                     !status.permissionGranted -> PermissionScreen(deps)
@@ -104,6 +112,7 @@ class MainActivity : ComponentActivity() {
                     else -> HomeScreen(
                         onUnpair = { unpairing = true },
                         onAbout = { about = true },
+                        onBloodOxygen = if (deps.spo2.available) ({ bloodOxygen = true }) else null,
                         question = status.question, listening = status.listening,
                         lastAnswer = status.lastAnswer, sos = status.sos, online = status.online, visit = status.visit,
                         fallCountdown = status.fallCountdown,
@@ -268,6 +277,37 @@ class MainActivity : ComponentActivity() {
      *  A plain LazyColumn, not Wear's ScalingLazyColumn: Wear Compose 1.4.0 reads the global
      *  reduce_motion setting for it, which an app targeting SDK 35 may not read, and the app crashed with
      *  a SecurityException as About opened on the Wear OS image (emulator journey, 9 December 2026). */
+    /** Measures once when opened: keep still, then the value with "not for medical use", sent only if
+     *  the person shares blood oxygen. Never a warning, whatever the value (D-142). */
+    @Composable
+    private fun BloodOxygenScreen(deps: CareDependencies, onBack: () -> Unit) {
+        var result by remember { mutableStateOf<Spo2Result?>(null) }
+        var attempt by remember { mutableStateOf(0) }
+        val scope = rememberCoroutineScope()
+        LaunchedEffect(attempt) {
+            result = null
+            deps.spo2.measure { r ->
+                result = r
+                if (r is Spo2Result.Reading) scope.launch(Dispatchers.IO) {
+                    deps.api.health(listOf(HealthReadingDto("spo2", r.percent.toDouble(), r.at.toString())))
+                }
+            }
+        }
+        WatchScreen {
+            Text("Blood oxygen", fontSize = WatchTokens.TextTitle, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().semantics { heading() })
+            Spacer(Modifier.height(WatchTokens.Gap))
+            val r = result
+            Text(if (r == null) "Measuring. Keep your arm still and rest it on a table." else BloodOxygen.words(r),
+                fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center, color = WatchTokens.Text)
+            Spacer(Modifier.height(WatchTokens.Gap))
+            if (r != null && r !is Spo2Result.NotAvailable) {
+                BigButton(label = "Measure again", description = "Measure blood oxygen again.", colour = WatchTokens.Notice, onClick = { attempt += 1 })
+                Spacer(Modifier.height(WatchTokens.Gap))
+            }
+            BigButton(label = "Back", description = "Back to the watch face.", colour = WatchTokens.Grey, onClick = onBack)
+        }
+    }
+
     @Composable
     private fun AboutScreen(onBack: () -> Unit) {
         val text = remember { runCatching { Notices.read { assets.open(it) } }.getOrElse { "The notices could not be read: ${it.message}" } }
@@ -346,6 +386,7 @@ fun HomeScreen(
     onTalk: () -> Unit = {}, talking: Boolean = false, visit: VisitState = VisitState.None,
     onUnpair: () -> Unit = {},
     onAbout: () -> Unit = {},
+    onBloodOxygen: (() -> Unit)? = null,
     reminderChoices: List<ReminderChoice> = emptyList(), onChoice: (ReminderChoice) -> Unit = {},
     activityLine: String? = null,
     caption: String? = null,
@@ -360,7 +401,7 @@ fun HomeScreen(
             sosOpen -> SosScreen(mainLine, sos, sosSinceMillis, caption, online, onOk, onHelp, onTalk, talking)
             question != null && reminderChoices.isNotEmpty() -> ReminderScreen(mainLine, caption, reminderChoices, onChoice, onHelp)
             question != null -> QuestionScreen(mainLine, caption, listening, onOk, onNotOk, onHelp)
-            else -> FaceScreen(mainLine, caption, listening, online, activityLine, onOk, onHelp, onTalk, talking, onUnpair, onAbout)
+            else -> FaceScreen(mainLine, caption, listening, online, activityLine, onOk, onHelp, onTalk, talking, onUnpair, onAbout, onBloodOxygen)
         }
     }
 }
@@ -388,6 +429,7 @@ private fun MainLine(mainLine: String, caption: String?) {
 private fun FaceScreen(
     mainLine: String, caption: String?, listening: Boolean, online: Boolean, activityLine: String?,
     onOk: () -> Unit, onHelp: () -> Unit, onTalk: () -> Unit, talking: Boolean, onUnpair: () -> Unit, onAbout: () -> Unit,
+    onBloodOxygen: (() -> Unit)? = null,
 ) {
     var now by remember { mutableStateOf(java.time.LocalDateTime.now()) }
     LaunchedEffect(Unit) {
@@ -414,6 +456,12 @@ private fun FaceScreen(
     if (activityLine != null) Text(activityLine, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center, color = WatchTokens.Muted)
     // Below the fold, and only when nothing is happening: unpairing is rare and deliberate.
     if (!talking) {
+        // Only on a Galaxy Watch build that can measure it (D-142); every other watch shows nothing.
+        if (onBloodOxygen != null) {
+            Spacer(Modifier.height(WatchTokens.Gap))
+            BigButton(label = "Blood oxygen", description = "Blood oxygen. Measures it now, as a wellness reading, not for medical use.",
+                colour = WatchTokens.Grey, onClick = onBloodOxygen)
+        }
         Spacer(Modifier.height(WatchTokens.EndPadding))
         BigButton(label = "Unpair watch…", description = "Unpair this watch. Asks before doing anything.", colour = WatchTokens.Grey, onClick = onUnpair)
         Spacer(Modifier.height(WatchTokens.Gap))
