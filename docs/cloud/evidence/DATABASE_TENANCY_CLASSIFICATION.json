@@ -1,7 +1,7 @@
 {
   "phase": "3B batch 0/1",
   "schema_version": 1,
-  "table_count": 162,
+  "table_count": 163,
   "tables": {
     "access_audit_log": {
       "access": {
@@ -2669,6 +2669,81 @@
         ],
         "support_access": "via admin_access_grants only; time-limited, audited, never implicit",
         "update": "tenant_id = current_setting('app.tenant_id', true)::uuid AND workspace_id = current_setting('app.workspace_id', true)::uuid"
+      }
+    },
+    "care_health_readings": {
+      "access": {
+        "background_worker_call_sites": [
+          "supracloud-jarvis/ira/care/retention.py"
+        ],
+        "delete_call_sites": [
+          "supracloud-jarvis/ira/care/retention.py"
+        ],
+        "non_test_code_files": 2,
+        "read_call_sites": [
+          "supracloud-jarvis/ira/care/health.py"
+        ],
+        "referenced_in_code": true,
+        "write_call_sites": [
+          "supracloud-jarvis/ira/care/health.py"
+        ]
+      },
+      "cache_key_pattern": "ira:{env}:tenant:{tenant_id}:workspace:{workspace_id}:care_health_readings:{key}",
+      "classification": "WORKSPACE_SCOPED",
+      "current": {
+        "column_count": 14,
+        "has_tenant_id": true,
+        "has_user_id": false,
+        "has_workspace_id": true,
+        "policy_count": 3,
+        "rls_enabled": true,
+        "rls_forced": true
+      },
+      "data_kind": {
+        "audit_data": false,
+        "authentication_data": false,
+        "biometric_data": false,
+        "customer_data": true,
+        "financial_data": false
+      },
+      "deletion": {
+        "hard_delete": "on person erasure (care package) or tenant deletion",
+        "legal_hold": "n/a",
+        "membership_removal": "revoke access; the rows belong to the person cared for, not the member",
+        "tenant_deletion": "HARD DELETE by ON DELETE CASCADE from tenants + crypto-shred the tenant DEK",
+        "user_deletion": "unaffected: rows belong to the person cared for, not to an account; a member's user_id link is SET NULL where one exists",
+        "workspace_deletion": "delete by ON DELETE CASCADE from workspaces"
+      },
+      "encryption": {
+        "required": false,
+        "specification": "not required: no secret or biometric template; wellness values only"
+      },
+      "justification": "Wellness readings the person chose to share (125, D-142): steps, heart rate, resting heart rate, sleep, blood oxygen and active minutes, each with its origin (IRA watch, Health Connect with the app that wrote it, Apple Health). Stored only for the kinds the person shares (health_share_<kind> consents), checked on arrival. Kept apart from care_vitals so that no safety rule, escalation or alert reads it; blood oxygen drives nothing. Insert-only for the runtime (SELECT, INSERT, DELETE; no UPDATE); removed by retention, with the person and with the tenant. Every read is written to care_access_log. Belongs to the person cared for.",
+      "migration": {
+        "done_by": "125_care_health_readings.sql",
+        "requires_migration": false,
+        "requires_tenant_id": false,
+        "requires_user_ownership_conversion": false,
+        "requires_workspace_id": false,
+        "target_columns": {}
+      },
+      "object_storage_prefix": "tenant/{tenant_id}/workspace/{workspace_id}/care_health_readings/",
+      "retention": "care_consents.retention_months per person, default 12 months",
+      "rls": {
+        "already_satisfied": true,
+        "application_role_bypassrls": false,
+        "background_worker": "sets the same GUCs via core/identity/background.py",
+        "delete": "tenant_id = current_setting('app.tenant_id', true)::uuid AND workspace_id = current_setting('app.workspace_id', true)::uuid",
+        "force": true,
+        "insert": "tenant_id = current_setting('app.tenant_id', true)::uuid AND workspace_id = current_setting('app.workspace_id', true)::uuid",
+        "required": true,
+        "select": "tenant_id = current_setting('app.tenant_id', true)::uuid AND workspace_id = current_setting('app.workspace_id', true)::uuid",
+        "session_context": [
+          "app.tenant_id",
+          "app.workspace_id"
+        ],
+        "support_access": "via admin_access_grants only; time-limited, audited, never implicit",
+        "update": "DENIED (no UPDATE policy)"
       }
     },
     "care_medication_event_corrections": {
