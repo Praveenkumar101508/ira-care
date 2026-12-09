@@ -11,12 +11,12 @@ const all = (n: Node | Node[] | string | null, out: Node[] = []): Node[] => {
 };
 const text = (n: Node): string => (n.children ?? []).map((c) => (typeof c === 'string' ? c : text(c))).join('');
 
-const person = { id: 'p1', display_name: 'Ada Lovelace', preferred_name: 'Ada' } as unknown as Person;
+const person = { id: 'p1', display_name: 'Praveen Kamineti', preferred_name: 'Praveen' } as unknown as Person;
 
 test('IRA\'s first sentence is on screen while the rest of the answer is still coming', async () => {
   let finish: (r: TalkReply) => void = () => {};
   const onSend = (_t: string, onSentence: (s: string) => void) => new Promise<TalkReply>((resolve) => {
-    onSentence('Good morning, Ada.');
+    onSentence('Good morning, Praveen.');
     finish = resolve;
   });
   const r = renderer.create(<TalkScreen person={person} onSend={onSend} onBack={() => {}} />);
@@ -26,9 +26,9 @@ test('IRA\'s first sentence is on screen while the rest of the answer is still c
 
   // The reply has not finished, yet the first sentence already shows.
   const shown = all(r.toJSON() as Node).filter((n) => String(n.props.testID ?? '').startsWith('talk-ira-')).map(text);
-  expect(shown).toEqual(['IRA: Good morning, Ada.']);
+  expect(shown).toEqual(['IRA: Good morning, Praveen.']);
 
-  await renderer.act(async () => { finish({ sentences: ['Good morning, Ada.'], action: null, needsHelp: false }); });
+  await renderer.act(async () => { finish({ sentences: ['Good morning, Praveen.'], action: null, needsHelp: false }); });
   const after = all(r.toJSON() as Node).filter((n) => String(n.props.testID ?? '').startsWith('talk-ira-')).map(text);
-  expect(after).toEqual(['IRA: Good morning, Ada.']); // shown once, not again at the end
+  expect(after).toEqual(['IRA: Good morning, Praveen.']); // shown once, not again at the end
 });

@@ -217,7 +217,8 @@ export default function App() {
       a={{ onHelp: help, onTalk: () => setOverlay({ name: 'talk' }), onAlerts: () => setTab('alerts'), onCare: () => setTab('care'), onSettings: () => setTab('settings'),
         onSwitchPerson: switchPerson, onOnMyWay: (al) => { void act(() => c.acknowledge(al.id)); },
         onArrive: (v) => { void act(() => c.arrive(v.id)); }, onDepart: () => setTab('care'),
-        onReminder: (r, action) => { void act(() => c.actOnReminder(r.id, action)); } }} />
+        onReminder: (r, action) => { void act(() => c.actOnReminder(r.id, action)); },
+        onCheckInNow: person ? () => { void act(() => c.askNow(person.id)); } : undefined }} />
   ) : tab === 'care' ? (
     person ? (
       <PersonScreen key={person.id} client={c} person={person} canManage={canManage} onBack={() => setTab('home')}

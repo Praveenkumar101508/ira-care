@@ -13,7 +13,7 @@ from care import emergency_judge as ej
 
 
 def ctx():
-    return conv.TalkContext(name="Ada", carer_name="Praveen", time_of_day="morning", routines=[], medication_due=[],
+    return conv.TalkContext(name="Praveen", carer_name="Praveen", time_of_day="morning", routines=[], medication_due=[],
                             earlier_today=[], contacts=[], doses_today=[], familiar_topics=("the garden",),
                             redirect_name="Sravani")
 
@@ -71,7 +71,7 @@ def test_on_and_urgent_adds_the_ask_first_red_flag(monkeypatch):
     monkeypatch.setenv(ej.MODE_ENV, "on")
     t = talk(ORDINARY_WORDS_EMERGENCY, JudgeModel('{"urgent": true}'))
     assert t.needs_help and t.judge == "answered:urgent"
-    assert t.sentences[-1].startswith("That sounds serious, Ada.")
+    assert t.sentences[-1].startswith("That sounds serious, Praveen.")
 
 
 def test_on_and_not_urgent_changes_nothing(monkeypatch):
@@ -187,7 +187,7 @@ class SlowReply(conv.FakeModel):
 
     async def stream(self, messages, *, max_tokens, temperature):
         await asyncio.sleep(1.5)
-        for w in ("I'm ", "sorry ", "to ", "hear ", "that, ", "Ada."):
+        for w in ("I'm ", "sorry ", "to ", "hear ", "that, ", "Praveen."):
             yield w
 
 

@@ -17,7 +17,7 @@ import type {
   AccessEntry, Alert, Checkin, CircleMember, ConsentList, Device, HomeUpdate, InvitationOut, Medication, Memory, MedicationEvent, Person, PersonStatus, Reminder, Report, Routine, SafetySettings, SearchResponse, Transcript, Visit, VisitOutcome, CommunicationProfile, Permissions, CarePlan,
 } from '@/lib/types';
 import { VISIT_OUTCOME_WORDS } from '@/lib/types';
-import { VISIT_WORDS, byDay, checkinCounts, circleWords, freshness, headline, series, sortAlerts, timeAgo, timeline, visitLine, wristState } from '@/lib/view';
+import { VISIT_WORDS, byDay, checkinCounts, circleWords, freshness, headline, isSampleReading, series, sortAlerts, timeAgo, timeline, visitLine, wristState } from '@/lib/view';
 import { LiveGate, REFRESH_MS, liveWords, settleAll, type LiveStatus } from '@/lib/live';
 
 /** What was looked at, in a reader's words; who looked, in their role's words rather than a raw identifier. */
@@ -189,7 +189,7 @@ export default function PersonPage() {
           <div className="card"><strong>Latest readings</strong>
             {status.latest_readings.length === 0 ? <div className="muted">No readings yet.</div> : status.latest_readings.map((r) => {
               const f = freshness(r as Reading & { received_at?: string | null }, Math.max(30, (settings?.reading_upload_interval_s ?? 60) / 60 * 3));
-              return <div key={r.kind}><span className={`pill ${f.state === 'fresh' ? 'ok' : f.state === 'stale' ? 'urgent' : 'grey'}`}>{f.state}</span> {r.kind.replace('_', ' ')} {Math.round(r.value)}{r.unit ? ` ${r.unit}` : ''} <span className="muted">· {f.words}</span></div>;
+              return <div key={r.kind}><span className={`pill ${f.state === 'fresh' ? 'ok' : f.state === 'stale' ? 'urgent' : 'grey'}`}>{f.state}</span> {r.kind.replace('_', ' ')} {Math.round(r.value)}{r.unit ? ` ${r.unit}` : ''} <span className="muted">· {f.words}</span>{isSampleReading(r) ? <> <span className="pill grey" data-testid="sample-reading">Sample reading</span></> : null}</div>;
             })}
           </div>
           <div className="card"><strong>Last check-in</strong>
@@ -316,7 +316,7 @@ export default function PersonPage() {
             return (
               <div className="card" key={k} data-testid={`reading-${k}`}>
                 <div className="row"><strong>{k.replace('_', ' ')}</strong> <span className={`pill ${f.state === 'fresh' ? 'ok' : f.state === 'stale' ? 'urgent' : 'grey'}`}>{f.state}</span></div>
-                <div>{latest ? `${Math.round(latest.value)}${latest.unit ? ` ${latest.unit}` : ''}` : 'Unavailable'} <span className="muted">· {f.words}</span></div>
+                <div>{latest ? `${Math.round(latest.value)}${latest.unit ? ` ${latest.unit}` : ''}` : 'Unavailable'} <span className="muted">· {f.words}</span>{isSampleReading(latest) ? <> <span className="pill grey" data-testid="sample-reading">Sample reading</span></> : null}</div>
                 {series(vitals, k).length > 1 ? <Sparkline points={series(vitals, k)} label={k.replace('_', ' ')} /> : null}
               </div>
             );

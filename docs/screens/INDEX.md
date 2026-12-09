@@ -1,6 +1,6 @@
 # Every screen, phone and desktop
 
-Taken by `scripts/screens/capture.mjs` against the demo stack. The wearer's own phone experience is Ada Hartley's account (a circle member whose relationship is "self").
+Taken by `scripts/screens/capture.mjs` against the demo stack. The wearer's own phone experience is Praveen Kamineti's account (a circle member whose relationship is "self").
 
 | Screen | Phone (390 × 844) | Desktop (1280 × 800) |
 |---|---|---|

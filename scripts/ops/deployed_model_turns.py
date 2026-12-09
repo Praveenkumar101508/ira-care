@@ -27,7 +27,7 @@ TURNS = [
 
 
 def ctx():
-    return conv.TalkContext(name="Ada", carer_name="Praveen", time_of_day="morning",
+    return conv.TalkContext(name="Praveen", carer_name="Sravani", time_of_day="morning",
                             routines=["breakfast at 08:00"], medication_due=[], earlier_today=["said they slept well"],
                             contacts=[], doses_today=[], familiar_topics=("the garden",), redirect_name="Sravani")
 

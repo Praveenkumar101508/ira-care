@@ -169,5 +169,5 @@ for (const [size, viewport] of Object.entries(SIZES)) {
 }
 await browser.close();
 const rows = [...new Set(taken.map((t) => t.name))].map((n) => `| ${n} | ![phone](${n}.phone.png) | ![desktop](${n}.desktop.png) |`);
-writeFileSync(join(OUT, 'INDEX.md'), `# Every screen, phone and desktop\n\nTaken by \`scripts/screens/capture.mjs\` against the demo stack. The wearer's own phone experience is Ada Hartley's account (a circle member whose relationship is "self").\n\n| Screen | Phone (390 × 844) | Desktop (1280 × 800) |\n|---|---|---|\n${rows.join('\n')}\n`);
+writeFileSync(join(OUT, 'INDEX.md'), `# Every screen, phone and desktop\n\nTaken by \`scripts/screens/capture.mjs\` against the demo stack. The wearer's own phone experience is Praveen Kamineti's account (a circle member whose relationship is "self").\n\n| Screen | Phone (390 × 844) | Desktop (1280 × 800) |\n|---|---|---|\n${rows.join('\n')}\n`);
 console.log('screens:', taken.length);

@@ -59,7 +59,7 @@ function careServer(me: AdminMe, history: () => Instruction[], extra?: (method: 
     if (e) return e;
     if (path === '/api/v1/care/deployment-admin/me') return { status: 200, body: me };
     if (path === '/api/v1/workspaces') return { status: 200, body: { workspaces: [], count: 0, tenant_id: TENANT, single: true, edition: 'cloud' } };
-    if (path.startsWith('/api/v1/care/people?')) return { status: 200, body: { people: [{ id: 'p1', display_name: 'Ada Hartley', preferred_name: 'Ada', timezone: 'UTC', status: 'active' }] } };
+    if (path.startsWith('/api/v1/care/people?')) return { status: 200, body: { people: [{ id: 'p1', display_name: 'Praveen Kamineti', preferred_name: 'Praveen', timezone: 'UTC', status: 'active' }] } };
     if (path === '/api/v1/care/people/p1/devices') return { status: 200, body: { devices: [{ id: DEV, platform: 'wearos', status: 'paired', battery_percent: 70, on_wrist: true, background_sensor_permission: true, last_sync_at: '2026-11-26T09:00:00Z' }, { id: '44444444-4444-4444-8444-444444444444', platform: 'wearos', status: 'revoked', battery_percent: null, on_wrist: null, background_sensor_permission: null, last_sync_at: null }], count: 2 } };
     if (method === 'GET' && path.startsWith('/api/v1/care/deployment-admin/device-instructions?')) return { status: 200, body: { instructions: history() } };
     if (path === '/api/v1/care/ops/status') return { status: 200, body: { monitoring_paused: false, stale_after_s: 300, checked_at: '', jobs: {} } };

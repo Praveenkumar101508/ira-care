@@ -1,10 +1,10 @@
 """D-076 against a real PostgreSQL: in one care organisation's workspace, being in one
 person's circle shows you that person and nobody else.
 
-Ada and Bea are both cared for in the same workspace. Ada's daughter is in Ada's circle
-only. Every route that names a person or one of a person's things is called for Bea, taken
+Praveen and Uday are both cared for in the same workspace. Praveen's daughter is in Praveen's circle
+only. Every route that names a person or one of a person's things is called for Uday, taken
 from the application's own route table so a new route is covered the day it is added, and
-each must answer "not found". The lists (people, alerts, overview) show her Ada only. The
+each must answer "not found". The lists (people, alerts, overview) show her Praveen only. The
 care manager, not in either circle, still sees both.
 """
 from __future__ import annotations
@@ -60,7 +60,7 @@ async def _things(client, fam, p) -> dict:
         "carer_name": "Sravani", "tasks": ["Breakfast"]})
     ids["visit_id"], ids["task_id"] = r.json()["id"], r.json()["tasks"][0]["id"]
     r = await client.post(f"{C}/people/{pid}/consents", json={"kind": "data_retention", "granted": True,
-                                                               "granted_by": "person", "granted_by_name": "Bea"})
+                                                               "granted_by": "person", "granted_by_name": "Uday"})
     ids["consent_id"] = r.json()["id"]
     r = await client.post(f"{C}/people/{pid}/reports/generate", json={"kind": "daily_carer", "date": NOW.date().isoformat()})
     ids["report_id"] = r.json()["id"]
@@ -85,17 +85,17 @@ def _guarded_routes():
 
 async def test_a_family_member_sees_their_own_person_and_nobody_else_in_the_workspace(client, families):
     fam = families["a"]
-    ada = await _person(client, fam, "Ada")
-    bea = await _person(client, fam, "Bea")
+    ada = await _person(client, fam, "Praveen")
+    bea = await _person(client, fam, "Uday")
     client.act_as(fam, "admin", "workspace_admin")
-    r = await client.post(f"{C}/people/{ada['id']}/circle", json={"display_name": "Ada's daughter", "role": "family",
+    r = await client.post(f"{C}/people/{ada['id']}/circle", json={"display_name": "Praveen's daughter", "role": "family",
                                                                "relationship": "daughter", "user_id": str(fam["member"])})
     assert r.status_code == 201, r.text
     bea_ids = await _things(client, fam, bea)
     await client.post(f"{C}/devices/me/help", json={"via": "button"}, headers={"X-Device-Token": ada["token"]})
 
     client.act_as(fam, "member", "member")
-    # The lists: Ada only.
+    # The lists: Praveen only.
     people = (await client.get(f"{C}/people")).json()["people"]
     assert [x["id"] for x in people] == [ada["id"]]
     alerts = (await client.get(f"{C}/alerts", params={"open_only": "false"})).json()["alerts"]
@@ -105,7 +105,7 @@ async def test_a_family_member_sees_their_own_person_and_nobody_else_in_the_work
     assert ov["people"] == 1 and all(a["person_id"] == ada["id"] for a in ov["alerts"])
     assert all(v["person_id"] == ada["id"] for v in ov["visits"])
 
-    # Every route that names Bea or one of Bea's things: not found.
+    # Every route that names Uday or one of Uday's things: not found.
     leaked = []
     calls = 0
     for method, path in _guarded_routes():
@@ -117,7 +117,7 @@ async def test_a_family_member_sees_their_own_person_and_nobody_else_in_the_work
     assert calls >= 60
     assert not leaked, "answered for a person outside the caller's circle:\n  " + "\n  ".join(leaked)
 
-    # Bea is untouched by all of that: the alert still open, the reminder still pending.
+    # Uday is untouched by all of that: the alert still open, the reminder still pending.
     client.act_as(fam, "admin", "workspace_admin")
     alert = (await client.get(f"{C}/alerts/{bea_ids['alert_id']}")).json()
     assert alert["status"] in ("open", "escalating") and not alert["acknowledgements"]
@@ -130,7 +130,7 @@ async def test_a_family_member_sees_their_own_person_and_nobody_else_in_the_work
 
 async def test_leaving_the_circle_ends_access_at_once(client, families):
     fam = families["a"]
-    ada = await _person(client, fam, "Ada")
+    ada = await _person(client, fam, "Praveen")
     client.act_as(fam, "admin", "workspace_admin")
     r = await client.post(f"{C}/people/{ada['id']}/circle", json={"display_name": "Daughter", "role": "family",
                                                                "user_id": str(fam["member"])})

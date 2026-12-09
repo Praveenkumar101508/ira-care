@@ -14,12 +14,13 @@ const person = (id: string, name: string) => ({
 });
 let onWrist: boolean | null = null;
 let failConsents = false;
+let latestReadings: { kind: string; value: number; unit: string; recorded_at: string; source?: string }[] = [];
 const statusCalls: string[] = [];
 const fakeApi = {
   status: vi.fn(async (id: string) => {
     statusCalls.push(id);
     return {
-      person: person(id, id === 'p1' ? 'Ada' : 'Bea'), latest_readings: [], open_alerts: [], last_checkin: null,
+      person: person(id, id === 'p1' ? 'Praveen' : 'Uday'), latest_readings: latestReadings, open_alerts: [], last_checkin: null,
       devices: [{ id: 'd', platform: 'wearos', status: 'paired', battery_percent: 80, on_wrist: onWrist, background_sensor_permission: true, last_sync_at: new Date().toISOString() }],
     };
   }),
@@ -34,7 +35,7 @@ vi.mock('@/components/useApi', () => ({ useApi: () => ({ api: fakeApi, session: 
 
 import PersonPage from '@/app/people/[id]/page';
 
-beforeEach(() => { statusCalls.length = 0; onWrist = null; failConsents = false; personId = 'p1'; vi.useFakeTimers({ shouldAdvanceTime: true }); });
+beforeEach(() => { statusCalls.length = 0; onWrist = null; failConsents = false; latestReadings = []; personId = 'p1'; vi.useFakeTimers({ shouldAdvanceTime: true }); });
 afterEach(() => { vi.useRealTimers(); });
 
 test('an unknown wrist state is shown as unknown, never as on the wrist', async () => {
@@ -77,4 +78,18 @@ test('with the system healthy and nothing wrong, the headline says All well', as
   render(<PersonPage />);
   const h = await screen.findByTestId('headline');
   await waitFor(() => expect(h).toHaveTextContent(/^All well/));
+});
+
+test('a seeded reading is labelled Sample reading on the record; a real watch reading is not', async () => {
+  onWrist = true;
+  latestReadings = [{ kind: 'heart_rate', value: 72, unit: 'bpm', recorded_at: new Date().toISOString(), source: 'simulator' }];
+  const { unmount } = render(<PersonPage />);
+  await screen.findByTestId('headline');
+  expect(screen.getAllByTestId('sample-reading').length).toBeGreaterThan(0);
+  expect(screen.getAllByTestId('sample-reading')[0]).toHaveTextContent('Sample reading');
+  unmount();
+  latestReadings = [{ kind: 'heart_rate', value: 72, unit: 'bpm', recorded_at: new Date().toISOString(), source: 'watch' }];
+  render(<PersonPage />);
+  await screen.findByTestId('headline');
+  expect(screen.queryAllByTestId('sample-reading')).toHaveLength(0);
 });

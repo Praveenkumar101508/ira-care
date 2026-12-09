@@ -1,5 +1,5 @@
 import type { Alert, Checkin, Reading } from '@/lib/types';
-import { alertWords, byDay, checkinCounts, polyline, series, sortAlerts, timeAgo, worstOpenAlert } from '@/lib/view';
+import { alertWords, byDay, checkinCounts, isSampleAlert, isSampleReading, polyline, series, sortAlerts, timeAgo, worstOpenAlert } from '@/lib/view';
 
 const base: Alert = {
   id: 'a', person_id: 'p1', kind: 'low_battery', severity: 'notice', status: 'open', opened_at: '2026-11-21T10:00:00Z',
@@ -135,4 +135,16 @@ test('the headline never says All well when the system cannot vouch for it', () 
   // A problem the person already has is still said first, with the system problem after it.
   const h = headline({ ...base, devices: [] }, null, now, { deliveryProblem: true });
   expect(h).toContain('no watch paired'); expect(h).toContain('not getting out');
+});
+
+test('seeded sample data is recognised by its source or flag; a real watch reading is not', () => {
+  const r: Reading = { kind: 'heart_rate', value: 70, unit: 'bpm', recorded_at: '2026-12-08T10:00:00Z' };
+  expect(isSampleReading({ ...r, source: 'simulator' })).toBe(true);
+  expect(isSampleReading({ ...r, source: 'watch' })).toBe(false);
+  expect(isSampleReading(r)).toBe(false);
+  expect(isSampleReading(null)).toBe(false);
+  expect(isSampleAlert({ ...base, details: { sample: true } })).toBe(true);
+  expect(isSampleAlert({ ...base, details: { demo: true } })).toBe(true);
+  expect(isSampleAlert({ ...base, details: { summary: 'real' } })).toBe(false);
+  expect(isSampleAlert({ ...base, details: null as unknown as Record<string, unknown> })).toBe(false);
 });

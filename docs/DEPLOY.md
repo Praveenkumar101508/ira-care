@@ -25,7 +25,7 @@ step is reversible. Ready to host is not hosted: this has been built and checked
 
 ### With a GPU
 
-With an NVIDIA GPU of 16 GB or more (for example a dedicated server with an RTX 4000 SFF Ada
+With an NVIDIA GPU of 16 GB or more (for example a dedicated server with an RTX 4000 SFF Praveen
 20 GB, or a cloud instance with an L4 24 GB; prices with sources in `docs/MODEL_CHOICE.md`),
 IRA uses the larger model that reads check-in answers best, `gemma4:12b`, with `gemma4:e4b`
 loaded beside it, and the model's part of a turn takes about a second instead of several
@@ -80,7 +80,7 @@ cp .env.example .env
 | `IRA_CARE_TALK_GATE_THRESHOLD` | The head's threshold when its role is `gate` (round 14, `docs/ai/conversation/ROUND14_SAFETY_GATE.md`). A gate's job is recall, so it may sit below the head's acting threshold: on sets L and M the acting threshold (0.21) as the gate lost one emergency of 60, and 0.11 lost none for 40 judge calls in 120 instead of 34. Unset: the head's own threshold, as in round 13. A value above the head's own is capped at it; ignored when the role is `act`. **The clinical safety officer's decision.** | unset |
 | `IRA_CARE_MODEL_PRIMARY`, `IRA_CARE_MODEL_SECONDARY` | The chain: the chosen model, then the second. `docs/MODEL_CHOICE.md` says why these two. The `ollama-pull` service pulls them on first start. | `gemma4:e4b`, `gemma4:e2b` |
 | `IRA_CARE_MODEL_KEEP_ALIVE`, `IRA_CARE_MODEL_NUM_CTX`, `IRA_CARE_MODEL_THREADS` | How long Ollama keeps the model loaded after a turn (the worker's `care_model_warm` job touches it every ten minutes, so it never unloads while the worker runs), the context window a turn is given, and the thread count (unset: Ollama's choice). Round 4, D-069. | `30m`, `1024`, unset |
-| `IRA_CARE_INSTANT_ACK` | The short line the rules speak at once ("I see, Ada.") while the model composes the reply (D-070). `off` to silence it. | `on` |
+| `IRA_CARE_INSTANT_ACK` | The short line the rules speak at once ("I see, Praveen.") while the model composes the reply (D-070). `off` to silence it. | `on` |
 | `IRA_CARE_OPS_PHONE` | Who is told when the care jobs stop. Log-only until an SMS provider is configured. | your on-call number |
 | `IRA_CARE_SMS_PROVIDER` | `log` or `twilio`. The adapter never dials emergency numbers. | `log` until you have keys |
 | `IRA_CARE_PUSH_PROVIDER` | `log` or `expo`. Care alerts and reports are pushed only to the phones registered by the members of that person's circle (`care_push_tokens`), never to every phone the server knows. Expo's push service is free; `IRA_CARE_EXPO_ACCESS_TOKEN` is optional (Expo's "enhanced security" setting). | `expo` once the family app is installed on phones |

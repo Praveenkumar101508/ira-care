@@ -428,9 +428,17 @@ async def authenticate_device(token: str) -> Optional[tuple[Principal, dict]]:
     return principal, _public_device(dict(row))
 
 
-async def record_report(principal: Principal, device: dict, report: dict) -> dict:
+#: Where a reading came from (care_vitals.source). The watch route always records "watch";
+#: "simulator" marks sample data (the demo seed), which every screen labels "Sample reading".
+READING_SOURCES = ("watch", "phone", "manual", "simulator")
+
+
+async def record_report(principal: Principal, device: dict, report: dict, *, source: str = "watch") -> dict:
     """Store a watch's readings and state. Re-sent readings are ignored, not
-    duplicated (unique on device, kind, recorded_at)."""
+    duplicated (unique on device, kind, recorded_at). ``source`` is "watch" for
+    anything a device sends; only the demo seed records "simulator" (sample data)."""
+    if source not in READING_SOURCES:
+        raise ValueError(f"unknown reading source {source!r}")
     readings = report.get("readings") or []
     async with workspace_connection(principal) as conn:
         inserted = 0
@@ -438,7 +446,7 @@ async def record_report(principal: Principal, device: dict, report: dict) -> dic
             rows = await conn.fetch(
                 """
                 INSERT INTO care_vitals (person_id, device_id, kind, value, unit, recorded_at, source)
-                SELECT $1, $2, r.kind, r.value, r.unit, r.recorded_at, 'watch'
+                SELECT $1, $2, r.kind, r.value, r.unit, r.recorded_at, $4
                   FROM jsonb_to_recordset($3::jsonb)
                        AS r(kind text, value double precision, unit text, recorded_at timestamptz)
                 ON CONFLICT (device_id, kind, recorded_at) WHERE device_id IS NOT NULL DO NOTHING
@@ -449,6 +457,7 @@ async def record_report(principal: Principal, device: dict, report: dict) -> dic
                     "kind": r["kind"], "value": r["value"], "unit": r.get("unit", ""),
                     "recorded_at": r["recorded_at"].isoformat(),
                 } for r in readings]),
+                source,
             )
             inserted = len(rows)
         await conn.execute(
