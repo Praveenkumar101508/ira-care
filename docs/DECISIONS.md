@@ -2845,3 +2845,37 @@ its pre-trained models are CC BY-NC-SA 4.0, because their training data has unkn
   Talk, and left off if it costs more than 10% battery over 2 hours on the Galaxy Watch 4.
 
 **Where.** `docs/design/WAKE_WORD.md`; `docs/launch/OWNER_TODO.md` item 6.
+
+## D-141 IRA speaks in its own voice: Kokoro on the care server, with no GPL code, and the device's own voice whenever it matters (9 December 2026)
+
+**Context.** The owner finds IRA's voice robotic (the watch's platform text to speech). Task E asks for the server's
+Kokoro voice on the watch and in the family app. The repository's Kokoro code needs `kokoro-onnx`, which requires
+`phonemizer` and `espeakng-loader` (eSpeak NG). Both are GPL-3.0 (PyPI metadata read on 9 December 2026).
+`misaki[en]` needs the same two, plus `num2words` (LGPL). The licence policy refuses GPL in the API image
+(`docs/security/LICENCES.md`).
+
+**Decision.**
+- `care/voice.py` runs Kokoro-82M (Apache 2.0) through ONNX Runtime (MIT, already in the image). Words become
+  sounds through misaki's British English dictionaries only (Apache 2.0 data; no misaki code). Numbers, times and
+  percentages are written out by our own code. The team's names are listed. Any other unknown word is spelt letter
+  by letter and counted in the log. Voice `bf_emma` (British).
+- The files (330 MB) are fetched by `scripts/voice/fetch_voice.py`, every SHA-256 pinned, and never committed.
+  Without them the routes answer 503 in words, and the device keeps its own voice.
+- Routes: `POST /care/devices/me/speech` (the watch, `require_device`) and `POST /care/speech` (the signed-in
+  family app). At most 400 characters, speed 0.7 to 1.3, 60 a minute per address. The audio is returned with
+  `Cache-Control: no-store`. The text is never logged; only its length and timings are.
+- The watch's fixed lines are spoken ahead of time and kept, so they come back at once.
+- **Help and fall lines are always spoken by the device's own voice**, with no network in the way. IRA's voice is
+  for conversation, check-ins, reminders and Talk replies. When the server is slow or refuses, the device speaks
+  the line itself.
+- The test server (`watch-device-test.yml`) fetches the files and turns the voice on.
+
+**Measured on the build machine (4 CPU cores, 9 December 2026).** Synthesis took a median of 1.28 s (longest
+2.22 s) per line, over 32 of IRA's real lines: 42.4 s of compute for 110.0 s of speech. None of the 32 lines had
+an unknown word. As a check of intelligibility, not of naturalness, the audio was transcribed back by faster-whisper
+`small`: 4.03% word error (11 of 273 words). Most of those errors were numbers written as digits ("6", "3,200",
+"3.22pm"). The rest were "watch's" heard as "watch", "Perni" as "Perney", and "in a" as "any". The time from text
+to first sound on the Galaxy Watch 4 is measured by the watch's pull request and `OWNER_TODO.md`.
+
+**Not claimed.** Whether the voice sounds natural to the owner and to older listeners is a human judgement still
+to be made.

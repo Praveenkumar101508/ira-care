@@ -161,6 +161,17 @@ jobs:
           cache: pip
           cache-dependency-path: supracloud-jarvis/ira/requirements-test.txt
 
+      # IRA's own voice (Kokoro-82M, British English; D-141): 330 MB of pinned, SHA-256-checked files,
+      # kept between runs. Without them the API answers 503 and the watch keeps its own voice.
+      - name: Restore IRA's voice files
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ${{ runner.temp }}/ira-voice
+          key: ira-voice-${{ hashFiles('scripts/voice/fetch_voice.py') }}
+
+      - name: Fetch IRA's voice files (checked by SHA-256)
+        run: python3 scripts/voice/fetch_voice.py "$RUNNER_TEMP/ira-voice"
+
       - name: Migrate, seed the fictional demo and start the care API
         working-directory: supracloud-jarvis/ira
         env:
@@ -191,7 +202,7 @@ jobs:
           # The API's log can hold request details; it is kept on this machine and never printed.
           POSTGRES_USER=ira_app POSTGRES_PASSWORD="$PG_APP" POSTGRES_HOST=127.0.0.1 POSTGRES_DB=ira_test \
           REDIS_PASSWORD="$REDIS_PW" IRA_MAIL_TRANSPORT=console IRA_CARE_PUSH_PROVIDER=log \
-          IRA_TRUSTED_PROXY_HOPS=2 IRA_CARE_DEMO_PORT=8000 \
+          IRA_TRUSTED_PROXY_HOPS=2 IRA_CARE_DEMO_PORT=8000 IRA_CARE_VOICE_DIR="$RUNNER_TEMP/ira-voice" \
             nohup python scripts/demo/api.py > "$RUNNER_TEMP/api.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/api.pid"
           for _ in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8000/health && exit 0; sleep 2; done
