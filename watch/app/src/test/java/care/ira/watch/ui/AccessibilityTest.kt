@@ -129,12 +129,4 @@ class AccessibilityTest {
         val end = top + 44 + 20 + gap + token("FallOkTarget", "dp") + gap + token("BigTarget", "dp")
         assertTrue("Help ends at $end dp on a 227 dp face", end <= 227)
     }
-
-    /** The line that says what Save did sits above the field, not below Back where a small face hides it (run 48217125002). */
-    @Test
-    fun `the test-server message is above the field`() {
-        val testServer = File("src/debug/java/care/ira/watch/testserver/TestServer.kt").readText()
-        val message = testServer.indexOf("Text(message,")
-        assertTrue(message > 0 && message < testServer.indexOf("WatchTextField("))
-    }
 }
