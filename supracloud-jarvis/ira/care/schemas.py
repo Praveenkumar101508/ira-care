@@ -386,6 +386,12 @@ class Talk(BaseModel):
     text: str = Field(..., min_length=1, max_length=2000)
 
 
+class Say(BaseModel):
+    """One of IRA's own lines, to be spoken in IRA's voice (D-141)."""
+    text: str = Field(..., min_length=1, max_length=400)
+    speed: float = Field(1.0, ge=0.7, le=1.3)
+
+
 class FallStart(BaseModel):
     """The watch's fall detector fired: the countdown has started (detection 1), or a later
     detection of the same incident is attached to it (detection 2, 3 ...; D-092)."""

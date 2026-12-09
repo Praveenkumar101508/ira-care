@@ -1471,6 +1471,10 @@ expo-asset 11.0.5
   Licence: MIT
   Author (package.json): 650 Industries, Inc.
 
+expo-av 15.0.2
+  Licence: MIT
+  Author (package.json): 650 Industries, Inc.
+
 expo-constants 17.0.8
   Licence: MIT
   Author (package.json): 650 Industries, Inc.

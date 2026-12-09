@@ -134,6 +134,41 @@ class SpeechCoreTest {
     }
 
     @Test
+    fun `someone slow to start gets one more try the same way, then it gives up`() = runTest {
+        val f = FakeFactory()
+        val l = RecognizerListener(f, StandardTestDispatcher(testScheduler))
+        val heard = async { l.hear(20_000) }
+        runCurrent(); f.made[0].onError!!(RecogniserErrors.SPEECH_TIMEOUT)
+        advanceTimeBy(RecognizerListener.RETRY_PAUSE_MS + 1)
+        assertEquals("one more recogniser after no speech", 2, f.made.size)
+        assertEquals("the same way as the first", true, f.made[1].preferOffline)
+        assertTrue(f.lines.contains("again why=no_speech_yet offline=true"))
+        f.made[1].onError!!(RecogniserErrors.SPEECH_TIMEOUT)
+        advanceUntilIdle()
+        assertEquals(Heard(null, NotHeard.SILENCE), heard.await())
+        assertEquals("only one slow-start try", 2, f.made.size)
+        assertEquals(2, f.log.count { it == "destroy" })
+    }
+
+    @Test
+    fun `a slow start then an answer is heard`() = runTest {
+        val f = FakeFactory()
+        val l = RecognizerListener(f, StandardTestDispatcher(testScheduler))
+        val heard = async { l.hear(20_000) }
+        runCurrent(); f.made[0].onError!!(RecogniserErrors.SPEECH_TIMEOUT)
+        advanceTimeBy(RecognizerListener.RETRY_PAUSE_MS + 1)
+        f.made[1].onResult!!("I had a good sleep")
+        assertEquals(Heard.of("I had a good sleep"), heard.await())
+    }
+
+    @Test
+    fun `the listening window waits longer than the platform's one second`() {
+        assertTrue(ListeningWindow.COMPLETE_SILENCE_MS >= 2_000)
+        assertTrue(ListeningWindow.POSSIBLY_COMPLETE_SILENCE_MS in 1_500..ListeningWindow.COMPLETE_SILENCE_MS)
+        assertEquals(1, ListeningWindow.SLOW_START_TRIES)
+    }
+
+    @Test
     fun `only one retry, and the reason from the second try comes back`() = runTest {
         val f = FakeFactory()
         val l = RecognizerListener(f, StandardTestDispatcher(testScheduler))

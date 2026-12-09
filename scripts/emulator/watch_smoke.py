@@ -721,6 +721,15 @@ def responder_line(name: str) -> str:
     return f"{name} is on the way."
 
 
+def arrived_line(name: str) -> str:
+    """What the wrist says once that responder has arrived (SosState.Arrived)."""
+    return f"{name} has arrived."
+
+
+#: What the wrist says once a carer has closed the help request (SosState.Closed).
+SOS_CLOSED = "This is now resolved."
+
+
 def face_text(countdown: int | None, sos_text: str | None, question: str | None, last_answer: str | None, online: bool,
               visit_text: str | None = None) -> str:
     """FaceText.main: the countdown, Help, a question, then "No connection" (never hidden), the thank-you
@@ -802,8 +811,8 @@ def visit_text_of(visit: dict | None) -> str | None:
 def sos_text_of(state: str | None, responder_name: str | None) -> str | None:
     """SosState.fromServer(...).text(): the server's word, never the watch's guess."""
     name = responder_name or "Someone"
-    return {"received": HELP_RECEIVED, "on_the_way": responder_line(name), "arrived": f"{name} has arrived.",
-            "closed": "This is now resolved."}.get(state or "idle", None if state in (None, "idle", "asking") else HELP_RECEIVED)
+    return {"received": HELP_RECEIVED, "on_the_way": responder_line(name), "arrived": arrived_line(name),
+            "closed": SOS_CLOSED}.get(state or "idle", None if state in (None, "idle", "asking") else HELP_RECEIVED)
 
 
 def reminder_buttons(reminder_kind: str | None) -> list[str]:
@@ -2170,9 +2179,20 @@ class Smoke:
             snap = w.snapshot("responder")
             self.step("responder_status_on_wrist", shown is not None and ack.get("status") == "acknowledged", t0,
                       expected=line, alert_status=ack.get("status"), **snap)
+            # Task 4: the rest of the loop on the wrist, "arrived" and then closed (OWNER_TODO item 2 on a real watch).
+            t0 = time.time()
+            ack = self.api("POST", f"/api/v1/care/alerts/{alert['id']}/acknowledge", {"kind": "arrived", "note": "Emulator journey."}, self.fam_h)
+            line = arrived_line(self.family_name or "Someone")
+            shown = w.wait_text(line, self.a.ui_timeout)
+            snap = w.snapshot("responder_arrived")
+            self.step("responder_arrived_on_wrist", shown is not None, t0, expected=line, alert_status=ack.get("status"), **snap)
         t0 = time.time()
         closed = self.resolve(alert["id"])
         self.step("help_during_fall_resolved", closed.get("status") == "resolved", t0, status=closed.get("status"))
+        t0 = time.time()
+        shown = w.wait_text(SOS_CLOSED, self.a.ui_timeout)
+        snap = w.snapshot("help_closed")
+        self.step("help_closed_on_wrist", shown is not None, t0, expected=SOS_CLOSED, **snap)
 
     def journey_fall_doubt(self) -> None:
         """C-5.a: a fall countdown answered by voice with a negative, a doubt and trouble never ends as

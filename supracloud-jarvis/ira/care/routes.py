@@ -507,6 +507,44 @@ async def device_talk(body: schemas.Talk, d: tuple[Principal, dict] = Depends(re
                              media_type="application/x-ndjson")
 
 
+VOICE_LIMIT = "60/minute"   # each line costs a second of CPU: rationed per address (D-141)
+VOICE_OFF = "IRA's own voice is not set up on this server. The device uses its own voice."
+
+
+async def _say(body: schemas.Say) -> Response:
+    """IRA's line as a WAV in IRA's voice, or 503 in words when the voice is not set up here."""
+    from starlette.concurrency import run_in_threadpool
+    from . import voice
+    v = voice.get_voice()
+    if v is None:
+        raise HTTPException(status_code=503, detail=VOICE_OFF)
+    try:
+        audio = await run_in_threadpool(v.speak, body.text, body.speed)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    except Exception as e:  # noqa: BLE001 - the device falls back to its own voice; say why in words
+        logger.warning("voice failed: %s", type(e).__name__)
+        raise HTTPException(status_code=503, detail="IRA's voice could not speak just now. The device uses its own voice.")
+    # IRA's lines can hold a name or a question: never kept by a cache between here and the device.
+    return Response(content=audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+
+
+@router.post("/devices/me/speech")
+@limiter.limit(VOICE_LIMIT)
+async def device_voice(request: Request, body: schemas.Say, d: tuple[Principal, dict] = Depends(require_device)):
+    """The watch asks for one of IRA's lines in IRA's voice (Kokoro, D-141). The watch falls back to
+    its own voice when this is slow or refused, and always for help and fall lines."""
+    return await _say(body)
+
+
+@router.post("/speech")
+@limiter.limit(VOICE_LIMIT)
+async def app_voice(request: Request, body: schemas.Say, p: Principal = Depends(require_workspace_principal)):
+    """The family app's Talk screen reads IRA's reply in the same voice as the watch (D-141)."""
+    ensure_can_read(p)
+    return await _say(body)
+
+
 @router.post("/devices/me/fall", status_code=201)
 async def device_fall_started(body: schemas.FallStart, d: tuple[Principal, dict] = Depends(require_device),
                               key: Optional[str] = Header(default=None, alias=sos.IDEMPOTENCY_HEADER)):
