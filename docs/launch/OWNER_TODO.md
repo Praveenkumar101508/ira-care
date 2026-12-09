@@ -50,9 +50,9 @@ only a real watch proves they are seen.
    account (never type the dashboard password anywhere but the dashboard's own login page).
 2. On the watch press **Help** and take a photo or screenshot of the screen (expect
    "Help request received").
-3. On the dashboard, open the alert and press **On my way**. Within 30 seconds the watch should show
+3. On the dashboard, open the alert and press **I'm on my way**. Within 30 seconds the watch should show
    who is coming. Photo it.
-4. Dashboard: press **Arrived**. Watch: expect the arrived message. Photo it.
+4. Dashboard: press **I've arrived**. Watch: expect the arrived message. Photo it.
 5. Dashboard: close the alert. Watch: expect the home screen. Photo it.
 6. If any step takes longer than a minute, note the time it took, run
    `adb logcat -d -t 2000 -s IraOutbox IraSpeech > help_log.txt` and attach it with the photos
@@ -99,6 +99,28 @@ library and a partner approval for the SpO2 sensor. Task F builds behind a build
 until the library is present. When the owner has the library: put the `.aar` in the place the
 Task F pull request names (never commit it if its licence forbids redistribution) and set the
 flag on.
+
+## 8. The guided test items only a wrist or a phone can prove (Task 4)
+
+Each result goes in `docs/evidence/device/FEATURE_TEST_2026-12.md`, section 6, as it happened. The row
+named in brackets is the one it settles. Pair the watch to the test server first (guide, section 3).
+
+1. **Talk, a reminder by voice (row W8).** Press **Talk to IRA** and say "Remind me to ring Sravani at six."
+   Expect IRA to answer aloud and the dashboard to show the reminder under **Reminders** for six o'clock.
+   Write down IRA's words. If it fails, follow item 1 for the log.
+2. **Off the wrist (row W12).** Wear the watch for five minutes, take it off and lay it on the table for five
+   minutes, then put it back on. Expect the dashboard, **Health and wellbeing**, to show the watch off the
+   wrist and then on again. Note the times.
+3. **Heart rate and steps (row W11).** After 30 minutes of ordinary wear, expect new heart-rate and step
+   readings on the dashboard without the "Sample reading" badge.
+4. **The phone gets the alert (row F3).** Install the family app (`docs/device/FAMILY_APP_TEST_GUIDE.md`),
+   sign in as Sravani, allow notifications. On the watch press **Help**. Expect a notification on the phone
+   within a minute; open it and press **I'm on my way**. Expect the watch to show who is coming.
+5. **Pair from the phone (row F6).** Unpair the watch. In the family app open **Settings**, **Set up the watch (step by step)**,
+   type the code the watch shows under **Code shown on the watch** and press **Pair the watch that shows this code**.
+   Expect the watch to pair itself.
+6. **Optional, without your own watch:** the same checks on a Samsung Remote Test Lab watch,
+   `docs/device/RTL_TEST_SCRIPT.md`. RTL cannot judge items 2 and 3.
 
 ## Done
 

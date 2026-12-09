@@ -159,6 +159,10 @@ def test_wrist_words_match_the_watch_sources(smoke):
     assert 'Help in $fallCountdown s' in face and smoke.FALL_LINE == "Help in"
     assert smoke.responder_line("Sravani Perni") == "Sravani Perni is on the way."
     assert '"$name is on the way."' in sos
+    assert smoke.arrived_line("Sravani Perni") == "Sravani Perni has arrived." and '"$name has arrived."' in sos
+    assert f'Closed -> "{smoke.SOS_CLOSED}"' in sos
+    assert smoke.sos_text_of("arrived", "Sravani Perni") == "Sravani Perni has arrived."
+    assert smoke.sos_text_of("closed", None) == smoke.SOS_CLOSED
     # The API-only wrist computes the face the way FaceText does.
     assert smoke.face_text(12, None, None, None, True) == "Did you fall? Are you OK?\nHelp in 12 s"
     assert smoke.face_text(None, "Help request received.", "A question?", None, True) == "Help request received."
