@@ -106,8 +106,10 @@ class AccessibilityTest {
     fun `the quiet face shows I'm OK, Help and Talk, and keeps Unpair and About below the fold`() {
         val face = main.substringAfter("private fun FaceScreen(").substringBefore("\n}\n")
         val labels = Regex("label = (\"[^\"]+\"|if \\(talking\\) \"Talking…\" else \"Talk to IRA\")").findAll(face).map { it.groupValues[1] }.toList()
-        assertEquals(listOf("\"I'm OK\"", "\"Help\"", "if (talking) \"Talking…\" else \"Talk to IRA\"", "\"Unpair watch…\"", "\"About\""), labels)
+        assertEquals(listOf("\"I'm OK\"", "\"Help\"", "if (talking) \"Talking…\" else \"Talk to IRA\"", "\"Blood oxygen\"", "\"Unpair watch…\"", "\"About\""), labels)
         assertTrue(face.indexOf("Spacer(Modifier.height(WatchTokens.EndPadding))") in face.indexOf("Talk to IRA")..face.indexOf("Unpair watch"))
+        // Blood oxygen (D-142) is below the fold too, and only on a watch that can measure it.
+        assertTrue(face.indexOf("if (onBloodOxygen != null)") in face.indexOf("if (!talking)")..face.indexOf("label = \"Blood oxygen\""))
     }
 
     /**

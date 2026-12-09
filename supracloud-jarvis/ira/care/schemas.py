@@ -18,7 +18,10 @@ MED_EVENT_STATUSES = ("due", "taken", "missed", "skipped", "unknown")
 CONSENT_KINDS = ("transcripts_family", "transcripts_carer", "transcripts_organisation",
                  "health_data_family", "data_retention", "topics",
                  # The watch may send hourly activity estimates and the circle may see them (121, D-084).
-                 "activity_sharing")
+                 "activity_sharing",
+                 # The person shares this kind of wellness reading with the circle (125, D-142).
+                 "health_share_steps", "health_share_heart_rate", "health_share_resting_heart_rate",
+                 "health_share_sleep_minutes", "health_share_spo2", "health_share_active_minutes")
 PLATFORMS = ("wearos", "watchos", "other")
 
 
@@ -268,6 +271,29 @@ class DeviceReport(BaseModel):
     app_version: Optional[str] = Field(None, max_length=40)
 
 
+class HealthReading(BaseModel):
+    """One wellness reading (care/health.py checks the kind and the range)."""
+    kind: str = Field(..., max_length=32)
+    value: float
+    recorded_at: dt.datetime
+
+
+class HealthReport(BaseModel):
+    """Wellness readings from the watch (blood oxygen) or the person's phone, oldest first."""
+    readings: list[HealthReading] = Field(..., min_length=1, max_length=2000)
+
+
+class PhoneHealthReport(HealthReport):
+    """From the person's own phone: which health store, and the app that wrote the readings."""
+    origin: str = Field(..., pattern=r"^(health_connect|apple_health)$")
+    origin_app: str = Field("", max_length=60)
+
+
+class HealthSharing(BaseModel):
+    """The kinds of wellness reading the person shares with their circle; the rest are not shared."""
+    kinds: list[str] = Field(default_factory=list, max_length=6)
+
+
 class ActivityPeriod(BaseModel):
     """One hour of IRA Care Activity, summarised on the watch (care/activity.py, the data
     contract). Shapes are checked here; the contract itself in `activity.check_period`."""
@@ -358,6 +384,12 @@ class InvitationAccept(BaseModel):
 class Talk(BaseModel):
     """Something the person said to IRA."""
     text: str = Field(..., min_length=1, max_length=2000)
+
+
+class Say(BaseModel):
+    """One of IRA's own lines, to be spoken in IRA's voice (D-141)."""
+    text: str = Field(..., min_length=1, max_length=400)
+    speed: float = Field(1.0, ge=0.7, le=1.3)
 
 
 class FallStart(BaseModel):

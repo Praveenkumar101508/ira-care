@@ -631,6 +631,11 @@
    "sha256": "938a53a31a1fdc94bdbbfc84b4c62e41e3bead4f8e8e61280bc315faed50ebe5",
    "status": "applied"
   },
+  "125_care_health_readings.sql": {
+   "migration_number": 125,
+   "sha256": "60eb99f80454fd2ffb7b786311335fb62d28d6e29326ac614d5e47fa9fadc6d5",
+   "status": "applied"
+  },
   "init.sql": {
    "migration_number": null,
    "sha256": "a807ea435090483285c04ba3081fc30afa8e6ec93f053933c38ad08f4e226f26",

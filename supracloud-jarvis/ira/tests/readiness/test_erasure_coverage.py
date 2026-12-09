@@ -177,6 +177,11 @@ EXEMPT: dict[str, str] = {
         "activity_sharing consent (D-084). Belongs to the person, not to an account; the device link is ON DELETE "
         "SET NULL. Removed with the person by the care package's per-person erasure (ON DELETE CASCADE from "
         "care_people), by the retention purge, and when the TENANT is deleted, by ON DELETE CASCADE.",
+    "care_health_readings":
+        "IRA CARE (125): wellness readings the PERSON CARED FOR chose to share, from their phone (Health Connect) "
+        "or their watch (D-142). Belongs to the person, not to an account; the device link is ON DELETE SET NULL. "
+        "Removed with the person by the care package's per-person erasure (ON DELETE CASCADE from care_people), by "
+        "the retention purge, and when the TENANT is deleted, by ON DELETE CASCADE.",
     "care_plans":
         "IRA CARE (116): the versioned care plan of the PERSON CARED FOR, insert-only. Belongs to the person, not to "
         "an account; the author's user link is ON DELETE SET NULL. Removed with the person by the care package's "
@@ -581,6 +586,7 @@ TENANT_LIFECYCLE_EXEMPT: frozenset[str] = frozenset({
     "care_visits", "care_visit_tasks", "care_communication_profiles", "care_reminders", "care_user_preferences",
     "care_medication_event_corrections", "care_alert_dispatch", "care_alert_attempt_events",
     "care_staff_designations", "care_activity_periods", "care_device_admin_instructions", "care_device_admin_events",
+    "care_health_readings",
 })
 
 

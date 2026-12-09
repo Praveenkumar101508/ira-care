@@ -35,6 +35,7 @@ JOB = "care_retention"
 PURGED: tuple[tuple[str, str], ...] = (
     ("care_vitals", "recorded_at"),
     ("care_activity_periods", "period_start"),
+    ("care_health_readings", "recorded_at"),
     ("care_transcripts", "created_at"),
     ("care_medication_events", "due_at"),
     ("care_checkins", "scheduled_at"),

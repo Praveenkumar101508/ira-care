@@ -94,6 +94,8 @@ WORKSPACE_SCOPED = (
     # only. The UPDATE and DELETE probes accept the refusal.
     "care_device_admin_instructions",
     "care_device_admin_events",
+    # 125: SELECT, INSERT and DELETE granted; no UPDATE, which the UPDATE probe accepts.
+    "care_health_readings",
 )
 
 
@@ -203,6 +205,9 @@ SPECS: dict[str, Spec] = {
         parents=(("care_devices", "device_id"),)),
     "care_device_admin_events": Spec(columns={"event": "literal:issued", "actor_kind": "literal:device", "actor_id": "uuid"},
                                      parents=(("care_device_admin_instructions", "instruction_id"),)),
+    "care_health_readings": Spec(columns={"kind": "literal:spo2", "value": "int", "recorded_at": "now",
+                                          "origin": "literal:ira_watch"},
+                                 parents=(("care_people", "person_id"),)),
     "care_visits": Spec(columns={"planned_start": "now", "planned_end": "later"}, parents=(("care_people", "person_id"),)),
     "care_visit_tasks": Spec(columns={"title": "text"}, parents=(("care_visits", "visit_id"),)),
     "care_communication_profiles": Spec(parents=(("care_people", "person_id"),)),
