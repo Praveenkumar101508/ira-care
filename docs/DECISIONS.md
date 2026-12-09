@@ -2826,6 +2826,26 @@ was.
 `tests/readiness/test_watch_smoke_journey.py` (two sessions per press are allowed, never overlapping). The
 emulator journey allows one or two sessions per Talk press.
 
+## D-140 "Hey IRA" waits for a wake-word model we are allowed to ship; until then there is no switch for it (9 December 2026)
+
+**Context.** Task E asks for "Hey IRA" as an opt-in setting, off by default, using an on-device open-source engine
+with a commercial-friendly licence and no paid SDK. openWakeWord's code is Apache 2.0, but its project README says
+its pre-trained models are CC BY-NC-SA 4.0, because their training data has unknown or restrictive licences.
+
+**Decision.**
+- openWakeWord's ready-made models are not used. They are non-commercial weights, and D-109 keeps those out of the
+  commercial service.
+- "Hey IRA" is built only on a model trained for IRA CARE: positives spoken by IRA's own Kokoro voices (Apache
+  2.0), negatives only from sets whose licences allow commercial use, recorded in `docs/datasets/LICENCES.md`
+  first, trained on free compute.
+- Until that model and its licence record exist, the watch and the dashboard show no "Hey IRA" switch. A
+  switch that does nothing would be a dead control (Task B). Talk stays a button in every case.
+- When it is built: off by default, switched on only by the person or their representative, a microphone mark
+  while it listens, not listened for during a countdown, a help request, a question on screen, quiet hours or
+  Talk, and left off if it costs more than 10% battery over 2 hours on the Galaxy Watch 4.
+
+**Where.** `docs/design/WAKE_WORD.md`; `docs/launch/OWNER_TODO.md` item 6.
+
 ## D-141 IRA speaks in its own voice: Kokoro on the care server, with no GPL code, and the device's own voice whenever it matters (9 December 2026)
 
 **Context.** The owner finds IRA's voice robotic (the watch's platform text to speech). Task E asks for the server's
