@@ -58,7 +58,7 @@ FAMILY_PRESSES: list[tuple] = [
     ("tab-reports", None, "stay"), ("tab-contacts", None, "stay"), ("tab-consent", None, "stay"),
     ("tab-status", "ask-now", "stay"), ("ask-now", None, "home"),
     ("tab-alerts", None, "home"),
-    ("home-sharing", "settings-appearance", "stay"),         # Who sees what → the settings tab
+    ("tab-settings", "settings-appearance", "stay"),         # the family home has no "Who sees what" card (run 48198865088)
     ("settings-appearance", "mode-light", "stay"), ("mode-light", None, "stay"), ("mode-system", None, "settings-back"),
     ("settings-accessibility", "contrast", "stay"), ("contrast", None, "stay"), ("contrast", None, "stay"),
     ("motion", None, "stay"), ("motion", None, "settings-back"),
@@ -70,12 +70,16 @@ FAMILY_PRESSES: list[tuple] = [
 ]
 WEARER_PRESSES: list[tuple] = [
     ("home-talk", "talk-input", "stay"), ("talk-aloud", None, "stay"), ("talk-speak", None, "home"),
+    ("home-sharing", "settings-appearance", "home"),         # Who sees what → the settings tab (the wearer's home only)
     ("tab-care", "tab-plan", "stay"), ("open-talk", "talk-input", "home"),
 ]
 CARER_PRESSES: list[tuple] = [
     ("tab-care", None, "stay"), ("tab-alerts", None, "stay"), ("tab-home", "card-people", "stay"),
     ("tab-settings", "settings-account", "stay"), ("settings-account", "sign-out", "settings-back"),
 ]
+#: Controls under a long list, with the flings it takes to reach them: the licences Back button is below 1,157
+#: paragraphs of notices (mobile/assets/legal/THIRD_PARTY_NOTICES.json), far beyond four swipes (run 48198865088).
+FAR_DOWN: dict[str, int] = {"licences-back": 120}
 #: What the sign-in screen must show (mobile/src/screens/LoginScreen.tsx).
 SIGN_IN_TEXT = "Sign in with the account your care circle gave you."
 
@@ -397,12 +401,19 @@ class PhoneSmoke:
                          visible_text=visible_text(parse_nodes(self.last_xml))[:12])
 
     def scroll_to_id(self, rid: str, swipes: int = 4) -> bool:
-        """Scroll a list until a test id is on screen (uiautomator dumps only what is drawn)."""
-        for _ in range(swipes + 1):
-            if find_id(self.dump(), rid) is not None:
+        """Scroll a list until a test id is on screen (uiautomator dumps only what is drawn). Past four swipes
+        the swipes become flings, and the search stops early once the screen stops moving (the end of the list)."""
+        last = None
+        for i in range(swipes + 1):
+            nodes = self.dump()
+            if find_id(nodes, rid) is not None:
                 return True
-            self.adb("shell", "input", "swipe", "540", "1900", "540", "700", "300")
-            time.sleep(1.5)
+            shown = visible_text(nodes)
+            if i >= 4 and shown == last:
+                return False
+            last = shown
+            self.adb("shell", "input", "swipe", "540", "1900", "540", "700", "300" if i < 4 else "60")
+            time.sleep(1.5 if i < 4 else 0.8)
         return find_id(self.dump(), rid) is not None
 
     def sign_out_app(self) -> list[dict]:
@@ -645,7 +656,7 @@ class PhoneSmoke:
         for rid, expect, then in presses:
             before = self.dump()
             found = find_id(before, rid) is not None
-            if not found and self.scroll_to_id(rid):
+            if not found and self.scroll_to_id(rid, swipes=FAR_DOWN.get(rid, 4)):
                 before = self.dump()
                 found = True
             if found:

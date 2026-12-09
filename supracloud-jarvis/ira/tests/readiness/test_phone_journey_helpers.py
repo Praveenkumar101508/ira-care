@@ -297,3 +297,32 @@ def test_the_phone_journey_presses_every_listed_control_as_each_account():
         head, _, tail = rid.partition("-")
         templated = f"testID={{`{head}-$" in sources and (f"'{tail}'" in sources or f'"{tail}"' in sources)
         assert f'testID="{rid}"' in sources or templated, rid
+
+
+def test_each_account_presses_only_the_home_cards_it_has_and_reaches_the_licences_back_button():
+    """Run 48198865088: the family pass pressed "Sharing and privacy" (home-sharing), a card only the wearer's
+    home has, so it was never found and the settings controls after it were pressed on the wrong screen; and
+    the licences screen's Back button sits under 1,157 paragraphs of notices, further than four swipes reach."""
+    text = (ROOT / "scripts/emulator/phone_smoke.py").read_text(encoding="utf-8")
+    experience = (ROOT / "mobile/src/model/experience.ts").read_text(encoding="utf-8")
+    home_tab = (ROOT / "mobile/src/shell/HomeTab.tsx").read_text(encoding="utf-8")
+    # Which home cards each experience has (mobile/src/model/experience.ts HOME_CARDS).
+    cards_of = {who: set(re.findall(r"key: '([a-z_]+)'", body))
+                for who, body in re.findall(r"\n  (wearer|family|carer): \[(.*?)\n  \]", experience, re.S)}
+    assert set(cards_of) == {"wearer", "family", "carer"} and "sharing" in cards_of["wearer"] and "sharing" not in cards_of["family"]
+    # Which card each home-* control is drawn on (mobile/src/shell/HomeTab.tsx render(key)).
+    card_of_control = {}
+    for key, body in re.findall(r"case '([a-z_]+)':(.*?)(?=\n      case '|\n    }\n)", home_tab, re.S):
+        for rid in re.findall(r'testID="(home-[a-z-]+)"', body):
+            card_of_control[rid] = key
+    assert card_of_control["home-sharing"] == "sharing" and card_of_control["home-care"] == "person"
+    for who in ("family", "wearer", "carer"):
+        block = re.search(rf"{who.upper()}_PRESSES: list\[tuple\] = \[(.*?)\n\]", text, re.S).group(1)
+        pressed = re.findall(r'\("(home-[a-z-]+)",', block)
+        for rid in pressed:
+            assert card_of_control[rid] in cards_of[who], f"{who} presses {rid}, drawn on the {card_of_control[rid]!r} card, which that home does not have"
+    assert "home-sharing" in re.search(r"WEARER_PRESSES: list\[tuple\] = \[(.*?)\n\]", text, re.S).group(1), "the wearer's Sharing and privacy button is pressed"
+    # The licences Back button is below the whole notices text: it is scrolled to with many flings, not four swipes.
+    far_down = re.search(r"FAR_DOWN[^\n]*= \{(.*?)\}", text, re.S)
+    assert far_down and '"licences-back"' in far_down.group(1)
+    assert "swipes=FAR_DOWN.get(rid" in text
