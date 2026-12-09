@@ -49,6 +49,8 @@ test('time ago in plain words', () => {
 test('readings and the watch are described, never judged', () => {
   expect(readingLabel({ kind: 'heart_rate', value: 71.6, unit: 'bpm', recorded_at: '' })).toBe('Heart rate 72 bpm');
   expect(readingLabel({ kind: 'on_wrist', value: 0, unit: '', recorded_at: '' })).toBe('Watch off the wrist');
+  expect(readingLabel({ kind: 'heart_rate', value: 71.6, unit: 'bpm', recorded_at: '', source: 'simulator' })).toBe('Heart rate 72 bpm · Sample reading');
+  expect(readingLabel({ kind: 'heart_rate', value: 71.6, unit: 'bpm', recorded_at: '', source: 'watch' })).toBe('Heart rate 72 bpm');
   const device: Device = { id: 'd', platform: 'wearos', status: 'paired', battery_percent: 12, on_wrist: false,
     background_sensor_permission: false, last_sync_at: '2026-11-21T11:00:00Z', last_seen_at: null };
   expect(deviceSummary(device, new Date('2026-11-21T12:00:00Z'))).toBe('off the wrist, battery 12 %, sensor permission off, synced 1 h ago');

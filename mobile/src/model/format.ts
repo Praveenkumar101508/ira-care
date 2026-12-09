@@ -13,7 +13,17 @@ export function timeAgo(iso: string | null | undefined, now: Date = new Date()):
   return `${Math.round(hours / 24)} days ago`;
 }
 
+/** Sample data (the demo seed) is never anyone's real health; a real watch's readings carry source 'watch'. */
+export function isSampleReading(reading: Pick<Reading, 'source'> | null | undefined): boolean {
+  return reading?.source === 'simulator';
+}
+
 export function readingLabel(reading: Reading): string {
+  const words = readingWords(reading);
+  return isSampleReading(reading) ? `${words} · Sample reading` : words;
+}
+
+function readingWords(reading: Reading): string {
   switch (reading.kind) {
     case 'heart_rate': return `Heart rate ${Math.round(reading.value)} bpm`;
     case 'steps': return `${Math.round(reading.value)} steps`;

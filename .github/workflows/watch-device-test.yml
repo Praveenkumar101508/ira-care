@@ -6,7 +6,7 @@
 #      as the artifact "ira-watch-test-apk", and the family app's Android APK (debug-signed, no
 #      store key exists) as "ira-family-test-apk" (docs/device/FAMILY_APP_TEST_GUIDE.md);
 #   2. starts PostgreSQL 16 (pgvector) and Redis, applies the migration chain, loads the fictional
-#      demo seed (Lowbridge Care, Ada Hartley, Bert Lowe), and runs the care API
+#      demo seed (Lowbridge Care, Praveen Kamineti, Uday), and runs the care API
 #      (scripts/demo/api.py) and the carer dashboard behind one local proxy (Caddy): /api, /auth
 #      and /health go to the API, everything else to the dashboard, as deploy/Caddyfile does;
 #   3. exposes that proxy over HTTPS through a Cloudflare Quick Tunnel (trycloudflare.com: no
@@ -296,7 +296,7 @@ jobs:
             echo
             echo "- Dashboard: \`$url/login\`, sign in as \`praveen@example.com\` with the password you saved as the"
             echo "  repository secret \`IRA_WATCH_TEST_DASHBOARD_PASSWORD\`."
-            echo "- Make the pairing code on the dashboard (Ada Hartley, \"Pair a new watch\"). It is never printed here."
+            echo "- Make the pairing code on the dashboard (Praveen Kamineti, \"Pair a new watch\"). It is never printed here."
             echo "- The watch APK is the artifact \`ira-watch-test-apk\` on this run's page."
             echo "- Family app on your phone: the artifact \`ira-family-test-apk\`. Sign in with the same address;"
             echo "  as the family member \`sravani@example.com\`, or as \`praveen@example.com\` for the carer's view;"

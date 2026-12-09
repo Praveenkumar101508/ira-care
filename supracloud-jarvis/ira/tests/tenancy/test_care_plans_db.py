@@ -27,7 +27,7 @@ from tests.tenancy._care_fixtures import _principal, client, families, pool  # n
 from core.identity.db_context import workspace_connection  # noqa: E402
 
 C = "/api/v1/care"
-SECRET_WORDS = "Ada likes porridge with honey"
+SECRET_WORDS = "Praveen likes porridge with honey"
 
 
 def _body(based_on: int, reason: str, **extra) -> dict:
@@ -38,7 +38,7 @@ def _body(based_on: int, reason: str, **extra) -> dict:
             **extra}
 
 
-async def _person(client, fam, name="Ada") -> dict:
+async def _person(client, fam, name="Praveen") -> dict:
     client.act_as(fam, "admin", "workspace_admin")
     r = await client.post(f"{C}/people", json={"display_name": name, "timezone": "UTC"})
     assert r.status_code == 201, r.text
@@ -101,10 +101,10 @@ async def test_only_a_care_manager_writes_and_the_circle_reads(client, families)
 async def test_a_carer_outside_the_circle_and_another_workspace_get_not_found(client, families):
     fam, other = families["a"], families["b"]
     ada = await _person(client, fam)
-    bea = await _person(client, fam, "Bea")
+    bea = await _person(client, fam, "Uday")
     client.act_as(fam, "admin", "workspace_admin")
     assert (await client.post(f"{C}/people/{bea['id']}/plan", json=_body(0, "First plan"))).status_code == 201
-    await _join(client, fam, ada["id"], "member", "carer")  # Ada's carer, not Bea's
+    await _join(client, fam, ada["id"], "member", "carer")  # Praveen's carer, not Uday's
 
     client.act_as(fam, "member", "member")
     for path in (f"{C}/people/{bea['id']}/plan", f"{C}/people/{bea['id']}/plan/history"):

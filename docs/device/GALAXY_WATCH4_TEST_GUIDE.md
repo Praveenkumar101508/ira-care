@@ -62,7 +62,7 @@ Every `adb shell …` command in this guide is typed in Bugjaeger's **Shell** wi
    `IRA_WATCH_TEST_DASHBOARD_PASSWORD`.
 2. Watch, IRA CARE: **Test server…**, type the address (`adb shell input text "…"`), **Save**.
 3. The pairing screen shows a short code, like **K7P-4QX** (a new one every 10 minutes).
-4. **Ada**, tab **Health and wellbeing**: type that code in **Code shown on the watch**, **Pair this
+4. **Praveen**, tab **Health and wellbeing**: type that code in **Code shown on the watch**, **Pair this
    watch**. Within a few seconds the watch pairs itself. Then allow every permission it asks for;
    on the settings page it opens, body sensors **All the time**.
 
@@ -80,7 +80,7 @@ Never fall, never throw or drop the watch: D7, D8 and D18 use synthetic events a
 | D1 | **Diagnostics start** | `adb shell am broadcast -n care.ira.watch.debug/care.ira.watch.debug.DiagnosticsReceiver -a care.ira.watch.debug.DIAGNOSTICS --es cmd start` | the log shows `IraDiagnostics: diagnostics started` (`adb logcat -d -s IraDiagnostics`) | time started, battery % | — |
 | D2 | **Install, launch, pair** | sections 2 and 3 | the home screen shows **I'm OK** and **Help** | screenshot | D1.j |
 | D3 | **Sensors and real sampling rates** | run D16's report once now (watch on the wrist, arm still for the 6 s) | the report's `accelerometer_at_50hz.mean_hz` is **49.5 or more** and `gaps_over_40ms` is **0**; `heart_rate_sensor` is true | the report's `sensors` list and both measured rates | D1.j (stand-in) |
-| D4 | **Heart rate from the wrist** | wear it 10 minutes; dashboard, Ada, **Health and wellbeing** | the heart-rate card is **fresh** with a value from your wrist | screenshot (no need to record the value) | D1.j |
+| D4 | **Heart rate from the wrist** | wear it 10 minutes; dashboard, Praveen, **Health and wellbeing** | the heart-rate card is **fresh** with a value from your wrist | screenshot (no need to record the value) | D1.j |
 | D5 | **Speech out (speaker)** | wait for a check-in (every 15 to 20 minutes outside quiet hours), or trigger D7's synthetic fall | the watch **says** the question aloud, clearly, at arm's length | pass/fail; how loud and clear (1–5) | C-5.b, D1.a |
 | D6 | **Speech in (microphone), check-in by voice** | at a check-in, answer aloud "Yes, I'm fine" | the dashboard's **Timeline** shows the answer; an interrupted answer (press Back mid-answer) is never recorded as an answer you did not give | screenshot of the Timeline; pass/fail for the interruption | C-17.a, C-17.b, D1.a |
 | D7 | **Fall countdown, answered** | `adb shell am broadcast -n care.ira.watch.debug/care.ira.watch.debug.SyntheticFallReceiver -a care.ira.watch.debug.SYNTHETIC_FALL --ef peak_g 3.2 --ei still_seconds 20`; when asked, say "I'm OK" (and once, tap **I'm OK**) | the watch vibrates, asks aloud, counts down 30 s; your answer stops it; nothing escalates | screenshot of the countdown; spoken and tapped results | C-5.b |

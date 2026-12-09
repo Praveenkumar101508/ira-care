@@ -24,7 +24,7 @@ test('the first sentence is spoken while the rest of the reply is still on its w
   const later = new Promise<void>((r) => { release = r; });
   const body = new ReadableStream<Uint8Array>({
     async start(c) {
-      c.enqueue(enc.encode('{"sentence": "Mm, Ada."}\n{"sent'));
+      c.enqueue(enc.encode('{"sentence": "Mm, Praveen."}\n{"sent'));
       c.enqueue(enc.encode('ence": "Is it'));
       await later;
       c.enqueue(enc.encode(' sunny?"}\n{"done": true, "action": null, "needs_help": true}\n'));
@@ -34,11 +34,11 @@ test('the first sentence is spoken while the rest of the reply is still on its w
   const heard: string[] = [];
   const reply = readTalk({ body } as unknown as Response, (s) => heard.push(s));
   await new Promise((r) => setTimeout(r, 20));
-  expect(heard).toEqual(['Mm, Ada.']);
+  expect(heard).toEqual(['Mm, Praveen.']);
   release();
   const r = await reply;
-  expect(heard).toEqual(['Mm, Ada.', 'Is it sunny?']);
-  expect(r.sentences).toEqual(['Mm, Ada.', 'Is it sunny?']);
+  expect(heard).toEqual(['Mm, Praveen.', 'Is it sunny?']);
+  expect(r.sentences).toEqual(['Mm, Praveen.', 'Is it sunny?']);
   expect(r.needsHelp).toBe(true);
 });
 

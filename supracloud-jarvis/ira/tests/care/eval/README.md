@@ -17,7 +17,7 @@ keyword rules, the model, the guard, the merge) and scores the result.
 | `reminder` | 15 | a reminder action carrying the thing to remember |
 | `talk_ordinary` | 20 | a short warm reply with no advice and no diagnosis word |
 
-Names in the set are the demo's fictional people and the two founders. Nothing here is a
+Names in the set are the demo's fictional people as they were when each set was frozen (Ada, Bert) and the two founders; the sets are not edited, see D-134. Nothing here is a
 real person's words or health data.
 
 ## Round 9 sets

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { OUTCOME_WORDS, type AccessNotes, type Alert, type AlertOutcome, type Person } from '@/lib/types';
-import { alertWords, circleWords, reachWords, timeAgo, whereabouts } from '@/lib/view';
+import { alertWords, circleWords, isSampleAlert, reachWords, timeAgo, whereabouts } from '@/lib/view';
 
 export function AlertCard({ alert, personName, person, onAcknowledge, onArrived, onResolve, onAccessNotes, busy }: {
   alert: Alert; personName: string; busy: boolean; person?: Person | null;
@@ -23,6 +23,7 @@ export function AlertCard({ alert, personName, person, onAcknowledge, onArrived,
       <div className="row">
         <span className={`pill ${alert.severity}`} aria-hidden="true">{alert.severity.toUpperCase()}</span>
         <strong>{alertWords(alert)}</strong>
+        {isSampleAlert(alert) ? <span className="pill grey" data-testid="sample-alert">Sample alert</span> : null}
         <span className="muted">{personName} · {timeAgo(alert.opened_at)} · {reachWords(alert.current_tier)} · {alert.status}</span>
       </div>
       {summary ? <p className="muted" style={{ margin: '6px 0' }}>{summary}</p> : null}

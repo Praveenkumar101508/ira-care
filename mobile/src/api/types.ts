@@ -41,6 +41,8 @@ export interface Reading {
   kind: string;
   value: number;
   unit: string;
+  /** 'watch' for what a device sent; 'simulator' marks sample data (the demo seed). */
+  source?: string;
   recorded_at: string;
 }
 

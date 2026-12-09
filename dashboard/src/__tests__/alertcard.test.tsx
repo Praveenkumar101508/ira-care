@@ -93,3 +93,10 @@ test('a resolved alert says how it ended, including one the person closed from t
   render(<AlertCard alert={{ ...closed, status: 'open' as const, resolved_at: null }} personName="P" busy={false} onAcknowledge={() => {}} onResolve={() => {}} />);
   expect(screen.getAllByTestId('resolution')).toHaveLength(1);
 });
+
+test('a seeded sample alert wears a Sample alert badge; a real one does not', () => {
+  render(<AlertCard alert={{ ...alert, id: 's1', details: { summary: 'Sample alert: no answer.', sample: true } }} personName="P" busy={false} onAcknowledge={() => {}} onResolve={() => {}} />);
+  expect(screen.getByTestId('sample-alert').textContent).toBe('Sample alert');
+  render(<AlertCard alert={{ ...alert, id: 'r1', details: { summary: 'No answer.' } }} personName="P" busy={false} onAcknowledge={() => {}} onResolve={() => {}} />);
+  expect(screen.getAllByTestId('sample-alert')).toHaveLength(1);
+});
