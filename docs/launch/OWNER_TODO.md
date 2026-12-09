@@ -30,6 +30,16 @@ The fix ships without this log; the log tells us which of the likely causes was 
 8. Attach the three `talk_log.txt` files and the words the screen showed to the Task 3a pull request.
    The log holds no speech audio, only the recogniser's state changes and error codes.
 
+How to read the log (Task 3a, D-138), in case you want to look first:
+
+- `microphone allowed=false`: the watch has no microphone permission. The watch says "I can't use the
+  microphone. Allow the microphone for IRA in the watch's settings." Allow it in Settings, Apps, IRA, Permissions.
+- `start id=1 offline=true`, then `error id=1 code=13` (or 12, or 7), then `retry prefer_offline=false`: the
+  watch's offline speech model could not be used, and the watch tried once more without it. A second
+  `start id=2 offline=false` with a `result` line means the retry worked.
+- `fallback screen ...`: the watch opened the system's own "speak now" screen as a last resort.
+- `not_heard why=...`: why nothing was heard; the watch says the same reason in plain words on its screen.
+
 ## 2. The full help loop, seen on the wrist (unblocks the Task B confirmation of "who is coming")
 
 Pull request #249 makes the watch reconnect to the help stream after 90 seconds of silence, so the
