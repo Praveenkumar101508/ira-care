@@ -28,7 +28,7 @@ class AccessibilityTest {
         Regex("val $name = (\\d+)\\.$unit").find(tokens)?.groupValues?.get(1)?.toInt() ?: error("no token $name")
 
     @Test
-    fun `the tokens keep the floors: 16 sp text and 52 dp targets`() {
+    fun `the tokens keep the floors of 16 sp text and 52 dp targets`() {
         assertTrue(token("TextBody", "sp") >= 16)
         assertTrue(token("TextTitle", "sp") >= token("TextBody", "sp"))
         assertTrue(token("TextButton", "sp") >= token("TextBody", "sp"))
