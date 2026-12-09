@@ -224,6 +224,22 @@ def centre(node: dict) -> tuple[int, int]:
     return (x1 + x2) // 2, (y1 + y2) // 2
 
 
+def screen_size(wm_size: str) -> tuple[int, int] | None:
+    """`adb shell wm size` → (width, height); the override size when one is set."""
+    found = re.findall(r"(\d+)x(\d+)", wm_size or "")
+    return (int(found[-1][0]), int(found[-1][1])) if found else None
+
+
+def on_screen(node: dict | None, size: tuple[int, int] | None) -> bool:
+    """Whether a node's centre is inside the screen, away from the round face's bottom edge."""
+    if node is None:
+        return False
+    if size is None:
+        return True
+    _, y = centre(node)
+    return 0 < y < int(size[1] * 0.9)
+
+
 # ── Pure helpers for the extended groups (unit-tested in tests/readiness) ────────────────────
 
 def select_groups(groups: tuple[str, ...], steps: str | None, until: str | None, opt_in: tuple[str, ...] = ()) -> list[str]:
@@ -1516,12 +1532,29 @@ class Smoke:
             self.step("no_app_crash_after_journey", not mine_crashes, t0, crashes=mine_crashes[:5])
         return self.finish()
 
+    def bring_into_view(self, *, text: str | None = None, cls: str | None = None, tries: int = 4) -> dict | None:
+        """The node, scrolled up into view first when it is below the face (a short swipe at a time)."""
+        size = screen_size(self.adb("shell", "wm", "size", check=False))
+        node = find(self.dump(), text=text, cls=cls)
+        for _ in range(tries):
+            if on_screen(node, size):
+                return node
+            if size is None:
+                return node
+            w, h = size
+            self.adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.7)), str(w // 2), str(int(h * 0.4)), "300", check=False)
+            time.sleep(1)
+            node = find(self.dump(), text=text, cls=cls)
+        return node
+
     def type_code_and_pair(self, code: str, dev: dict, prefix: str) -> bool:
         """Types the pairing code and presses Pair: the steps `type_code` and `paired` (prefixed when
         pairing again later in the journey)."""
         a = self.a
         t0 = time.time()
-        field = find(self.dump(), cls="android.widget.EditText")
+        # The pairing screen shows the watch's own code first (WatchCodeLoop) and scrolls: bring the
+        # field into view before tapping it.
+        field = self.bring_into_view(cls="android.widget.EditText")
         if field is None:
             self.save_dump(f"{prefix}no_field")
             return self.step(f"{prefix}type_code", False, t0, error="no text field in the UI dump")
@@ -1537,7 +1570,7 @@ class Smoke:
         if self.keyboard_shown():
             self.adb("shell", "input", "keyevent", "KEYCODE_BACK", check=False)
             time.sleep(2)
-        btn = find(self.dump(), text="Pair")
+        btn = self.bring_into_view(text="Pair")
         btn_target = clickable_ancestor(self.last_xml, btn) if btn else None
         shot = self.shot(f"{prefix}code_typed")
         self.step(f"{prefix}type_code", btn is not None, t0, screenshot=shot,

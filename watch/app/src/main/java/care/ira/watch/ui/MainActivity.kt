@@ -34,6 +34,9 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.runtime.LaunchedEffect
+import care.ira.watch.pairing.WatchCodeLoop
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -123,10 +126,14 @@ class MainActivity : ComponentActivity() {
         // A TextFieldValue, not a String: it keeps the keyboard's composing word (WatchFieldOptions).
         var code by remember { mutableStateOf(TextFieldValue("")) }
         var message by remember { mutableStateOf("") }
+        // Why the last try failed, under the message: "No connection" alone could not be told
+        // apart on a real watch (8 December 2026). The message itself stays as it was.
+        var detail by remember { mutableStateOf("") }
         val scope = rememberCoroutineScope()
         val pair: () -> Unit = {
             scope.launch {
                 message = "Pairing…"
+                detail = ""
                 val outcome = withContext(Dispatchers.IO) { deps.api.pair(PairingStore.normalise(code.text), BuildConfig.VERSION_NAME) }
                 message = when (outcome) {
                     is ApiOutcome.Ok -> {
@@ -136,21 +143,46 @@ class MainActivity : ComponentActivity() {
                         SyncWorker.schedule(this@MainActivity)
                         "Paired."
                     }
-                    is ApiOutcome.Offline -> "No connection. Try again."
+                    is ApiOutcome.Offline -> { detail = PairingHint.why(outcome.reason); "No connection. Try again." }
                     is ApiOutcome.Unauthorised, is ApiOutcome.Failed -> "That code was not recognised."
                 }
             }
         }
-        // Scrolls, like UnpairScreen: with the Keyboard button the screen is taller than a small
-        // round face. The field and Pair stay at the top, where they were.
+        // The code this watch shows: the family types it on the dashboard and the watch pairs
+        // itself with what it is handed (WatchCodeLoop). Nothing is typed on the watch.
+        var shown by remember { mutableStateOf<WatchCodeLoop.Shown>(WatchCodeLoop.Shown.Asking) }
+        LaunchedEffect(Unit) {
+            val loop = WatchCodeLoop(
+                start = { withContext(Dispatchers.IO) { deps.api.watchCode(android.os.Build.MODEL ?: "", BuildConfig.VERSION_NAME) } },
+                check = { secret -> withContext(Dispatchers.IO) { deps.api.checkWatchCode(secret) } },
+            )
+            val pairingCode = loop.run { shown = it }
+            code = fieldValue(pairingCode)
+            pair()
+        }
+        // Scrolls, like UnpairScreen: with the code and the Keyboard button the screen is taller
+        // than a small round face. The typed-code field and Pair come straight after the code.
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 28.dp),
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(getString(R.string.pair_title), fontSize = 16.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(4.dp))
+            when (val s = shown) {
+                is WatchCodeLoop.Shown.Asking -> Text("Getting a code…", fontSize = 12.sp, textAlign = TextAlign.Center)
+                is WatchCodeLoop.Shown.Code -> {
+                    Text(
+                        s.code, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, textAlign = TextAlign.Center,
+                        // Read out one character at a time.
+                        modifier = Modifier.semantics { contentDescription = "Code " + s.code.filter { it != '-' }.toList().joinToString(" ") },
+                    )
+                    Text("Type it on the family dashboard.", fontSize = 11.sp, textAlign = TextAlign.Center)
+                }
+                is WatchCodeLoop.Shown.Trouble -> Text(s.line, fontSize = 11.sp, textAlign = TextAlign.Center, color = Color(0xFFE0C068))
+            }
             Spacer(Modifier.height(6.dp))
-            Text(getString(R.string.pair_hint), fontSize = 12.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(8.dp))
+            Text(getString(R.string.pair_hint), fontSize = 10.sp, textAlign = TextAlign.Center, color = Color(0xFFB0BEC5))
+            Spacer(Modifier.height(4.dp))
             WatchTextField(
                 value = code,
                 onValueChange = { code = it },
@@ -167,6 +199,7 @@ class MainActivity : ComponentActivity() {
             val typedHint = PairingHint.of(code.text)
             if (typedHint.isNotEmpty() && message.isEmpty()) Text(typedHint, fontSize = 11.sp, textAlign = TextAlign.Center, color = Color(0xFFB0BEC5))
             if (message.isNotEmpty()) Text(message, fontSize = 12.sp, textAlign = TextAlign.Center)
+            if (detail.isNotEmpty()) Text(detail, fontSize = 10.sp, textAlign = TextAlign.Center, color = Color(0xFFB0BEC5))
             Spacer(Modifier.height(6.dp))
             // The watch keyboard does not reach the field above on Galaxy watches (WatchKeyboard):
             // this opens Wear OS's own input screen instead. A code it returns goes into the field
@@ -188,7 +221,7 @@ class MainActivity : ComponentActivity() {
                 Button(
                     onClick = onTestServer,
                     colors = ButtonDefaults.secondaryButtonColors(),
-                    modifier = Modifier.fillMaxWidth().height(32.dp).semantics { contentDescription = "Test server address. Test build only." },
+                    modifier = Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "Test server address. Test build only." },
                 ) { Text("Test server…", fontSize = 11.sp) }
             }
         }
@@ -318,8 +351,11 @@ fun HomeScreen(
     caption: String? = null,
 ) {
     val mainLine = FaceText.main(fallCountdown, sos.text(), question, lastAnswer, visit.text(), online)
+    // Scrolls: with Talk, Unpair watch… and About under the two big buttons the column is taller than a
+    // 454 px face, and a column that does not scroll leaves About off the bottom where no finger reaches
+    // it (the emulator journey of 9 December 2026, run 48217125002: About had no place on screen at all).
     Column(
-        modifier = Modifier.fillMaxSize().padding(10.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(10.dp),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(

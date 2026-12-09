@@ -197,6 +197,22 @@ class PairRequest(BaseModel):
     app_version: str = Field("", max_length=40)
 
 
+class WatchCodeStart(BaseModel):
+    """A watch asking for a short code to show (watch_codes)."""
+    model: str = Field("", max_length=80)
+    app_version: str = Field("", max_length=40)
+
+
+class WatchCodeCheck(BaseModel):
+    """A watch asking whether its code has been typed, with the secret only it holds."""
+    check_secret: str = Field(..., min_length=20, max_length=200)
+
+
+class WatchCodeClaim(BaseModel):
+    """The code a watch shows, typed on the dashboard (``K7P-4QX``; spaces and dashes are fine)."""
+    code: str = Field(..., min_length=6, max_length=20)
+
+
 class OsUpdateRequest(BaseModel):
     """What a watch running IRA CARE OS says when it asks for an update (care/ota.py)."""
     build_fingerprint: str = Field(..., min_length=8, max_length=256)
