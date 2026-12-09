@@ -68,7 +68,8 @@ class NoticesTest {
     fun `home has an About button that opens the licences, and the screen reads the asset`() {
         val source = File("src/main/java/care/ira/watch/ui/MainActivity.kt").readText()
         val home = source.substringAfter("fun HomeScreen(")
-        assertTrue(Regex("onClick = onAbout,\\s+modifier = [^\\n]*contentDescription = \"About\\.").containsMatchIn(home))
+        // About is a BigButton (WatchButtons): its description starts "About." so the screen reader says what it opens.
+        assertTrue(Regex("BigButton\\(label = \"About\", description = \"About\\.[^\\n]*onClick = onAbout").containsMatchIn(home))
         assertTrue(source.contains("about -> AboutScreen(onBack = { about = false })"))
         assertTrue(source.contains("onAbout = { about = true }"))
         assertTrue(source.contains("Notices.read { assets.open(it) }"))
