@@ -155,9 +155,14 @@ async function sweepPage(page: Page, watch: Watch, role: string, path: string) {
   // The page itself: it must load without errors, as the role.
   const base = watch.mark();
   await settle(page);
+  const banners = await errorBanners(page);
+  // A record this role may not see is refused in words, once, and nothing else on the page may be wrong (D-135).
+  // The refusal is the right outcome; the same banner carrying a status number, or any other problem, is not.
+  const refusedInWords = banners.length > 0 && banners.every((b) => /not available to this account/.test(b) && !/answered \d{3}/.test(b));
   const loadProblems = [...consoleProblems(watch.since(base)), ...watch.since(base).pageErrors.map((e) => `page error: ${e}`),
-    ...(await unexpectedFailures(page, watch.since(base).failed)).map((f) => `request ${f}`), ...(await errorBanners(page)).map((b) => `banner: ${b}`)];
-  record({ app: 'dashboard', role, page: title, control: '(page load)', kind: 'link', expected: 'loads with no console error, no refused request and no error banner', actual: loadProblems.length ? loadProblems.join('; ') : 'loaded cleanly', problems: loadProblems });
+    ...(await unexpectedFailures(page, watch.since(base).failed)).map((f) => `request ${f}`), ...(refusedInWords ? [] : banners.map((b) => `banner: ${b}`))];
+  record({ app: 'dashboard', role, page: title, control: '(page load)', kind: 'link', expected: 'loads with no console error, no refused request and no error banner, or refuses the record in words',
+    actual: loadProblems.length ? loadProblems.join('; ') : refusedInWords ? `refused in words: ${banners.join(' ')}` : 'loaded cleanly', problems: loadProblems });
 
   // Links inside the dashboard (not the tab strip of the page itself, which the page list already covers).
   const links = await page.locator('main a[href], nav a[href], header a[href]').all();
