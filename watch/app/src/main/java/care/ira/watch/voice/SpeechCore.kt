@@ -17,7 +17,10 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   - one recogniser at a time, created for one answer and destroyed after it, always, also on
  *     timeout and cancellation;
  *   - a result that arrives after the answer was given up on is ignored;
- *   - no recogniser on this watch: null at once ("not heard"), never a crash.
+ *   - no recogniser on this watch: null at once ("not heard"), never a crash;
+ *   - no microphone permission: no recogniser is created, and the reason comes back;
+ *   - "language unavailable / not supported", "no match" or an empty transcript: one retry without
+ *     prefer-offline, inside the same time limit; for Talk only, the system's speak-now screen last.
  *
  * Speaking:
  *   - waits for the engine to be ready, for at most READY_TIMEOUT_MS, then gives up silently;
@@ -30,7 +33,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** One platform speech recogniser, used for a single answer. */
 interface Recognizer {
-    fun start(onResult: (String?) -> Unit, onError: (Int) -> Unit)
+    /** `preferOffline` asks for the on-watch model; the retry asks without it (Task 3a). */
+    fun start(preferOffline: Boolean, onResult: (String?) -> Unit, onError: (Int) -> Unit)
     fun cancel()
     fun destroy()
 }
@@ -38,31 +42,123 @@ interface Recognizer {
 interface RecognizerFactory {
     fun available(): Boolean
     fun create(): Recognizer
+    /** Whether the wearer has allowed the microphone. Without it no recogniser is created at all. */
+    fun microphoneAllowed(): Boolean = true
+    /** One line for the listening log (never the words heard). */
+    fun log(line: String) {}
+}
+
+/**
+ * The system's own "speak now" screen (RecognizerIntent.ACTION_RECOGNIZE_SPEECH), used for Talk only when the
+ * watch's recogniser cannot be used at all. Null from [recognise] means nothing came back.
+ */
+interface SpeechScreen {
+    fun available(): Boolean
+    suspend fun recognise(timeoutMs: Long): String?
+}
+
+/** Why nothing was heard, so the watch can say so in plain words (spoken and shown as a caption). */
+enum class NotHeard { NONE, NO_MICROPHONE, NO_RECOGNISER, LANGUAGE, NETWORK, BUSY, SILENCE, FAILED }
+
+data class Heard(val text: String?, val why: NotHeard) {
+    companion object {
+        fun of(text: String?) = Heard(text, NotHeard.NONE)
+    }
+}
+
+/** What the platform's recogniser error codes mean here (android.speech.SpeechRecognizer.ERROR_*). */
+object RecogniserErrors {
+    const val NETWORK_TIMEOUT = 1
+    const val NETWORK = 2
+    const val AUDIO = 3
+    const val SERVER = 4
+    const val CLIENT = 5
+    const val SPEECH_TIMEOUT = 6
+    const val NO_MATCH = 7
+    const val BUSY = 8
+    const val INSUFFICIENT_PERMISSIONS = 9
+    const val TOO_MANY_REQUESTS = 10
+    const val SERVER_DISCONNECTED = 11
+    const val LANGUAGE_NOT_SUPPORTED = 12
+    const val LANGUAGE_UNAVAILABLE = 13
+
+    /** Errors after which one more try, without prefer-offline, can still hear the person. */
+    val RETRY_ONLINE = setOf(LANGUAGE_NOT_SUPPORTED, LANGUAGE_UNAVAILABLE, NO_MATCH)
+
+    fun why(code: Int): NotHeard = when (code) {
+        INSUFFICIENT_PERMISSIONS -> NotHeard.NO_MICROPHONE
+        LANGUAGE_NOT_SUPPORTED, LANGUAGE_UNAVAILABLE -> NotHeard.LANGUAGE
+        NETWORK, NETWORK_TIMEOUT, SERVER, SERVER_DISCONNECTED, TOO_MANY_REQUESTS -> NotHeard.NETWORK
+        BUSY -> NotHeard.BUSY
+        SPEECH_TIMEOUT, NO_MATCH -> NotHeard.SILENCE
+        else -> NotHeard.FAILED
+    }
 }
 
 class RecognizerListener(
     private val factory: RecognizerFactory,
     private val main: CoroutineDispatcher,
+    private val screen: SpeechScreen? = null,
 ) : Listener {
     private val one = Mutex()
 
-    override suspend fun listen(timeoutMs: Long): String? = one.withLock {
+    override suspend fun listen(timeoutMs: Long): String? = hear(timeoutMs, allowScreen = false).text
+
+    /**
+     * Listens for one answer within `timeoutMs` in all. First with prefer-offline; on "language not available",
+     * "language not supported", "no match" or an empty transcript, once more without it (a fresh recogniser, created
+     * only after the first is destroyed). With `allowScreen` (Talk only), the system's speak-now screen is the last
+     * resort when the watch has no recogniser or neither try could use the language. Every step goes to the log.
+     */
+    override suspend fun hear(timeoutMs: Long, allowScreen: Boolean): Heard = one.withLock {
         withContext(main) {
-            if (!factory.available()) return@withContext null
-            val rec = factory.create()
-            try {
-                withTimeoutOrNull(timeoutMs) {
-                    suspendCancellableCoroutine<String?> { cont ->
-                        rec.start(
-                            onResult = { text -> if (cont.isActive) cont.resume(text?.takeIf { it.isNotBlank() }) },
-                            onError = { if (cont.isActive) cont.resume(null) },
-                        )
-                    }
-                }
-            } finally {
-                rec.cancel()
-                rec.destroy()
+            if (!factory.microphoneAllowed()) {
+                factory.log("refused why=no_microphone")
+                return@withContext Heard(null, NotHeard.NO_MICROPHONE)
             }
+            var why = NotHeard.SILENCE
+            val heard = withTimeoutOrNull(timeoutMs) {
+                if (!factory.available()) {
+                    why = NotHeard.NO_RECOGNISER
+                    return@withTimeoutOrNull null
+                }
+                for (preferOffline in listOf(true, false)) {
+                    val (text, code) = once(preferOffline)
+                    if (!text.isNullOrBlank()) return@withTimeoutOrNull text
+                    why = if (code == null) NotHeard.SILENCE else RecogniserErrors.why(code)
+                    val retry = preferOffline && (code == null || code in RecogniserErrors.RETRY_ONLINE)
+                    if (!retry) break
+                    factory.log("retry prefer_offline=false after=${code ?: "empty"}")
+                }
+                null
+            }
+            if (heard != null) return@withContext Heard.of(heard)
+            val last = screen
+            if (allowScreen && why in setOf(NotHeard.NO_RECOGNISER, NotHeard.LANGUAGE) && last != null && last.available()) {
+                factory.log("fallback screen why=${why.name.lowercase()}")
+                val text = last.recognise(timeoutMs)?.takeIf { it.isNotBlank() }
+                factory.log("fallback screen chars=${text?.length ?: 0}")
+                if (text != null) return@withContext Heard.of(text)
+            }
+            factory.log("not_heard why=${why.name.lowercase()}")
+            Heard(null, why)
+        }
+    }
+
+    /** One recogniser, one answer: the text, or null and the error code (null code: an empty transcript). */
+    private suspend fun once(preferOffline: Boolean): Pair<String?, Int?> {
+        val rec = factory.create()
+        try {
+            return suspendCancellableCoroutine { cont ->
+                rec.start(
+                    preferOffline = preferOffline,
+                    onResult = { text -> if (cont.isActive) cont.resume(text?.takeIf { it.isNotBlank() } to null) },
+                    onError = { code -> if (cont.isActive) cont.resume(null to code) },
+                )
+            }
+        } finally {
+            rec.cancel()
+            rec.destroy()
         }
     }
 }

@@ -26,6 +26,9 @@
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
         <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
     </queries>
@@ -49,6 +52,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Talk's last resort: the system's speak-now screen (voice/SpeechScreen.kt). -->
+        <activity
+            android:name=".voice.SpeechScreenActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <service
             android:name=".service.CareForegroundService"

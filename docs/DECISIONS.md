@@ -2648,3 +2648,28 @@ quantised base itself offers a named person on 91 of 149 distress turns where th
 
 **Tests.** `tests/readiness/test_holdout_result_run10.py` (4), `test_served_result_run10.py` (5),
 `test_closure_consistency.py`.
+
+## D-138 Talk recovers on its own and says why when it cannot hear (9 December 2026)
+
+**Context.** On the owner's Galaxy Watch 4, Talk to IRA answered "I didn't catch that" every time. The owner's
+IraListen log was not available, so Task 3a fixes every likely cause together and adds logging to say which one it
+was.
+
+**Decision.**
+- The recogniser is first asked for the on-watch model (prefer-offline), as before. On "language unavailable" (13),
+  "language not supported" (12), "no match" (7) or an empty transcript, it is tried once more without
+  prefer-offline, inside the same time limit. The second recogniser is created only after the first is destroyed,
+  so the one-at-a-time rule (C-17.a) still holds. There is one retry and no more.
+- No microphone permission: no recogniser is created, and the watch says so.
+- For Talk only, when the watch has no recogniser or neither try could use the language, the system's own "speak
+  now" screen (`RecognizerIntent.ACTION_RECOGNIZE_SPEECH`) is the last resort. It is never used for the fall
+  countdown or a check-in. A countdown must not be covered by another screen, and those listens are short.
+- When nothing is heard, the watch speaks one plain reason, and the caption shows it on the face
+  (`voice/TalkWords.kt`). The reasons are: microphone, no recogniser, language, network, busy, stopped, or silence.
+- Every decision is logged under `IraListen`, never with the words heard. The owner's check is item 1 of
+  `docs/launch/OWNER_TODO.md`.
+- "Hey IRA" stays opt-in and off by default (Task E). It stays off if it costs more than 10% battery in 2 hours.
+
+**Tests.** `SpeechCoreTest` (retry, one time limit, microphone, speak-now fallback, reasons) and
+`tests/readiness/test_watch_smoke_journey.py` (two sessions per press are allowed, never overlapping). The
+emulator journey allows one or two sessions per Talk press.

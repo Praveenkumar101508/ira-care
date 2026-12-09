@@ -376,10 +376,12 @@ class CareForegroundService : LifecycleService() {
         if (controller.openCheckinId() != null || fallCountdown.state is FallCountdown.State.Counting) return
         deps.speaker.speak("I'm listening.", louder = false)
         deps.status.value = deps.status.value.copy(listening = true, talking = true)
-        val heard = deps.listener.listen(LISTEN_MS)
+        val result = deps.listener.hear(LISTEN_MS, allowScreen = true)
+        val heard = result.text
         deps.status.value = deps.status.value.copy(listening = false)
         if (heard.isNullOrBlank()) {
-            deps.speaker.speak("I didn't catch that. Press Talk and try again.", louder = false)
+            // Spoken, and shown on the face as a caption (CaptioningSpeaker), so the reason is seen too.
+            deps.speaker.speak(care.ira.watch.voice.TalkWords.notHeard(result.why), louder = false)
             deps.status.value = deps.status.value.copy(talking = false)
             return
         }

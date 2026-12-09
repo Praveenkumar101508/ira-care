@@ -21,18 +21,26 @@ class SpeechCoreTest {
     private class FakeRecognizer(val log: MutableList<String>) : Recognizer {
         var onResult: ((String?) -> Unit)? = null
         var onError: ((Int) -> Unit)? = null
-        override fun start(onResult: (String?) -> Unit, onError: (Int) -> Unit) {
+        var preferOffline: Boolean? = null
+        override fun start(preferOffline: Boolean, onResult: (String?) -> Unit, onError: (Int) -> Unit) {
             log += "start on ${Thread.currentThread().name.substringBefore(" @")}"; this.onResult = onResult; this.onError = onError
+            this.preferOffline = preferOffline
         }
         override fun cancel() { log += "cancel" }
         override fun destroy() { log += "destroy" }
     }
 
-    private class FakeFactory(val available: Boolean = true) : RecognizerFactory {
+    private class FakeFactory(val available: Boolean = true, val microphone: Boolean = true) : RecognizerFactory {
         val log = mutableListOf<String>()
+        val lines = mutableListOf<String>()
         val made = mutableListOf<FakeRecognizer>()
         override fun available() = available
-        override fun create(): Recognizer = FakeRecognizer(log).also { made += it }
+        override fun microphoneAllowed() = microphone
+        override fun log(line: String) { lines += line }
+        override fun create(): Recognizer {
+            check(log.count { it == "destroy" } == made.size) { "a recogniser was created before the last one was destroyed" }
+            return FakeRecognizer(log).also { made += it }
+        }
     }
 
     @Test
@@ -90,15 +98,120 @@ class SpeechCoreTest {
     }
 
     @Test
-    fun `an error and an empty transcript are both nothing heard`() = runTest {
+    fun `an error that cannot be retried is nothing heard, at once`() = runTest {
         val f = FakeFactory()
         val l = RecognizerListener(f, StandardTestDispatcher(testScheduler))
-        val e = async { l.listen(10_000) }
-        runCurrent(); f.made[0].onError!!(7)
-        assertNull(e.await())
-        val blank = async { l.listen(10_000) }
-        runCurrent(); f.made[1].onResult!!("   ")
-        assertNull(blank.await())
+        val e = async { l.hear(10_000) }
+        runCurrent(); f.made[0].onError!!(RecogniserErrors.BUSY)
+        assertEquals(Heard(null, NotHeard.BUSY), e.await())
+        assertEquals("no retry after busy", 1, f.made.size)
+    }
+
+    @Test
+    fun `language unavailable, no match or an empty transcript are tried once more without prefer-offline`() = runTest {
+        for (first in listOf<(FakeRecognizer) -> Unit>(
+            { it.onError!!(RecogniserErrors.LANGUAGE_UNAVAILABLE) },
+            { it.onError!!(RecogniserErrors.LANGUAGE_NOT_SUPPORTED) },
+            { it.onError!!(RecogniserErrors.NO_MATCH) },
+            { it.onResult!!("   ") },
+        )) {
+            val f = FakeFactory()
+            val l = RecognizerListener(f, StandardTestDispatcher(testScheduler))
+            val heard = async { l.hear(10_000) }
+            runCurrent()
+            assertEquals(true, f.made[0].preferOffline)
+            first(f.made[0])
+            runCurrent()
+            assertEquals("a second recogniser, after the first was destroyed", 2, f.made.size)
+            assertEquals(false, f.made[1].preferOffline)
+            f.made[1].onResult!!("call my daughter")
+            assertEquals(Heard.of("call my daughter"), heard.await())
+            assertEquals(2, f.log.count { it == "destroy" })
+            assertTrue(f.lines.any { it.startsWith("retry prefer_offline=false") })
+        }
+    }
+
+    @Test
+    fun `only one retry, and the reason from the second try comes back`() = runTest {
+        val f = FakeFactory()
+        val l = RecognizerListener(f, StandardTestDispatcher(testScheduler))
+        val heard = async { l.hear(10_000) }
+        runCurrent(); f.made[0].onError!!(RecogniserErrors.LANGUAGE_UNAVAILABLE)
+        runCurrent(); f.made[1].onError!!(RecogniserErrors.NO_MATCH)
+        assertEquals(Heard(null, NotHeard.SILENCE), heard.await())
+        assertEquals(2, f.made.size)
+        assertTrue(f.lines.contains("not_heard why=silence"))
+    }
+
+    @Test
+    fun `the retry shares the one time limit`() = runTest {
+        val f = FakeFactory()
+        val l = RecognizerListener(f, StandardTestDispatcher(testScheduler))
+        val heard = async { l.hear(5_000) }
+        advanceTimeBy(3_000); f.made[0].onError!!(RecogniserErrors.NO_MATCH)
+        advanceTimeBy(2_500)
+        advanceUntilIdle()
+        assertNull(heard.await().text)
+        assertEquals(2, f.log.count { it == "destroy" })
+    }
+
+    @Test
+    fun `without the microphone no recogniser is made and the reason says so`() = runTest {
+        val f = FakeFactory(microphone = false)
+        val heard = RecognizerListener(f, StandardTestDispatcher(testScheduler)).hear(5_000, allowScreen = true)
+        assertEquals(Heard(null, NotHeard.NO_MICROPHONE), heard)
+        assertTrue(f.made.isEmpty())
+        assertTrue(f.lines.contains("refused why=no_microphone"))
+    }
+
+    private class FakeScreen(val answer: String?, val available: Boolean = true) : SpeechScreen {
+        var opened = 0
+        override fun available() = available
+        override suspend fun recognise(timeoutMs: Long): String? { opened++; return answer }
+    }
+
+    @Test
+    fun `Talk falls back to the speak-now screen when the watch has no recogniser`() = runTest {
+        val screen = FakeScreen("what's the time")
+        val l = RecognizerListener(FakeFactory(available = false), StandardTestDispatcher(testScheduler), screen)
+        assertEquals(Heard.of("what's the time"), l.hear(5_000, allowScreen = true))
+        assertEquals(1, screen.opened)
+    }
+
+    @Test
+    fun `Talk falls back to the speak-now screen when neither try could use the language`() = runTest {
+        val f = FakeFactory()
+        val screen = FakeScreen("hello")
+        val l = RecognizerListener(f, StandardTestDispatcher(testScheduler), screen)
+        val heard = async { l.hear(10_000, allowScreen = true) }
+        runCurrent(); f.made[0].onError!!(RecogniserErrors.LANGUAGE_UNAVAILABLE)
+        runCurrent(); f.made[1].onError!!(RecogniserErrors.LANGUAGE_NOT_SUPPORTED)
+        assertEquals(Heard.of("hello"), heard.await())
+        assertEquals(1, screen.opened)
+    }
+
+    @Test
+    fun `the speak-now screen is never used for silence, for the fall countdown, or when it is missing`() = runTest {
+        val screen = FakeScreen("help")
+        val f = FakeFactory()
+        val l = RecognizerListener(f, StandardTestDispatcher(testScheduler), screen)
+        val silent = async { l.hear(10_000, allowScreen = true) }
+        runCurrent(); f.made[0].onError!!(RecogniserErrors.NO_MATCH)
+        runCurrent(); f.made[1].onError!!(RecogniserErrors.SPEECH_TIMEOUT)
+        assertEquals(NotHeard.SILENCE, silent.await().why)
+        // listen() is what the fall countdown and check-ins use: never the screen.
+        assertNull(RecognizerListener(FakeFactory(available = false), StandardTestDispatcher(testScheduler), screen).listen(4_000))
+        val missing = RecognizerListener(FakeFactory(available = false), StandardTestDispatcher(testScheduler), FakeScreen("x", available = false))
+        assertEquals(Heard(null, NotHeard.NO_RECOGNISER), missing.hear(4_000, allowScreen = true))
+        assertEquals(0, screen.opened)
+    }
+
+    @Test
+    fun `every reason has its own plain words`() {
+        val words = NotHeard.values().filter { it != NotHeard.NONE }.map { TalkWords.notHeard(it) }
+        assertEquals(words.size, words.toSet().size)
+        assertTrue(TalkWords.notHeard(NotHeard.NO_MICROPHONE).contains("microphone"))
+        assertEquals("I didn't catch that. Press Talk and try again.", TalkWords.notHeard(NotHeard.SILENCE))
     }
 
     // ── Speaking ─────────────────────────────────────────────────────────────

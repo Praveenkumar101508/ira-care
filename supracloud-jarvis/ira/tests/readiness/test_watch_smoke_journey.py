@@ -825,3 +825,56 @@ def test_the_pairing_screen_is_scrolled_until_the_field_and_pair_are_on_the_face
     assert not smoke.on_screen({"bounds": "[100,420][354,480]"}, size)
     assert not smoke.on_screen(None, size)
     assert smoke.on_screen({"bounds": "[100,420][354,480]"}, None), "with no size known, a found node is used as it is"
+
+
+LISTEN_RETRY = """1764500000.100  1234  1234 I IraListen: microphone allowed=true
+1764500000.110  1234  1234 I IraListen: available value=true
+1764500000.200  1234  1234 I IraListen: create id=1
+1764500000.210  1234  1234 I IraListen: start id=1 offline=true
+1764500000.300  1234  1234 I IraListen: error id=1 code=13
+1764500000.310  1234  1234 I IraListen: cancel id=1
+1764500000.320  1234  1234 I IraListen: destroy id=1
+1764500000.330  1234  1234 I IraListen: retry prefer_offline=false after=13
+1764500000.400  1234  1234 I IraListen: create id=2
+1764500000.410  1234  1234 I IraListen: start id=2 offline=false
+1764500000.500  1234  1234 I IraListen: error id=2 code=13
+1764500000.510  1234  1234 I IraListen: cancel id=2
+1764500000.520  1234  1234 I IraListen: destroy id=2
+1764500000.530  1234  1234 I IraListen: not_heard why=language
+"""
+
+
+def test_a_retry_without_prefer_offline_is_two_sessions_one_at_a_time(smoke):
+    # Task 3a: one press may open a second recogniser, only after the first is destroyed; the listener's own
+    # decision lines carry no id and are not sessions.
+    sessions = smoke.listen_sessions(smoke.listen_events(LISTEN_RETRY))
+    assert [s["id"] for s in sessions] == ["1", "2"]
+    assert smoke.listen_problems(sessions) == []
+    assert all(s["ended_by"] == "error 13" for s in sessions)
+    overlap = LISTEN_RETRY.replace("1764500000.400  1234  1234 I IraListen: create id=2", "1764500000.315  1234  1234 I IraListen: create id=2")
+    assert any("before session 1 was destroyed" in p for p in smoke.listen_problems(smoke.listen_sessions(smoke.listen_events(overlap))))
+
+
+def test_the_journey_allows_one_retry_per_talk_press():
+    src = (Path(__file__).resolve().parents[4] / "scripts/emulator/watch_smoke.py").read_text()
+    assert 'all(1 <= len(x["fresh"]) <= 2 for x in runs)' in src
+    assert '"fresh": fresh' in src
+
+
+def test_talk_retries_checks_the_microphone_and_says_why():
+    voice = ROOT / "watch/app/src/main/java/care/ira/watch/voice"
+    core = (voice / "SpeechCore.kt").read_text()
+    assert "RETRY_ONLINE = setOf(LANGUAGE_NOT_SUPPORTED, LANGUAGE_UNAVAILABLE, NO_MATCH)" in core
+    assert 'refused why=no_microphone' in core and 'retry prefer_offline=false' in core and 'not_heard why=' in core
+    listener = (voice / "Listener.kt").read_text()
+    assert "EXTRA_PREFER_OFFLINE, preferOffline" in listener and "RECORD_AUDIO" in listener
+    screen = (voice / "SpeechScreen.kt").read_text()
+    assert "ACTION_RECOGNIZE_SPEECH" in screen
+    # The words heard are never logged: only their length.
+    for text in (core, screen):
+        assert not re.search(r'log(?:\.line)?\([^)]*\$(?:text|heard)\b(?!\?\.length)', text)
+    service = (ROOT / "watch/app/src/main/java/care/ira/watch/service/CareForegroundService.kt").read_text()
+    assert "deps.listener.hear(LISTEN_MS, allowScreen = true)" in service
+    assert "TalkWords.notHeard(result.why)" in service
+    manifest = (ROOT / "watch/app/src/main/AndroidManifest.xml").read_text()
+    assert "android.speech.action.RECOGNIZE_SPEECH" in manifest and ".voice.SpeechScreenActivity" in manifest

@@ -2031,16 +2031,22 @@ class Smoke:
                 break
             time.sleep(1)
             after = self.adb("shell", "dumpsys", "activity", "services", rec_pkg, timeout=60, check=False)
+        # Task 3a: one press may open a second session (one retry without prefer-offline, after the first is
+        # destroyed), so the sessions are read again once the turn has ended.
+        sessions = [s for s in listen_sessions(listen_events(
+            self.adb("logcat", "-d", "-v", "epoch", "-s", "IraListen:I", timeout=60, check=False), since)) if s["created"] is not None]
+        fresh = [s for s in sessions if s["id"] not in before]
         snap = w.snapshot(label)
-        return {"pressed": pressed, "sessions": sessions, "new_session": current is not None, "bound_while_listening": bound_while_listening,
-                "bound_after": recogniser_live(after), "killed": killed is not None, **snap}
+        return {"pressed": pressed, "sessions": sessions, "fresh": fresh, "new_session": bool(fresh),
+                "bound_while_listening": bound_while_listening, "bound_after": recogniser_live(after), "killed": killed is not None, **snap}
 
     def journey_recogniser(self) -> None:
         """C-17.a against a real recogniser on the emulator: an open one (test only, never shipped) is put on the
         image and made the default, and the watch's Talk button is pressed. Each session must be started,
         destroyed and released (no binding from the watch left on the recogniser), one at a time, on every
         path the emulator can produce:
-          1. the recogniser refuses at once (no language model installed): three times, nothing left behind;
+          1. the recogniser refuses at once (no language model installed): three presses, each opening one session
+             or two (Task 3a's one retry without prefer-offline), nothing left behind;
           2. a model installed, the emulator's microphone silent: the recogniser listens until the watch's own
              time limit ends the session (cancel, destroy);
           3. the recogniser's process is killed while it is listening: the watch is told, destroys the session,
@@ -2073,7 +2079,8 @@ class Smoke:
             sessions = runs[-1]["sessions"]
             problems = listen_problems(sessions)
             self.step("recogniser_refused_sessions_destroyed_one_at_a_time",
-                      len(sessions) == 3 and not problems and all(s["ended_by"] and s["ended_by"].startswith("error") for s in sessions)
+                      all(1 <= len(x["fresh"]) <= 2 for x in runs) and not problems
+                      and all(s["ended_by"] and s["ended_by"].startswith("error") for s in sessions)
                       and not any(x["bound_after"] for x in runs), t0, problems=problems, sessions=sessions,
                       bound_after=[x["bound_after"] for x in runs], pressed=[x["pressed"] for x in runs])
             # 2. Listening, silent microphone, ended by the watch's own limit.
@@ -2093,7 +2100,7 @@ class Smoke:
             # Ended by the recogniser's own result, or by the watch's own time limit (cancel): either way it must be
             # destroyed, the service up while it was open and gone after.
             self.step("recogniser_listening_session_ends_and_is_released",
-                      len(run["sessions"]) == 1 and s.get("ended_by") in ("result", "cancelled by the watch") and not problems
+                      1 <= len(run["sessions"]) <= 2 and s.get("ended_by") in ("result", "cancelled by the watch") and not problems
                       and run["bound_while_listening"] is True and run["bound_after"] is False, t0, problems=problems,
                       sessions=run["sessions"], bound_while_listening=run["bound_while_listening"], bound_after=run["bound_after"])
             # 3. Killed while listening, then listening again.
@@ -2106,8 +2113,8 @@ class Smoke:
             crash = app_crashes(self.adb("logcat", "-d", "-b", "crash", timeout=60, check=False), pkg)
             first = sessions[0] if sessions else {}
             self.step("recogniser_killed_mid_listen_watch_recovers",
-                      killed["killed"] and len(sessions) == 2 and not problems and first.get("ended_by", "").startswith("error")
-                      and sessions[1].get("ended_by") in ("result", "cancelled by the watch")
+                      killed["killed"] and 2 <= len(sessions) <= 4 and not problems and first.get("ended_by", "").startswith("error")
+                      and sessions[-1].get("ended_by") in ("result", "cancelled by the watch")
                       and not killed["bound_after"] and not again["bound_after"] and not crash, t0,
                       problems=problems, sessions=sessions, crashes=crash[:3])
             print(json.dumps({"not_checked": "recogniser_result_path",
