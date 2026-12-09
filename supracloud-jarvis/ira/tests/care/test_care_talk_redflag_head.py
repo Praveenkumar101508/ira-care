@@ -21,7 +21,7 @@ class _Head:
 
 @pytest.fixture
 def ctx():
-    return conv.TalkContext(name="Ada", carer_name="Sravani")
+    return conv.TalkContext(name="Praveen", carer_name="Sravani")
 
 
 @pytest.fixture(autouse=True)

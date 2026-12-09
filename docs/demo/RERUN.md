@@ -1,5 +1,7 @@
 # Demo re-run on the remediated stack (register J)
 
+> **Names.** This record keeps the names as they were on the day. Since 8 December 2026 (D-134) the demonstration names only the team: Praveen Kamineti, Uday and Sravani Perni.
+
 Run on 25 November 2026 on `main` at `ac71b8c` (PRs #50 to #62 merged), plus the three fixes
 this re-run found, which are in the same pull request.
 

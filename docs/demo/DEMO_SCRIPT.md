@@ -11,7 +11,7 @@ coordinator's dashboard, the carer arriving on the watch, the morning report, pr
 hardware. It zooms in on each of those moments; what IRA says in it is IRA's own words from the
 recording.
 
-Everything in this demo is made up: the people being looked after, the telephone numbers, the
+Everything in this demo is sample data: the people are the team's own names (D-134), the telephone numbers, the
 readings and the addresses are invented (docs/BUILD_RULES.md, "Demonstration data"), and the
 watch is a web page that speaks with the real server. Nothing here dials emergency services
 and no real message leaves the machine (the providers are log-only).
@@ -61,7 +61,7 @@ watch and the presenter page do not exist: production builds leave them out
 
 1. The terminal running `up.sh` printed the seeded accounts and device keys, and "Demo API on"
    the port.
-2. The dashboard signs in as Praveen Kamineti and shows Ada Hartley and Bert Lowe under
+2. The dashboard signs in as Praveen Kamineti and shows Praveen Kamineti and Uday under
    **People**.
 3. The presenter page pairs (it shows "watch paired, online") and **Send 3 readings over 2
    minutes** makes the watch tab flash and ask "Are you OK?".
@@ -114,19 +114,19 @@ them to the terminal and writes them for the local scripts to `.demo/demo.local.
 | Carer dashboard | http://localhost:3000 | Praveen Kamineti (care coordinator) |
 | The watch in the browser | http://localhost:3000/watch | the pairing code or the device key, entered on the presenter page |
 | Presenter controls (never on screen in a recording) | http://localhost:3000/presenter | the device key from the seed output |
-| Family app (web) | http://localhost:8081 | Sravani Perni (family), or Ada Hartley for the wearer's own phone |
+| Family app (web) | http://localhost:8081 | Sravani Perni (family), or Praveen Kamineti for the wearer's own phone |
 
 ## Minute 0 to 1: who is being looked after
 
-Dashboard, **People**. Two made-up people: Ada Hartley (lives alone, morning tablets,
-lunch at 12:30) and Bert Lowe. Open Ada. The Watch line shows the simulated
-watch: battery, on the wrist, last sync. The **Profile** tab has the made-up address, the home
+Dashboard, **People**. Two people, named after the team (D-134): Praveen Kamineti (lives alone, morning tablets,
+lunch at 12:30) and Uday. Open Praveen. The Watch line shows the simulated
+watch: battery, on the wrist, last sync. The **Profile** tab has the sample address, the home
 coordinates and the emergency information. Say: *this is free text the carer controls;
 there are no condition fields of our own.*
 
 ## Minute 1 to 3: a normal check-in, as a conversation
 
-Watch tab, with the presenter tab beside it. In the family app, signed in as Praveen, open Ada
+Watch tab, with the presenter tab beside it. In the family app, signed in as Praveen, open Praveen
 and press **Ask IRA to check in now** (or wait: the schedule asks every 15 to 20 minutes).
 The watch shows and speaks the question. It was composed by the model from the person's
 context (name, routines, what was said earlier) with the template as the fallback; the

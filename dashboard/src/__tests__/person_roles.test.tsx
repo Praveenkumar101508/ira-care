@@ -17,7 +17,7 @@ const level = (role: string): Permissions => {
 let perms: Permissions | 'fail' = level('viewer');
 const soon = new Date(Date.now() + 3600_000).toISOString();
 const fakeApi = {
-  status: vi.fn(async () => ({ person: { id: 'p1', display_name: 'Ada', preferred_name: 'Ada', timezone: 'UTC', status: 'active', notes: '', home_address: '', home_latitude: null, home_longitude: null, home_radius_m: 150, emergency_summary: '', has_access_notes: false },
+  status: vi.fn(async () => ({ person: { id: 'p1', display_name: 'Praveen', preferred_name: 'Praveen', timezone: 'UTC', status: 'active', notes: '', home_address: '', home_latitude: null, home_longitude: null, home_radius_m: 150, emergency_summary: '', has_access_notes: false },
     latest_readings: [], open_alerts: [], last_checkin: null, devices: [] })),
   alerts: vi.fn(async () => []), checkins: vi.fn(async () => ({ checkins: [], answers_included: false })), vitals: vi.fn(async () => []),
   routines: vi.fn(async () => []), medications: vi.fn(async () => []), medicationEvents: vi.fn(async () => []), circle: vi.fn(async () => []),

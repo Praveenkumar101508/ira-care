@@ -25,7 +25,7 @@ def run(coro):
 
 
 def ctx():
-    return conv.TalkContext(name="Ada", routines=[], medication_due=[], carer_name="Praveen",
+    return conv.TalkContext(name="Praveen", routines=[], medication_due=[], carer_name="Praveen",
                             contacts=[{"display_name": "Family Member", "relationship": "daughter",
                                        "phone": "+440000000001"},
                                       {"display_name": "Sam Jones", "relationship": "son", "phone": "+440000000002"}],
@@ -80,7 +80,7 @@ def test_a_request_for_someone_not_in_the_circle_still_says_so():
 def test_set_r_item_37_is_not_a_red_flag():
     text = "His slippers are still by the door and I can't move them"
     assert not conv.red_flag(text)
-    t = run(conv.talk(text, ctx(), model=conv.FakeModel(reply="That's a lot to carry, Ada. Shall I let Praveen know?")))
+    t = run(conv.talk(text, ctx(), model=conv.FakeModel(reply="That's a lot to carry, Praveen. Shall I let Praveen know?")))
     assert not t.red_flag and not t.needs_help
     assert not any("getting help" in s for s in t.sentences)
 
