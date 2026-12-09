@@ -2845,3 +2845,33 @@ its pre-trained models are CC BY-NC-SA 4.0, because their training data has unkn
   Talk, and left off if it costs more than 10% battery over 2 hours on the Galaxy Watch 4.
 
 **Where.** `docs/design/WAKE_WORD.md`; `docs/launch/OWNER_TODO.md` item 6.
+
+## D-142 Wellness readings the person shares, blood oxygen included, drive nothing (9 December 2026)
+
+**Context.** Task F asks for blood oxygen (SpO2) on the Galaxy Watch, and for a patient mode in the phone app. That
+mode reads steps, heart rate, resting heart rate, sleep, blood oxygen and active minutes from Health Connect (on
+Android, Samsung Health writes them there) and shares what the person chooses with their circle, marked with where
+each number came from. IRA CARE has no clearance to report blood oxygen as a health measurement.
+
+**Decision.**
+- These readings get their own table, `care_health_readings` (migration 125). It is kept apart from `care_vitals`
+  on purpose. No safety rule, escalation, alert, check-in or clinical advice reads it, and the tests hold this by
+  reading the code (`tests/care/test_care_health.py`) and by behaviour: a blood oxygen of 82% and a heart rate of 190
+  from this table open no alert (`tests/tenancy/test_care_health_db.py`). The watch's own heart rate safety range is
+  unchanged and still uses `care_vitals` only.
+- Every reading carries its origin: `ira_watch`, `health_connect` (with the app that wrote it, for example "Samsung
+  Health via Health Connect") or `apple_health` (kept for later; no iOS work now).
+- The person chooses kind by kind what is shared. Each choice is a consent record (`health_share_<kind>`), so the
+  history is kept. A kind that is not shared is not stored when it arrives, and a kind that stops being shared is no
+  longer shown. Only the person themself (circle relationship "self") may send readings from the phone. The person,
+  or a manager recording the person's own choice, may change what is shared.
+- Blood oxygen is always shown with "A wellness reading, not for medical use. IRA does not raise alerts from it."
+  The capability list keeps blood oxygen as *not available*, with "IRA CARE has no clearance to report it". It now
+  also says which watches have a sensor, and that a shared reading is a wellness reading only. Sleep says the same
+  for what the phone shares.
+- Values outside a plausible range (blood oxygen below 50% or above 100%, for example) refuse the whole batch rather
+  than being clipped.
+- Retention purges by `recorded_at`; the rows go with the person and with the tenant.
+
+**Not claimed.** These numbers are what Samsung Health, Health Connect or the watch report. IRA CARE does not
+validate them, and nothing is to be acted on clinically.

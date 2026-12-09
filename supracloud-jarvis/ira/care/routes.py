@@ -31,7 +31,7 @@ from core.identity.principal import Principal
 
 from . import staff as care_staff
 from . import search as care_search
-from . import activity, authz, audit, checkin_cycle, consent, history, onboarding, ops, personal, plans, push, reports, repository as repo, schemas, sos, visits, watch_codes
+from . import activity, authz, audit, checkin_cycle, consent, health, history, onboarding, ops, personal, plans, push, reports, repository as repo, schemas, sos, visits, watch_codes
 from .authz import ensure_can_act, ensure_can_manage, ensure_can_read
 
 # The two care routes anyone can call without signing in (the Twilio callback is the third,
@@ -564,6 +564,20 @@ async def device_activity(body: schemas.ActivityReport, d: tuple[Principal, dict
         try:
             return await activity.record_periods(conn, device, [p.model_dump() for p in body.periods])
         except activity.PeriodRefused as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
+
+@router.post("/devices/me/health")
+async def device_health(body: schemas.HealthReport, d: tuple[Principal, dict] = Depends(require_device)):
+    """Wellness readings from the watch (blood oxygen from a Galaxy Watch, D-142). Stored only for
+    the kinds the person shares; the answer names what was not shared. Never an alert: no safety
+    rule runs here and none reads what is stored."""
+    principal, device = d
+    async with workspace_connection(principal) as conn:
+        try:
+            return await health.record(conn, device["person_id"], [r.model_dump() for r in body.readings],
+                                       origin="ira_watch", device_id=device["id"])
+        except health.ReadingRefused as exc:
             raise HTTPException(status_code=422, detail=str(exc))
 
 
@@ -1385,6 +1399,79 @@ async def get_activity(person_id: uuid.UUID, days: int = Query(7, ge=1, le=31), 
         await audit.record_access(conn, p, person_id=person_id, resource_kind="vitals",
                                   detail={"activity": True, "days": days, "weeks": weeks, "sharing": out["sharing"]})
     return out
+
+
+@router.get("/people/{person_id}/health", dependencies=[Depends(person_guard)])
+async def get_health(person_id: uuid.UUID, days: int = Query(30, ge=1, le=92),
+                     p: Principal = Depends(require_workspace_principal)):
+    """The wellness readings the person shares (D-142): a value per day and the latest reading of
+    each shared kind, with where it came from. Blood oxygen is a wellness reading, not for medical
+    use. A kind the person does not share is not in the answer. The read is logged."""
+    ensure_can_read(p)
+    async with workspace_connection(p) as conn:
+        person = await conn.fetchrow("SELECT id, timezone FROM care_people WHERE id = $1", person_id)
+        if person is None:
+            raise _not_found("Person not found.")
+        out = await health.summary_for(conn, dict(person), days=days)
+        await audit.record_access(conn, p, person_id=person_id, resource_kind="vitals",
+                                  detail={"health": True, "days": days, "shared": out["shared"]})
+    return out
+
+
+@router.post("/people/{person_id}/health", dependencies=[Depends(person_guard)])
+async def post_health(person_id: uuid.UUID, body: schemas.PhoneHealthReport,
+                      p: Principal = Depends(require_workspace_principal)):
+    """Readings from the person's own phone (Health Connect on Android). Only the person themself
+    sends them, and only the kinds they share are stored; the answer names the rest."""
+    ensure_can_act(p)
+    async with workspace_connection(p) as conn:
+        if not await conn.fetchval("SELECT 1 FROM care_people WHERE id = $1", person_id):
+            raise _not_found("Person not found.")
+        if not await repo.is_wearer(conn, person_id, p.user_id):
+            raise HTTPException(status_code=403, detail="Only the person themself can send their health readings.")
+        try:
+            return await health.record(conn, person_id, [r.model_dump() for r in body.readings],
+                                       origin=body.origin, origin_app=body.origin_app)
+        except health.ReadingRefused as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
+
+@router.get("/people/{person_id}/health/sharing", dependencies=[Depends(person_guard)])
+async def get_health_sharing(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+    """Which wellness readings the person shares with their circle."""
+    ensure_can_read(p)
+    async with workspace_connection(p) as conn:
+        if not await conn.fetchval("SELECT 1 FROM care_people WHERE id = $1", person_id):
+            raise _not_found("Person not found.")
+        shared = await health.shared_for_person(conn, person_id)
+    return {"shared": sorted(shared), "kinds": {k: v[4] for k, v in health.KINDS.items()}}
+
+
+@router.put("/people/{person_id}/health/sharing", dependencies=[Depends(person_guard)])
+async def put_health_sharing(person_id: uuid.UUID, body: schemas.HealthSharing,
+                             p: Principal = Depends(require_workspace_principal)):
+    """The person chooses what is shared: the kinds named are shared, every other kind is not.
+    The person themself, or a manager recording the person's own choice. Each change is a consent
+    record (care_consents 'health_share_<kind>'), so the history stays."""
+    unknown = sorted(set(body.kinds) - set(health.KINDS))
+    if unknown:
+        raise HTTPException(status_code=422, detail=f"unknown kinds: {unknown}")
+    async with workspace_connection(p) as conn:
+        if not await conn.fetchval("SELECT 1 FROM care_people WHERE id = $1", person_id):
+            raise _not_found("Person not found.")
+        wearer = await repo.is_wearer(conn, person_id, p.user_id)
+        if not wearer:
+            ensure_can_manage(p)
+        before = await health.shared_for_person(conn, person_id)
+        after = set(body.kinds)
+        for kind in sorted(before ^ after):
+            await conn.execute(
+                "INSERT INTO care_consents (person_id, kind, granted, granted_by, granted_by_name, note, recorded_by) "
+                "VALUES ($1, $2, $3, 'person', '', $4, $5)",
+                person_id, health.consent_kind(kind), kind in after,
+                "Chosen by the person in the IRA CARE app." if wearer else "Recorded by a manager for the person.",
+                p.user_id)
+    return {"shared": sorted(after)}
 
 
 @router.get("/people/{person_id}/checkins", dependencies=[Depends(person_guard)])
