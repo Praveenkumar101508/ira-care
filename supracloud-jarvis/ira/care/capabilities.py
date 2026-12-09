@@ -46,8 +46,14 @@ CAPABILITIES: tuple[dict, ...] = (
      "how": "Voice can be switched off for the person; questions then come as text with a vibration, answered "
             "by touch (communication profile)."},
     {"key": "sleep", "label": "Sleep", "status": NOT_AVAILABLE,
-     "reason": "IRA does not track sleep. A bedtime routine can be set as a reminder; that is all."},
-    {"key": "spo2", "label": "Blood oxygen (SpO2)", "status": NOT_AVAILABLE, "reason": _NO_SENSOR},
+     "reason": "IRA does not track sleep. If the person shares it from their own phone (Samsung Health via "
+               "Health Connect), the time asleep is shown as they shared it, with where it came from. A bedtime "
+               "routine can be set as a reminder."},
+    {"key": "spo2", "label": "Blood oxygen (SpO2)", "status": NOT_AVAILABLE,
+     "reason": "IRA CARE has no clearance to report it, and IRA does not estimate it. Galaxy Watch 4 and later "
+               "have a sensor; with the blood oxygen build of the watch app, or shared from Samsung Health on the "
+               "person's phone, a reading is shown only as a wellness reading, not for medical use, and it never "
+               "raises an alert. Other Wear OS watches: no sensor IRA can reach."},
     {"key": "ecg", "label": "ECG", "status": NOT_AVAILABLE, "reason": _NO_SENSOR},
     {"key": "hrv", "label": "Heart rate variability", "status": NOT_AVAILABLE,
      "reason": "Not validated on the current watch. IRA does not report it."},
