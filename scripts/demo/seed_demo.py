@@ -53,6 +53,9 @@ UTC = dt.UTC
 # its public test dashboard with a password the owner keeps as a repository secret, so it is never
 # printed. Unset (every other use), the coordinator's password is random like the rest.
 COORDINATOR_PASSWORD_ENV = "IRA_DEMO_COORDINATOR_PASSWORD"
+# The same test server signs the family member in to the family app on the owner's phone
+# (docs/device/FAMILY_APP_TEST_GUIDE.md); the workflow gives both accounts the one secret.
+FAMILY_PASSWORD_ENV = "IRA_DEMO_FAMILY_PASSWORD"
 
 
 def coordinator_password() -> str:
@@ -61,6 +64,15 @@ def coordinator_password() -> str:
         return fresh_password()
     if len(given) < 12:
         raise SystemExit(f"{COORDINATOR_PASSWORD_ENV} must be at least 12 characters")
+    return given
+
+
+def family_password() -> str:
+    given = os.environ.get(FAMILY_PASSWORD_ENV, "")
+    if not given:
+        return fresh_password()
+    if len(given) < 12:
+        raise SystemExit(f"{FAMILY_PASSWORD_ENV} must be at least 12 characters")
     return given
 SLUG = "demo-care-organisation"
 DISPLAY = "Lowbridge Care"
@@ -141,7 +153,7 @@ async def seed(dsn: str, admin_dsn: str, out: Path) -> dict:
         users, passwords = {}, {}
         for key, email, name, trole, wrole in ACCOUNTS:
             uid = uuid.uuid4()
-            password = passwords[email] = coordinator_password() if key == "coordinator" else fresh_password()
+            password = passwords[email] = coordinator_password() if key == "coordinator" else family_password() if key == "family" else fresh_password()
             await admin.execute(
                 "INSERT INTO users (id, email, email_verified_at, display_name, auth_provider, status) "
                 "VALUES ($1, $2, NOW(), $3, 'password', 'active')", uid, email, name)
