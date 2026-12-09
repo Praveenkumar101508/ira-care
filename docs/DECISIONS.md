@@ -2707,3 +2707,40 @@ kept escalating, because the scheduler asks the seeded people and the sample wat
   the answer or the server's quiet-hours message in plain words. Viewers do not see it.
 - Alert creation was not changed: the seeded people are still asked and still escalate, so the demonstration keeps
   showing the escalation chain; the dashboard now says plainly that it is the sample.
+
+## D-137 The operator console reuses the deployment-administrator grant, reads one organisation at a time, shows numbers only, and records every look (9 December 2026)
+
+**Context.** The people who run IRA CARE need to see every care home and family at once: which plan each is on,
+how many people and watches it has, which watches are in trouble, whether the care jobs are running, which app
+versions are in use, and to find an organisation when a family rings for help. The database keeps families apart
+with row-level security keyed on one tenant and one workspace at a time (`099_care_foundation.sql`), and that must not
+weaken. `docs/design/ADMIN_CONSOLE.md` is the design.
+
+**Decision.**
+- **Who is an operator.** The existing `deployment_administrators` grant (D-085), given and taken away only by
+  `scripts/deployment_admin.py` with the migrator role. No second grant, no role in a workspace, no flag on a user.
+  Every `/operator` route depends on `require_deployment_admin` and refuses everyone else with the same words.
+- **How it reads across organisations.** It never clears the tenancy settings on a connection that reaches care data.
+  It lists a tenant's workspaces under the scheduler connection (tenant only), then binds **one workspace at a time**
+  through `workspace_connection(target_principal(tenant, workspace))`, the same path the deployment administrator
+  uses to name a watch, and runs aggregate queries there. A workspace that cannot be read reports its error in its
+  own row rather than hiding the others. `care/operator.py` is classified `TENANT_WIDE_BY_DESIGN` in the
+  workspace-binding manifest for this reason.
+- **What it shows.** Numbers and organisation names only: people (counts), watches (model, version, sync, battery,
+  state), staff (counts by role), alerts (counts, help alerts by age), plan, jobs, providers, releases. No person's
+  name, no reading, no note, no address, and nothing can be changed from the console. The one free-text input is a
+  support lookup by organisation name or a member's e-mail address, which needs a written reason of at least ten
+  characters and returns the same numbers.
+- **What is recorded.** Every page view and every lookup lands in `operator_access_log` (migration 124): who, which
+  page, the reason, which organisations were touched, and a hash of the lookup text rather than the text. The table
+  is append-only (trigger) and readable only to operators. Its own page shows it, newest first.
+- **Error rates are not measured** and the page says so rather than showing a made-up figure (no request counter is
+  kept yet).
+
+**Not decided here.** Suspending, archiving or billing an organisation from the console; changing releases or
+instructing watches (that stays on `/admin/devices`, D-085/D-089); alerting operators when a job is stale.
+
+**Tests.** `tests/tenancy/test_operator_console_db.py` (9: every role refused on every route with no audit row, both
+families as numbers, no person's name, lookup needs a reason and stores only a hash, append-only log),
+`dashboard/src/__tests__/operator.test.tsx` (11: refusal on every page, each page from a stand-in server, lookup
+form, audit, accessibility), `test_classification_manifest.py`, `test_p1201_coverage_is_complete.py`.

@@ -1,7 +1,7 @@
 {
   "phase": "3B batch 0/1",
   "schema_version": 1,
-  "table_count": 161,
+  "table_count": 162,
   "tables": {
     "access_audit_log": {
       "access": {
@@ -44,7 +44,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "actor is a string today; needs tenant_id + user_id.",
       "migration": {
@@ -140,7 +140,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Append-only evidence; redacted rather than deleted on erasure (ADR-0004, ADR-0008).",
       "migration": {
@@ -214,7 +214,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Append-only evidence; redacted rather than deleted on erasure (ADR-0004, ADR-0008).",
       "migration": {
@@ -288,7 +288,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Append-only evidence; redacted rather than deleted on erasure (ADR-0004, ADR-0008).",
       "migration": {
@@ -358,7 +358,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Append-only evidence; redacted rather than deleted on erasure (ADR-0004, ADR-0008).",
       "migration": {
@@ -475,7 +475,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "User-created agents hold code and docker_config. Owner decision CLOUD-ADR-0006; platform templates split out later as REFERENCE_DATA.",
       "migration": {
@@ -574,7 +574,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Append-only evidence; redacted rather than deleted on erasure (ADR-0004, ADR-0008).",
       "migration": {
@@ -644,7 +644,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Tenant-owned record with no workspace separation requirement.",
       "migration": {
@@ -713,7 +713,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 holds table names, row keys and user ids, no content"
+        "specification": "not required — holds table names, row keys and user ids, no content"
       },
       "justification": "The Group B rows 095's single-user backfill attributed (ADR-0010), and to whom, recorded once at migration time so rollback/095 can clear exactly those authors and no author a writer recorded. Row keys and user ids only, no content. Deliberately NOT tenant-scoped: it is migration bookkeeping that only the schema owner reads, and nothing in the application references it.",
       "migration": {
@@ -746,7 +746,7 @@
         ]
       },
       "cache_key_pattern": "ira:{env}:tenant:{tenant_id}:auth_events:{user_id}:{key}",
-      "cacheability_note": "Never cached and never exported. The row holds no credential material \u2014 that is the point of the table \u2014 but a copy of it outside the database is a movement log: when an account signs in, from how many distinct places, and whether the second factor ever failed. `subject_hash` and `ip_hash` are HMACs under the application secret and so are not addresses, but they are STABLE identifiers, and a list of them is a list of \"the same place, again\" that survives every later redaction of the live row. A person's own history is surfaced through `auth_audit.history`, which reads the live row under the SELECT policy. The patterns above keep the scoping SHAPE reviewable if the prohibition were ever lifted.",
+      "cacheability_note": "Never cached and never exported. The row holds no credential material — that is the point of the table — but a copy of it outside the database is a movement log: when an account signs in, from how many distinct places, and whether the second factor ever failed. `subject_hash` and `ip_hash` are HMACs under the application secret and so are not addresses, but they are STABLE identifiers, and a list of them is a list of \"the same place, again\" that survives every later redaction of the live row. A person's own history is surfaced through `auth_audit.history`, which reads the live row under the SELECT policy. The patterns above keep the scoping SHAPE reviewable if the prohibition were ever lifted.",
       "cacheable": false,
       "classification": "APPEND_ONLY_AUDIT",
       "current": {
@@ -766,19 +766,19 @@
         "financial_data": false
       },
       "deletion": {
-        "hard_delete": "NEVER through the application. There is no DELETE policy and `ira_app` does not hold the DELETE privilege \u2014 two independent refusals, plus a trigger that raises. Removal is an operator action against the retention schedule, taken deliberately.",
+        "hard_delete": "NEVER through the application. There is no DELETE policy and `ira_app` does not hold the DELETE privilege — two independent refusals, plus a trigger that raises. Removal is an operator action against the retention schedule, taken deliberately.",
         "legal_hold": "blocks redaction",
         "membership_removal": "leave intact. How an account was accessed is an account fact, not a membership one, and losing it when somebody leaves is exactly when it is wanted.",
         "tenant_deletion": "retain. `tenant_id` is ON DELETE SET NULL, never CASCADE: winding up an organisation must not delete the record of how its accounts were accessed. The event survives, unattributed to a tenant.",
         "user_deletion": "redact, keep the row. `erase_audit` calls `auth_audit.redact_for`, which NULLs user_id, subject_hash and ip_hash and blanks user_agent. `061`'s trigger permits exactly that mutation and refuses every other, so the redaction cannot become a rewrite. The FK is ON DELETE SET NULL for the same reason.",
-        "workspace_deletion": "unaffected \u2014 this table carries no workspace"
+        "workspace_deletion": "unaffected — this table carries no workspace"
       },
       "encryption": {
         "required": false,
-        "specification": "no credential material is stored, and a CHECK makes the personal forms unrepresentable: `subject_hash` and `ip_hash` must match ^[0-9a-f]{64}$, so a raw address or a raw IP cannot be written even by mistake. No password, token, recovery code or TOTP code is recorded, nor any hash of one \u2014 an audit trail carrying credential material turns a log reader into an authenticator."
+        "specification": "no credential material is stored, and a CHECK makes the personal forms unrepresentable: `subject_hash` and `ip_hash` must match ^[0-9a-f]{64}$, so a raw address or a raw IP cannot be written even by mistake. No password, token, recovery code or TOTP code is recorded, nor any hash of one — an audit trail carrying credential material turns a log reader into an authenticator."
       },
       "exportable": false,
-      "justification": "The authentication audit trail. `access_audit_log` covers authorisation \u2014 what a principal was allowed to reach \u2014 and says nothing about how they came to BE that principal. APPEND_ONLY_AUDIT for the reason `biometric_audit` is: a log that can be edited is not evidence, and the first thing an intruder does is remove the entry that shows them arriving. Both `user_id` and `tenant_id` are nullable on purpose \u2014 most authentication happens before a tenant is selected, and a refused sign-in for an address matching no account has neither.",
+      "justification": "The authentication audit trail. `access_audit_log` covers authorisation — what a principal was allowed to reach — and says nothing about how they came to BE that principal. APPEND_ONLY_AUDIT for the reason `biometric_audit` is: a log that can be edited is not evidence, and the first thing an intruder does is remove the entry that shows them arriving. Both `user_id` and `tenant_id` are nullable on purpose — most authentication happens before a tenant is selected, and a refused sign-in for an address matching no account has neither.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -794,9 +794,9 @@
         "background_worker": "NONE. ira_worker is REVOKEd ALL. A job that can read this can reconstruct who signed in from where; a job that can write it can forge the record.",
         "delete": "DENIED. No DELETE policy exists at all, and DELETE is REVOKEd from ira_app; a BEFORE DELETE trigger raises as well. Three refusals, because this is the table an intruder most wants to edit.",
         "force": true,
-        "insert": "WITH CHECK (true). Deliberate: the events that matter most \u2014 a refused sign-in for an address matching no account \u2014 have no user and no tenant to check against, so a predicate here would mean they could not be recorded at all. It is not a hole: a caller able to run arbitrary SQL as ira_app can already do worse than write a log line, and the SELECT policy is what keeps unattributed rows unreadable.",
-        "policy": "SELECT on the subject's own rows (app.user_id) and nothing else \u2014 not the tenant's, because \"when did my colleague last sign in, and from where\" is the movement log `057` refused to hand out and is no more theirs to read for living in an audit table. INSERT is unconditional so unattributed events are recordable. UPDATE is scoped to the subject's own rows and may only produce an unattributed one. A fourth policy widens SELECT to already-unattributed rows inside a declared erasure transaction, which is what makes the redaction expressible at all. There is no DELETE policy.",
-        "reason": "RLS is required, and it is doing two different jobs. It scopes a read to the person the event is ABOUT, and it makes an unattributed row \u2014 a failed sign-in for an address that matched no account \u2014 readable by nobody through the application, so a tenant cannot browse which addresses were tried. The one exception is the redaction transaction, whose cost is written out in `061`: it can READ those unattributed rows, cannot attribute them (the subject hash is an HMAC under a secret that is not in the database), and cannot modify or delete any of them.",
+        "insert": "WITH CHECK (true). Deliberate: the events that matter most — a refused sign-in for an address matching no account — have no user and no tenant to check against, so a predicate here would mean they could not be recorded at all. It is not a hole: a caller able to run arbitrary SQL as ira_app can already do worse than write a log line, and the SELECT policy is what keeps unattributed rows unreadable.",
+        "policy": "SELECT on the subject's own rows (app.user_id) and nothing else — not the tenant's, because \"when did my colleague last sign in, and from where\" is the movement log `057` refused to hand out and is no more theirs to read for living in an audit table. INSERT is unconditional so unattributed events are recordable. UPDATE is scoped to the subject's own rows and may only produce an unattributed one. A fourth policy widens SELECT to already-unattributed rows inside a declared erasure transaction, which is what makes the redaction expressible at all. There is no DELETE policy.",
+        "reason": "RLS is required, and it is doing two different jobs. It scopes a read to the person the event is ABOUT, and it makes an unattributed row — a failed sign-in for an address that matched no account — readable by nobody through the application, so a tenant cannot browse which addresses were tried. The one exception is the redaction transaction, whose cost is written out in `061`: it can READ those unattributed rows, cannot attribute them (the subject hash is an HMAC under a secret that is not in the database), and cannot modify or delete any of them.",
         "required": true,
         "select": "user_id = NULLIF(current_setting('app.user_id', true), '')::uuid. A second, narrow SELECT policy (auth_event_redaction_select) additionally exposes ALREADY-unattributed rows to a transaction that has bound app.audit_redaction to the account it is erasing. It exists because PostgreSQL applies SELECT policies to the NEW row of an UPDATE: the erasure NULLs user_id, so without it the row is updated out of its own visibility and PostgreSQL refuses the statement outright (42501).",
         "session_context": [
@@ -804,7 +804,7 @@
           "app.audit_redaction"
         ],
         "support_access": "NONE through the application. Investigating an incident is an operator action against the database, recorded as one.",
-        "update": "USING user_id = NULLIF(current_setting('app.user_id', true), '')::uuid, WITH CHECK user_id IS NULL \u2014 the only permitted update is the erasure that REMOVES attribution. An append-only trigger narrows it further: event, created_at and detail may not change, and user_id/tenant_id/subject_hash/ip_hash may be set to NULL but never reassigned. Pointing an event at a different account is forging the trail, which is worse than deleting it \u2014 a deleted row is visibly missing."
+        "update": "USING user_id = NULLIF(current_setting('app.user_id', true), '')::uuid, WITH CHECK user_id IS NULL — the only permitted update is the erasure that REMOVES attribution. An append-only trigger narrows it further: event, created_at and detail may not change, and user_id/tenant_id/subject_hash/ip_hash may be set to NULL but never reassigned. Pointing an event at a different account is forging the trail, which is worse than deleting it — a deleted row is visibly missing."
       },
       "scopes": [
         "APPEND_ONLY_AUDIT",
@@ -937,7 +937,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Avatar models and licence references. Identical for every tenant; app must read only.",
       "migration": {
@@ -989,16 +989,16 @@
       "deletion": {
         "hard_delete": "on tenant deletion",
         "legal_hold": "blocks deletion",
-        "membership_removal": "no effect \u2014 a checkout belongs to the tenant, not the member who started it",
+        "membership_removal": "no effect — a checkout belongs to the tenant, not the member who started it",
         "tenant_deletion": "HARD DELETE (cascades from tenants)",
-        "user_deletion": "unaffected \u2014 no user_id is stored",
-        "workspace_deletion": "unaffected \u2014 a subscription is tenant-wide"
+        "user_deletion": "unaffected — no user_id is stored",
+        "workspace_deletion": "unaffected — a subscription is tenant-wide"
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 the provider's session id is an opaque handle, not a credential, and no card data is ever stored here"
+        "specification": "not required — the provider's session id is an opaque handle, not a credential, and no card data is ever stored here"
       },
-      "justification": "A record that somebody tried to pay. tenant_id is written from the VERIFIED principal at creation and never from the request body, which is what lets a completed checkout be attributed to the tenant that started it \u2014 including for a NEW customer the provider has not seen before, whose provider_customer_ref does not exist yet because the customer is created BY the checkout. Tenant-scoped under FORCE RLS with three policies; ira_app may SELECT/INSERT/UPDATE and deliberately NOT DELETE, because a checkout attempt is evidence and removing it is not a runtime operation.",
+      "justification": "A record that somebody tried to pay. tenant_id is written from the VERIFIED principal at creation and never from the request body, which is what lets a completed checkout be attributed to the tenant that started it — including for a NEW customer the provider has not seen before, whose provider_customer_ref does not exist yet because the customer is created BY the checkout. Tenant-scoped under FORCE RLS with three policies; ira_app may SELECT/INSERT/UPDATE and deliberately NOT DELETE, because a checkout attempt is evidence and removing it is not a runtime operation.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -1012,7 +1012,7 @@
         "already_satisfied": true,
         "application_role_bypassrls": false,
         "background_worker": "not reached by a worker; the webhook path resolves the tenant and writes through the elevated connection",
-        "delete": "no policy \u2014 DELETE is not granted to the runtime and no policy permits it",
+        "delete": "no policy — DELETE is not granted to the runtime and no policy permits it",
         "force": true,
         "insert": "tenant_id = current_setting('app.tenant_id', true)::uuid",
         "required": true,
@@ -1063,9 +1063,9 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
-      "justification": "Owner-set prices, append-only. Deployment-wide for the same reason as the catalogue. NO ROW MEANS NO PRICE: setting a price is an owner action (COST_AND_CAPACITY_REGISTER.md phase 11) and 078 creates the table empty. ira_app holds SELECT only \u2014 the runtime must not be able to set its own customer's price.",
+      "justification": "Owner-set prices, append-only. Deployment-wide for the same reason as the catalogue. NO ROW MEANS NO PRICE: setting a price is an owner action (COST_AND_CAPACITY_REGISTER.md phase 11) and 078 creates the table empty. ira_app holds SELECT only — the runtime must not be able to set its own customer's price.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -1074,7 +1074,7 @@
         "target_columns": {}
       },
       "object_storage_prefix": "platform/trust_ledger_chain_eras/",
-      "retention": "indefinite, and deliberately so \u2014 deleting it destroys the only record of a boundary that externally-held anchors were issued against",
+      "retention": "indefinite, and deliberately so — deleting it destroys the only record of a boundary that externally-held anchors were issued against",
       "rls": {
         "reason": "global by classification; protected by role grants, not RLS. Holds no customer content and no per-tenant value.",
         "required": false
@@ -1119,7 +1119,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "The deployment's plan catalogue. Every tenant sees the same plans, so a per-tenant copy would let two tenants disagree about what the product offers. ira_app holds SELECT only (078).",
       "migration": {
@@ -1130,7 +1130,7 @@
         "target_columns": {}
       },
       "object_storage_prefix": "platform/trust_ledger_chain_eras/",
-      "retention": "indefinite, and deliberately so \u2014 deleting it destroys the only record of a boundary that externally-held anchors were issued against",
+      "retention": "indefinite, and deliberately so — deleting it destroys the only record of a boundary that externally-held anchors were issued against",
       "rls": {
         "reason": "global by classification; protected by role grants, not RLS. Holds no customer content and no per-tenant value.",
         "required": false
@@ -1175,7 +1175,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Audit trail of voiceprint matching. Correlates to a person via session_id. Needs user_id plus nullable tenant/workspace: a platform-level auth event may have no active tenant.",
       "migration": {
@@ -1247,9 +1247,9 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
-      "justification": "A briefing summarises ONE WORKSPACE \u2014 worker/briefing.py's four gather passes read that workspace's business, security, task and calendar tables, with no user filter anywhere. Phase 3A classified it USER_PRIVATE (\"Generated from that user's own data\"), which was correct for a single-owner deployment where the workspace and the user were the same party. They are not the same in cloud, and the scheduled generator has no user at all: default_workspace_job_principal binds a tenant and a workspace and leaves app.user_id unset, so a user predicate would make every scheduled briefing unreadable by everybody. Reclassified by 081 (P12-03 finding G) to match what the generator actually does. Personal to one account since 095 (ADR-0010 Group C): owner_user_id records whose a row is, set by the writer from app.user_id when that id is an account, and erasure and export reach a row only through it. A row with no owner (a job wrote it, or it predates 095 in a tenant with more than one member) is kept and counted.",
+      "justification": "A briefing summarises ONE WORKSPACE — worker/briefing.py's four gather passes read that workspace's business, security, task and calendar tables, with no user filter anywhere. Phase 3A classified it USER_PRIVATE (\"Generated from that user's own data\"), which was correct for a single-owner deployment where the workspace and the user were the same party. They are not the same in cloud, and the scheduled generator has no user at all: default_workspace_job_principal binds a tenant and a workspace and leaves app.user_id unset, so a user predicate would make every scheduled briefing unreadable by everybody. Reclassified by 081 (P12-03 finding G) to match what the generator actually does. Personal to one account since 095 (ADR-0010 Group C): owner_user_id records whose a row is, set by the writer from app.user_id when that id is an account, and erasure and export reach a row only through it. A row with no owner (a job wrote it, or it predates 095 in a tenant with more than one member) is kept and counted.",
       "migration": {
         "done_by": "081_briefings_tenancy.sql",
         "requires_migration": false,
@@ -1323,7 +1323,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Business events belong to the tenant, not a workspace.",
       "migration": {
@@ -1420,7 +1420,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Calendar entries with attendees (personal data). No owner column today.",
       "migration": {
@@ -3985,7 +3985,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "LangGraph conversation-graph state (the channel values of each checkpoint): the message history, the user's query and the response, and vault memories injected into the prompt. The schema is LangGraph's own, created by 097 because the runtime role may not create it. No tenant column and no RLS: LangGraph issues its own queries and sets no session variables. Isolation is the server-built thread_id prefix ira:t:{tenant_id}:w:{workspace_id}:u:{user_id}:s: (3C-01, ADR-0009); the client controls only the suffix, and erasure deletes by the prefix. The target below is the manifest's rule for content and is not scheduled: reaching it needs the checkpointer's connection to carry session settings.",
       "migration": {
@@ -4076,7 +4076,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 holds LangGraph schema version numbers"
+        "specification": "not required — holds LangGraph schema version numbers"
       },
       "justification": "LangGraph's schema-version record for its checkpoint tables (097 writes versions 0-9). Integers only, no customer data. Readable by the runtime so init_checkpointer can tell the tables are current and skip setup(); writable only by the migration role, because a runtime that could write it could mark a LangGraph migration applied that is not.",
       "migration": {
@@ -4138,7 +4138,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "LangGraph conversation-graph state (pending writes between checkpoints): the message history, the user's query and the response, and vault memories injected into the prompt. The schema is LangGraph's own, created by 097 because the runtime role may not create it. No tenant column and no RLS: LangGraph issues its own queries and sets no session variables. Isolation is the server-built thread_id prefix ira:t:{tenant_id}:w:{workspace_id}:u:{user_id}:s: (3C-01, ADR-0009); the client controls only the suffix, and erasure deletes by the prefix. The target below is the manifest's rule for content and is not scheduled: reaching it needs the checkpointer's connection to carry session settings.",
       "migration": {
@@ -4232,7 +4232,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "LangGraph conversation-graph state (IRAState checkpoints): the message history, the user's query and the response, and vault memories injected into the prompt. The schema is LangGraph's own, created by 097 because the runtime role may not create it. No tenant column and no RLS: LangGraph issues its own queries and sets no session variables. Isolation is the server-built thread_id prefix ira:t:{tenant_id}:w:{workspace_id}:u:{user_id}:s: (3C-01, ADR-0009); the client controls only the suffix, and erasure deletes by the prefix. The target below is the manifest's rule for content and is not scheduled: reaching it needs the checkpointer's connection to carry session settings.",
       "migration": {
@@ -4325,9 +4325,9 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
-      "justification": "Commercial record. Tenant-scoped only \u2014 a workspace-scoped invoice would make billing depend on which workspace produced it.",
+      "justification": "Commercial record. Tenant-scoped only — a workspace-scoped invoice would make billing depend on which workspace produced it.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -4394,7 +4394,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Tenant-owned record with no workspace separation requirement.",
       "migration": {
@@ -4465,7 +4465,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Tenant-owned record with no workspace separation requirement.",
       "migration": {
@@ -4534,7 +4534,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Tenant-owned record with no workspace separation requirement.",
       "migration": {
@@ -4603,7 +4603,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Tenant-owned record with no workspace separation requirement.",
       "migration": {
@@ -4676,7 +4676,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Tenant-owned record with no workspace separation requirement.",
       "migration": {
@@ -4745,9 +4745,9 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
-      "justification": "Holds raw_text \u2014 user input. actor is a string today.",
+      "justification": "Holds raw_text — user input. actor is a string today.",
       "migration": {
         "requires_migration": true,
         "requires_tenant_id": true,
@@ -4843,7 +4843,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Collaborative content; separable within a tenant.",
       "migration": {
@@ -4925,7 +4925,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Belongs to one user; a tenant admin must not read it.",
       "migration": {
@@ -5011,7 +5011,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Collaborative content; separable within a tenant.",
       "migration": {
@@ -5093,7 +5093,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Collaborative content; separable within a tenant.",
       "migration": {
@@ -5185,7 +5185,7 @@
       },
       "encryption": {
         "required": true,
-        "specification": "OAuth access/refresh tokens \u2014 already handled by core/connectors/keyring.py (migration 030)."
+        "specification": "OAuth access/refresh tokens — already handled by core/connectors/keyring.py (migration 030)."
       },
       "justification": "Belongs to one user; a tenant admin must not read it.",
       "migration": {
@@ -5260,7 +5260,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Short-lived operational state; expires on its own.",
       "migration": {
@@ -5331,7 +5331,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Human-readable connector scope descriptions. Platform-authored.",
       "migration": {
@@ -5392,7 +5392,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Tenant-owned record with no workspace separation requirement.",
       "migration": {
@@ -5473,7 +5473,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "One user's own chat content (ADR-0009, accepted 2026-10-19). Workspace-scoped AND owned: owner_user_id records the account, set from app.user_id on insert, and all four policies admit only that owner (093). It was classified 'collaborative' until 093; nothing in the product shared it, and the missing owner let one person read, export and delete another's conversations. Rows written before 093 that could not be attributed keep owner NULL: visible to no one, deleted by no personal window or erasure.",
       "migration": {
@@ -5555,9 +5555,9 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 metadata and digests only, no dataset content"
+        "specification": "not required — metadata and digests only, no dataset content"
       },
-      "justification": "MOD-04, Phase 7. One row per PII / secret / contamination / licence check execution, recording the content digest the check actually read. Holds counts, categories and locations only \u2014 NEVER the matched text, because a PII scanner's findings are themselves personal data and this table has no erasure path.",
+      "justification": "MOD-04, Phase 7. One row per PII / secret / contamination / licence check execution, recording the content digest the check actually read. Holds counts, categories and locations only — NEVER the matched text, because a PII scanner's findings are themselves personal data and this table has no erasure path.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -5566,9 +5566,9 @@
         "target_columns": {}
       },
       "object_storage_prefix": "platform/dataset_checks/",
-      "retention": "indefinite (platform data) \u2014 the evidence a dataset was scanned",
+      "retention": "indefinite (platform data) — the evidence a dataset was scanned",
       "rls": {
-        "reason": "global by classification; protected by role grants, not RLS \u2014 ira_app holds SELECT only, so a process that answers requests cannot record a check that never ran",
+        "reason": "global by classification; protected by role grants, not RLS — ira_app holds SELECT only, so a process that answers requests cannot record a check that never ran",
         "required": false
       }
     },
@@ -5618,9 +5618,9 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
-      "justification": "Decision journal \u2014 collaborative content.",
+      "justification": "Decision journal — collaborative content.",
       "migration": {
         "requires_migration": true,
         "requires_tenant_id": true,
@@ -5719,7 +5719,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Legacy compatibility only. Owner decision: migrate into memberships, then deprecate. Must not be extended as the permanent authorisation model.",
       "migration": {
@@ -5801,7 +5801,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Tenant-owned record with no workspace separation requirement.",
       "migration": {
@@ -5932,7 +5932,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Life-graph edges. A cross-tenant edge must be impossible by FK, not filtered on read.",
       "migration": {
@@ -6029,16 +6029,16 @@
         "hard_delete": "CASCADE from users(id)",
         "legal_hold": "n/a",
         "membership_removal": "unaffected",
-        "tenant_deletion": "unaffected \u2014 tokens predate tenancy",
+        "tenant_deletion": "unaffected — tokens predate tenancy",
         "user_deletion": "HARD DELETE via CASCADE",
         "workspace_deletion": "unaffected"
       },
       "encryption": {
         "required": true,
-        "specification": "The token is NEVER stored \u2014 only its SHA-256, checked structurally by email_verification_tokens_hash_is_a_hash (^[0-9a-f]{64}$). SHA-256 rather than bcrypt deliberately: a 256-bit random token is not guessable, so the only property needed is that the stored form cannot be presented, and verification runs on an unauthenticated path where a slow hash would be a denial-of-service lever."
+        "specification": "The token is NEVER stored — only its SHA-256, checked structurally by email_verification_tokens_hash_is_a_hash (^[0-9a-f]{64}$). SHA-256 rather than bcrypt deliberately: a 256-bit random token is not guessable, so the only property needed is that the stored form cannot be presented, and verification runs on an unauthenticated path where a slow hash would be a denial-of-service lever."
       },
       "exportable": false,
-      "justification": "Email-verification tokens. Keyed on the TOKEN rather than the user, because verification is performed by an unauthenticated caller and the user is unknown until the token is looked up \u2014 so a policy on app.user_id cannot be satisfied by the only legitimate reader. The first draft concluded RLS was impossible and left the table unprotected; tests/readiness/test_cross_tenant_sweep.py refused that, correctly. The token-keyed policy is STRONGER than the user-keyed one that could not be written: a connection may see exactly one row \u2014 the token it already presented \u2014 so a query missing its WHERE clause still enumerates nothing, and an unbound connection sees none.",
+      "justification": "Email-verification tokens. Keyed on the TOKEN rather than the user, because verification is performed by an unauthenticated caller and the user is unknown until the token is looked up — so a policy on app.user_id cannot be satisfied by the only legitimate reader. The first draft concluded RLS was impossible and left the table unprotected; tests/readiness/test_cross_tenant_sweep.py refused that, correctly. The token-keyed policy is STRONGER than the user-keyed one that could not be written: a connection may see exactly one row — the token it already presented — so a query missing its WHERE clause still enumerates nothing, and an unbound connection sees none.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -6051,7 +6051,7 @@
       "rls": {
         "already_satisfied": true,
         "application_role_bypassrls": false,
-        "background_worker": "NONE \u2014 ira_worker is explicitly REVOKED.",
+        "background_worker": "NONE — ira_worker is explicitly REVOKED.",
         "delete": "token_hash = current_setting('app.verification_token_hash', true)",
         "force": true,
         "insert": "token_hash = current_setting('app.verification_token_hash', true)",
@@ -6066,7 +6066,7 @@
       "scopes": [
         "USER_PRIVATE"
       ],
-      "scopes_note": "USER_PRIVATE by ownership \u2014 each row belongs to one user \u2014 but enforced by possession of the token rather than by app.user_id, which the unauthenticated verifying caller cannot supply. See the justification."
+      "scopes_note": "USER_PRIVATE by ownership — each row belongs to one user — but enforced by possession of the token rather than by app.user_id, which the unauthenticated verifying caller cannot supply. See the justification."
     },
     "entities": {
       "access": {
@@ -6111,7 +6111,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Life-graph nodes; carries an embedding.",
       "migration": {
@@ -6217,7 +6217,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Tenant-owned record with no workspace separation requirement.",
       "migration": {
@@ -6280,12 +6280,12 @@
         "legal_hold": "blocks deletion",
         "membership_removal": "revoke access; content stays with the workspace",
         "tenant_deletion": "HARD DELETE by cascade + crypto-shred the tenant DEK",
-        "user_deletion": "unaffected \u2014 F1 evidence belongs to the workspace, not a user (F1 design decision D6)",
+        "user_deletion": "unaffected — F1 evidence belongs to the workspace, not a user (F1 design decision D6)",
         "workspace_deletion": "delete workspace-scoped rows by cascade"
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material; covered by tenant storage encryption"
+        "specification": "not required — no secret or biometric material; covered by tenant storage encryption"
       },
       "justification": "Approvals bound to an exact output version and hash, the source version set, the dependency fingerprint and the policy version they were given under. Only status columns may move.",
       "migration": {
@@ -6302,7 +6302,7 @@
         "already_satisfied": true,
         "application_role_bypassrls": false,
         "background_worker": "sets the same GUCs via core/identity/background.py",
-        "delete": "DENIED \u2014 no DELETE policy and no DELETE grant; rows leave only with their workspace or tenant",
+        "delete": "DENIED — no DELETE policy and no DELETE grant; rows leave only with their workspace or tenant",
         "force": true,
         "insert": "tenant_id = current_setting('app.tenant_id', true)::uuid AND workspace_id = current_setting('app.workspace_id', true)::uuid",
         "required": true,
@@ -6353,12 +6353,12 @@
         "legal_hold": "blocks deletion",
         "membership_removal": "revoke access; content stays with the workspace",
         "tenant_deletion": "HARD DELETE by cascade + crypto-shred the tenant DEK",
-        "user_deletion": "unaffected \u2014 F1 evidence belongs to the workspace, not a user (F1 design decision D6)",
+        "user_deletion": "unaffected — F1 evidence belongs to the workspace, not a user (F1 design decision D6)",
         "workspace_deletion": "delete workspace-scoped rows by cascade"
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material; covered by tenant storage encryption"
+        "specification": "not required — no secret or biometric material; covered by tenant storage encryption"
       },
       "justification": "Per-artifact read grants for restricted F1 artifacts. Revocation is recorded, never deleted, and bumps the artifact's access epoch.",
       "migration": {
@@ -6375,7 +6375,7 @@
         "already_satisfied": true,
         "application_role_bypassrls": false,
         "background_worker": "sets the same GUCs via core/identity/background.py",
-        "delete": "DENIED \u2014 no DELETE policy and no DELETE grant; rows leave only with their workspace or tenant",
+        "delete": "DENIED — no DELETE policy and no DELETE grant; rows leave only with their workspace or tenant",
         "force": true,
         "insert": "tenant_id = current_setting('app.tenant_id', true)::uuid AND workspace_id = current_setting('app.workspace_id', true)::uuid",
         "required": true,
@@ -6425,12 +6425,12 @@
         "legal_hold": "blocks deletion",
         "membership_removal": "revoke access; content stays with the workspace",
         "tenant_deletion": "HARD DELETE by cascade + crypto-shred the tenant DEK",
-        "user_deletion": "unaffected \u2014 F1 evidence belongs to the workspace, not a user (F1 design decision D6)",
+        "user_deletion": "unaffected — F1 evidence belongs to the workspace, not a user (F1 design decision D6)",
         "workspace_deletion": "delete workspace-scoped rows by cascade"
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material; covered by tenant storage encryption"
+        "specification": "not required — no secret or biometric material; covered by tenant storage encryption"
       },
       "justification": "Every imported version of an F1 artifact, byte for byte, with a sha256 that a CHECK recomputes from the content. Append-only for the runtime role (no UPDATE or DELETE grant): this is the record of what a source said when work was done from it.",
       "migration": {
@@ -6447,7 +6447,7 @@
         "already_satisfied": true,
         "application_role_bypassrls": false,
         "background_worker": "sets the same GUCs via core/identity/background.py",
-        "delete": "DENIED \u2014 no DELETE policy and no DELETE grant; rows leave only with their workspace or tenant",
+        "delete": "DENIED — no DELETE policy and no DELETE grant; rows leave only with their workspace or tenant",
         "force": true,
         "insert": "tenant_id = current_setting('app.tenant_id', true)::uuid AND workspace_id = current_setting('app.workspace_id', true)::uuid",
         "required": true,
@@ -6457,7 +6457,7 @@
           "app.workspace_id"
         ],
         "support_access": "via admin_access_grants only; time-limited, audited, never implicit",
-        "update": "DENIED \u2014 append-only for the runtime role"
+        "update": "DENIED — append-only for the runtime role"
       }
     },
     "evidence_artifacts": {
@@ -6500,12 +6500,12 @@
         "legal_hold": "blocks deletion",
         "membership_removal": "revoke access; content stays with the workspace",
         "tenant_deletion": "HARD DELETE by cascade + crypto-shred the tenant DEK",
-        "user_deletion": "unaffected \u2014 F1 evidence belongs to the workspace, not a user (F1 design decision D6)",
+        "user_deletion": "unaffected — F1 evidence belongs to the workspace, not a user (F1 design decision D6)",
         "workspace_deletion": "delete workspace-scoped rows by cascade"
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material; covered by tenant storage encryption"
+        "specification": "not required — no secret or biometric material; covered by tenant storage encryption"
       },
       "justification": "One source document or output registered for changed-evidence repair (F1): its title, collection, access mode, access epoch and current head version. The content itself is in evidence_artifact_versions.",
       "migration": {
@@ -6522,7 +6522,7 @@
         "already_satisfied": true,
         "application_role_bypassrls": false,
         "background_worker": "sets the same GUCs via core/identity/background.py",
-        "delete": "DENIED \u2014 no DELETE policy and no DELETE grant; rows leave only with their workspace or tenant",
+        "delete": "DENIED — no DELETE policy and no DELETE grant; rows leave only with their workspace or tenant",
         "force": true,
         "insert": "tenant_id = current_setting('app.tenant_id', true)::uuid AND workspace_id = current_setting('app.workspace_id', true)::uuid",
         "required": true,
@@ -6571,12 +6571,12 @@
         "legal_hold": "blocks deletion",
         "membership_removal": "revoke access; content stays with the workspace",
         "tenant_deletion": "HARD DELETE by cascade + crypto-shred the tenant DEK",
-        "user_deletion": "unaffected \u2014 F1 evidence belongs to the workspace, not a user (F1 design decision D6)",
+        "user_deletion": "unaffected — F1 evidence belongs to the workspace, not a user (F1 design decision D6)",
         "workspace_deletion": "delete workspace-scoped rows by cascade"
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material; covered by tenant storage encryption"
+        "specification": "not required — no secret or biometric material; covered by tenant storage encryption"
       },
       "justification": "The per-workspace hash-chained audit log of F1 actions, written in the same transaction as each action and doubling as the idempotency record. Append-only for the runtime role (no UPDATE or DELETE grant). Classified WORKSPACE_SCOPED rather than APPEND_ONLY_AUDIT because it is deleted with its workspace (F1 design decision D6), and claiming retention it does not have would make this manifest wrong.",
       "migration": {
@@ -6593,7 +6593,7 @@
         "already_satisfied": true,
         "application_role_bypassrls": false,
         "background_worker": "sets the same GUCs via core/identity/background.py",
-        "delete": "DENIED \u2014 no DELETE policy and no DELETE grant; rows leave only with their workspace or tenant",
+        "delete": "DENIED — no DELETE policy and no DELETE grant; rows leave only with their workspace or tenant",
         "force": true,
         "insert": "tenant_id = current_setting('app.tenant_id', true)::uuid AND workspace_id = current_setting('app.workspace_id', true)::uuid",
         "required": true,
@@ -6603,7 +6603,7 @@
           "app.workspace_id"
         ],
         "support_access": "via admin_access_grants only; time-limited, audited, never implicit",
-        "update": "DENIED \u2014 append-only for the runtime role"
+        "update": "DENIED — append-only for the runtime role"
       }
     },
     "evidence_claims": {
@@ -6643,12 +6643,12 @@
         "legal_hold": "blocks deletion",
         "membership_removal": "revoke access; content stays with the workspace",
         "tenant_deletion": "HARD DELETE by cascade + crypto-shred the tenant DEK",
-        "user_deletion": "unaffected \u2014 F1 evidence belongs to the workspace, not a user (F1 design decision D6)",
+        "user_deletion": "unaffected — F1 evidence belongs to the workspace, not a user (F1 design decision D6)",
         "workspace_deletion": "delete workspace-scoped rows by cascade"
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material; covered by tenant storage encryption"
+        "specification": "not required — no secret or biometric material; covered by tenant storage encryption"
       },
       "justification": "Values extracted deterministically from one artifact version (fields, table cells, statements), each with the exact byte span it came from. Only status and reviewer may change, by column-level grant.",
       "migration": {
@@ -6665,7 +6665,7 @@
         "already_satisfied": true,
         "application_role_bypassrls": false,
         "background_worker": "sets the same GUCs via core/identity/background.py",
-        "delete": "DENIED \u2014 no DELETE policy and no DELETE grant; rows leave only with their workspace or tenant",
+        "delete": "DENIED — no DELETE policy and no DELETE grant; rows leave only with their workspace or tenant",
         "force": true,
         "insert": "tenant_id = current_setting('app.tenant_id', true)::uuid AND workspace_id = current_setting('app.workspace_id', true)::uuid",
         "required": true,
@@ -6718,12 +6718,12 @@
         "legal_hold": "blocks deletion",
         "membership_removal": "revoke access; content stays with the workspace",
         "tenant_deletion": "HARD DELETE by cascade + crypto-shred the tenant DEK",
-        "user_deletion": "unaffected \u2014 F1 evidence belongs to the workspace, not a user (F1 design decision D6)",
+        "user_deletion": "unaffected — F1 evidence belongs to the workspace, not a user (F1 design decision D6)",
         "workspace_deletion": "delete workspace-scoped rows by cascade"
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material; covered by tenant storage encryption"
+        "specification": "not required — no secret or biometric material; covered by tenant storage encryption"
       },
       "justification": "Confirmed and inferred relationships between claims, spans, artifacts and approvals (supports, contradicts, calculated_from, supersedes, requires_approval). A model-proposed link can never be stored as human-confirmed (CHECK).",
       "migration": {
@@ -6740,7 +6740,7 @@
         "already_satisfied": true,
         "application_role_bypassrls": false,
         "background_worker": "sets the same GUCs via core/identity/background.py",
-        "delete": "DENIED \u2014 no DELETE policy and no DELETE grant; rows leave only with their workspace or tenant",
+        "delete": "DENIED — no DELETE policy and no DELETE grant; rows leave only with their workspace or tenant",
         "force": true,
         "insert": "tenant_id = current_setting('app.tenant_id', true)::uuid AND workspace_id = current_setting('app.workspace_id', true)::uuid",
         "required": true,
@@ -6791,12 +6791,12 @@
         "legal_hold": "blocks deletion",
         "membership_removal": "revoke access; content stays with the workspace",
         "tenant_deletion": "HARD DELETE by cascade + crypto-shred the tenant DEK",
-        "user_deletion": "unaffected \u2014 F1 evidence belongs to the workspace, not a user (F1 design decision D6)",
+        "user_deletion": "unaffected — F1 evidence belongs to the workspace, not a user (F1 design decision D6)",
         "workspace_deletion": "delete workspace-scoped rows by cascade"
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material; covered by tenant storage encryption"
+        "specification": "not required — no secret or biometric material; covered by tenant storage encryption"
       },
       "justification": "The bound regions of an F1 output version: which bytes of a report were calculated from which claims, and whether a human edit protects them. Only the protection columns may change.",
       "migration": {
@@ -6813,7 +6813,7 @@
         "already_satisfied": true,
         "application_role_bypassrls": false,
         "background_worker": "sets the same GUCs via core/identity/background.py",
-        "delete": "DENIED \u2014 no DELETE policy and no DELETE grant; rows leave only with their workspace or tenant",
+        "delete": "DENIED — no DELETE policy and no DELETE grant; rows leave only with their workspace or tenant",
         "force": true,
         "insert": "tenant_id = current_setting('app.tenant_id', true)::uuid AND workspace_id = current_setting('app.workspace_id', true)::uuid",
         "required": true,
@@ -6858,12 +6858,12 @@
         "legal_hold": "blocks deletion",
         "membership_removal": "revoke access; content stays with the workspace",
         "tenant_deletion": "HARD DELETE by cascade + crypto-shred the tenant DEK",
-        "user_deletion": "unaffected \u2014 F1 evidence belongs to the workspace, not a user (F1 design decision D6)",
+        "user_deletion": "unaffected — F1 evidence belongs to the workspace, not a user (F1 design decision D6)",
         "workspace_deletion": "delete workspace-scoped rows by cascade"
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material; covered by tenant storage encryption"
+        "specification": "not required — no secret or biometric material; covered by tenant storage encryption"
       },
       "justification": "Draft repairs proposed for an output after its evidence changed: byte hunks, review items and the fingerprint the reviewer saw. Writing a patch never changes an output; only status columns may move.",
       "migration": {
@@ -6880,7 +6880,7 @@
         "already_satisfied": true,
         "application_role_bypassrls": false,
         "background_worker": "sets the same GUCs via core/identity/background.py",
-        "delete": "DENIED \u2014 no DELETE policy and no DELETE grant; rows leave only with their workspace or tenant",
+        "delete": "DENIED — no DELETE policy and no DELETE grant; rows leave only with their workspace or tenant",
         "force": true,
         "insert": "tenant_id = current_setting('app.tenant_id', true)::uuid AND workspace_id = current_setting('app.workspace_id', true)::uuid",
         "required": true,
@@ -6932,7 +6932,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Tenant-owned record with no workspace separation requirement.",
       "migration": {
@@ -6977,7 +6977,7 @@
         ]
       },
       "cache_key_pattern": "ira:{env}:user:{user_id}:external_identities:{key}",
-      "cacheability_note": "Never cached and never exported, and this table is the odd one out in that set \u2014 it holds no secret at all. The provider authenticates; these rows record who the result maps to. The prohibition is about what a COPY of that mapping means: a cached or exported (issuer, subject) \u2192 user mapping is a cached authentication decision, and a stale one after an unlink means a provider the person removed still signs them in. A person's own list of linked providers is surfaced through the account API, which reads the live row, rather than through an export artefact. The patterns above keep the scoping SHAPE reviewable if the prohibition were ever lifted.",
+      "cacheability_note": "Never cached and never exported, and this table is the odd one out in that set — it holds no secret at all. The provider authenticates; these rows record who the result maps to. The prohibition is about what a COPY of that mapping means: a cached or exported (issuer, subject) → user mapping is a cached authentication decision, and a stale one after an unlink means a provider the person removed still signs them in. A person's own list of linked providers is surfaced through the account API, which reads the live row, rather than through an export artefact. The patterns above keep the scoping SHAPE reviewable if the prohibition were ever lifted.",
       "cacheable": false,
       "classification": "IDENTITY_GLOBAL",
       "current": {
@@ -7000,7 +7000,7 @@
         "hard_delete": "yes. A link records that an account may sign in through a provider; removing it removes a way in and leaves no accountability gap.",
         "legal_hold": "n/a",
         "membership_removal": "leave intact; a provider link is an account fact, not a tenant one",
-        "tenant_deletion": "unaffected. This table carries NO tenant \u2014 an identity belongs to the account, and the account may outlive any one tenant.",
+        "tenant_deletion": "unaffected. This table carries NO tenant — an identity belongs to the account, and the account may outlive any one tenant.",
         "user_deletion": "CASCADE from users(id)",
         "workspace_deletion": "unaffected"
       },
@@ -7022,12 +7022,12 @@
       "rls": {
         "already_satisfied": true,
         "application_role_bypassrls": false,
-        "background_worker": "NONE. ira_worker is REVOKEd \u2014 a job has no business reading who signs in from where.",
+        "background_worker": "NONE. ira_worker is REVOKEd — a job has no business reading who signs in from where.",
         "delete": "user_id = current_setting('app.user_id', true)::uuid",
         "force": true,
         "insert": "issuer = current_setting('app.oidc_issuer', true) AND subject = current_setting('app.oidc_subject', true) AND user_id = current_setting('app.user_id', true)::uuid",
         "policy": "SELECT on the proved identity (app.oidc_issuer + app.oidc_subject) OR the asking account (app.user_id); INSERT requires BOTH the proved identity AND the target user; UPDATE on the proved identity only; DELETE on the account only. A BEFORE UPDATE trigger additionally pins user_id, issuer and subject as immutable.",
-        "reason": "RLS IS required here, and not for tenant isolation \u2014 this table has no tenant. It scopes to the identity a caller has proved at the provider, or to the account asking about itself, so an unbound connection sees nothing. A grant-based protection would be undone by the provisioning step's blanket GRANT (R-47), and the write policy is doing real work: it requires the proved identity AND the target user together, which is what stops a proved sign-in attaching itself to an account of its choosing.",
+        "reason": "RLS IS required here, and not for tenant isolation — this table has no tenant. It scopes to the identity a caller has proved at the provider, or to the account asking about itself, so an unbound connection sees nothing. A grant-based protection would be undone by the provisioning step's blanket GRANT (R-47), and the write policy is doing real work: it requires the proved identity AND the target user together, which is what stops a proved sign-in attaching itself to an account of its choosing.",
         "required": true,
         "select": "(issuer = current_setting('app.oidc_issuer', true) AND subject = current_setting('app.oidc_subject', true)) OR user_id = current_setting('app.user_id', true)::uuid",
         "session_context": [
@@ -7168,7 +7168,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Collaborative content; separable within a tenant.",
       "migration": {
@@ -7250,9 +7250,9 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
-      "justification": "De-duplication keys for items gathered from decisions and memory_embeddings, both workspace-scoped since 049 \u2014 so the record of having surfaced an item belongs to the workspace the item came from. Phase 3A classified it USER_PRIVATE, correct for a single-owner deployment where the deployment, the tenant and the person were one party. The scheduled generator has no person: background_principal's user_id is uuid5('job:heartbeat'), identical for every tenant, so a user predicate would be per-person in shape and not in substance. Rescoped by 082 (P12-03b, finding H). Personal to one account since 095 (ADR-0010 Group C): owner_user_id records whose a row is, set by the writer from app.user_id when that id is an account, and erasure and export reach a row only through it. A row with no owner (a job wrote it, or it predates 095 in a tenant with more than one member) is kept and counted.",
+      "justification": "De-duplication keys for items gathered from decisions and memory_embeddings, both workspace-scoped since 049 — so the record of having surfaced an item belongs to the workspace the item came from. Phase 3A classified it USER_PRIVATE, correct for a single-owner deployment where the deployment, the tenant and the person were one party. The scheduled generator has no person: background_principal's user_id is uuid5('job:heartbeat'), identical for every tenant, so a user predicate would be per-person in shape and not in substance. Rescoped by 082 (P12-03b, finding H). Personal to one account since 095 (ADR-0010 Group C): owner_user_id records whose a row is, set by the writer from app.user_id when that id is an account, and erasure and export reach a row only through it. A row with no owner (a job wrote it, or it predates 095 in a tenant with more than one member) is kept and counted.",
       "migration": {
         "done_by": "082_heartbeat_surfaced_scope.sql",
         "requires_migration": false,
@@ -7323,9 +7323,9 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
-      "justification": "Commercial record. Tenant-scoped only \u2014 a workspace-scoped invoice would make billing depend on which workspace produced it.",
+      "justification": "Commercial record. Tenant-scoped only — a workspace-scoped invoice would make billing depend on which workspace produced it.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -7388,14 +7388,14 @@
         "legal_hold": "blocks deletion",
         "membership_removal": "revoke access; the bill belongs to the tenant",
         "tenant_deletion": "HARD DELETE + crypto-shred the tenant DEK",
-        "user_deletion": "unaffected \u2014 an invoice is billed to the tenant, not a user",
+        "user_deletion": "unaffected — an invoice is billed to the tenant, not a user",
         "workspace_deletion": "unaffected"
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 an amount, a currency and a period; no secret or biometric material"
+        "specification": "not required — an amount, a currency and a period; no secret or biometric material"
       },
-      "justification": "The lines that justify an invoice's total: what was charged, how many, at which unit price, and \u2014 via price_id \u2014 from WHICH price row it was computed, so the bill stays explicable after the price changes. Tenant-scoped under FORCE RLS, carrying its own tenant_id rather than relying on the join to invoices: a policy that reaches through a parent is a policy that stops applying the day somebody queries the child directly. Immutable once the parent invoice is issued, and ira_app holds no DELETE.",
+      "justification": "The lines that justify an invoice's total: what was charged, how many, at which unit price, and — via price_id — from WHICH price row it was computed, so the bill stays explicable after the price changes. Tenant-scoped under FORCE RLS, carrying its own tenant_id rather than relying on the join to invoices: a policy that reaches through a parent is a policy that stops applying the day somebody queries the child directly. Immutable once the parent invoice is issued, and ira_app holds no DELETE.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -7409,7 +7409,7 @@
         "already_satisfied": true,
         "application_role_bypassrls": false,
         "background_worker": "sets the same GUCs via core/identity/background.py",
-        "delete": "no DELETE privilege \u2014 see justification",
+        "delete": "no DELETE privilege — see justification",
         "force": true,
         "insert": "tenant_id = current_setting('app.tenant_id', true)::uuid",
         "required": true,
@@ -7458,14 +7458,14 @@
         "legal_hold": "blocks deletion",
         "membership_removal": "revoke access; the bill belongs to the tenant",
         "tenant_deletion": "HARD DELETE + crypto-shred the tenant DEK",
-        "user_deletion": "unaffected \u2014 an invoice is billed to the tenant, not a user",
+        "user_deletion": "unaffected — an invoice is billed to the tenant, not a user",
         "workspace_deletion": "unaffected"
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 an amount, a currency and a period; no secret or biometric material"
+        "specification": "not required — an amount, a currency and a period; no secret or biometric material"
       },
-      "justification": "What a tenant was billed, for which period, derived from its subscription and its metered usage. Tenant-scoped under FORCE RLS. ira_app may SELECT/INSERT/UPDATE \u2014 generating a draft and issuing it are things the product does \u2014 but NOT DELETE, and 079's trigger refuses to change or remove an invoice once it is issued: an issued invoice is evidence the customer was told what they owe, and the only permitted transition is issued -> void, which alters no amount. NOTE for the owner: rows CASCADE on tenant deletion. Statutory retention of financial records is a real obligation in most jurisdictions and would require the opposite rule; no retention period has been set, and inventing one is an owner decision, so the table follows the same deletion rule as every other tenant-scoped table until that decision is made. Recorded in PHASE_11_EXECUTION_PLAN.md.",
+      "justification": "What a tenant was billed, for which period, derived from its subscription and its metered usage. Tenant-scoped under FORCE RLS. ira_app may SELECT/INSERT/UPDATE — generating a draft and issuing it are things the product does — but NOT DELETE, and 079's trigger refuses to change or remove an invoice once it is issued: an issued invoice is evidence the customer was told what they owe, and the only permitted transition is issued -> void, which alters no amount. NOTE for the owner: rows CASCADE on tenant deletion. Statutory retention of financial records is a real obligation in most jurisdictions and would require the opposite rule; no retention period has been set, and inventing one is an owner decision, so the table follows the same deletion rule as every other tenant-scoped table until that decision is made. Recorded in PHASE_11_EXECUTION_PLAN.md.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -7479,7 +7479,7 @@
         "already_satisfied": true,
         "application_role_bypassrls": false,
         "background_worker": "sets the same GUCs via core/identity/background.py",
-        "delete": "no DELETE privilege \u2014 see justification",
+        "delete": "no DELETE privilege — see justification",
         "force": true,
         "insert": "tenant_id = current_setting('app.tenant_id', true)::uuid",
         "required": true,
@@ -7508,7 +7508,7 @@
         ]
       },
       "cache_key_pattern": "ira:{env}:platform:job_runs:{job}",
-      "cacheability_note": "Never cached. The row is small, read rarely, and read by an operator asking a question about right now \u2014 a cached answer to \"is retention running\" is the answer to a question nobody asked.",
+      "cacheability_note": "Never cached. The row is small, read rarely, and read by an operator asking a question about right now — a cached answer to \"is retention running\" is the answer to a question nobody asked.",
       "cacheable": false,
       "classification": "PLATFORM_GLOBAL",
       "current": {
@@ -7529,18 +7529,18 @@
       },
       "deletion": {
         "hard_delete": "Operator action. Neither ira_app nor ira_worker holds DELETE.",
-        "legal_hold": "not applicable \u2014 no customer data",
+        "legal_hold": "not applicable — no customer data",
         "membership_removal": "unaffected",
         "tenant_deletion": "unaffected. The row records that a PASS happened, not what any tenant's data was; per-tenant counts in `detail` are keyed by id and survive as a number against an id that no longer resolves, which is the correct outcome for an operational record.",
-        "user_deletion": "unaffected \u2014 no user is named",
+        "user_deletion": "unaffected — no user is named",
         "workspace_deletion": "unaffected"
       },
       "encryption": {
         "required": false,
-        "specification": "no credential or personal material. `detail` holds counts keyed by tenant and user id, and the failure path records an exception TYPE only \u2014 never a message, because a message can carry a row id or a fragment of content and this table is read by operators who are not that tenant."
+        "specification": "no credential or personal material. `detail` holds counts keyed by tenant and user id, and the failure path records an exception TYPE only — never a message, because a message can carry a row id or a fragment of content and this table is read by operators who are not that tenant."
       },
       "exportable": false,
-      "justification": "One row per scheduled job execution (P4-11). NOT tenant-scoped, deliberately: a pass spans tenants, and attaching tenant_id would force one row per tenant per tick and make \"did the 03:00 pass happen\" a question about a set of rows rather than one. It is not an audit log either \u2014 it records that work happened, not who reached what \u2014 so 061's append-only reasoning does not apply and a forged row would be misleading rather than evidence-destroying.",
+      "justification": "One row per scheduled job execution (P4-11). NOT tenant-scoped, deliberately: a pass spans tenants, and attaching tenant_id would force one row per tenant per tick and make \"did the 03:00 pass happen\" a question about a set of rows rather than one. It is not an audit log either — it records that work happened, not who reached what — so 061's append-only reasoning does not apply and a forged row would be misleading rather than evidence-destroying.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -7557,18 +7557,18 @@
         "delete": "DENIED. No DELETE policy and no DELETE grant to either role.",
         "force": true,
         "insert": "WITH CHECK (true). The table carries no tenant, so there is no tenant predicate to write; the grant is the control.",
-        "policy": "Permissive SELECT/INSERT/UPDATE for the roles that hold the grants, with no row predicate \u2014 the table is not tenant-scoped, so a predicate keyed on app.tenant_id would match nothing and silently disable the job history. FORCE is on so the table owner is not exempt.",
-        "reason": "RLS is required and FORCEd, for uniformity with every other table (042) rather than to separate rows: the table carries no tenant, so there is nothing tenant-scoped to separate and the policies are unconditional. The real control is the GRANT. Marking it `required: false` while the live table FORCEs it is the drift the manifest exists to catch \u2014 and it did.",
+        "policy": "Permissive SELECT/INSERT/UPDATE for the roles that hold the grants, with no row predicate — the table is not tenant-scoped, so a predicate keyed on app.tenant_id would match nothing and silently disable the job history. FORCE is on so the table owner is not exempt.",
+        "reason": "RLS is required and FORCEd, for uniformity with every other table (042) rather than to separate rows: the table carries no tenant, so there is nothing tenant-scoped to separate and the policies are unconditional. The real control is the GRANT. Marking it `required: false` while the live table FORCEs it is the drift the manifest exists to catch — and it did.",
         "required": true,
         "select": "true",
         "session_context": [],
         "support_access": "operator reads it directly",
-        "update": "true \u2014 the scheduler closes out its own run row."
+        "update": "true — the scheduler closes out its own run row."
       },
       "scopes": [
         "PLATFORM_GLOBAL"
       ],
-      "scopes_note": "PLATFORM_GLOBAL, not TENANT_SCOPED and not an audit table. A pass spans tenants, so a tenant predicate would match nothing and silently disable the job history; and the row records that work happened rather than who reached what, so 061's append-only reasoning does not apply. EPHEMERAL_OPERATIONAL was the near miss \u2014 this is not ephemeral: the whole point is that the record outlives the log line."
+      "scopes_note": "PLATFORM_GLOBAL, not TENANT_SCOPED and not an audit table. A pass spans tenants, so a tenant predicate would match nothing and silently disable the job history; and the row records that work happened rather than who reached what, so 061's append-only reasoning does not apply. EPHEMERAL_OPERATIONAL was the near miss — this is not ephemeral: the whole point is that the record outlives the log line."
     },
     "legacy_identity_map": {
       "access": {
@@ -7607,7 +7607,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "MIGRATION COMPATIBILITY ONLY. Username-to-user_id resolution for Batch 1 backfills. REVOKEd from PUBLIC; no API exposes it; no authorisation decision reads it. Dropped in Batch 10.",
       "migration": {
@@ -7620,7 +7620,7 @@
       "object_storage_prefix": "platform/legacy_identity_map/",
       "retention": "until Batch 10 drops the table",
       "rls": {
-        "policy": "none \u2014 the absence of a policy IS the mechanism",
+        "policy": "none — the absence of a policy IS the mechanism",
         "reason": "DENY-ALL: row-level security enabled with NO policy, so the application role reads zero rows however many grants it holds. FORCE is deliberately off so the migration runner can still backfill through it. The original REVOKE-only protection was undone by the documented provisioning step, which ends GRANT ALL ON ALL TABLES IN SCHEMA public TO ira_app (R-47, CLOUD-ADR-0011).",
         "required": true
       }
@@ -7669,7 +7669,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Collaborative content; separable within a tenant.",
       "migration": {
@@ -7782,7 +7782,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Collaborative content; separable within a tenant.",
       "migration": {
@@ -7870,7 +7870,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "One user's own chat content (ADR-0009, accepted 2026-10-19). Workspace-scoped AND owned: owner_user_id records the account, set from app.user_id on insert, and all four policies admit only that owner (093). It was classified 'collaborative' until 093; nothing in the product shared it, and the missing owner let one person read, export and delete another's conversations. Rows written before 093 that could not be attributed keep owner NULL: visible to no one, deleted by no personal window or erasure.",
       "migration": {
@@ -7928,7 +7928,7 @@
         ]
       },
       "cache_key_pattern": "ira:{env}:user:{user_id}:mfa_recovery_codes:{key}",
-      "cacheability_note": "This table is NEVER cached and NEVER exported: every unused row is a live second factor, and a copy outside the database is a copy of a credential. The patterns above exist so the scoping SHAPE stays correct and reviewable \u2014 if the prohibition were ever lifted, the rows are already user-scoped rather than tenant-scoped. They are not a statement that anything caches or exports this table today. test_key_material_declares_itself_uncacheable pins the prohibition.",
+      "cacheability_note": "This table is NEVER cached and NEVER exported: every unused row is a live second factor, and a copy outside the database is a copy of a credential. The patterns above exist so the scoping SHAPE stays correct and reviewable — if the prohibition were ever lifted, the rows are already user-scoped rather than tenant-scoped. They are not a statement that anything caches or exports this table today. test_key_material_declares_itself_uncacheable pins the prohibition.",
       "cacheable": false,
       "classification": "USER_PRIVATE",
       "current": {
@@ -7948,11 +7948,11 @@
         "financial_data": false
       },
       "deletion": {
-        "hard_delete": "yes. Unlike user_mfa_keys there is no tombstone: a recovery code protects nobody but its owner, so removing the row leaves no accountability question unanswerable. Superseding a SET is a generation bump rather than a delete, which is an availability decision and not a retention one \u2014 see 056_mfa_recovery.sql.",
+        "hard_delete": "yes. Unlike user_mfa_keys there is no tombstone: a recovery code protects nobody but its owner, so removing the row leaves no accountability question unanswerable. Superseding a SET is a generation bump rather than a delete, which is an availability decision and not a retention one — see 056_mfa_recovery.sql.",
         "legal_hold": "n/a",
         "membership_removal": "leave intact; losing a membership is not losing a second factor",
         "tenant_deletion": "CASCADE from tenants(id)",
-        "user_deletion": "DELETE. Named in erase_postgres's `account` scope, on the reasoning P2-05 recorded for totp_secrets: a second factor belonging to an erased account has no accountability value to anybody and no legitimate retention purpose \u2014 it is a live credential for a person who has asked to stop existing here. Ordered before tenant_memberships, because the row is scoped by the membership and removing that first would leave it unreachable rather than deleted.",
+        "user_deletion": "DELETE. Named in erase_postgres's `account` scope, on the reasoning P2-05 recorded for totp_secrets: a second factor belonging to an erased account has no accountability value to anybody and no legitimate retention purpose — it is a live credential for a person who has asked to stop existing here. Ordered before tenant_memberships, because the row is scoped by the membership and removing that first would leave it unreachable rather than deleted.",
         "workspace_deletion": "unaffected"
       },
       "encryption": {
@@ -7960,7 +7960,7 @@
         "specification": "bcrypt-hashed, never stored in the clear; the plaintext is shown once and is unrecoverable. A CHECK constraint enforces the bcrypt prefix, so a code written in the clear is unrepresentable rather than merely discouraged."
       },
       "exportable": false,
-      "justification": "A recovery code IS a second factor \u2014 anything that accepts one in place of a TOTP challenge is the second factor. Same both-predicates isolation as user_mfa_keys and totp_secrets: a tenant administrator who could read a member's codes could sign in as them.",
+      "justification": "A recovery code IS a second factor — anything that accepts one in place of a TOTP challenge is the second factor. Same both-predicates isolation as user_mfa_keys and totp_secrets: a tenant administrator who could read a member's codes could sign in as them.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -7973,7 +7973,7 @@
       "rls": {
         "already_satisfied": true,
         "application_role_bypassrls": false,
-        "background_worker": "NONE. ira_worker is REVOKEd on this table \u2014 a background job has no business holding a second factor.",
+        "background_worker": "NONE. ira_worker is REVOKEd on this table — a background job has no business holding a second factor.",
         "delete": "tenant_id = current_setting('app.tenant_id', true)::uuid AND user_id = current_setting('app.user_id', true)::uuid",
         "force": true,
         "insert": "tenant_id = current_setting('app.tenant_id', true)::uuid AND user_id = current_setting('app.user_id', true)::uuid",
@@ -7990,7 +7990,7 @@
         "USER_PRIVATE",
         "TENANT_SCOPED"
       ],
-      "scopes_note": "Same composition as totp_secrets, and for the same reason: USER_PRIVATE is the access rule and TENANT_SCOPED the ownership rule. The four per-command policies AND both predicates. They must never be split into separate permissive policies \u2014 PostgreSQL ORs those, and a tenant-only policy on THIS table hands every administrator a working second factor for every member."
+      "scopes_note": "Same composition as totp_secrets, and for the same reason: USER_PRIVATE is the access rule and TENANT_SCOPED the ownership rule. The four per-command policies AND both predicates. They must never be split into separate permissive policies — PostgreSQL ORs those, and a tenant-only policy on THIS table hands every administrator a working second factor for every member."
     },
     "model_licence_register": {
       "access": {
@@ -8034,9 +8034,9 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 publisher licence metadata, no secret or biometric material"
+        "specification": "not required — publisher licence metadata, no secret or biometric material"
       },
-      "justification": "MOD-01, Phase 6. Licence EVIDENCE (what a publisher published, with provenance) separated from licence DETERMINATION (what it permits IRA, recorded by a named human). Platform-authored operator configuration with no tenant column and no customer data \u2014 the same class as model_registry and model_providers.",
+      "justification": "MOD-01, Phase 6. Licence EVIDENCE (what a publisher published, with provenance) separated from licence DETERMINATION (what it permits IRA, recorded by a named human). Platform-authored operator configuration with no tenant column and no customer data — the same class as model_registry and model_providers.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -8045,9 +8045,9 @@
         "target_columns": {}
       },
       "object_storage_prefix": "platform/model_licence_register/",
-      "retention": "indefinite (platform data) \u2014 a withdrawn determination is a record, not rubbish",
+      "retention": "indefinite (platform data) — a withdrawn determination is a record, not rubbish",
       "rls": {
-        "reason": "global by classification; protected by role grants, not RLS \u2014 ira_app holds SELECT only, so the process that answers requests cannot record its own licence approval",
+        "reason": "global by classification; protected by role grants, not RLS — ira_app holds SELECT only, so the process that answers requests cannot record its own licence approval",
         "required": false
       }
     },
@@ -8096,7 +8096,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Latency/token stats. Global today, so per-tenant usage is inferable from aggregates.",
       "migration": {
@@ -8192,7 +8192,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Provider locality, retention and cost facts. Platform-authored.",
       "migration": {
@@ -8250,7 +8250,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "MOD-02. The only artefacts IRA may fetch, each at a pinned revision. Separate from model_registry because permission to download is not permission to serve.",
       "migration": {
@@ -8263,7 +8263,7 @@
       "object_storage_prefix": "platform/model_pull_allowlist/",
       "retention": "indefinite (platform data)",
       "rls": {
-        "reason": "global by classification; protected by role grants, not RLS \u2014 ira_app holds SELECT only, so the process that CHECKS this table cannot add to it",
+        "reason": "global by classification; protected by role grants, not RLS — ira_app holds SELECT only, so the process that CHECKS this table cannot add to it",
         "required": false
       }
     },
@@ -8308,9 +8308,9 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
-      "justification": "MOD-03. Which model versions may serve, in which environment, under what licence, at what rollout, with what rollback target. Platform-authored operator configuration, not tenant data \u2014 a tenant-scoped registry would let a tenant register its own model, which carries a licence and a supply-chain question that Phase 5 is not ready to defend.",
+      "justification": "MOD-03. Which model versions may serve, in which environment, under what licence, at what rollout, with what rollback target. Platform-authored operator configuration, not tenant data — a tenant-scoped registry would let a tenant register its own model, which carries a licence and a supply-chain question that Phase 5 is not ready to defend.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -8321,7 +8321,7 @@
       "object_storage_prefix": "platform/model_registry/",
       "retention": "indefinite (platform data)",
       "rls": {
-        "reason": "global by classification; protected by role grants, not RLS \u2014 ira_app holds SELECT only, so the process that CHECKS this table cannot add to it",
+        "reason": "global by classification; protected by role grants, not RLS — ira_app holds SELECT only, so the process that CHECKS this table cannot add to it",
         "required": false
       }
     },
@@ -8366,9 +8366,9 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 run metadata and digests only, no dataset content and no weights"
+        "specification": "not required — run metadata and digests only, no dataset content and no weights"
       },
-      "justification": "MOD-04, Phase 7. What a training run would be, whether it is permitted, and what it emitted. Not a job queue and it executes nothing. Holds run metadata and digests \u2014 no dataset content and no weights. Platform-authored operator configuration with no tenant column: the same class as model_registry, model_licence_register and training_datasets.",
+      "justification": "MOD-04, Phase 7. What a training run would be, whether it is permitted, and what it emitted. Not a job queue and it executes nothing. Holds run metadata and digests — no dataset content and no weights. Platform-authored operator configuration with no tenant column: the same class as model_registry, model_licence_register and training_datasets.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -8377,9 +8377,9 @@
         "target_columns": {}
       },
       "object_storage_prefix": "platform/model_training_runs/",
-      "retention": "indefinite (platform data) \u2014 a completed run is the only record of which base model, config and datasets produced an adapter",
+      "retention": "indefinite (platform data) — a completed run is the only record of which base model, config and datasets produced an adapter",
       "rls": {
-        "reason": "global by classification; protected by role grants, not RLS \u2014 ira_app holds SELECT only, so a process that answers requests cannot approve its own training run (PP-04)",
+        "reason": "global by classification; protected by role grants, not RLS — ira_app holds SELECT only, so a process that answers requests cannot approve its own training run (PP-04)",
         "required": false
       }
     },
@@ -8430,7 +8430,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Append-only evidence; redacted rather than deleted on erasure (ADR-0004, ADR-0008).",
       "migration": {
@@ -8509,7 +8509,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Key/value operational state for the platform's own monitors. No customer data.",
       "migration": {
@@ -8574,7 +8574,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Delivered to a person, not to a tenant. Personal to one account since 095 (ADR-0010 Group C): owner_user_id records whose a row is, set by the writer from app.user_id when that id is an account, and erasure and export reach a row only through it. A row with no owner (a job wrote it, or it predates 095 in a tenant with more than one member) is kept and counted.",
       "migration": {
@@ -8595,7 +8595,7 @@
             "used_by_rls": true
           }
         },
-        "workspace_id_note": "NULLABLE, deliberately. A notification always belongs to a tenant; it does not always belong to a workspace \u2014 a billing warning or a security alert is a tenant-level event, and forcing one to name a workspace would mean inventing an answer. The policy reads `workspace_id IS NULL OR workspace_id = app.workspace_id`, which is NOT the seventeen content tables' predicate: copying theirs would make every tenant-level notification permanently invisible, because NULL never equals anything."
+        "workspace_id_note": "NULLABLE, deliberately. A notification always belongs to a tenant; it does not always belong to a workspace — a billing warning or a security alert is a tenant-level event, and forcing one to name a workspace would mean inventing an answer. The policy reads `workspace_id IS NULL OR workspace_id = app.workspace_id`, which is NOT the seventeen content tables' predicate: copying theirs would make every tenant-level notification permanently invisible, because NULL never equals anything."
       },
       "object_storage_prefix": "tenant/{tenant_id}/workspace/{workspace_id}/notifications/",
       "retention": "life of the user account",
@@ -8614,6 +8614,77 @@
         ],
         "support_access": "via admin_access_grants only; time-limited, audited, never implicit",
         "update": "tenant_id = current_setting('app.tenant_id', true)::uuid AND (workspace_id IS NULL OR workspace_id = current_setting('app.workspace_id', true)::uuid)"
+      }
+    },
+    "operator_access_log": {
+      "access": {
+        "background_worker_call_sites": [],
+        "delete_call_sites": [],
+        "non_test_code_files": 1,
+        "read_call_sites": [
+          "supracloud-jarvis/ira/care/operator.py"
+        ],
+        "referenced_in_code": true,
+        "write_call_sites": [
+          "supracloud-jarvis/ira/care/operator.py"
+        ]
+      },
+      "cache_key_pattern": "ira:{env}:platform:operator_access_log:{key}",
+      "classification": "PLATFORM_GLOBAL",
+      "current": {
+        "column_count": 9,
+        "has_tenant_id": false,
+        "has_user_id": true,
+        "has_workspace_id": false,
+        "policy_count": 2,
+        "rls_enabled": true,
+        "rls_forced": true
+      },
+      "data_kind": {
+        "audit_data": true,
+        "authentication_data": false,
+        "biometric_data": false,
+        "customer_data": false,
+        "financial_data": false
+      },
+      "deletion": {
+        "hard_delete": "only after the audit retention period, by the migrator (the trigger refuses the runtime)",
+        "legal_hold": "blocks deletion",
+        "membership_removal": "unaffected",
+        "tenant_deletion": "retain: the row names the organisations looked at by id only, never their data; the ids stay as audit history",
+        "user_deletion": "retain the row with the operator's account id (an audit of who looked); it holds no personal data",
+        "workspace_deletion": "unaffected"
+      },
+      "encryption": {
+        "required": false,
+        "specification": "not required: no secret, no personal data; a lookup's text is kept only as a sha256"
+      },
+      "justification": "The operator console (docs/design/ADMIN_CONSOLE.md, D-136) reads aggregates across every organisation; one row per read says who looked, at which page, with which reason, covering which organisations. Platform-level by nature: one read spans many tenants, so a tenant column would be a lie. Append-only like care_access_log; the insert policy ties the row to the signed-in account (app.user_id); the only reader is the console's own audited Audit page, behind the deployment-administrator grant (122).",
+      "migration": {
+        "requires_migration": false,
+        "requires_tenant_id": false,
+        "requires_user_ownership_conversion": false,
+        "requires_workspace_id": false,
+        "target_columns": {}
+      },
+      "object_storage_prefix": "platform/operator_access_log/",
+      "retention": "audit retention period (owner to set); never deleted by the runtime",
+      "rls": {
+        "already_satisfied": true,
+        "application_role_bypassrls": false,
+        "background_worker": "never writes here; only a signed-in operator does",
+        "delete": "DENIED (append-only trigger; no DELETE grant)",
+        "force": true,
+        "insert": "operator_user_id = current_setting('app.user_id', true)::uuid",
+        "required": true,
+        "select": "TRUE for ira_app: the table holds no tenant data and its one reader is the audited console route behind the grant",
+        "session_context": [
+          "app.user_id"
+        ],
+        "support_access": "this table IS the record of support access; read through GET /care/operator/audit only",
+        "update": "DENIED (append-only trigger; no UPDATE grant)",
+        "reason": "Forced row-level security with two policies: INSERT only as the signed-in account (operator_user_id = app.user_id), SELECT open to ira_app because the table holds no tenant data and its one reader is the console's audited Audit route behind the deployment-administrator grant (122); UPDATE and DELETE have no grant and the append-only trigger refuses them.",
+        "policy": "operator_access_log_insert (own rows), operator_access_log_select (TRUE)"
       }
     },
     "organisations": {
@@ -8653,7 +8724,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Customer-facing business identity. 1:1 with tenant initially (CLOUD-ADR-0010); the UNIQUE on tenant_id is the entire cardinality restriction.",
       "migration": {
@@ -8723,7 +8794,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "E4.d. The IRA CARE OS images this deployment may offer to its watches over the air: version, build fingerprint, verified-boot rollback index, the payload's location, size and SHA-256, the staged-rollout percentage. Platform-authored operator configuration, not tenant data: a watch's update must not depend on which care organisation it is enrolled with, and no workspace may publish an image. Published, staged and withdrawn only by the operator with the migrator's credentials (scripts/os_release.py).",
       "migration": {
@@ -8786,7 +8857,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Single-owner artefact. Decomposes into user_profiles / organisation_profiles / tenant_settings / memberships (CLOUD-ADR-0006); classified by present contents, which are personal preferences.",
       "migration": {
@@ -8853,7 +8924,7 @@
         ]
       },
       "cache_key_pattern": "ira:{env}:user:{user_id}:password_reset_tokens:{key}",
-      "cacheability_note": "NEVER cached and NEVER exported. A live reset token is a bearer credential that sets the password on an account \u2014 strictly stronger than a verification token, which only proves an address.",
+      "cacheability_note": "NEVER cached and NEVER exported. A live reset token is a bearer credential that sets the password on an account — strictly stronger than a verification token, which only proves an address.",
       "cacheable": false,
       "classification": "USER_PRIVATE",
       "current": {
@@ -8876,16 +8947,16 @@
         "hard_delete": "CASCADE from users(id); also deleted outright when a new token supersedes it",
         "legal_hold": "n/a",
         "membership_removal": "unaffected",
-        "tenant_deletion": "unaffected \u2014 reset happens before any tenant is selected",
+        "tenant_deletion": "unaffected — reset happens before any tenant is selected",
         "user_deletion": "HARD DELETE via CASCADE",
         "workspace_deletion": "unaffected"
       },
       "encryption": {
         "required": true,
-        "specification": "The token is NEVER stored \u2014 only its SHA-256, checked structurally by password_reset_tokens_hash_is_not_plaintext (^[0-9a-f]{64}$). SHA-256 rather than bcrypt for the reason 054 and 055 record and 056 deliberately does not follow: a 256-bit random token has no dictionary for a slow hash to slow down, and this runs on an unauthenticated endpoint where an expensive hash is a denial-of-service lever."
+        "specification": "The token is NEVER stored — only its SHA-256, checked structurally by password_reset_tokens_hash_is_not_plaintext (^[0-9a-f]{64}$). SHA-256 rather than bcrypt for the reason 054 and 055 record and 056 deliberately does not follow: a 256-bit random token has no dictionary for a slow hash to slow down, and this runs on an unauthenticated endpoint where an expensive hash is a denial-of-service lever."
       },
       "exportable": false,
-      "justification": "Password-reset tokens. Keyed on POSSESSION of the token rather than on app.user_id, because the legitimate reader is unauthenticated by definition \u2014 the whole point is that they cannot sign in \u2014 so there is no user id to bind and a policy demanding one would make the row unreadable at exactly the moment the flow needs it. Same model as email_verification_tokens, and stronger than a user predicate: a connection sees exactly the row whose secret it already holds, so a query missing its WHERE clause enumerates nothing and an unbound connection sees none.",
+      "justification": "Password-reset tokens. Keyed on POSSESSION of the token rather than on app.user_id, because the legitimate reader is unauthenticated by definition — the whole point is that they cannot sign in — so there is no user id to bind and a policy demanding one would make the row unreadable at exactly the moment the flow needs it. Same model as email_verification_tokens, and stronger than a user predicate: a connection sees exactly the row whose secret it already holds, so a query missing its WHERE clause enumerates nothing and an unbound connection sees none.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -8898,7 +8969,7 @@
       "rls": {
         "already_satisfied": true,
         "application_role_bypassrls": false,
-        "background_worker": "NONE \u2014 ira_worker is explicitly REVOKED. A job that can read this table can take over any account.",
+        "background_worker": "NONE — ira_worker is explicitly REVOKED. A job that can read this table can take over any account.",
         "delete": "token_hash = current_setting('app.reset_token_hash', true) OR user_id = current_setting('app.reset_user_id', true)::uuid",
         "force": true,
         "insert": "token_hash = current_setting('app.reset_token_hash', true)",
@@ -8914,7 +8985,7 @@
       "scopes": [
         "USER_PRIVATE"
       ],
-      "scopes_note": "USER_PRIVATE by ownership, enforced by possession of the token rather than by app.user_id. DELETE additionally accepts app.reset_user_id so that issuing a reset can retire the previous one \u2014 the issuer holds the NEW secret and has never seen the old, so it cannot address that row by possession. SELECT and DELETE widen TOGETHER and cannot do otherwise: PostgreSQL applies SELECT policies to the rows a DELETE reads, so a delete-only widening silently matches nothing. The cost is that an actor able to execute SQL as ira_app with a chosen GUC can learn a reset is pending and cancel it \u2014 neither lets them USE it, since the stored value is a SHA-256 of a 256-bit token. INSERT and UPDATE stay possession-only, and 058 asserts it: an UPDATE accepting the user id would let a caller point a victim's pending row at a hash whose preimage they chose, which is account takeover rather than a leak."
+      "scopes_note": "USER_PRIVATE by ownership, enforced by possession of the token rather than by app.user_id. DELETE additionally accepts app.reset_user_id so that issuing a reset can retire the previous one — the issuer holds the NEW secret and has never seen the old, so it cannot address that row by possession. SELECT and DELETE widen TOGETHER and cannot do otherwise: PostgreSQL applies SELECT policies to the rows a DELETE reads, so a delete-only widening silently matches nothing. The cost is that an actor able to execute SQL as ira_app with a chosen GUC can learn a reset is pending and cancel it — neither lets them USE it, since the stored value is a SHA-256 of a 256-bit token. INSERT and UPDATE stay possession-only, and 058 asserts it: an UPDATE accepting the user id would let a caller point a victim's pending row at a hash whose preimage they chose, which is account takeover rather than a leak."
     },
     "payment_events": {
       "access": {
@@ -8949,18 +9020,18 @@
         "financial_data": true
       },
       "deletion": {
-        "hard_delete": "never \u2014 080's trigger refuses DELETE",
+        "hard_delete": "never — 080's trigger refuses DELETE",
         "legal_hold": "blocks deletion",
         "membership_removal": "unaffected",
-        "tenant_deletion": "RETAIN \u2014 the row carries no tenant_id at all. What a provider said outlives the tenant it concerned.",
-        "user_deletion": "unaffected \u2014 no user_id",
+        "tenant_deletion": "RETAIN — the row carries no tenant_id at all. What a provider said outlives the tenant it concerned.",
+        "user_deletion": "unaffected — no user_id",
         "workspace_deletion": "unaffected"
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 an opaque provider reference and an event type; no secret or biometric material"
+        "specification": "not required — an opaque provider reference and an event type; no secret or biometric material"
       },
-      "justification": "The intake ledger for inbound payment-provider webhooks. UNSCOPED, and it carries NO tenant_id column \u2014 which is what makes it honestly unscoped rather than a scoped table with its protection missing. A webhook is an unauthenticated HTTP request from the internet, and when the bytes land nothing has established which tenant they concern. Under FORCE RLS an INSERT with `app.tenant_id` unset is not an error, it is REFUSED BY THE POLICY, so a tenant-scoped intake table would silently drop exactly the events that most need investigating. An earlier draft DID carry tenant_id and `test_every_tenant_scoped_table_enables_and_forces_rls` refused it, correctly. The column was also redundant: which tenant an event concerned is recoverable from `customer_ref` through `tenants.provider_customer_ref`, and a stored copy is a second fact that can disagree with the first. No row exists unless its signature verified first; there is deliberately no `signature_valid` column, because storing everything and filtering later makes 'did we check?' a question about whether every later reader remembered the filter.",
+      "justification": "The intake ledger for inbound payment-provider webhooks. UNSCOPED, and it carries NO tenant_id column — which is what makes it honestly unscoped rather than a scoped table with its protection missing. A webhook is an unauthenticated HTTP request from the internet, and when the bytes land nothing has established which tenant they concern. Under FORCE RLS an INSERT with `app.tenant_id` unset is not an error, it is REFUSED BY THE POLICY, so a tenant-scoped intake table would silently drop exactly the events that most need investigating. An earlier draft DID carry tenant_id and `test_every_tenant_scoped_table_enables_and_forces_rls` refused it, correctly. The column was also redundant: which tenant an event concerned is recoverable from `customer_ref` through `tenants.provider_customer_ref`, and a stored copy is a second fact that can disagree with the first. No row exists unless its signature verified first; there is deliberately no `signature_valid` column, because storing everything and filtering later makes 'did we check?' a question about whether every later reader remembered the filter.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -8973,10 +9044,10 @@
       "rls": {
         "already_satisfied": true,
         "application_role_bypassrls": false,
-        "background_worker": "n/a \u2014 unscoped by necessity; see justification",
+        "background_worker": "n/a — unscoped by necessity; see justification",
         "delete": "no DELETE privilege, and 080's trigger refuses it outright",
         "force": false,
-        "insert": "unrestricted \u2014 intake precedes attribution",
+        "insert": "unrestricted — intake precedes attribution",
         "reason": "RLS is not required and would be actively wrong: the table has no tenant_id to key a policy on, because intake happens before any tenant is known. What protects it instead is that only ira_app and ira_worker hold any privilege at all, DELETE is withheld from both, and 080's trigger refuses to delete or re-point an arrival outright.",
         "required": false,
         "select": "unrestricted; only ira_app and ira_worker hold SELECT",
@@ -9032,7 +9103,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Collaborative content; separable within a tenant. Personal to one account since 095 (ADR-0010 Group C): owner_user_id records whose a row is, set by the writer from app.user_id when that id is an account, and erasure and export reach a row only through it. A row with no owner (a job wrote it, or it predates 095 in a tenant with more than one member) is kept and counted.",
       "migration": {
@@ -9120,7 +9191,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Append-only evidence; redacted rather than deleted on erasure (ADR-0004, ADR-0008).",
       "migration": {
@@ -9192,7 +9263,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Tenant-owned record with no workspace separation requirement.",
       "migration": {
@@ -9261,7 +9332,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Warmth/formality/verbosity presets. Platform-authored catalogue.",
       "migration": {
@@ -9317,7 +9388,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "What each plan entitles you to. Deployment-wide; ira_app holds SELECT only, so the runtime cannot raise the limits it is checked against.",
       "migration": {
@@ -9328,7 +9399,7 @@
         "target_columns": {}
       },
       "object_storage_prefix": "platform/trust_ledger_chain_eras/",
-      "retention": "indefinite, and deliberately so \u2014 deleting it destroys the only record of a boundary that externally-held anchors were issued against",
+      "retention": "indefinite, and deliberately so — deleting it destroys the only record of a boundary that externally-held anchors were issued against",
       "rls": {
         "reason": "global by classification; protected by role grants, not RLS. Holds no customer content and no per-tenant value.",
         "required": false
@@ -9377,7 +9448,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Tenant-owned record with no workspace separation requirement.",
       "migration": {
@@ -9448,7 +9519,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Append-only evidence; redacted rather than deleted on erasure (ADR-0004, ADR-0008).",
       "migration": {
@@ -9515,7 +9586,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Owner decision CLOUD-ADR-0006.",
       "migration": {
@@ -9618,7 +9689,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Capability rungs for realtime sessions. Platform-authored.",
       "migration": {
@@ -9680,7 +9751,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Append-only evidence; redacted rather than deleted on erasure (ADR-0004, ADR-0008).",
       "migration": {
@@ -9754,7 +9825,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Short-lived operational state; expires on its own.",
       "migration": {
@@ -9827,7 +9898,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Reminders, FK to tasks (already tenant-scoped).",
       "migration": {
@@ -9932,7 +10003,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Tenant-owned record with no workspace separation requirement.",
       "migration": {
@@ -10001,7 +10072,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 holds file names and timestamps"
+        "specification": "not required — holds file names and timestamps"
       },
       "justification": "Migration history. Platform-global operational metadata, no customer data. Readable by the runtime so readiness can detect an un-migrated schema; writable only by ira_migrator, because a runtime that could write it could mark an unapplied migration as applied and silence that check.",
       "migration": {
@@ -10075,7 +10146,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "17 code references. Some events are genuinely platform-level (failed login for an unknown user), so tenant_id must be NULLABLE with a platform-scope policy.",
       "migration": {
@@ -10157,7 +10228,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Per-domain calibration. Global today, so one tenant's outcomes shift another's.",
       "migration": {
@@ -10249,7 +10320,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Prediction log; tenant-level analytics.",
       "migration": {
@@ -10360,7 +10431,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Collaborative content; separable within a tenant. Personal to one account since 095 (ADR-0010 Group C): owner_user_id records whose a row is, set by the writer from app.user_id when that id is an account, and erasure and export reach a row only through it. A row with no owner (a job wrote it, or it predates 095 in a tenant with more than one member) is kept and counted.",
       "migration": {
@@ -10514,7 +10585,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Operator-granted exceptions to a plan's entitlements. Tenant-scoped under FORCE RLS, and NOT writable by ira_app: a runtime that could insert here could raise its own caller's limits.",
       "migration": {
@@ -10656,7 +10727,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Tenant-owned record with no workspace separation requirement.",
       "migration": {
@@ -10721,7 +10792,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "A tenant's MFA requirement. Deliberately SEPARATE from totp_secrets so a tenant can require MFA without any route to its members' secrets.",
       "migration": {
@@ -10788,9 +10859,9 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
-      "justification": "Which plan a tenant is on, for which period, and whether it cancelled. Tenant-scoped under FORCE RLS. ira_app may SELECT/INSERT/UPDATE \u2014 subscribing and cancelling are things a tenant does \u2014 but NOT DELETE: 'never subscribed' and 'cancelled' must not look identical.",
+      "justification": "Which plan a tenant is on, for which period, and whether it cancelled. Tenant-scoped under FORCE RLS. ira_app may SELECT/INSERT/UPDATE — subscribing and cancelling are things a tenant does — but NOT DELETE: 'never subscribed' and 'cancelled' must not look identical.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -10871,7 +10942,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "The tenant registry itself. Scoping it to a tenant is circular.",
       "migration": {
@@ -10930,7 +11001,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Append-only evidence; redacted rather than deleted on erasure (ADR-0004, ADR-0008).",
       "migration": {
@@ -11011,7 +11082,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Domain/action risk defaults. Platform-authored policy floor; a tenant must not lower it.",
       "migration": {
@@ -11073,9 +11144,9 @@
       },
       "encryption": {
         "required": true,
-        "specification": "CLOSED by P2-05. The seed is sealed with AES-256-GCM under a PER-USER MFA DEK (`user_mfa_keys`), which is itself wrapped under the tenant KEK \u2014 `totp_secrets.secret_ciphertext` + `secret_nonce`, key located by (tenant_id, user_id, encryption_key_version). `secret` is NULL on every ENCRYPTED row and `totp_secrets_encrypted_is_complete` makes that structural rather than conventional. The blocker recorded here previously \u2014 that keyring.py mints DEKs per TENANT, so sealing a USER_PRIVATE secret under a tenant key would put key material a tenant administrator can reach around data that administrator must never read \u2014 was resolved by minting a separate per-user key in a table carrying the same ANDed tenant+user policies, NOT by generalising tenant_data_keys. See 053's header for the three reasons, the decisive one being that tenant_data_keys' RLS policy is tenant-only. Migration worker: scripts/phase2/mfa_migrate.py (write-then-verify-then-clear, resumable, reversible)."
+        "specification": "CLOSED by P2-05. The seed is sealed with AES-256-GCM under a PER-USER MFA DEK (`user_mfa_keys`), which is itself wrapped under the tenant KEK — `totp_secrets.secret_ciphertext` + `secret_nonce`, key located by (tenant_id, user_id, encryption_key_version). `secret` is NULL on every ENCRYPTED row and `totp_secrets_encrypted_is_complete` makes that structural rather than conventional. The blocker recorded here previously — that keyring.py mints DEKs per TENANT, so sealing a USER_PRIVATE secret under a tenant key would put key material a tenant administrator can reach around data that administrator must never read — was resolved by minting a separate per-user key in a table carrying the same ANDed tenant+user policies, NOT by generalising tenant_data_keys. See 053's header for the three reasons, the decisive one being that tenant_data_keys' RLS policy is tenant-only. Migration worker: scripts/phase2/mfa_migrate.py (write-then-verify-then-clear, resumable, reversible)."
       },
-      "justification": "MFA secrets. Currently keyed on a username STRING with no tenant \u2014 two tenants both holding 'alice' collide on the second factor. That is an authentication bypass, not a privacy nuisance.",
+      "justification": "MFA secrets. Currently keyed on a username STRING with no tenant — two tenants both holding 'alice' collide on the second factor. That is an authentication bypass, not a privacy nuisance.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": true,
@@ -11117,7 +11188,7 @@
         "USER_PRIVATE",
         "TENANT_SCOPED"
       ],
-      "scopes_note": "Two independent properties, deliberately not merged. USER_PRIVATE is the access rule: a second-factor seed belongs to one person and a tenant administrator must never read it. TENANT_SCOPED is the ownership rule: the row belongs to a tenant for erasure, export and billing. Migration 052 enforces both by ANDing the two predicates in each of four per-command policies. They must never be split into separate permissive policies \u2014 PostgreSQL ORs those, which would grant exactly the tenant-admin read USER_PRIVATE exists to deny."
+      "scopes_note": "Two independent properties, deliberately not merged. USER_PRIVATE is the access rule: a second-factor seed belongs to one person and a tenant administrator must never read it. TENANT_SCOPED is the ownership rule: the row belongs to a tenant for erasure, export and billing. Migration 052 enforces both by ANDing the two predicates in each of four per-command policies. They must never be split into separate permissive policies — PostgreSQL ORs those, which would grant exactly the tenant-admin read USER_PRIVATE exists to deny."
     },
     "training_datasets": {
       "access": {
@@ -11160,9 +11231,9 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 metadata and digests only, no dataset content"
+        "specification": "not required — metadata and digests only, no dataset content"
       },
-      "justification": "MOD-04, Phase 7. Training dataset METADATA and digests \u2014 never dataset content. The raw/quarantined/reviewed/train/val/test lifecycle as enforced state rather than a directory layout, with the licence determination and lawful basis a named human must record. Platform-authored operator configuration with no tenant column: the same class as model_registry and model_licence_register.",
+      "justification": "MOD-04, Phase 7. Training dataset METADATA and digests — never dataset content. The raw/quarantined/reviewed/train/val/test lifecycle as enforced state rather than a directory layout, with the licence determination and lawful basis a named human must record. Platform-authored operator configuration with no tenant column: the same class as model_registry and model_licence_register.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -11171,9 +11242,9 @@
         "target_columns": {}
       },
       "object_storage_prefix": "platform/training_datasets/",
-      "retention": "indefinite (platform data) \u2014 a rejected or shredded dataset is a record of a decision, not rubbish",
+      "retention": "indefinite (platform data) — a rejected or shredded dataset is a record of a decision, not rubbish",
       "rls": {
-        "reason": "global by classification; protected by role grants, not RLS \u2014 ira_app holds SELECT only, so a process that answers requests cannot certify its own training data",
+        "reason": "global by classification; protected by role grants, not RLS — ira_app holds SELECT only, so a process that answers requests cannot certify its own training data",
         "required": false
       }
     },
@@ -11218,7 +11289,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 run metadata and digests only, no dataset content and no weights"
+        "specification": "not required — run metadata and digests only, no dataset content and no weights"
       },
       "justification": "MOD-04, Phase 7. Which governed datasets a training run consumes, and the content digest each was bound at. The bound digest is what stops a run consuming bytes nobody scanned for it after the data was re-ingested.",
       "migration": {
@@ -11229,9 +11300,9 @@
         "target_columns": {}
       },
       "object_storage_prefix": "platform/training_run_datasets/",
-      "retention": "indefinite (platform data) \u2014 a run's provenance",
+      "retention": "indefinite (platform data) — a run's provenance",
       "rls": {
-        "reason": "global by classification; protected by role grants, not RLS \u2014 ira_app holds SELECT only",
+        "reason": "global by classification; protected by role grants, not RLS — ira_app holds SELECT only",
         "required": false
       }
     },
@@ -11285,7 +11356,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Append-only evidence; redacted rather than deleted on erasure (ADR-0004, ADR-0008).",
       "migration": {
@@ -11354,9 +11425,9 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
-      "justification": "Where THIS DEPLOYMENT's Trust Ledger stopped being one global chain and became one per tenant (P9-02), recorded once at migration time. Two rows: an era number, a scope, and the last seq of the closed era. Deliberately NOT tenant-scoped \u2014 the boundary is deployment-wide, and a per-tenant copy would let one tenant's answer to 'which chain model is this seq in' differ from another's for the same seq. Nothing writes it at runtime: ira_app holds SELECT and nothing else, so the process that writes the ledger cannot redefine which chain model its records belong to.",
+      "justification": "Where THIS DEPLOYMENT's Trust Ledger stopped being one global chain and became one per tenant (P9-02), recorded once at migration time. Two rows: an era number, a scope, and the last seq of the closed era. Deliberately NOT tenant-scoped — the boundary is deployment-wide, and a per-tenant copy would let one tenant's answer to 'which chain model is this seq in' differ from another's for the same seq. Nothing writes it at runtime: ira_app holds SELECT and nothing else, so the process that writes the ledger cannot redefine which chain model its records belong to.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -11365,7 +11436,7 @@
         "target_columns": {}
       },
       "object_storage_prefix": "platform/trust_ledger_chain_eras/",
-      "retention": "indefinite, and deliberately so \u2014 deleting it destroys the only record of a boundary that externally-held anchors were issued against",
+      "retention": "indefinite, and deliberately so — deleting it destroys the only record of a boundary that externally-held anchors were issued against",
       "rls": {
         "reason": "global by classification; protected by role grants, not RLS. Holds no customer content and no per-tenant value.",
         "required": false
@@ -11419,9 +11490,9 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
-      "justification": "Commercial record. Tenant-scoped only \u2014 a workspace-scoped invoice would make billing depend on which workspace produced it.",
+      "justification": "Commercial record. Tenant-scoped only — a workspace-scoped invoice would make billing depend on which workspace produced it.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -11482,7 +11553,7 @@
         "hard_delete": "CASCADE from users(id)",
         "legal_hold": "n/a",
         "membership_removal": "leave intact; losing a membership is not losing an account",
-        "tenant_deletion": "unaffected \u2014 credentials predate tenancy and survive it",
+        "tenant_deletion": "unaffected — credentials predate tenancy and survive it",
         "user_deletion": "HARD DELETE via CASCADE. There is nothing to redact: a password hash has no accountability value once the account is gone.",
         "workspace_deletion": "unaffected"
       },
@@ -11491,7 +11562,7 @@
         "specification": "bcrypt via passlib, enforced structurally: user_credentials_hash_is_not_plaintext requires the value to start '$' and be at least 20 characters, so writing the password itself into the column is impossible rather than merely unlikely. The algorithm is recorded in its own column so a future rehash-on-login can tell what it is looking at."
       },
       "exportable": false,
-      "justification": "Cloud password hashes. A SEPARATE table rather than a column on `users`, because `users` carries no RLS \u2014 it is the pre-tenant identity register that _resolve_cloud_principal must read before any tenant is known. A password_hash column there would be readable by every code path that looks up a user, including identity resolution on every authenticated request. Here it takes a connection bound to that specific user.",
+      "justification": "Cloud password hashes. A SEPARATE table rather than a column on `users`, because `users` carries no RLS — it is the pre-tenant identity register that _resolve_cloud_principal must read before any tenant is known. A password_hash column there would be readable by every code path that looks up a user, including identity resolution on every authenticated request. Here it takes a connection bound to that specific user.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -11504,7 +11575,7 @@
       "rls": {
         "already_satisfied": true,
         "application_role_bypassrls": false,
-        "background_worker": "NONE \u2014 ira_worker is explicitly REVOKED. Default privileges grant every new table to the worker, so the revoke is what does the work, not the absence of a grant.",
+        "background_worker": "NONE — ira_worker is explicitly REVOKED. Default privileges grant every new table to the worker, so the revoke is what does the work, not the absence of a grant.",
         "delete": "user_id = current_setting('app.user_id', true)::uuid",
         "force": true,
         "insert": "user_id = current_setting('app.user_id', true)::uuid",
@@ -11519,7 +11590,7 @@
       "scopes": [
         "USER_PRIVATE"
       ],
-      "scopes_note": "USER_PRIVATE only, with NO tenant predicate \u2014 and that is deliberate rather than an omission. Credentials exist before any tenant does: a registered user holds no membership until provisioning, so a tenant predicate would make every credential unreadable at exactly the moment authentication needs it."
+      "scopes_note": "USER_PRIVATE only, with NO tenant predicate — and that is deliberate rather than an omission. Credentials exist before any tenant does: a registered user holds no membership until provisioning, so a tenant predicate would make every credential unreadable at exactly the moment authentication needs it."
     },
     "user_devices": {
       "access": {
@@ -11560,7 +11631,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Belongs to one user; a tenant admin must not read it.",
       "migration": {
@@ -11575,7 +11646,7 @@
       "rls": {
         "already_satisfied": true,
         "application_role_bypassrls": false,
-        "background_worker": "NONE. ira_worker is REVOKEd by 057 \u2014 a job that can read this table can enumerate who is signed in from where.",
+        "background_worker": "NONE. ira_worker is REVOKEd by 057 — a job that can read this table can enumerate who is signed in from where.",
         "delete": "tenant_id = current_setting('app.tenant_id', true)::uuid AND user_id = current_setting('app.user_id', true)::uuid",
         "force": true,
         "insert": "tenant_id = current_setting('app.tenant_id', true)::uuid AND user_id = current_setting('app.user_id', true)::uuid",
@@ -11605,7 +11676,7 @@
         ]
       },
       "cache_key_pattern": "ira:{env}:user:{user_id}:user_mfa_keys:{key}",
-      "cacheability_note": "This table is NEVER cached and NEVER exported: it is wrapped key material, and a copy of it outside the database is a copy of the thing that opens every second factor it protects. The patterns above exist so the scoping SHAPE stays correct and reviewable \u2014 if the prohibition were ever lifted, the key is already user-scoped rather than tenant-scoped. They are not a statement that anything caches or exports this table today. test_key_material_declares_itself_uncacheable pins the prohibition.",
+      "cacheability_note": "This table is NEVER cached and NEVER exported: it is wrapped key material, and a copy of it outside the database is a copy of the thing that opens every second factor it protects. The patterns above exist so the scoping SHAPE stays correct and reviewable — if the prohibition were ever lifted, the key is already user-scoped rather than tenant-scoped. They are not a statement that anything caches or exports this table today. test_key_material_declares_itself_uncacheable pins the prohibition.",
       "cacheable": false,
       "classification": "USER_PRIVATE",
       "current": {
@@ -11637,7 +11708,7 @@
         "specification": "The row IS key material. wrapped_dek holds a per-user DEK sealed under the tenant KEK with AAD 'mfa-dek:{tenant}:{user}:v{n}', so a wrapped key moved between users or tenants by a database-write attacker fails to unwrap in the cryptography rather than only in RLS. Rotation RE-WRAPS in place (core/connectors/keyring.py::rotate_tenant -> security/mfa_crypto.py::rewrap_tenant_mfa_keys); the key_version never changes on a re-wrap, because a version change would strand every seed sealed under the old one."
       },
       "exportable": false,
-      "justification": "Per-user envelope keys for MFA secrets. A separate table rather than a user dimension on tenant_data_keys, because tenant_data_keys carries a TENANT-ONLY RLS policy \u2014 putting user-private key material there would let any tenant-bound connection unwrap every member's MFA DEK, which is exactly the capability 052 exists to withhold. Its (tenant, purpose, version) unique index and its retire-then-destroy rotation semantics are also both wrong for MFA, which must survive rotation by re-wrapping.",
+      "justification": "Per-user envelope keys for MFA secrets. A separate table rather than a user dimension on tenant_data_keys, because tenant_data_keys carries a TENANT-ONLY RLS policy — putting user-private key material there would let any tenant-bound connection unwrap every member's MFA DEK, which is exactly the capability 052 exists to withhold. Its (tenant, purpose, version) unique index and its retire-then-destroy rotation semantics are also both wrong for MFA, which must survive rotation by re-wrapping.",
       "migration": {
         "requires_migration": false,
         "requires_tenant_id": false,
@@ -11667,7 +11738,7 @@
         "USER_PRIVATE",
         "TENANT_SCOPED"
       ],
-      "scopes_note": "Same composition as totp_secrets, and for the same reason: USER_PRIVATE is the access rule and TENANT_SCOPED the ownership rule. The four per-command policies AND both predicates. They must never be split into separate permissive policies \u2014 PostgreSQL ORs those, and a tenant-only policy on THIS table hands every administrator the key that opens every member's second factor."
+      "scopes_note": "Same composition as totp_secrets, and for the same reason: USER_PRIVATE is the access rule and TENANT_SCOPED the ownership rule. The four per-command policies AND both predicates. They must never be split into separate permissive policies — PostgreSQL ORs those, and a tenant-only policy on THIS table hands every administrator the key that opens every member's second factor."
     },
     "user_sessions": {
       "access": {
@@ -11708,7 +11779,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Belongs to one user; a tenant admin must not read it.",
       "migration": {
@@ -11723,7 +11794,7 @@
       "rls": {
         "already_satisfied": true,
         "application_role_bypassrls": false,
-        "background_worker": "NONE. ira_worker is REVOKEd by 057 \u2014 a job that can read this table can enumerate who is signed in from where.",
+        "background_worker": "NONE. ira_worker is REVOKEd by 057 — a job that can read this table can enumerate who is signed in from where.",
         "delete": "tenant_id = current_setting('app.tenant_id', true)::uuid AND user_id = current_setting('app.user_id', true)::uuid",
         "force": true,
         "insert": "tenant_id = current_setting('app.tenant_id', true)::uuid AND user_id = current_setting('app.user_id', true)::uuid",
@@ -11785,7 +11856,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "One person, many tenants. Immutable UUID identity; tenant access only via memberships.",
       "migration": {
@@ -11844,7 +11915,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "TTS voices and privacy classification. Identical for every tenant; app must read only.",
       "migration": {
@@ -11904,9 +11975,9 @@
       },
       "encryption": {
         "required": true,
-        "specification": "AES-256-GCM envelope encryption, a FRESH data-encryption key per RECORD (CLOUD-ADR-0012), wrapped under the environment KEK via core.connectors.secrets.wrap_dek and stored on the row as wrapped_dek / wrap_nonce / kek_id by 062. Per-record rather than per-user because this table carries enrollment_version and a per-row deletion_status including crypto_shredded: one person may hold several enrolments and revoke one, and destroying the key for one row must not touch another. NOT wrapped under tenant_data_keys \u2014 that table carries a tenant-only policy, so a tenant-bound connection could read the material that opens a biometric template. 062 adds the columns; it encrypts nothing, and every existing row remains migration_status='PLAINTEXT' until the worker has run."
+        "specification": "AES-256-GCM envelope encryption, a FRESH data-encryption key per RECORD (CLOUD-ADR-0012), wrapped under the environment KEK via core.connectors.secrets.wrap_dek and stored on the row as wrapped_dek / wrap_nonce / kek_id by 062. Per-record rather than per-user because this table carries enrollment_version and a per-row deletion_status including crypto_shredded: one person may hold several enrolments and revoke one, and destroying the key for one row must not touch another. NOT wrapped under tenant_data_keys — that table carries a tenant-only policy, so a tenant-bound connection could read the material that opens a biometric template. 062 adds the columns; it encrypts nothing, and every existing row remains migration_status='PLAINTEXT' until the worker has run."
       },
-      "justification": "Voiceprint templates \u2014 biometric special category. Currently keyed on owner_name string, stored unencrypted.",
+      "justification": "Voiceprint templates — biometric special category. Currently keyed on owner_name string, stored unencrypted.",
       "migration": {
         "requires_migration": true,
         "requires_tenant_id": true,
@@ -11981,7 +12052,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "Which users may reach which workspace. Tenant-scoped; workspace access is checked against it rather than by scoping it to a workspace.",
       "migration": {
@@ -12048,7 +12119,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 holds no secret, biometric or customer material"
+        "specification": "not required — holds no secret, biometric or customer material"
       },
       "justification": "Platform-owned map from a workspace role to the capabilities it grants. Identical for every tenant and never tenant-writable: a tenant able to add capabilities to its own roles is a tenant able to grant itself privilege.",
       "migration": {
@@ -12062,7 +12133,7 @@
       "retention": "indefinite (platform data)",
       "rls": {
         "policy": "SELECT USING (true); no INSERT/UPDATE/DELETE policy, so writes match nothing and are refused",
-        "reason": "Not isolation \u2014 a WRITE LOCK. Every tenant reads the same capability map, and no tenant may extend it: a tenant able to add capabilities to its own roles is a tenant able to grant itself privilege. Expressed as RLS rather than as a REVOKE because the provisioning step would hand a revoke straight back (R-47).",
+        "reason": "Not isolation — a WRITE LOCK. Every tenant reads the same capability map, and no tenant may extend it: a tenant able to add capabilities to its own roles is a tenant able to grant itself privilege. Expressed as RLS rather than as a REVOKE because the provisioning step would hand a revoke straight back (R-47).",
         "required": true
       }
     },
@@ -12103,7 +12174,7 @@
       },
       "encryption": {
         "required": false,
-        "specification": "not required \u2014 no secret or biometric material"
+        "specification": "not required — no secret or biometric material"
       },
       "justification": "The workspace registry. Tenant-scoped rather than workspace-scoped: a workspace cannot be scoped to itself, exactly as tenants cannot be tenant-scoped.",
       "migration": {
