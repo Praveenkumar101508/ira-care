@@ -79,11 +79,12 @@ None of these are typed into a chat or a file. Each goes into GitHub's repositor
 |---|---|---|
 | Google Play developer account (one-time registration fee, paid by the owner) | none; an account | Uploading the first internal-testing build |
 | Upload key store (`.jks`), made by the owner with `keytool` and kept off the repository | `IRA_UPLOAD_KEYSTORE_BASE64` | Signed Android App Bundles |
-| Key store password and key alias password | `IRA_UPLOAD_KEYSTORE_PASSWORD`, `IRA_UPLOAD_KEY_PASSWORD` | Signed Android App Bundles |
+| Key store password, key alias and key password | `IRA_UPLOAD_KEYSTORE_PASSWORD`, `IRA_UPLOAD_KEY_ALIAS`, `IRA_UPLOAD_KEY_PASSWORD` | Signed Android App Bundles |
 | Play Console service-account JSON, if automatic upload is wanted | `IRA_PLAY_SERVICE_ACCOUNT_JSON` | Uploading from the workflow instead of by hand |
 
-Task G writes the workflow that reads these; until they exist the workflow builds an unsigned
-bundle and says so.
+The workflow that reads these is **Release bundles (Play)**; until they exist it builds debug-signed
+bundles, which Play refuses, and says so. The care server's address goes in the repository *variable*
+`IRA_CARE_API_BASE_URL`. All the Play steps, in order, on one page: `docs/launch/LAUNCH_ONE_PAGE.md`.
 
 ## 6. Hey IRA (wake word) battery measurement (Task E; the feature stays off by default)
 

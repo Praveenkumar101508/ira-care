@@ -15,9 +15,11 @@ android {
         applicationId = "care.ira.watch"
         minSdk = 30          // Wear OS 3: Galaxy Watch 4 and later
         targetSdk = 35
-        // versionCode counts up per store upload; set IRA_WATCH_VERSION_CODE in the release build.
+        // One version per release for the watch and the phone app: the VERSION file at the
+        // repository root (docs/launch/RELEASE_NOTES.md). The release workflow sets
+        // IRA_WATCH_VERSION_CODE from it (scripts/release/version.py); Play needs it to go up.
         versionCode = (System.getenv("IRA_WATCH_VERSION_CODE") ?: "1").toInt()
-        versionName = "0.1.0"
+        versionName = rootProject.file("../VERSION").takeIf { it.exists() }?.readText()?.trim() ?: "0.1.0"
         // The backend the watch talks to. Set per build; the default is a
         // local development server reached from the emulator.
         buildConfigField("String", "CARE_API_BASE_URL", "\"http://10.0.2.2:8000\"")
@@ -69,6 +71,10 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (secret("IRA_WATCH_KEYSTORE") != null) signingConfig = signingConfigs.getByName("release")
+            // The release workflow, before the owner has added the upload key as secrets, asks for
+            // a debug-signed bundle (-PiraDebugSignRelease) so the run still yields an AAB to look at.
+            // Play refuses a debug-signed upload, which is the point: it cannot reach anyone by mistake.
+            else if (project.hasProperty("iraDebugSignRelease")) signingConfig = signingConfigs.getByName("debug")
             // The production backend, set at build time; never a default that points at a developer's machine.
             buildConfigField("String", "CARE_API_BASE_URL", "\"${secret("IRA_CARE_API_BASE_URL") ?: "https://care.example.invalid"}\"")
         }
