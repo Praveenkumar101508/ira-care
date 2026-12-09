@@ -146,13 +146,20 @@ def control_outcome(before: list[dict], after: list[dict], expect: str | None = 
     words_before = [n.get("text", "") for n in before if n.get("text")]
     words_after = [n.get("text", "") for n in after if n.get("text")]
     # Which choices are selected (a mode or wallpaper button changes only this: run 48204489053).
-    chosen_before = [n.get("resource-id", "") for n in before if is_selected(n)]
-    chosen_after = [n.get("resource-id", "") for n in after if is_selected(n)]
+    bare = lambda n: n.get("resource-id", "").rsplit("/", 1)[-1].split(":id/")[-1]   # noqa: E731
+    chosen_before = [bare(n) for n in before if is_selected(n)]
+    chosen_after = [bare(n) for n in after if is_selected(n)]
+    # A switch (high contrast, less motion) changes only its checked state (run 48212842741).
+    checked_before = [bare(n) for n in before if n.get("checked") == "true"]
+    checked_after = [bare(n) for n in after if n.get("checked") == "true"]
     crash = next((w for w in words_after for c in CRASH_WORDS if c in w), None)
     expected_seen = expect is None or any(i == expect for i in ids_after)
-    changed = ids_before != ids_after or words_before != words_after or chosen_before != chosen_after
+    changed = (ids_before != ids_after or words_before != words_after
+               or chosen_before != chosen_after or checked_before != checked_after)
     return {"changed": changed, "expected_seen": expected_seen, "crash": crash,
-            "ok": changed and expected_seen and crash is None, "ids_after": ids_after[:12]}
+            "ok": changed and expected_seen and crash is None, "ids_after": ids_after[:12],
+            "chosen_before": chosen_before, "chosen_after": chosen_after,
+            "checked_before": checked_before, "checked_after": checked_after}
 
 
 # ── step checks ─────────────────────────────────────────────────────────────

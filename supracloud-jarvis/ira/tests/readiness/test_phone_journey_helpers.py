@@ -350,3 +350,21 @@ def test_a_control_drawn_under_the_tab_bar_is_known_so_it_is_scrolled_clear_befo
     assert kit.under_tab_bar([clear], clear) is False, "no tab bar on screen: nothing is under it"
     text = (ROOT / "scripts/emulator/phone_smoke.py").read_text(encoding="utf-8")
     assert "under_tab_bar(" in text.split("def scroll_to_id(")[1].split("\n    def ")[0], "scroll_to_id lifts a control clear of the tab bar"
+
+
+def test_a_switch_that_only_changes_its_checked_state_counts_as_a_change_and_the_states_are_recorded(kit):
+    """Run 48212842741: High contrast and Less motion were called dead buttons. A switch changes only its
+    checked state (the same words, the same ids), so that is compared too, and the chosen and checked
+    controls before and after are recorded so a dead button can be told from a dump that lagged."""
+    before = [{**node("High contrast", rid="contrast"), "checked": "false"}, {**node("Less motion", rid="motion"), "checked": "false"}]
+    after = [{**node("High contrast", rid="contrast"), "checked": "true"}, {**node("Less motion", rid="motion"), "checked": "false"}]
+    out = kit.control_outcome(before, after)
+    assert out["ok"] and out["changed"]
+    assert out["checked_before"] == [] and out["checked_after"] == ["contrast"]
+    assert kit.control_outcome(before, before)["changed"] is False
+    chosen = kit.control_outcome([node("Light", rid="mode-light", selected=True)], [node("Light", rid="mode-light")])
+    assert chosen["chosen_before"] == ["mode-light"] and chosen["chosen_after"] == []
+    # A press that promises nothing in particular is given time to show its change before it is called dead.
+    text = (ROOT / "scripts/emulator/phone_smoke.py").read_text(encoding="utf-8")
+    loop = text[text.index("def press_everything("):text.index("def install_voice(")]
+    assert 'self.wait_for(lambda n: control_outcome(before, n, expect)["changed"], 8)' in loop

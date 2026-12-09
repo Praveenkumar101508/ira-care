@@ -668,7 +668,10 @@ class PhoneSmoke:
             if found:
                 self.tap_id(rid, before)
                 time.sleep(2.5)
-                after = self.wait_for(lambda n: expect is None or find_id(n, expect) is not None, 20) if expect else self.dump()
+                # What it promised, up to 20 s; or, promising nothing in particular, any change, up to 8 s more
+                # (run 48212842741: a selection that the dump showed late was called a dead button).
+                after = (self.wait_for(lambda n: find_id(n, expect) is not None, 20) if expect
+                         else self.wait_for(lambda n: control_outcome(before, n, expect)["changed"], 8))
                 out = control_outcome(before, after, expect)
             else:
                 after = before
