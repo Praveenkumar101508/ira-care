@@ -122,6 +122,8 @@ class SpeechCoreTest {
             assertEquals(true, f.made[0].preferOffline)
             first(f.made[0])
             runCurrent()
+            assertEquals("no second recogniser before the pause", 1, f.made.size)
+            advanceTimeBy(RecognizerListener.RETRY_PAUSE_MS + 1)
             assertEquals("a second recogniser, after the first was destroyed", 2, f.made.size)
             assertEquals(false, f.made[1].preferOffline)
             f.made[1].onResult!!("call my daughter")
@@ -137,7 +139,7 @@ class SpeechCoreTest {
         val l = RecognizerListener(f, StandardTestDispatcher(testScheduler))
         val heard = async { l.hear(10_000) }
         runCurrent(); f.made[0].onError!!(RecogniserErrors.LANGUAGE_UNAVAILABLE)
-        runCurrent(); f.made[1].onError!!(RecogniserErrors.NO_MATCH)
+        advanceTimeBy(RecognizerListener.RETRY_PAUSE_MS + 1); f.made[1].onError!!(RecogniserErrors.NO_MATCH)
         assertEquals(Heard(null, NotHeard.SILENCE), heard.await())
         assertEquals(2, f.made.size)
         assertTrue(f.lines.contains("not_heard why=silence"))
@@ -185,7 +187,7 @@ class SpeechCoreTest {
         val l = RecognizerListener(f, StandardTestDispatcher(testScheduler), screen)
         val heard = async { l.hear(10_000, allowScreen = true) }
         runCurrent(); f.made[0].onError!!(RecogniserErrors.LANGUAGE_UNAVAILABLE)
-        runCurrent(); f.made[1].onError!!(RecogniserErrors.LANGUAGE_NOT_SUPPORTED)
+        advanceTimeBy(RecognizerListener.RETRY_PAUSE_MS + 1); f.made[1].onError!!(RecogniserErrors.LANGUAGE_NOT_SUPPORTED)
         assertEquals(Heard.of("hello"), heard.await())
         assertEquals(1, screen.opened)
     }
@@ -197,7 +199,7 @@ class SpeechCoreTest {
         val l = RecognizerListener(f, StandardTestDispatcher(testScheduler), screen)
         val silent = async { l.hear(10_000, allowScreen = true) }
         runCurrent(); f.made[0].onError!!(RecogniserErrors.NO_MATCH)
-        runCurrent(); f.made[1].onError!!(RecogniserErrors.SPEECH_TIMEOUT)
+        advanceTimeBy(RecognizerListener.RETRY_PAUSE_MS + 1); f.made[1].onError!!(RecogniserErrors.SPEECH_TIMEOUT)
         assertEquals(NotHeard.SILENCE, silent.await().why)
         // listen() is what the fall countdown and check-ins use: never the screen.
         assertNull(RecognizerListener(FakeFactory(available = false), StandardTestDispatcher(testScheduler), screen).listen(4_000))

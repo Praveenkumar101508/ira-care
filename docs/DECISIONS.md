@@ -2659,7 +2659,8 @@ was.
 - The recogniser is first asked for the on-watch model (prefer-offline), as before. On "language unavailable" (13),
   "language not supported" (12), "no match" (7) or an empty transcript, it is tried once more without
   prefer-offline, inside the same time limit. The second recogniser is created only after the first is destroyed,
-  so the one-at-a-time rule (C-17.a) still holds. There is one retry and no more.
+  so the one-at-a-time rule (C-17.a) still holds. There is one retry and no more. It waits 500 ms first: in emulator
+  run 48260907719, a recogniser created 3 ms after the previous one was destroyed was refused with error 11.
 - No microphone permission: no recogniser is created, and the watch says so.
 - For Talk only, when the watch has no recogniser or neither try could use the language, the system's own "speak
   now" screen (`RecognizerIntent.ACTION_RECOGNIZE_SPEECH`) is the last resort. It is never used for the fall

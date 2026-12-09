@@ -2,6 +2,7 @@ package care.ira.watch.voice
 
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -102,6 +103,11 @@ class RecognizerListener(
 ) : Listener {
     private val one = Mutex()
 
+    companion object {
+        /** The pause between the first recogniser's end and the retry, inside the same time limit. */
+        const val RETRY_PAUSE_MS = 500L
+    }
+
     override suspend fun listen(timeoutMs: Long): String? = hear(timeoutMs, allowScreen = false).text
 
     /**
@@ -129,6 +135,9 @@ class RecognizerListener(
                     val retry = preferOffline && (code == null || code in RecogniserErrors.RETRY_ONLINE)
                     if (!retry) break
                     factory.log("retry prefer_offline=false after=${code ?: "empty"}")
+                    // A recogniser created at once after the last was destroyed was refused with error 11 (server
+                    // disconnected) on the emulator (run 48260907719): the service is still letting go of the first.
+                    delay(RETRY_PAUSE_MS)
                 }
                 null
             }

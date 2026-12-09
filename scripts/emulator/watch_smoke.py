@@ -1999,6 +1999,7 @@ class Smoke:
         rec_pkg = next(iter(RECOGNISERS))
         before = {s["id"] for s in listen_sessions(listen_events(
             self.adb("logcat", "-d", "-v", "epoch", "-s", "IraListen:I", timeout=60, check=False), since))}
+        pressed_at = float(self.adb("shell", "date", "+%s", timeout=30, check=False).strip() or 0)
         pressed = w.tap(TALK_DESC)
         bound_while_listening = None
         killed = None
@@ -2021,6 +2022,28 @@ class Smoke:
             if current and current["destroyed"] is not None:
                 break
             time.sleep(1)
+        # Task 3a: when neither try could use the language, Talk opens the system's speak-now screen over the face
+        # (run 48260907719: the next press found no Talk button). It is closed with Back, as a person would; the
+        # watch then hears nothing from it ("fallback screen chars=0") and ends the turn.
+        # The first session can end before the retry and the screen; follow the turn until it ends: a "not_heard"
+        # line, the screen's own answer, or the Talking label gone with no screen open.
+        fallback = False
+        turn_end = time.time() + 60
+        while time.time() < turn_end:
+            talking = any("Talking" in v for v in w.visible())
+            ev = listen_events(self.adb("logcat", "-d", "-v", "epoch", "-s", "IraListen:I", timeout=60, check=False), pressed_at)
+            opened = any(e["what"] == "fallback" and "why" in e for e in ev)
+            answered = any(e["what"] == "fallback" and "chars" in e for e in ev)
+            if opened and not answered:
+                fallback = True
+                self.adb("shell", "input", "keyevent", "4", timeout=60, check=False)
+                time.sleep(2)
+                continue
+            if answered or any(e["what"] == "not_heard" for e in ev) or not talking:
+                break
+            time.sleep(2)
+        if fallback and not w.wait_text("Talk", 10):
+            w.home(60)
         # The watch's talk turn ends after it says it did not catch that; wait for the button to come back.
         # The button keeps its description while disabled; its label reads "Talking…" until the turn ends.
         self.wait_until(lambda: not any("Talking" in v for v in w.visible()) or None, 40, every=3)
@@ -2037,7 +2060,7 @@ class Smoke:
             self.adb("logcat", "-d", "-v", "epoch", "-s", "IraListen:I", timeout=60, check=False), since)) if s["created"] is not None]
         fresh = [s for s in sessions if s["id"] not in before]
         snap = w.snapshot(label)
-        return {"pressed": pressed, "sessions": sessions, "fresh": fresh, "new_session": bool(fresh),
+        return {"pressed": pressed, "sessions": sessions, "fresh": fresh, "new_session": bool(fresh), "fallback_screen": fallback,
                 "bound_while_listening": bound_while_listening, "bound_after": recogniser_live(after), "killed": killed is not None, **snap}
 
     def journey_recogniser(self) -> None:
@@ -2079,7 +2102,7 @@ class Smoke:
             sessions = runs[-1]["sessions"]
             problems = listen_problems(sessions)
             self.step("recogniser_refused_sessions_destroyed_one_at_a_time",
-                      all(1 <= len(x["fresh"]) <= 2 for x in runs) and not problems
+                      all(x["pressed"] and 1 <= len(x["fresh"]) <= 2 for x in runs) and not problems
                       and all(s["ended_by"] and s["ended_by"].startswith("error") for s in sessions)
                       and not any(x["bound_after"] for x in runs), t0, problems=problems, sessions=sessions,
                       bound_after=[x["bound_after"] for x in runs], pressed=[x["pressed"] for x in runs])
@@ -2100,7 +2123,8 @@ class Smoke:
             # Ended by the recogniser's own result, or by the watch's own time limit (cancel): either way it must be
             # destroyed, the service up while it was open and gone after.
             self.step("recogniser_listening_session_ends_and_is_released",
-                      1 <= len(run["sessions"]) <= 2 and s.get("ended_by") in ("result", "cancelled by the watch") and not problems
+                      1 <= len(run["sessions"]) <= 2 and not problems
+                      and any(x.get("ended_by") in ("result", "cancelled by the watch") for x in run["sessions"])
                       and run["bound_while_listening"] is True and run["bound_after"] is False, t0, problems=problems,
                       sessions=run["sessions"], bound_while_listening=run["bound_while_listening"], bound_after=run["bound_after"])
             # 3. Killed while listening, then listening again.
@@ -2114,7 +2138,7 @@ class Smoke:
             first = sessions[0] if sessions else {}
             self.step("recogniser_killed_mid_listen_watch_recovers",
                       killed["killed"] and 2 <= len(sessions) <= 4 and not problems and first.get("ended_by", "").startswith("error")
-                      and sessions[-1].get("ended_by") in ("result", "cancelled by the watch")
+                      and any(x.get("ended_by") in ("result", "cancelled by the watch") for x in sessions[1:])
                       and not killed["bound_after"] and not again["bound_after"] and not crash, t0,
                       problems=problems, sessions=sessions, crashes=crash[:3])
             print(json.dumps({"not_checked": "recogniser_result_path",

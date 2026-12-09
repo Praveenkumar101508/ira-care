@@ -857,14 +857,19 @@ def test_a_retry_without_prefer_offline_is_two_sessions_one_at_a_time(smoke):
 
 def test_the_journey_allows_one_retry_per_talk_press():
     src = (Path(__file__).resolve().parents[4] / "scripts/emulator/watch_smoke.py").read_text()
-    assert 'all(1 <= len(x["fresh"]) <= 2 for x in runs)' in src
+    assert 'all(x["pressed"] and 1 <= len(x["fresh"]) <= 2 for x in runs)' in src
     assert '"fresh": fresh' in src
+    # Run 48260907719: the speak-now screen opened over the face and the next press found no Talk; the journey
+    # closes it with Back and follows the whole turn (retry, screen, "not_heard") before reading the sessions.
+    assert '"fallback_screen": fallback' in src and '"keyevent", "4"' in src and '"not_heard"' in src
 
 
 def test_talk_retries_checks_the_microphone_and_says_why():
     voice = ROOT / "watch/app/src/main/java/care/ira/watch/voice"
     core = (voice / "SpeechCore.kt").read_text()
     assert "RETRY_ONLINE = setOf(LANGUAGE_NOT_SUPPORTED, LANGUAGE_UNAVAILABLE, NO_MATCH)" in core
+    # Run 48260907719: a recogniser made 3 ms after the last was destroyed was refused (error 11).
+    assert "delay(RETRY_PAUSE_MS)" in core and "RETRY_PAUSE_MS = 500L" in core
     assert 'refused why=no_microphone' in core and 'retry prefer_offline=false' in core and 'not_heard why=' in core
     listener = (voice / "Listener.kt").read_text()
     assert "EXTRA_PREFER_OFFLINE, preferOffline" in listener and "RECORD_AUDIO" in listener
