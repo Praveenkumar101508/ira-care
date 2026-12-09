@@ -200,6 +200,18 @@ def app_crashes(crash_log: str, package: str) -> list[str]:
             if ("FATAL EXCEPTION" in ln or "Process: " in ln) and package in ln]
 
 
+def crash_traces(crash_log: str, package: str, lines: int = 40) -> list[list[str]]:
+    """Each crash of this app's process with the stack trace that follows it in the crash buffer, so a
+    failed run says where the app broke (run 48298980489 had only "Process: care.ira.watch.debug")."""
+    rows = crash_log.splitlines()
+    traces: list[list[str]] = []
+    for i, ln in enumerate(rows):
+        if "Process: " in ln and package in ln:
+            start = i - 1 if i > 0 and "FATAL EXCEPTION" in rows[i - 1] else i
+            traces.append([r.strip() for r in rows[start:start + lines] if "AndroidRuntime" in r])
+    return traces
+
+
 def visible_text(nodes: list[dict]) -> list[str]:
     """The texts and descriptions on screen, in order, without blanks or repeats."""
     seen: list[str] = []
@@ -1607,7 +1619,8 @@ class Smoke:
             t0 = time.time()
             crash = self.adb("logcat", "-d", "-b", "crash", timeout=60, check=False)
             mine_crashes = app_crashes(crash, pkg)
-            self.step("no_app_crash_after_journey", not mine_crashes, t0, crashes=mine_crashes[:5])
+            self.step("no_app_crash_after_journey", not mine_crashes, t0, crashes=mine_crashes[:5],
+                      traces=crash_traces(crash, pkg)[:3])
         return self.finish()
 
     def bring_into_view(self, *, text: str | None = None, cls: str | None = None, tries: int = 4) -> dict | None:
@@ -1748,11 +1761,17 @@ class Smoke:
             reason = self.read_message_line(lambda text: text in TEST_SERVER_REFUSALS)
             if reason is None:
                 time.sleep(2)
+        # The screen is judged before the keyboard is closed: on the Wear OS image the keyboard check can
+        # see a keyboard that is not up, and the Back that closes it then leaves the screen (run 48298980489
+        # read the reason on the Test server screen and then found the pairing screen).
+        nodes = self.dump()
+        still = on_test_server(nodes)
         # A refused Save can leave the keyboard up, the column scrolled to the field and the title off the face
         # (run 48264270091): close it, and know the screen by its title or its Save button.
         self.close_keyboard()
-        nodes = self.dump()
-        still = on_test_server(nodes)
+        if not still:
+            nodes = self.dump()
+            still = on_test_server(nodes)
         if not still:
             # Reading the reason can leave the column scrolled past both the title and Save (run 48296489601
             # found the reason and then not the screen): back to the top of the column, then look again.

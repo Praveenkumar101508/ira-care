@@ -947,3 +947,20 @@ def test_the_test_server_screen_is_known_by_its_save_button_when_the_title_has_s
     assert smoke.on_test_server([{"text": "Test server"}])
     assert smoke.on_test_server([{"text": "Save"}, {"text": "Back"}])
     assert not smoke.on_test_server([{"text": "Pair this watch"}, {"text": "Pair"}])
+
+
+def test_a_crash_is_reported_with_its_stack_trace(smoke):
+    """A crash after the journey says where the app broke, not only that its process died."""
+    log = "\n".join([
+        "12-09 13:02:55.640  6544  6544 E AndroidRuntime: FATAL EXCEPTION: main",
+        "12-09 13:02:55.644  6544  6544 E AndroidRuntime: Process: care.ira.watch.debug, PID: 6544",
+        "12-09 13:02:55.645  6544  6544 E AndroidRuntime: java.lang.IllegalStateException: example",
+        "12-09 13:02:55.646  6544  6544 E AndroidRuntime: \tat care.ira.watch.ui.MainActivity.AboutScreen(MainActivity.kt:270)",
+        "12-09 13:02:55.700  1000  1000 I ActivityManager: unrelated",
+    ])
+    traces = smoke.crash_traces(log, "care.ira.watch.debug")
+    assert len(traces) == 1
+    assert traces[0][0].endswith("FATAL EXCEPTION: main")
+    assert any("MainActivity.AboutScreen" in line for line in traces[0])
+    assert not any("unrelated" in line for line in traces[0])
+    assert smoke.crash_traces(log, "care.other") == []
