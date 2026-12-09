@@ -213,7 +213,8 @@ export default function App() {
   };
 
   const body = overlay?.name === 'talk' && person && isWearerOf(memberships, person.id) ? (
-    <TalkScreen person={person} onSend={(t, onSentence) => c.talk(person.id, t, onSentence)} onBack={() => setOverlay(null)} />
+    <TalkScreen person={person} onSend={(t, onSentence) => c.talk(person.id, t, onSentence)} onBack={() => setOverlay(null)}
+      irasVoice={(t, speed) => c.speech(t, speed)} />
   ) : overlay?.name === 'pair' && person ? (
     <PairWatchScreen client={c} person={person} onBack={() => { setOverlay(null); void refreshPerson(); }} />
   ) : tab === 'home' ? (

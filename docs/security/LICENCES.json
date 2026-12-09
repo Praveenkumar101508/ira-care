@@ -4244,6 +4244,14 @@
           "status": "allowed",
           "version": "11.0.5"
         },
+        "expo-av@15.0.2": {
+          "declared": "MIT",
+          "licence": "MIT",
+          "name": "expo-av",
+          "source": "package.json license",
+          "status": "allowed",
+          "version": "15.0.2"
+        },
         "expo-constants@17.0.8": {
           "declared": "MIT",
           "licence": "MIT",

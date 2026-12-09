@@ -1460,6 +1460,9 @@
     "expo-asset@11.0.5": [
       "Author (package.json): 650 Industries, Inc."
     ],
+    "expo-av@15.0.2": [
+      "Author (package.json): 650 Industries, Inc."
+    ],
     "expo-constants@17.0.8": [
       "Author (package.json): 650 Industries, Inc."
     ],
