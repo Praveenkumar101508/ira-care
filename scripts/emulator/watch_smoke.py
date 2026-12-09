@@ -1625,6 +1625,14 @@ class Smoke:
             node = find(self.dump(), text=text, cls=cls)
         return node
 
+    def to_top_of_column(self, swipes: int = 4) -> list[dict]:
+        """Swipes the face's column back to its top (downwards, a short swipe at a time); the dump after."""
+        w, h = screen_size(self.adb("shell", "wm", "size", check=False)) or (454, 454)
+        for _ in range(swipes):
+            self.adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.4)), str(w // 2), str(int(h * 0.7)), "300", check=False)
+            time.sleep(1)
+        return self.dump()
+
     def tap_node(self, node: dict | None) -> bool:
         """Taps the clickable ancestor of a dumped node (Compose puts the text inside the button)."""
         if node is None:
@@ -1745,10 +1753,16 @@ class Smoke:
         self.close_keyboard()
         nodes = self.dump()
         still = on_test_server(nodes)
+        if not still:
+            # Reading the reason can leave the column scrolled past both the title and Save (run 48296489601
+            # found the reason and then not the screen): back to the top of the column, then look again.
+            nodes = self.to_top_of_column()
+            still = on_test_server(nodes)
         self.save_dump("test_server_refused")
         shot = self.shot("test_server_refused")
         self.step("test_server_refuses_bad_address", typed is not None and saved and reason is not None and still, t0,
-                  screenshot=shot, typed=typed, reason=reason)
+                  screenshot=shot, typed=typed, saved=saved, reason=reason, on_test_server=still,
+                  visible=[t for t in (n.get("text") or n.get("content-desc") for n in nodes) if t][:12])
 
         # Back: pairing again, and the stored address as it was.
         t0 = time.time()
