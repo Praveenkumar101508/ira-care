@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { alertStatusWords, severityWords } from '@/lib/words';
 import { OUTCOME_WORDS, type AccessNotes, type Alert, type AlertOutcome, type Person } from '@/lib/types';
 import { alertWords, circleWords, isSampleAlert, reachWords, timeAgo, whereabouts } from '@/lib/view';
 
@@ -19,12 +20,12 @@ export function AlertCard({ alert, personName, person, onAcknowledge, onArrived,
   const followUpDue = alert.status === 'acknowledged' && alert.follow_up_due_at ? new Date(alert.follow_up_due_at) : null;
   const where = alert.severity !== 'notice' ? whereabouts(alert, person) : null;
   return (
-    <article className="card" data-testid={`alert-${alert.id}`} aria-label={`${alertWords(alert)}, ${personName}, ${alert.severity}, ${alert.status}`}>
+    <article className="card" data-testid={`alert-${alert.id}`} aria-label={`${alertWords(alert)}, ${personName}, ${severityWords(alert.severity)}, ${alertStatusWords(alert.status)}`}>
       <div className="row">
-        <span className={`pill ${alert.severity}`} aria-hidden="true">{alert.severity.toUpperCase()}</span>
+        <span className={`pill ${alert.severity}`} aria-hidden="true">{severityWords(alert.severity)}</span>
         <strong>{alertWords(alert)}</strong>
         {isSampleAlert(alert) ? <span className="pill grey" data-testid="sample-alert">Sample alert</span> : null}
-        <span className="muted">{personName} · {timeAgo(alert.opened_at)} · {reachWords(alert.current_tier)} · {alert.status}</span>
+        <span className="muted">{personName} · {timeAgo(alert.opened_at)} · {reachWords(alert.current_tier)} · {alertStatusWords(alert.status)}</span>
       </div>
       {summary ? <p className="muted" style={{ margin: '6px 0' }}>{summary}</p> : null}
       {(alert.attempts ?? []).some((a) => a.channel === 'push') ? (

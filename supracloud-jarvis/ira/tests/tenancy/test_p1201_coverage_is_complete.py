@@ -88,6 +88,16 @@ MANIFEST: dict[str, str] = {
     # Writes `notifications` with a NULL workspace, which `051`'s policy reads
     # as tenant-wide. Permitted by the predicate, not a missing binding.
     "worker/notifier.py": "TENANT_WIDE_BY_DESIGN",
+    # The operator console (docs/design/ADMIN_CONSOLE.md, D-137) sweeps every
+    # organisation the way erasure does: `_workspaces_of` lists a tenant's
+    # workspaces under `scheduler_connection` (tenant only; `workspaces` and
+    # `workspace_memberships` carry no workspace predicate), then
+    # `_team_numbers` binds ONE workspace at a time through
+    # `workspace_connection(target_principal(...))` for every care table.
+    # Observed, not read: tests/tenancy/test_operator_console_db.py seeds two
+    # families, and the operator's numbers cover both while a care manager of
+    # one is refused; no query there runs on a care table without a binding.
+    "care/operator.py": "TENANT_WIDE_BY_DESIGN",
 
     # ── Roots: read BEFORE a workspace can be chosen ─────────────────────────
     #
@@ -223,9 +233,9 @@ def test_the_count_is_thirty():
     the evidence document gets updated with it, rather than the document
     keeping a figure that was true once.
     """
-    # IRA CARE: 39 in IRA, minus the 9 files that were not carried over.
-    assert len(MANIFEST) == 30, (
-        f"the manifest classifies {len(MANIFEST)} files; IRA CARE records 30. "
-        f"Update the count here AND in "
-        f"docs/cloud/evidence/P12_01_WORKSPACE_BINDING_AUDIT.md together."
+    # IRA CARE: 39 in IRA, minus the 9 files that were not carried over, plus
+    # care/operator.py (the operator console, D-137).
+    assert len(MANIFEST) == 31, (
+        f"the manifest classifies {len(MANIFEST)} files; IRA CARE records 31. "
+        f"Update the count here, with the entry's own evidence comment."
     )
