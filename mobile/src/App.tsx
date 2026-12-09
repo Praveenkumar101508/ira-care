@@ -62,6 +62,8 @@ export default function App() {
   const [consents, setConsents] = useState<ConsentList | null>(null);
   const [appearance, setAppearance] = useState<Appearance>(DEFAULT_APPEARANCE);
   const [pushRegistered, setPushRegistered] = useState<boolean | null>(null);
+  /** What the last press of Register this phone came to, in words (null until it is pressed). */
+  const [pushNote, setPushNote] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [signedOutBecause, setSignedOutBecause] = useState('');
   const client = useRef<CareClient | null>(null);
@@ -83,7 +85,7 @@ export default function App() {
     c.onRenewed = (accessToken) => { void saveSession({ ...session, accessToken }); };
     client.current = c;
     const mine = generation.current;
-    void registerForPush(c, { baseUrl: session.baseUrl, username: session.username }).then((ok) => { if (generation.current === mine) setPushRegistered(ok); });
+    void registerForPush(c, { baseUrl: session.baseUrl, username: session.username }).then((r) => { if (generation.current === mine) setPushRegistered(r.registered); });
   }, [session]);
 
   /** Everything the last account could see, gone: data, selection, overlays, appearance, pending writes. */
@@ -92,7 +94,7 @@ export default function App() {
     if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; }
     setPeople([]); setAlerts([]); setExperience('family'); setMemberships([]); setCanManage(false); setPersonId(null);
     setStatus(null); setVisits([]); setReminders([]); setCircle([]); setConsents(null); setOverlay(null); setTab('home');
-    setPushRegistered(null); setError(''); setAppearance(DEFAULT_APPEARANCE); setPendingWorkspaces(null); setJoining(false);
+    setPushRegistered(null); setPushNote(null); setError(''); setAppearance(DEFAULT_APPEARANCE); setPendingWorkspaces(null); setJoining(false);
   }, []);
 
   /** Sign out: the phone stops receiving this account's alerts, then forgets it. Local sign-out
@@ -232,7 +234,14 @@ export default function App() {
       onAccessNotes={(al) => c.accessNotes(al.id)} />
   ) : (
     <SettingsTab appearance={appearance} onAppearance={changeAppearance} experience={experience} person={person} device={status?.devices[0]}
-      circle={circle} consents={consents} pushRegistered={pushRegistered} onRegisterPush={() => { void registerForPush(c, { baseUrl: session.baseUrl, username: session.username }).then(setPushRegistered); }}
+      circle={circle} consents={consents} pushRegistered={pushRegistered} pushNote={pushNote}
+      onRegisterPush={() => {
+        setPushNote('Registering…');
+        void registerForPush(c, { baseUrl: session.baseUrl, username: session.username }).then((r) => {
+          setPushRegistered(r.registered);
+          setPushNote(r.registered ? 'Registered just now.' : r.reason ?? 'This phone could not be registered. Try again.');
+        });
+      }}
       username={session.username} server={session.baseUrl} onSignOut={() => { void signOut(); }} onPairWatch={() => setOverlay({ name: 'pair' })}
       onOpenCare={() => setTab('care')} onPickPhoto={pickPhoto} />
   );

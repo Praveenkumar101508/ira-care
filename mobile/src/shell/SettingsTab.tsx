@@ -22,7 +22,7 @@ const SECTIONS: { key: SettingsSection; title: string; words: string }[] = [
 export interface SettingsProps {
   appearance: Appearance; onAppearance: (a: Appearance) => void; experience: Experience;
   person?: Person; device?: Device; circle: CircleMember[]; consents: ConsentList | null;
-  pushRegistered: boolean | null; onRegisterPush: () => void;
+  pushRegistered: boolean | null; pushNote?: string | null; onRegisterPush: () => void;
   username: string; server: string; onSignOut: () => void; onPairWatch: () => void; onOpenCare: () => void;
   onPickPhoto: () => Promise<string | null>;
 }
@@ -139,6 +139,7 @@ export function SettingsTab(p: SettingsProps) {
             <Card>
               <Text style={[styles.h, { color: c.text }]}>This phone</Text>
               <Body>{p.pushRegistered === true ? 'This phone is registered for alerts.' : p.pushRegistered === false ? 'This phone is not registered for alerts yet.' : 'Checking…'}</Body>
+              {p.pushNote ? <Body testID="push-outcome">{p.pushNote}</Body> : null}
               <Muted>Alerts for the people you look after reach this phone through the care server; nothing is sent through a third party's cloud other than the phone maker's delivery service.</Muted>
               <BigButton label={p.pushRegistered ? 'Register again' : 'Register this phone'} color={c.notice} testID="register-push" onPress={p.onRegisterPush} />
             </Card>
