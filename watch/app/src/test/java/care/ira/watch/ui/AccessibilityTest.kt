@@ -11,8 +11,9 @@ import org.junit.Test
  * so it carries a description a screen reader says in full and is never shorter than
  * WatchTokens.Target; no text is smaller than WatchTokens.TextBody; no colour or size is named
  * outside WatchTokens; the main line is a live region; every screen scrolls. The emulator journey
- * then measures the drawn controls against its own floor (scripts/emulator/watch_smoke.py, at least
- * 44 dp tall, MIN_TARGET_DP). A real screen-reader pass on a watch is still owed.
+ * then measures the drawn controls against its own floor (scripts/emulator/watch_smoke.py: every
+ * home-screen button at least 44 dp tall, MIN_TARGET_DP). A real screen-reader pass on a watch is
+ * still owed.
  */
 class AccessibilityTest {
     private val ui = File("src/main/java/care/ira/watch/ui")
