@@ -11,3 +11,10 @@
   `scripts/ci/check_staged_files.py`).
 - **Evidence:** numbers are reported exactly as measured. Failures are not hidden, and the product is never
   described as clinically validated.
+- **Merging:** main is protected and its required checks cannot be bypassed, by anyone. A pull request is merged
+  only when every check on it is green, including the native checks (Wear OS and AOSP emulators, phone emulator,
+  iOS simulator) when they run; when all are green it is merged without waiting for further approval. Anything
+  red or still running blocks the merge: fix the cause, or re-run the job if it is an infrastructure flake (for
+  example a Maven 429), until it is green. Never merge around a red check, never push an empty commit to
+  re-trigger CI, and never change repository settings to get past a check. Each merge is reported in one line
+  with why it was safe.
