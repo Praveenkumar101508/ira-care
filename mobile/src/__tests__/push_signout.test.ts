@@ -44,7 +44,7 @@ beforeEach(async () => {
 test('signing out online unregisters this phone, confirms it, and takes the notifications off the screen', async () => {
   const calls: string[] = [];
   const client = online(calls);
-  expect(await registerForPush(client as never, ada)).toBe(true);
+  expect(await registerForPush(client as never, ada)).toEqual({ registered: true });
   expect(await loadPushToken()).toBe(TOKEN);
   expect(await unregisterForPush(client as never, ada)).toBe('confirmed');
   expect(calls).toEqual([`reg ${TOKEN}`, `unreg ${TOKEN}`]);
@@ -78,7 +78,7 @@ test('the same account signing in again revokes the pending token before registe
   await unregisterForPush(offline(calls) as never, ada, 20);
   calls.length = 0;
   const client = online(calls);
-  expect(await registerForPush(client as never, ada)).toBe(true);
+  expect(await registerForPush(client as never, ada)).toEqual({ registered: true });
   expect(calls).toEqual([`unreg ${TOKEN}`, `reg ${TOKEN}`]);
   expect(await loadPendingRevocation()).toBeNull();
 });
@@ -90,7 +90,7 @@ test('another account on the same phone registers the token, which hands it over
   calls.length = 0;
   const client = online(calls);
   expect(await settlePendingRevocation(client as never, ben)).toBe('kept');   // not ben's revocation to make
-  expect(await registerForPush(client as never, ben)).toBe(true);
+  expect(await registerForPush(client as never, ben)).toEqual({ registered: true });
   expect(calls).toEqual([`reg ${TOKEN}`]);                                     // the server revokes ada's rows for it
   expect(await loadPendingRevocation()).toBeNull();
 });
