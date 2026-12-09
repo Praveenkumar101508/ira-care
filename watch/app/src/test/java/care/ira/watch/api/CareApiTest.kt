@@ -1,6 +1,7 @@
 package care.ira.watch.api
 
 import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.SocketPolicy
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -197,5 +198,24 @@ class CareApiSosTest {
         assertEquals("/api/v1/care/devices/me/sos/stream", server.takeRequest().path)
         server.enqueue(MockResponse().setResponseCode(401))
         assertTrue(api.sosStream { } is ApiOutcome.Unauthorised)
+    }
+
+    /**
+     * A stream that goes silent is a dead link, not a quiet one: the server writes a heartbeat every
+     * 30 s, so nothing for longer than the stream's read timeout means the connection died without a
+     * close. The call must come back as Offline so the service reconnects, instead of waiting for ever
+     * (the owner's Galaxy Watch 4 showed "Help request received" and never who was coming, 8 December 2026).
+     */
+    @Test
+    fun `a silent sos stream times out as offline so the watch reconnects`() {
+        val quick = CareApi(server.url("/").toString().trimEnd('/'), { token }, streamReadTimeoutMs = 300)
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        val started = System.nanoTime()
+        val out = quick.sosStream { }
+        val tookMs = (System.nanoTime() - started) / 1_000_000
+        assertTrue("got $out", out is ApiOutcome.Offline)
+        assertTrue("took $tookMs ms", tookMs < 5_000)
+        // Production waits three heartbeats, never nothing: a timeout of zero would hold a dead link open.
+        assertEquals(90_000L, CareApi.STREAM_READ_TIMEOUT_MS)
     }
 }
