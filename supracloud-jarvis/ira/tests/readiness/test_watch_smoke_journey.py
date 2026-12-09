@@ -309,7 +309,8 @@ def test_workflow_passes_the_steps_input_and_uploads_evidence():
     emu = next(s for s in steps if "android-emulator-runner" in s.get("uses", ""))
     assert "--steps" in emu["with"]["script"] and "inputs.steps" in emu["with"]["script"]
     assert any("upload-artifact" in s.get("uses", "") for s in steps)
-    assert json.dumps(doc["jobs"]["wear-emulator"]["timeout-minutes"]) == "60"
+    # 60 minutes cut run 48217125002 off at 73 steps, before the accessibility check (the buttons group).
+    assert json.dumps(doc["jobs"]["wear-emulator"]["timeout-minutes"]) == "80"
 
 
 # --------------------------------------------------------------------------- host network wait
@@ -918,10 +919,15 @@ def test_the_test_server_now_line_is_read_below_the_fold_and_a_bottom_edge_butto
     text = SCRIPT.read_text(encoding="utf-8")
     opened = text[text.index("def test_server_screen("):text.index("def read_now_line(")]
     assert "self.read_now_line()" in opened
-    reader = text[text.index("def read_now_line("):text.index("def back_to_pairing(")]
-    assert '.startswith("Now: ")' in reader and reader.count('"input", "swipe"') == 2, "scrolls down to the line and back up"
+    reader = text[text.index("def read_message_line("):text.index("def back_to_pairing(")]
+    assert reader.count('"input", "swipe"') == 2, "scrolls down to the line and back up"
+    assert 'self.read_message_line(lambda text: text.startswith("Now: "))' in text
+    # The refusal after Save is the same line, read the same way (run 48217125002: never on screen).
+    refused = text[text.index('bad = "http://example.com/not-the-server"'):text.index('"test_server_refuses_bad_address"')]
+    assert "self.read_message_line(lambda text: text in TEST_SERVER_REFUSALS)" in refused
     scroller = text[text.index("def scroll_to_text("):text.index("def inject_fall(")]
     assert "on_screen(n, size)" in scroller, "a found button is lifted off the bottom edge before it is returned"
+    assert "return n if on_screen(n, size) else None" in scroller, "a button that stays off the screen is not returned as reachable"
     assert 'self.step("about_shown", title is not None, t0, tapped=tapped, button_bounds=' in text
     # on_screen: the bottom tenth of the face is the edge.
     assert smoke.on_screen({"bounds": "[40,400][414,444]"}, (454, 454)) is False

@@ -103,7 +103,9 @@ jobs:
     runs-on: ubuntu-latest
     # Round 9: the extended journey waits twice for the face to go quiet (the server shows a closed
     # SOS for ten minutes), so the whole run is about 50 minutes; standard runners are free here.
-    timeout-minutes: 60
+    # The buttons group (December 2026) adds about eight minutes: run 48217125002 reached 73 steps in
+    # 58 minutes and was cut off at 60 before the accessibility check.
+    timeout-minutes: 80
     services:
       postgres:
         image: pgvector/pgvector:pg16

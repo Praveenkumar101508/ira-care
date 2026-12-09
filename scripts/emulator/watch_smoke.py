@@ -858,14 +858,16 @@ class AdbWrist:
             n = look()
             if n is not None:
                 # Drawn, but on the round face's bottom edge, where a tap misses (run 48204489053: About was
-                # tapped there and nothing opened): a short swipe lifts it, up to three times.
+                # tapped there and nothing opened): a short swipe lifts it, up to three times. A node that
+                # stays off the screen (empty bounds: laid out past the bottom of a column that does not
+                # scroll, run 48217125002) is not reachable, and is not returned as if it were.
                 for _ in range(3):
                     if on_screen(n, size):
-                        break
+                        return n
                     self.s.adb("shell", "input", "swipe", "227", "300", "227", "180", "300")
                     time.sleep(1.5)
                     n = look() or n
-                return n
+                return n if on_screen(n, size) else None
             self.s.adb("shell", "input", "swipe", "227", "400", "227", "120", "300")
             time.sleep(1.5)
         return look()
@@ -1635,19 +1637,25 @@ class Smoke:
         return title, now_line
 
     def read_now_line(self) -> str | None:
-        """The Test server screen's "Now: …" line. It comes after Back, below the fold of a 454 px face (run
-        48204489053: the dump holds only what is drawn), so the screen is scrolled down to it, read, and
-        scrolled back up so the buttons above are where the next press expects them."""
+        """The Test server screen's "Now: …" line (its message line before anything is saved)."""
+        return self.read_message_line(lambda text: text.startswith("Now: "))
+
+    def read_message_line(self, wanted) -> str | None:
+        """The Test server screen's message line (the stored address, then what Save said), as the first text
+        `wanted` accepts. On the base build it comes after Back, below the fold of a 454 px face (runs
+        48204489053 and 48217125002: the dump holds only what is drawn), so when it is not on screen the
+        screen is scrolled down to it, read, and scrolled back up so the buttons above are where the next
+        press expects them. On a build that draws the line above the field it is read without a swipe."""
         size = screen_size(self.adb("shell", "wm", "size", check=False)) or (454, 454)
         w, h = size
         line, swipes = None, 0
         for swipes in range(4):
-            line = next((n.get("text") for n in self.dump() if (n.get("text") or "").startswith("Now: ")), None)
+            line = next((n.get("text") for n in self.dump() if wanted(n.get("text") or "")), None)
             if line is not None:
                 break
             self.adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.7)), str(w // 2), str(int(h * 0.4)), "300", check=False)
             time.sleep(1)
-        for _ in range(swipes + 1):   # back to the top (one more than down: over-scrolling is harmless)
+        for _ in range(swipes):   # back to the top, as far as it went down
             self.adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.4)), str(w // 2), str(int(h * 0.7)), "300", check=False)
             time.sleep(1)
         return line
@@ -1704,10 +1712,11 @@ class Smoke:
         reason = None
         deadline = time.time() + 30
         while reason is None and time.time() < deadline:
-            nodes = self.dump()
-            reason = next((n.get("text") for n in nodes if n.get("text") in TEST_SERVER_REFUSALS), None)
+            # The reason is the message line, which the base build draws below Back (run 48217125002).
+            reason = self.read_message_line(lambda text: text in TEST_SERVER_REFUSALS)
             if reason is None:
                 time.sleep(2)
+        nodes = self.dump()
         still = find(nodes, text=TEST_SERVER_TITLE) is not None
         self.save_dump("test_server_refused")
         shot = self.shot("test_server_refused")
