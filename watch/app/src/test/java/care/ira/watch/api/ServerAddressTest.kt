@@ -13,6 +13,8 @@ class ServerAddressTest {
     fun `an https address is taken and tidied`() {
         assertEquals("https://calm-river-1234.trycloudflare.com", ok("https://calm-river-1234.trycloudflare.com"))
         assertEquals("https://calm-river-1234.trycloudflare.com", ok("  HTTPS://Calm-River-1234.TryCloudflare.com/  "))
+        // A space after each dot, as Galaxy keyboards type it.
+        assertEquals("https://calm-river-1234.trycloudflare.com", ok("https://calm-river-1234. trycloudflare. com"))
         assertEquals("https://care.example.org:8443", ok("https://care.example.org:8443"))
     }
 

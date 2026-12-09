@@ -49,9 +49,25 @@ class PairingStore(private val prefs: SharedPreferences, private val sealer: Sea
         private const val KEY_PERSON = "person_id"
         private const val KEY_PAIRED_AT = "paired_at_ms"
 
+        /**
+         * The code as the server expects it, from what was typed. Keyboards change what is typed:
+         * they capitalise the first letter ("Cp1") and put a space after each "." (Galaxy phone
+         * and watch keyboards, 8 December 2026). A code never holds a space and always starts
+         * with lower-case "cp1", so every space and line break is dropped and the prefix is put
+         * back in lower case. The rest is left as typed: its letters are case-sensitive.
+         */
+        fun normalise(text: String): String {
+            val joined = text.filterNot { it.isWhitespace() }
+            return if (joined.length >= 4 && joined.substring(0, 4).equals("cp1.", ignoreCase = true)) {
+                "cp1." + joined.substring(4)
+            } else {
+                joined
+            }
+        }
+
         /** Pairing codes look like `cp1.<scope>.<SECRET>`: three dot-separated parts. */
         fun looksLikePairingCode(text: String): Boolean {
-            val parts = text.trim().split(".")
+            val parts = normalise(text).split(".")
             return parts.size == 3 && parts[0] == "cp1" && parts[1].isNotEmpty() && parts[2].length >= 6
         }
     }

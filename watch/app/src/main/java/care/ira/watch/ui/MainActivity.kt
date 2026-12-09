@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,6 +50,7 @@ import care.ira.watch.outbox.SosState
 import care.ira.watch.checkin.ReminderButtons
 import care.ira.watch.checkin.ReminderChoice
 import care.ira.watch.outbox.VisitState
+import care.ira.watch.pairing.PairingHint
 import care.ira.watch.pairing.PairingStore
 import care.ira.watch.pairing.Unpairing
 import care.ira.watch.service.CareDependencies
@@ -118,44 +120,69 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun PairingScreen(deps: CareDependencies, onTestServer: (() -> Unit)? = null) {
-        var code by remember { mutableStateOf("") }
+        // A TextFieldValue, not a String: it keeps the keyboard's composing word (WatchFieldOptions).
+        var code by remember { mutableStateOf(TextFieldValue("")) }
         var message by remember { mutableStateOf("") }
         val scope = rememberCoroutineScope()
+        val pair: () -> Unit = {
+            scope.launch {
+                message = "Pairing…"
+                val outcome = withContext(Dispatchers.IO) { deps.api.pair(PairingStore.normalise(code.text), BuildConfig.VERSION_NAME) }
+                message = when (outcome) {
+                    is ApiOutcome.Ok -> {
+                        deps.pairing.save(outcome.value.deviceToken, outcome.value.id, outcome.value.personId)
+                        deps.status.value = deps.status.value.copy(paired = true)
+                        CareForegroundService.start(this@MainActivity)
+                        SyncWorker.schedule(this@MainActivity)
+                        "Paired."
+                    }
+                    is ApiOutcome.Offline -> "No connection. Try again."
+                    is ApiOutcome.Unauthorised, is ApiOutcome.Failed -> "That code was not recognised."
+                }
+            }
+        }
+        // Scrolls, like UnpairScreen: with the Keyboard button the screen is taller than a small
+        // round face. The field and Pair stay at the top, where they were.
         Column(
-            modifier = Modifier.fillMaxSize().padding(12.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 28.dp),
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(getString(R.string.pair_title), fontSize = 16.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
             Text(getString(R.string.pair_hint), fontSize = 12.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
-            androidx.compose.foundation.text.BasicTextField(
-                value = code, onValueChange = { code = it }, singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp),
-                modifier = Modifier.fillMaxWidth(),
+            WatchTextField(
+                value = code,
+                onValueChange = { code = it },
+                description = "Code from the family app",
+                placeholder = "Tap here to type",
+                onDone = { if (PairingStore.looksLikePairingCode(code.text)) pair() },
             )
             Spacer(Modifier.height(8.dp))
             Button(
-                enabled = PairingStore.looksLikePairingCode(code),
-                onClick = {
-                    scope.launch {
-                        message = "Pairing…"
-                        val outcome = withContext(Dispatchers.IO) { deps.api.pair(code.trim(), BuildConfig.VERSION_NAME) }
-                        message = when (outcome) {
-                            is ApiOutcome.Ok -> {
-                                deps.pairing.save(outcome.value.deviceToken, outcome.value.id, outcome.value.personId)
-                                deps.status.value = deps.status.value.copy(paired = true)
-                                CareForegroundService.start(this@MainActivity)
-                                SyncWorker.schedule(this@MainActivity)
-                                "Paired."
-                            }
-                            is ApiOutcome.Offline -> "No connection. Try again."
-                            is ApiOutcome.Unauthorised, is ApiOutcome.Failed -> "That code was not recognised."
-                        }
-                    }
-                },
+                enabled = PairingStore.looksLikePairingCode(code.text),
+                onClick = pair,
             ) { Text(getString(R.string.pair_button)) }
+            // Says why Pair is still grey, rather than nothing happening (8 December 2026).
+            val typedHint = PairingHint.of(code.text)
+            if (typedHint.isNotEmpty() && message.isEmpty()) Text(typedHint, fontSize = 11.sp, textAlign = TextAlign.Center, color = Color(0xFFB0BEC5))
             if (message.isNotEmpty()) Text(message, fontSize = 12.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(6.dp))
+            // The watch keyboard does not reach the field above on Galaxy watches (WatchKeyboard):
+            // this opens Wear OS's own input screen instead. A code it returns goes into the field
+            // and, when it has the shape of a pairing code, pairing starts straight away, so nobody
+            // has to scroll back up to Pair on a small face.
+            KeyboardButton(
+                title = "Code from the family app",
+                description = "Type the code on the watch keyboard",
+                onText = { typed ->
+                    code = fieldValue(typed)
+                    val looksRight = PairingStore.looksLikePairingCode(typed)
+                    message = if (looksRight) "" else "That does not look like a code. Check it and try again."
+                    if (looksRight) pair()
+                },
+                onUnavailable = { message = "No keyboard on this watch. Use the box above." },
+            )
             if (onTestServer != null) {
                 Spacer(Modifier.height(4.dp))
                 Button(
