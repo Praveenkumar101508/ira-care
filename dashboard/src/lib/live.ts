@@ -48,7 +48,7 @@ export interface LiveStatus {
   refused?: number;
 }
 
-/** Statuses that mean "not for you", not "not reachable" (D-135). */
+/** Statuses that mean "not for you", not "not reachable" (D-139). */
 export const REFUSED_STATUSES = new Set([403, 404, 410]);
 
 export function liveWords(s: LiveStatus, now = new Date()): { state: 'live' | 'reconnecting' | 'offline' | 'loading' | 'refused'; words: string } {

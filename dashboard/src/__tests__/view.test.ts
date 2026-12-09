@@ -1,5 +1,5 @@
 import type { Alert, Checkin, Reading } from '@/lib/types';
-import { visitWindowProblem, alertWords, byDay, checkinCounts, isSampleAlert, isSampleReading, polyline, series, sortAlerts, timeAgo, worstOpenAlert } from '@/lib/view';
+import { visitWindowProblem, alertWords, byDay, checkinCounts, isSampleAlert, isSampleDevice, isSampleReading, polyline, realWatchesFirst, series, sortAlerts, timeAgo, watchWords, worstOpenAlert } from '@/lib/view';
 
 const base: Alert = {
   id: 'a', person_id: 'p1', kind: 'low_battery', severity: 'notice', status: 'open', opened_at: '2026-11-21T10:00:00Z',
@@ -155,4 +155,23 @@ test('seeded sample data is recognised by its source or flag; a real watch readi
   expect(isSampleAlert({ ...base, details: { demo: true } })).toBe(true);
   expect(isSampleAlert({ ...base, details: { summary: 'real' } })).toBe(false);
   expect(isSampleAlert({ ...base, details: null as unknown as Record<string, unknown> })).toBe(false);
+});
+
+
+test('a sample watch is told from a real one by the seed\'s marks, listed last and said to be a sample', () => {
+  const sample = { id: 's', status: 'paired', battery_percent: 82, on_wrist: true, last_sync_at: new Date().toISOString(), sample: true, app_version: 'demo-seed' };
+  const real = { id: 'r', status: 'paired', battery_percent: 61, on_wrist: true, last_sync_at: new Date().toISOString(), sample: false, app_version: '0.9' };
+  expect(isSampleDevice(sample)).toBe(true);
+  expect(isSampleDevice({ app_version: 'demo-seed' })).toBe(true);   // an older server that does not send the flag
+  expect(isSampleDevice(real)).toBe(false);
+  expect(isSampleDevice(undefined)).toBe(false);
+  expect(realWatchesFirst([sample, real]).map((d) => d.id)).toEqual(['r', 's']);
+  expect(watchWords(sample)).toMatch(/^Sample watch \(seeded data, not a real watch\): paired, battery 82 %/);
+  expect(watchWords(real)).toMatch(/^paired, battery 61 %/);
+});
+
+test('an alert the server marks as sample is a sample alert, as is one whose details say so', () => {
+  expect(isSampleAlert({ ...base, sample: true })).toBe(true);
+  expect(isSampleAlert({ ...base, details: { sample: true } })).toBe(true);
+  expect(isSampleAlert({ ...base, sample: false })).toBe(false);
 });

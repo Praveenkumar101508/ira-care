@@ -8,7 +8,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,7 +17,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -30,9 +28,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.wear.compose.material.Button
-import androidx.wear.compose.material.ButtonDefaults
 import androidx.wear.compose.material.Text
 import care.ira.watch.BuildConfig
 
@@ -109,7 +104,7 @@ fun WatchTextField(
     description: String,
     placeholder: String,
     onDone: () -> Unit = {},
-    fontSize: TextUnit = 12.sp,
+    fontSize: TextUnit = WatchTokens.TextBody,
 ) {
     BasicTextField(
         value = value,
@@ -117,19 +112,19 @@ fun WatchTextField(
         singleLine = true,
         keyboardOptions = WatchFieldOptions,
         keyboardActions = KeyboardActions(onDone = { onDone() }),
-        textStyle = TextStyle(color = Color.White, fontSize = fontSize),
-        cursorBrush = SolidColor(Color.White),
-        // At least 44 dp tall, like every control (AccessibilityTest): at 11 sp with 8 dp of padding the box
+        textStyle = TextStyle(color = WatchTokens.Text, fontSize = fontSize),
+        cursorBrush = SolidColor(WatchTokens.Text),
+        // As tall as every control (AccessibilityTest, WatchTokens.Target): at 11 sp with 8 dp of padding the box
         // was 42 dp, under the emulator journey's minimum (run 48204489053, the test-server screen).
-        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics { contentDescription = description },
+        modifier = Modifier.fillMaxWidth().heightIn(min = WatchTokens.Target).semantics { contentDescription = description },
         decorationBox = { inner ->
             Box(
-                Modifier.fillMaxWidth().heightIn(min = 44.dp)
-                    .border(1.dp, Color.Gray, RoundedCornerShape(10.dp))
+                Modifier.fillMaxWidth().heightIn(min = WatchTokens.Target)
+                    .border(1.dp, WatchTokens.Muted, RoundedCornerShape(10.dp))
                     .padding(horizontal = 8.dp, vertical = 8.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (value.text.isEmpty()) Text(placeholder, color = Color.Gray, fontSize = fontSize)
+                if (value.text.isEmpty()) Text(placeholder, color = WatchTokens.Muted, fontSize = fontSize)
                 inner()
             }
         },
@@ -154,7 +149,8 @@ fun KeyboardButton(
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         WatchKeyboard.result(result.data)?.let(onText)
     }
-    Button(
+    BigButton(
+        label = "Keyboard", description = description, colour = WatchTokens.Notice,
         onClick = {
             try {
                 launcher.launch(WatchKeyboard.intent(title))
@@ -162,7 +158,5 @@ fun KeyboardButton(
                 onUnavailable()
             }
         },
-        colors = ButtonDefaults.secondaryButtonColors(),
-        modifier = Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = description },
-    ) { Text("Keyboard", fontSize = 13.sp) }
+    )
 }

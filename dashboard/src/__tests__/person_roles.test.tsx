@@ -1,6 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
 import type { Permissions } from '@/lib/types';
+import { ApiError } from '@/lib/api';
+let quiet = false;
 
 let tab = 'plan';
 vi.mock('next/navigation', () => ({ useParams: () => ({ id: 'p1' }), useSearchParams: () => new URLSearchParams(`tab=${tab}`) }));
@@ -27,6 +29,7 @@ const fakeApi = {
   profile: vi.fn(async () => null), reminders: vi.fn(async () => []), transcripts: vi.fn(async () => []),
   visits: vi.fn(async () => [{ id: 'v1', person_id: 'p1', status: 'planned', planned_start: soon, planned_end: soon, carer_name: 'Sravani', purpose: '', outcome: '', handover: '', notes: '', tasks: [] }]),
   permissions: vi.fn(async () => { if (perms === 'fail') throw new Error('503'); return perms; }),
+  askNow: vi.fn(async () => { if (quiet) throw new ApiError(409, 'It is quiet hours (22:00 to 07:00); IRA will not ask until they end.'); return { id: 'c1' }; }),
   carePlan: vi.fn(async () => ({ id: 'c', person_id: 'p1', version: 1, goals: 'Stay at home', support: '', routine: [], risks: '', emergency: '', review_on: null, reason: 'First', author_user_id: null, author_name: 'M', created_at: '2026-11-25T10:00:00Z' })),
   carePlanHistory: vi.fn(async () => []),
 };
@@ -89,4 +92,28 @@ test('transcripts are asked for on the IRA tab only, where they are shown', asyn
   render(<PersonPage />);
   await screen.findByTestId('memory-rights');
   await waitFor(() => expect(fakeApi.transcripts).toHaveBeenCalled());
+});
+
+/** The owner's list, 8 December 2026: "no Check in now button for carers". The server has always had the
+ *  route (POST /people/{id}/checkins/ask-now, for anyone who may act); the dashboard never offered it. */
+test('a carer and a manager can ask IRA to check in now; a viewer is not offered it', async () => {
+  tab = 'overview'; perms = level('viewer'); quiet = false;
+  const { unmount } = render(<PersonPage />);
+  await screen.findByTestId('overview-tab');
+  expect(screen.queryByTestId('check-in-now')).toBeNull();
+  unmount();
+  perms = level('member');
+  render(<PersonPage />);
+  const button = await screen.findByTestId('check-in-now');
+  expect(button).toHaveTextContent('Check in now');
+  fireEvent.click(button);
+  expect(await screen.findByTestId('check-in-now-result')).toHaveTextContent('IRA is asking now.');
+  expect(fakeApi.askNow).toHaveBeenCalledWith('p1');
+});
+
+test('inside quiet hours the refusal is shown in the server\'s words, not as a status number', async () => {
+  tab = 'overview'; perms = level('workspace_admin'); quiet = true;
+  render(<PersonPage />);
+  fireEvent.click(await screen.findByTestId('check-in-now'));
+  expect(await screen.findByTestId('check-in-now-result')).toHaveTextContent('It is quiet hours (22:00 to 07:00); IRA will not ask until they end.');
 });

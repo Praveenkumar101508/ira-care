@@ -88,6 +88,9 @@ export class Api {
     return this.req<{ alerts: Alert[] }>('GET', `/api/v1/care/alerts?${q}`).then((o) => o.alerts);
   }
   alert(id: string) { return this.req<Alert>('GET', `/api/v1/care/alerts/${id}`); }
+  /** Ask IRA to check in on this person now (POST /people/{id}/checkins/ask-now). Inside the person's
+   *  quiet hours the server refuses in words (quiet_hours), which the caller shows. */
+  askNow(personId: string, kind = 'wellbeing') { return this.req<Checkin>('POST', `/api/v1/care/people/${personId}/checkins/ask-now`, { kind }); }
   acknowledge(id: string, note: string, kind: 'on_my_way' | 'arrived' = 'on_my_way') { return this.req<Alert>('POST', `/api/v1/care/alerts/${id}/acknowledge`, { kind, note }); }
   updateHome(personId: string, body: HomeUpdate) { return this.req<Person>('PATCH', `/api/v1/care/people/${personId}`, body); }
   accessNotes(alertId: string) { return this.req<AccessNotes>('GET', `/api/v1/care/alerts/${alertId}/access-notes`); }
@@ -235,7 +238,7 @@ function fieldWords(field: unknown): string {
   return String(field).replace(/[_.]/g, ' ').trim();
 }
 
-/** The server's reason, in words (D-135: a refusal is explained, never shown as a bare status number).
+/** The server's reason, in words (D-139: a refusal is explained, never shown as a bare status number).
  *  The care API wraps every error as {error_code, message, safe_details?} (core/runtime/errors.py); a
  *  validation refusal names the fields it could not accept in safe_details.fields. Older shapes carry
  *  `detail` as a string or as {message}. With no words at all, the status is a detail after the words. */
