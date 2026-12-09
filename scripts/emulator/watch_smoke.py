@@ -3157,12 +3157,41 @@ class Smoke:
         label tapped and where the buttons were just before the tap."""
         w = self.wrist
         placed: dict = {}
-        if hasattr(w, "scroll_to_text"):
-            w.s.adb("shell", "input", "swipe", "227", "380", "227", "140", "300", check=False)
-            time.sleep(1.5)
-            placed = {n.get("content-desc") or n.get("text"): n.get("bounds")
-                      for n in w.s.dump() if any(k in (n.get("content-desc") or n.get("text") or "") for k in ("Unpair", "Keep paired"))}
-        return w.tap("Unpair. IRA stops", "Unpair"), placed
+        if not hasattr(w, "scroll_to_text"):
+            return w.tap("Unpair. IRA stops", "Unpair"), placed
+
+        def where() -> dict:
+            return {n.get("content-desc") or n.get("text"): n.get("bounds")
+                    for n in w.s.dump() if any(k in (n.get("content-desc") or n.get("text") or "") for k in ("Unpair", "Keep paired"))}
+
+        def confirmed() -> int:
+            out = self.adb("logcat", "-d", "-s", "IraUnpair:I", timeout=60, check=False)
+            return sum(1 for ln in out.splitlines() if "IraUnpair" in ln and "confirmed" in ln)
+
+        # A slow drag, not a 300 ms swipe: a swipe flings the list, and a tap that lands while the list
+        # is still moving only stops the fling and never reaches the button (run 48389202902, job
+        # 148608007309: the warning stayed on screen and the app logged no "confirmed"). Then wait
+        # until the buttons stand still in two dumps in a row before tapping.
+        w.s.adb("shell", "input", "swipe", "227", "380", "227", "140", "1200", check=False)
+        placed = where()
+        for _ in range(6):
+            time.sleep(0.8)
+            now = where()
+            if now == placed:
+                break
+            placed = now
+        before = confirmed()
+        tapped = None
+        # If the app did not log the confirm and the warning is still shown, the tap was lost: tap once
+        # more. Every tap is counted in the step's "confirm_taps", never hidden.
+        for attempt in range(2):
+            tapped = w.tap("Unpair. IRA stops", "Unpair")
+            self.confirm_taps = attempt + 1
+            if tapped is None or self.wait_until(lambda: confirmed() > before or None, 8):
+                break
+            if w.wait_text(UNPAIR_WARNING, 2) is None:
+                break
+        return tapped, placed
 
     def watch_log(self, lines: int = 600, keep: int = 40) -> list[str]:
         """The watch app's and the activity manager's recent log lines (what moved the screen)."""
@@ -3255,7 +3284,7 @@ class Smoke:
         t0 = time.time()
         tapped, placed = self.confirm_unpair()
         pairing = w.wait_text(PAIR_TITLE, min(self.a.ui_timeout, 90)) if tapped else None
-        attempts = [{"tapped": tapped, "buttons_placed": placed}]
+        attempts = [{"tapped": tapped, "buttons_placed": placed, "confirm_taps": getattr(self, "confirm_taps", 1)}]
         if pairing is None and hasattr(w, "scroll_to_text") and w.s.wait_for_app_screen(5, max_relaunch=0, desc_prefix=HELP_DESC) is not None:
             # The face went home and the watch never asked the server (job 141799041522, and runs
             # 46335670286 and 46341229896 before the unpair screen could scroll). Record what the watch
@@ -3265,7 +3294,7 @@ class Smoke:
             again = w.scroll_to_text(*UNPAIR_BUTTON)
             if again is not None and w.tap("Unpair watch…", "Unpair this watch") and w.wait_text(UNPAIR_WARNING, self.a.ui_timeout):
                 tapped, placed = self.confirm_unpair()
-                attempts.append({"tapped": tapped, "buttons_placed": placed})
+                attempts.append({"tapped": tapped, "buttons_placed": placed, "confirm_taps": getattr(self, "confirm_taps", 1)})
                 pairing = w.wait_text(PAIR_TITLE, self.a.ui_timeout) if tapped else None
         row = self.wait_until(lambda: next((d for d in self.devices() if str(d["id"]) == str(self.device["id"]) and d.get("status") == "revoked"), None), 60)
         notice = next((a for a in self.person_alerts() if a.get("kind") == "watch_unpaired"), None)
