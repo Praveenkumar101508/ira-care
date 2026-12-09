@@ -7,6 +7,7 @@ import { HOME_CARDS, nextVisit, nextVisitWords, openReminders, todaysVisits, typ
 import { deviceSummary, timeAgo } from '../model/format';
 import { REMINDER_WORDS, reminderTitle } from '../model/reminders';
 import { visitTitle } from '../model/visits';
+import { calmLine, type LastCheckin } from '../model/calm';
 import { BigButton, Body, Card, Muted, Screen, useColors } from '../ui';
 
 /** Shown in place of "No open alerts." while the server cannot be reached (G2.i). */
@@ -14,7 +15,7 @@ export const STALE_WORDS = 'Cannot reach the care server. Alerts may be out of d
 
 export interface HomeData {
   experience: Experience; memberships: Membership[]; people: Person[]; person?: Person; device?: Device;
-  alerts: Alert[]; visits: Visit[]; reminders: Reminder[]; lastCheckin?: { question_kind: string; status: string; scheduled_at: string; answer_summary: string } | null;
+  alerts: Alert[]; visits: Visit[]; reminders: Reminder[]; lastCheckin?: LastCheckin | null;
   cardOrder: string[]; error: string;
 }
 
@@ -22,6 +23,8 @@ export interface HomeActions {
   onHelp: () => void; onTalk: () => void; onAlerts: () => void; onCare: () => void; onSettings: () => void;
   onSwitchPerson: (p: Person) => void; onOnMyWay: (a: Alert) => void; onArrive: (v: Visit) => void; onDepart: (v: Visit) => void;
   onReminder: (r: Reminder, action: 'confirm' | 'snooze' | 'skip') => void;
+  /** Ask IRA to check in on the selected person now; absent when nobody is selected. */
+  onCheckInNow?: () => void;
 }
 
 /**
@@ -58,7 +61,14 @@ export function HomeTab({ d, a }: { d: HomeData; a: HomeActions }) {
     // The last refresh failed: what is on screen may be out of date, so it is not called well.
     <Card key="alerts-first" testID="card-stale"><Text style={{ color: c.urgent, fontSize: 16 }} maxFontSizeMultiplier={2}>{STALE_WORDS}</Text></Card>
   ) : (
-    <Card key="alerts-first" testID="card-alerts"><Text style={{ color: c.ok, fontSize: 16 }} maxFontSizeMultiplier={2}>No open alerts.</Text></Card>
+    // The calm home (docs/design/UI.md): one true line first, then the three things a family member does.
+    <Card key="alerts-first" testID="card-alerts">
+      <Text style={[styles.calm, { color: c.ok }]} maxFontSizeMultiplier={2} accessibilityRole="header" testID="calm-line">{calmLine(d.alerts, d.lastCheckin, d.person?.timezone)}</Text>
+      <Muted>No open alerts.</Muted>
+      {d.person && a.onCheckInNow ? <BigButton label="Check in now" color={c.ok} testID="home-check-in" hint={`Asks IRA to check in on ${name} now`} onPress={a.onCheckInNow} /> : null}
+      {d.person ? <BigButton label="Talk to IRA" color={c.notice} testID="home-talk" hint="Say anything; IRA listens and answers" onPress={a.onTalk} /> : null}
+      <BigButton label="Alerts" color={c.muted} testID="home-alerts" hint="Every alert, open and resolved" onPress={a.onAlerts} />
+    </Card>
   );
 
   const render = (key: string): React.ReactNode => {
@@ -126,6 +136,7 @@ const styles = StyleSheet.create({
   banner: { borderRadius: 14, padding: 16, marginBottom: 10 },
   bannerText: { color: '#fff', fontSize: 18, fontWeight: '700' },
   bannerDetail: { color: '#fff', fontSize: 16, marginTop: 4 },
+  calm: { fontSize: 22, fontWeight: '600', marginBottom: 4 },
   h: { fontSize: 18, fontWeight: '600', marginBottom: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 },

@@ -142,3 +142,22 @@ test('the tab bar names its four tabs and counts the alerts that need someone', 
   expect(tabs[2].props.accessibilityHint).toBe('2 need someone');
   expect(tabs[0].props.accessibilityState).toEqual({ selected: true });
 });
+
+test('with nothing open, family read one calm true line and the three big actions', () => {
+  const a = actions();
+  const calls: string[] = [];
+  const last = { question_kind: 'wellbeing', status: 'answered', scheduled_at: '2026-12-09T16:05:00+00:00', answer_summary: 'Said they were OK.' };
+  const r = mount(<HomeTab d={data({ experience: 'family', alerts: [], lastCheckin: last, person: { ...person, timezone: 'Europe/London' } })} a={{ ...a, onCheckInNow: () => { calls.push('checkin'); } }} />);
+  const tree = r.toJSON() as Node;
+  expect(text(byId(tree, 'calm-line'))).toBe('All is well · last check-in 4:05 pm');
+  press(r, 'home-check-in');
+  press(r, 'home-talk');
+  press(r, 'home-alerts');
+  expect([...calls, ...a.calls]).toEqual(['checkin', 'talk', 'alerts']);
+  // The line never says all is well when the last check-in had no answer.
+  const missed = render(<HomeTab d={data({ experience: 'family', alerts: [], lastCheckin: { ...last, status: 'missed' }, person: { ...person, timezone: 'Europe/London' } })} a={actions()} />);
+  expect(text(byId(missed, 'calm-line'))).toBe('No answer to the 4:05 pm check-in');
+  // Without a Check in now action (nobody selected) the button is not drawn.
+  const nobody = render(<HomeTab d={data({ experience: 'family', alerts: [], person: undefined })} a={actions()} />);
+  expect(byId(nobody, 'home-check-in')).toBeUndefined();
+});
