@@ -14,11 +14,15 @@ const person = (id: string, name: string) => ({
 });
 let onWrist: boolean | null = null;
 let failConsents = false;
+let refuseStatus: number | null = null;
+const memoryRows: never[] = [];
+const mayChange = true;
 let latestReadings: { kind: string; value: number; unit: string; recorded_at: string; source?: string }[] = [];
 const statusCalls: string[] = [];
 const fakeApi = {
   status: vi.fn(async (id: string) => {
     statusCalls.push(id);
+    if (refuseStatus) throw new ApiError(refuseStatus, refuseStatus === 404 ? 'Person not found.' : 'Not allowed.');
     return {
       person: person(id, id === 'p1' ? 'Praveen' : 'Uday'), latest_readings: latestReadings, open_alerts: [], last_checkin: null,
       devices: [{ id: 'd', platform: 'wearos', status: 'paired', battery_percent: 80, on_wrist: onWrist, background_sensor_permission: true, last_sync_at: new Date().toISOString() }],
@@ -28,14 +32,15 @@ const fakeApi = {
   alerts: vi.fn(async () => []), checkins: vi.fn(async () => ({ checkins: [], answers_included: false })), vitals: vi.fn(async () => []),
   routines: vi.fn(async () => []), medications: vi.fn(async () => []), medicationEvents: vi.fn(async () => []), circle: vi.fn(async () => []),
   settings: vi.fn(async () => null), consents: vi.fn(async () => { if (failConsents) throw new Error('503'); return { consents: [] }; }),
-  visits: vi.fn(async () => []), memory: vi.fn(async () => []), profile: vi.fn(async () => null), reminders: vi.fn(async () => []),
+  visits: vi.fn(async () => []), memory: vi.fn(async () => ({ memory: memoryRows, may_change: mayChange })), profile: vi.fn(async () => null), reminders: vi.fn(async () => []),
   transcripts: vi.fn(async () => []),
 };
 vi.mock('@/components/useApi', () => ({ useApi: () => ({ api: fakeApi, session: { role: 'member' }, ready: true }), canManage: () => false }));
 
 import PersonPage from '@/app/people/[id]/page';
+import { ApiError } from '@/lib/api';
 
-beforeEach(() => { statusCalls.length = 0; onWrist = null; failConsents = false; latestReadings = []; personId = 'p1'; vi.useFakeTimers({ shouldAdvanceTime: true }); });
+beforeEach(() => { statusCalls.length = 0; onWrist = null; failConsents = false; refuseStatus = null; latestReadings = []; personId = 'p1'; vi.useFakeTimers({ shouldAdvanceTime: true }); });
 afterEach(() => { vi.useRealTimers(); });
 
 test('an unknown wrist state is shown as unknown, never as on the wrist', async () => {
@@ -78,6 +83,20 @@ test('with the system healthy and nothing wrong, the headline says All well', as
   render(<PersonPage />);
   const h = await screen.findByTestId('headline');
   await waitFor(() => expect(h).toHaveTextContent(/^All well/));
+});
+
+
+test('a record the server refuses (404) says it is not available to this account and stops asking', async () => {
+  // The viewer opened a person outside their caseload (button sweep, 8 December 2026): the page said
+  // "Not connected: this record could not be loaded. Trying again." and kept retrying a definite refusal.
+  refuseStatus = 404;
+  render(<PersonPage />);
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('This record is not available to this account.');
+  expect(alert).not.toHaveTextContent(/Not connected|Trying again|404/);
+  const before = statusCalls.length;
+  await act(async () => { await vi.advanceTimersByTimeAsync(61_000); });
+  expect(statusCalls.length).toBe(before);
 });
 
 test('a seeded reading is labelled Sample reading on the record; a real watch reading is not', async () => {

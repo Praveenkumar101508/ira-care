@@ -1,5 +1,5 @@
 import type { Alert, Checkin, Reading } from '@/lib/types';
-import { alertWords, byDay, checkinCounts, isSampleAlert, isSampleDevice, isSampleReading, polyline, realWatchesFirst, series, sortAlerts, timeAgo, watchWords, worstOpenAlert } from '@/lib/view';
+import { visitWindowProblem, alertWords, byDay, checkinCounts, isSampleAlert, isSampleDevice, isSampleReading, polyline, realWatchesFirst, series, sortAlerts, timeAgo, watchWords, worstOpenAlert } from '@/lib/view';
 
 const base: Alert = {
   id: 'a', person_id: 'p1', kind: 'low_battery', severity: 'notice', status: 'open', opened_at: '2026-11-21T10:00:00Z',
@@ -135,6 +135,14 @@ test('the headline never says All well when the system cannot vouch for it', () 
   // A problem the person already has is still said first, with the system problem after it.
   const h = headline({ ...base, devices: [] }, null, now, { deliveryProblem: true });
   expect(h).toContain('no watch paired'); expect(h).toContain('not getting out');
+});
+
+
+test('a visit must end after it starts, said in words before anything is sent', () => {
+  expect(visitWindowProblem('2026-12-09T10:00', '2026-12-09T10:00')).toBe('The visit must end after it starts.');
+  expect(visitWindowProblem('2026-12-09T11:00', '2026-12-09T10:00')).toBe('The visit must end after it starts.');
+  expect(visitWindowProblem('', '2026-12-09T10:00')).toBe('Choose when the visit starts and ends.');
+  expect(visitWindowProblem('2026-12-09T10:00', '2026-12-09T10:30')).toBeNull();
 });
 
 test('seeded sample data is recognised by its source or flag; a real watch reading is not', () => {

@@ -17,9 +17,9 @@ import type {
   AccessEntry, Alert, Checkin, CircleMember, ConsentList, Device, HomeUpdate, InvitationOut, Medication, Memory, MedicationEvent, Person, PersonStatus, Reminder, Report, Routine, SafetySettings, SearchResponse, Transcript, Visit, VisitOutcome, CommunicationProfile, Permissions, CarePlan,
 } from '@/lib/types';
 import { VISIT_OUTCOME_WORDS } from '@/lib/types';
-import { VISIT_WORDS, alertWords, byDay, checkinCounts, circleWords, freshness, headline, isSampleDevice, isSampleReading, realWatchesFirst, series, sortAlerts, timeAgo, timeline, visitLine, watchWords, wristState } from '@/lib/view';
+import { VISIT_WORDS, alertWords, byDay, checkinCounts, circleWords, freshness, headline, isSampleDevice, isSampleReading, realWatchesFirst, series, sortAlerts, timeAgo, timeline, visitLine, watchWords, wristState, visitWindowProblem } from '@/lib/view';
 import { EMPTY, deviceStatusWords, reportWords, alertStatusWords, checkinKindWords, checkinStatusWords, confirmedViaWords, consentWords, doseWords, freshnessWords, grantedByWords, personStatusWords, readingWords, roleWords, routineWords, severityWords, sourceWords, timezoneWords } from '@/lib/words';
-import { LiveGate, REFRESH_MS, liveWords, settleAll, type LiveStatus } from '@/lib/live';
+import { LiveGate, REFRESH_MS, REFUSED_STATUSES, liveWords, settleAll, type LiveStatus } from '@/lib/live';
 
 /** What was looked at, in a reader's words; who looked, in their role's words rather than a raw identifier. */
 const ACCESS_WORDS: Record<string, string> = { vitals: 'readings', checkins: 'check-ins', medication: 'medication', transcripts: 'transcripts', access_notes: 'entry instructions', reports: 'reports', memory: 'what IRA remembers', alerts: 'alerts' };
@@ -60,6 +60,7 @@ export default function PersonPage() {
   const [settings, setSettings] = useState<SafetySettings | null>(null);
   const [consents, setConsents] = useState<ConsentList | null>(null);
   const [memory, setMemory] = useState<Memory[]>([]);
+  const [mayChangeMemory, setMayChangeMemory] = useState(true);
   const [transcripts, setTranscripts] = useState<Transcript[] | 'refused' | null>(null);
   const [access, setAccess] = useState<AccessEntry[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
@@ -76,6 +77,8 @@ export default function PersonPage() {
   const [busy, setBusy] = useState(false);
   const [asked, setAsked] = useState('');
   const [live, setLive] = useState<LiveStatus>({ lastOk: null, failures: 0 });
+  // Set once the server has refused this record outright (403, 404, 410): no further loads until the reader moves on.
+  const refusedRef = useRef(false);
   const [ops, setOps] = useState<{ monitoring_paused: boolean; delivery?: { delivery_problem: boolean } } | null>(null);
   const [partial, setPartial] = useState<string[]>([]);
   const [clock, setClock] = useState(() => new Date());
@@ -87,11 +90,11 @@ export default function PersonPage() {
     setStatus(null); setAlerts([]); setCheckins({ checkins: [], answers_included: false }); setVitals([]); setRoutines([]);
     setMeds([]); setMedEvents([]); setCircle([]); setSettings(null); setConsents(null); setMemory([]); setTranscripts(null);
     setAccess([]); setReports([]); setVisits([]); setCarePlan(null); setPlanHistory([]); setProfile(null); setReminders([]); setEntry(null); setFound(null);
-    setPairing(null); setError(''); setPartial([]); setLive({ lastOk: null, failures: 0 });
+    setPairing(null); setError(''); setPartial([]); setLive({ lastOk: null, failures: 0 }); refusedRef.current = false;
   }, [id]);
 
   const load = useCallback(async () => {
-    if (!api) return;
+    if (!api || refusedRef.current) return;
     const ticket = gate.current.begin();
     if (ticket === null) return; // a load for this person is already running
     try {
@@ -116,10 +119,12 @@ export default function PersonPage() {
       if (v.checkins) setCheckins(v.checkins); if (v.vitals) setVitals(v.vitals); if (v.routines) setRoutines(v.routines);
       if (v.medications) setMeds(v.medications); if (v.medicationEvents) setMedEvents(v.medicationEvents); if (v.circle) setCircle(v.circle);
       if (v.settings) setSettings(v.settings); if (v.consents) setConsents(v.consents); if (v.visits) setVisits(v.visits);
-      if (v.memory) setMemory(v.memory); if (v.profile) setProfile(v.profile); if (v.reminders) setReminders(v.reminders);
+      if (v.memory) { setMemory(v.memory.memory); setMayChangeMemory(v.memory.may_change); } if (v.profile) setProfile(v.profile); if (v.reminders) setReminders(v.reminders);
       if (v.access) setAccess(v.access); if (v.reports) setReports(v.reports);
       if (tab === 'plan' && 'plan' in v) setCarePlan(v.plan ?? null); if (v.planHistory) setPlanHistory(v.planHistory);
-      if (tab === 'ira' || tab === 'overview') {
+      // Transcripts are shown on the IRA tab only, so they are asked for there only: a refused
+      // request on every other tab would be noise in the access log and on the screen.
+      if (tab === 'ira') {
         try {
           const t = await api.transcripts(id);
           if (gate.current.current(ticket)) setTranscripts(t);
@@ -132,7 +137,11 @@ export default function PersonPage() {
     } catch (e) {
       if (!gate.current.current(ticket)) return;
       if (e instanceof ApiError && e.status === 401) { window.location.href = '/login'; return; }
-      setLive((l) => ({ ...l, failures: l.failures + 1 }));
+      // A refusal (not for this account) is final: said once, in words, and not asked again (D-139).
+      // A connection problem is retried, and the record says it is trying.
+      const refused = e instanceof ApiError && REFUSED_STATUSES.has(e.status) ? e.status : undefined;
+      if (refused !== undefined) refusedRef.current = true;
+      setLive((l) => ({ ...l, failures: l.failures + 1, ...(refused !== undefined ? { refused } : {}) }));
       setError(e instanceof ApiError ? e.message : 'Could not load.');
     } finally {
       gate.current.end(ticket);
@@ -453,10 +462,12 @@ export default function PersonPage() {
       {tab === 'ira' && (
         <div className="card">
           <strong>What IRA remembers (summaries, never the person&apos;s words)</strong>
-          <p className="muted">The person or their representative can change or clear any day. An edited day is marked.</p>
+          <p className="muted" data-testid="memory-rights">{mayChangeMemory
+            ? 'The person or their representative can change or clear any day. An edited day is marked.'
+            : 'Only the person or their representative can change or clear a day; this account reads. An edited day is marked.'}</p>
           {memory.length === 0 ? <p className="muted">{EMPTY.memory}</p> : (
             <table><tbody>{memory.map((m) => (
-              <MemoryRow key={m.day} m={m} busy={busy} onSave={(summary) => act(() => api!.editMemory(id, m.day, summary))} onForget={() => act(() => api!.forgetMemory(id, m.day))} />
+              <MemoryRow key={m.day} m={m} busy={busy} mayChange={mayChangeMemory} onSave={(summary) => act(() => api!.editMemory(id, m.day, summary))} onForget={() => act(() => api!.forgetMemory(id, m.day))} />
             ))}</tbody></table>
           )}
         </div>
@@ -669,11 +680,14 @@ function PlanVisit({ circle, onPlan, busy }: { circle: CircleMember[]; onPlan: (
   const [member, setMember] = useState('');
   const [purpose, setPurpose] = useState('');
   const [tasks, setTasks] = useState('');
+  const [problem, setProblem] = useState('');
   const carers = circle.filter((m) => m.active !== false);
   return (
     <form className="card" onSubmit={(e) => {
       e.preventDefault();
-      if (!start || !end) return;
+      const why = visitWindowProblem(start, end);
+      setProblem(why ?? '');
+      if (why) return;
       const chosen = carers.find((m) => m.id === member);
       onPlan({ planned_start: new Date(start).toISOString(), planned_end: new Date(end).toISOString(), carer_member_id: member || null,
         carer_name: chosen?.display_name ?? '', purpose, tasks: tasks.split('\n').map((t) => t.trim()).filter(Boolean) });
@@ -688,6 +702,7 @@ function PlanVisit({ circle, onPlan, busy }: { circle: CircleMember[]; onPlan: (
       <label>Purpose <input value={purpose} onChange={(e) => setPurpose(e.target.value)} maxLength={200} /></label>
       <label>Tasks, one per line <textarea value={tasks} onChange={(e) => setTasks(e.target.value)} rows={3} /></label>
       <button type="submit" disabled={busy}>Plan the visit</button>
+      {problem ? <p className="error" role="alert">{problem}</p> : null}
       <p className="muted">With no arrival, the server marks the visit late after the set minutes (a notice) and missed at the window&apos;s end (an alert), and IRA asks the person an extra check-in.</p>
     </form>
   );
@@ -771,7 +786,7 @@ function RemindersCard({ reminders, busy, onAdd, onAct }: { reminders: Reminder[
   );
 }
 
-function MemoryRow({ m, busy, onSave, onForget }: { m: Memory; busy: boolean; onSave: (summary: string) => void; onForget: () => void }) {
+function MemoryRow({ m, busy, mayChange, onSave, onForget }: { m: Memory; busy: boolean; mayChange: boolean; onSave: (summary: string) => void; onForget: () => void }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(m.summary);
   return (
@@ -780,8 +795,10 @@ function MemoryRow({ m, busy, onSave, onForget }: { m: Memory; busy: boolean; on
       <td style={{ whiteSpace: 'pre-line' }}>{editing ? <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} style={{ width: '100%' }} aria-label={`What IRA remembers for ${m.day}`} /> : m.summary}</td>
       <td className="muted">{m.exchanges} exchanges</td>
       <td className="row">
-        {editing ? <button disabled={busy} onClick={() => { onSave(text); setEditing(false); }}>Save</button> : <button disabled={busy} onClick={() => setEditing(true)}>Change</button>}
-        <button disabled={busy} onClick={onForget}>Clear this day</button>
+        {mayChange ? (<>
+          {editing ? <button disabled={busy} onClick={() => { onSave(text); setEditing(false); }}>Save</button> : <button disabled={busy} onClick={() => setEditing(true)}>Change</button>}
+          <button disabled={busy} onClick={onForget}>Clear this day</button>
+        </>) : null}
       </td>
     </tr>
   );
