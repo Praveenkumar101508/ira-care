@@ -113,7 +113,9 @@ async def build(conn, now: Optional[dt.datetime] = None, *, visible: Optional[se
             reasons.append("a responder said they were coming and has not arrived")
         if any(v["person_id"] == str(p["id"]) and v["state"] == "overdue" for v in visits):
             reasons.append("a visit is late or did not happen")
-        if p["id"] in quiet_people:
+        # A sample-only person's check-ins go to the seed's sample watch, which never answers: no reason either
+        # (found when the sample test ran after 09:00 UTC, past the default wake time plus its grace).
+        if p["id"] in quiet_people and p["id"] not in sample_people:
             reasons.append("no check-in answered since the usual wake time")
         if reasons:
             attention.append({"person_id": str(p["id"]), "person_name": name(p["id"]), "reasons": reasons})

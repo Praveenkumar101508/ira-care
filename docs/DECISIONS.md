@@ -2698,7 +2698,9 @@ kept escalating, because the scheduler asks the seeded people and the sample wat
 - The status, overview and alert routes return `sample` on each device and alert. Alerts of a sample-only person are
   sample alerts: still listed and still resolvable, but never a reason for attention on the overview, and the overview
   says how many it set aside and why ("seeded data, nobody is in danger"). An alert raised through a sample watch for
-  a person who also has a real watch is a real alert, because the person is real.
+  a person who also has a real watch is a real alert, because the person is real. Their check-ins go to the sample
+  watch, which never answers, so "no check-in answered since the usual wake time" is not a reason for them either;
+  a late or missed visit still is.
 - The person page lists each paired watch separately, real watches first, the sample one named "Sample watch" with
   the words "seeded sample data, not a real watch". The summary line describes the real watch when there is one.
 - Carers with `can_act` get a "Check in now" button on the person page; it calls the existing ask-now route and shows
