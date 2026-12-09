@@ -39,7 +39,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from adbkit import (  # noqa: E402
     ALL_WELL_WORDS, STALE_WORDS, WEARER_ONLY_IDS, adb_text, app_sessions, carer_home_problems, control_outcome, find_id, has_text,
-    is_selected, nothing_revealed_problems, offline_problems, person_record_problems, plan_problems, recovered_problems,
+    is_selected, nothing_revealed_problems, under_tab_bar, offline_problems, person_record_problems, plan_problems, recovered_problems,
     revocation_problems, screen_ids,
 )
 from watch_smoke import app_crashes, centre, find, parse_nodes, visible_text  # noqa: E402
@@ -406,8 +406,14 @@ class PhoneSmoke:
         last = None
         for i in range(swipes + 1):
             nodes = self.dump()
-            if find_id(nodes, rid) is not None:
-                return True
+            node = find_id(nodes, rid)
+            if node is not None:
+                if under_tab_bar(nodes, node):
+                    # On screen but under the tab bar, where the tap would hit a tab: lift it clear first.
+                    self.adb("shell", "input", "swipe", "540", "1400", "540", "800", "300")
+                    time.sleep(1.5)
+                    node = find_id(self.dump(), rid)
+                return node is not None
             shown = visible_text(nodes)
             if i >= 4 and shown == last:
                 return False
@@ -656,7 +662,7 @@ class PhoneSmoke:
         for rid, expect, then in presses:
             before = self.dump()
             found = find_id(before, rid) is not None
-            if not found and self.scroll_to_id(rid, swipes=FAR_DOWN.get(rid, 4)):
+            if (not found or under_tab_bar(before, find_id(before, rid))) and self.scroll_to_id(rid, swipes=FAR_DOWN.get(rid, 4)):
                 before = self.dump()
                 found = True
             if found:
@@ -675,8 +681,7 @@ class PhoneSmoke:
                 self.tap_id("tab-home")
                 time.sleep(1.5)
             elif then != "stay":
-                if find_id(self.dump(), then) is None:
-                    self.scroll_to_id(then)
+                self.scroll_to_id(then)   # finds it, scrolls to it, lifts it clear of the tab bar
                 self.tap_id(then)
                 time.sleep(1.5)
         failed = [r["control"] for r in rows if not r["ok"]]

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import struct
 import zlib
 
@@ -46,6 +47,19 @@ def texts_starting(nodes: list[dict], prefix: str) -> list[str]:
 
 def is_selected(node: dict | None) -> bool:
     return node is not None and node.get("selected") == "true"
+
+
+def under_tab_bar(nodes: list[dict], node: dict) -> bool:
+    """True when the control's centre is level with or below the top of the tab bar (the Home tab's top
+    edge), where a tap would hit a tab instead (run 48204489053: Back to settings tapped the Alerts tab).
+    With no tab bar on screen nothing is under it."""
+    tab = find_id(nodes, "tab-home")
+    tab_bounds = re.findall(r"\d+", tab.get("bounds", "")) if tab else []
+    own = re.findall(r"\d+", node.get("bounds", ""))
+    if len(tab_bounds) != 4 or len(own) != 4:
+        return False
+    centre_y = (int(own[1]) + int(own[3])) // 2
+    return centre_y >= int(tab_bounds[1])
 
 
 # ── adb input ───────────────────────────────────────────────────────────────
@@ -131,9 +145,12 @@ def control_outcome(before: list[dict], after: list[dict], expect: str | None = 
     ids_before, ids_after = screen_ids(before), screen_ids(after)
     words_before = [n.get("text", "") for n in before if n.get("text")]
     words_after = [n.get("text", "") for n in after if n.get("text")]
+    # Which choices are selected (a mode or wallpaper button changes only this: run 48204489053).
+    chosen_before = [n.get("resource-id", "") for n in before if is_selected(n)]
+    chosen_after = [n.get("resource-id", "") for n in after if is_selected(n)]
     crash = next((w for w in words_after for c in CRASH_WORDS if c in w), None)
     expected_seen = expect is None or any(i == expect for i in ids_after)
-    changed = ids_before != ids_after or words_before != words_after
+    changed = ids_before != ids_after or words_before != words_after or chosen_before != chosen_after
     return {"changed": changed, "expected_seen": expected_seen, "crash": crash,
             "ok": changed and expected_seen and crash is None, "ids_after": ids_after[:12]}
 

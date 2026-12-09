@@ -326,3 +326,27 @@ def test_each_account_presses_only_the_home_cards_it_has_and_reaches_the_licence
     far_down = re.search(r"FAR_DOWN[^\n]*= \{(.*?)\}", text, re.S)
     assert far_down and '"licences-back"' in far_down.group(1)
     assert "swipes=FAR_DOWN.get(rid" in text
+
+
+def test_a_press_that_only_changes_which_choice_is_selected_counts_as_a_change(kit):
+    """Run 48204489053: Light and Follow the phone in Appearance were called dead buttons. Pressing one
+    changes only which choice is selected (the same words, the same ids), so the selected state is
+    compared too."""
+    before = [node("Light", rid="mode-light"), node("Follow the phone", rid="mode-system", selected=True)]
+    after = [node("Light", rid="mode-light", selected=True), node("Follow the phone", rid="mode-system")]
+    assert kit.control_outcome(before, after)["ok"] and kit.control_outcome(before, after)["changed"]
+    assert kit.control_outcome(before, before)["changed"] is False
+
+
+def test_a_control_drawn_under_the_tab_bar_is_known_so_it_is_scrolled_clear_before_the_tap(kit):
+    """Run 48204489053: the appearance section's Back to settings came on screen with its centre under the
+    tab bar, so the tap landed on the Alerts tab and every settings control after it was looked for on the
+    wrong screen. A control whose centre is level with or below the tab bar's top is under it."""
+    tab = {**node("Home", rid="tab-home"), "bounds": "[0,2100][270,2250]"}
+    low = {**node("Back to settings", rid="settings-back"), "bounds": "[40,2040][1040,2180]"}   # centre y 2110
+    clear = {**node("Back to settings", rid="settings-back"), "bounds": "[40,1700][1040,1840]"}
+    assert kit.under_tab_bar([tab, low], low) is True
+    assert kit.under_tab_bar([tab, clear], clear) is False
+    assert kit.under_tab_bar([clear], clear) is False, "no tab bar on screen: nothing is under it"
+    text = (ROOT / "scripts/emulator/phone_smoke.py").read_text(encoding="utf-8")
+    assert "under_tab_bar(" in text.split("def scroll_to_id(")[1].split("\n    def ")[0], "scroll_to_id lifts a control clear of the tab bar"
