@@ -228,6 +228,14 @@ export function reachWords(tier: number): string {
   return tier <= 0 ? 'nobody told yet' : tier === 1 ? 'family and carers told' : tier === 2 ? 'care team told' : 'everyone told';
 }
 
+
+/** Why a planned visit cannot be sent yet, in words, or null when it can (D-139: said here, before the
+ *  server refuses it with a validation error the carer cannot read). */
+export function visitWindowProblem(start: string, end: string): string | null {
+  if (!start || !end) return 'Choose when the visit starts and ends.';
+  if (new Date(end).getTime() <= new Date(start).getTime()) return 'The visit must end after it starts.';
+  return null;
+}
 /** Sample data (the demo seed) is never anyone's real health: readings with source 'simulator' and alerts
  *  whose details say so are labelled on every screen. A real watch's readings carry source 'watch'. */
 export function isSampleReading(reading: { source?: string | null } | null | undefined): boolean {

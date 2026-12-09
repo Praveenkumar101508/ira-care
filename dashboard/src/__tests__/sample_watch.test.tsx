@@ -14,7 +14,7 @@ const fakeApi = {
   opsStatus: vi.fn(async () => ({ monitoring_paused: false, delivery: { delivery_problem: false } })),
   alerts: vi.fn(async () => []), checkins: vi.fn(async () => ({ checkins: [], answers_included: false })), vitals: vi.fn(async () => []),
   routines: vi.fn(async () => []), medications: vi.fn(async () => []), medicationEvents: vi.fn(async () => []), circle: vi.fn(async () => []),
-  settings: vi.fn(async () => null), consents: vi.fn(async () => ({ consents: [] })), visits: vi.fn(async () => []), memory: vi.fn(async () => []),
+  settings: vi.fn(async () => null), consents: vi.fn(async () => ({ consents: [] })), visits: vi.fn(async () => []), memory: vi.fn(async () => ({ memory: [], may_change: true })),
   profile: vi.fn(async () => null), reminders: vi.fn(async () => []), transcripts: vi.fn(async () => []),
   permissions: vi.fn(async () => ({ role: 'viewer', label: 'Viewer', who: '', sees_everyone: false, can_read: true, can_act: false, can_manage: false, actions: {} })),
 };

@@ -10,7 +10,7 @@ import { PairWatchScreen, watchCodeReady } from '../screens/PairWatchScreen';
 // watch shows is typed here, or a pairing code is made here and typed on the watch.
 
 const tick = () => act(async () => { await new Promise((res) => setTimeout(res, 20)); });
-const person: Person = { id: 'p1', display_name: 'Ada Hartley', preferred_name: 'Ada', timezone: 'Europe/London', status: 'active' };
+const person: Person = { id: 'p1', display_name: 'Praveen Kamineti', preferred_name: 'Praveen', timezone: 'Europe/London', status: 'active' };
 
 const mount = async (claim: (id: string, code: string) => Promise<unknown>) => {
   const client = { status: async () => ({ person, devices: [], latest_readings: [], open_alerts: [], last_checkin: null }), claimWatch: claim,
