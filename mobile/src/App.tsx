@@ -9,7 +9,7 @@ import { ThemeProvider } from './appearance/ThemeContext';
 import { DEFAULT_APPEARANCE, normaliseAppearance, type Appearance } from './appearance/theme';
 import { alertBadge, isWearerOf, pickPerson, type Experience, type Membership, type Tab } from './model/experience';
 import { probe } from './journeyProbe';
-import { registerForPush, unregisterForPush } from './push';
+import { registerForPush, registerForPushSaying, unregisterForPush } from './push';
 import { AlertsScreen } from './screens/AlertsScreen';
 import { JoinScreen } from './screens/JoinScreen';
 import { LoginScreen, type LoginResult } from './screens/LoginScreen';
@@ -62,6 +62,7 @@ export default function App() {
   const [consents, setConsents] = useState<ConsentList | null>(null);
   const [appearance, setAppearance] = useState<Appearance>(DEFAULT_APPEARANCE);
   const [pushRegistered, setPushRegistered] = useState<boolean | null>(null);
+  const [pushLine, setPushLine] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [signedOutBecause, setSignedOutBecause] = useState('');
   const client = useRef<CareClient | null>(null);
@@ -232,7 +233,8 @@ export default function App() {
       onAccessNotes={(al) => c.accessNotes(al.id)} />
   ) : (
     <SettingsTab appearance={appearance} onAppearance={changeAppearance} experience={experience} person={person} device={status?.devices[0]}
-      circle={circle} consents={consents} pushRegistered={pushRegistered} onRegisterPush={() => { void registerForPush(c, { baseUrl: session.baseUrl, username: session.username }).then(setPushRegistered); }}
+      circle={circle} consents={consents} pushRegistered={pushRegistered} pushLine={pushLine}
+      onRegisterPush={() => { setPushLine('Registering…'); void registerForPushSaying(c, { baseUrl: session.baseUrl, username: session.username }).then((r) => { setPushRegistered(r.ok); setPushLine(r.line); }); }}
       username={session.username} server={session.baseUrl} onSignOut={() => { void signOut(); }} onPairWatch={() => setOverlay({ name: 'pair' })}
       onOpenCare={() => setTab('care')} onPickPhoto={pickPhoto} />
   );

@@ -23,6 +23,8 @@ export interface SettingsProps {
   appearance: Appearance; onAppearance: (a: Appearance) => void; experience: Experience;
   person?: Person; device?: Device; circle: CircleMember[]; consents: ConsentList | null;
   pushRegistered: boolean | null; onRegisterPush: () => void;
+  /** What the last press of Register this phone found (push.ts PUSH_WORDS); shown under the status. */
+  pushLine?: string | null;
   username: string; server: string; onSignOut: () => void; onPairWatch: () => void; onOpenCare: () => void;
   onPickPhoto: () => Promise<string | null>;
 }
@@ -141,6 +143,7 @@ export function SettingsTab(p: SettingsProps) {
               <Body>{p.pushRegistered === true ? 'This phone is registered for alerts.' : p.pushRegistered === false ? 'This phone is not registered for alerts yet.' : 'Checking…'}</Body>
               <Muted>Alerts for the people you look after reach this phone through the care server; nothing is sent through a third party's cloud other than the phone maker's delivery service.</Muted>
               <BigButton label={p.pushRegistered ? 'Register again' : 'Register this phone'} color={c.notice} testID="register-push" onPress={p.onRegisterPush} />
+              {p.pushLine ? <Body testID="push-line">{p.pushLine}</Body> : null}
             </Card>
             {back}
           </>
