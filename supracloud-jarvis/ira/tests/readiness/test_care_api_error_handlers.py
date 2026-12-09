@@ -44,6 +44,15 @@ def demo_app():
     async def refuse():
         raise IRAError(STEP_UP_REQUIRED, safe_details={"reason": "authentication_too_old"})
 
+    @app.get("/__sealed_for_test")
+    async def sealed():
+        from core.connectors.care_access_notes import AccessNotesUnavailable
+        raise AccessNotesUnavailable("the access notes could not be opened")
+
+    @app.get("/__crash_for_test")
+    async def crash():
+        raise RuntimeError("a bug, for the test")
+
     yield app
     os.environ.clear()
     os.environ.update(saved_env)
@@ -68,3 +77,28 @@ def test_a_step_up_refusal_is_a_403_with_its_code_not_a_500(demo_app):
     r = client.get("/__refuse_for_test")
     assert r.status_code == 403, r.text
     assert r.json()["error_code"] == "step_up_required"
+
+
+def test_a_sealed_record_that_cannot_be_opened_is_a_503_in_words_not_a_500(demo_app):
+    """The button sweep of 9 December 2026 pressed "Show entry instructions" on a record whose notes had
+    been sealed by a server with another key: AccessNotesUnavailable escaped as a 500."""
+    from fastapi.testclient import TestClient
+    client = TestClient(demo_app, raise_server_exceptions=False)
+    r = client.get("/__sealed_for_test")
+    assert r.status_code == 503, r.text
+    body = r.json()
+    assert body["error_code"] == "sealed_record_unreadable"
+    assert "key this server does not hold" in body["message"] and "Tell the care team" in body["message"]
+    assert body["retryable"] is False and body["request_id"]
+
+
+def test_an_unhandled_error_keeps_its_cors_headers_so_the_browser_sees_the_status(demo_app):
+    """Starlette answers an unhandled error outside the CORS layer, so a browser on another origin
+    reported "blocked by CORS policy" and never the 500 or its request id (the same sweep)."""
+    from fastapi.testclient import TestClient
+    client = TestClient(demo_app, raise_server_exceptions=False)
+    r = client.get("/__crash_for_test", headers={"Origin": "http://localhost:3000"})
+    assert r.status_code == 500, r.text
+    assert r.json()["error_code"] == "internal_error" and r.json()["request_id"]
+    assert r.headers.get("access-control-allow-origin") == "http://localhost:3000", dict(r.headers)
+    assert r.headers.get("x-request-id") == r.json()["request_id"]
