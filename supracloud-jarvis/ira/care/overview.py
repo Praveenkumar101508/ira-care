@@ -44,8 +44,12 @@ async def build(conn, now: Optional[dt.datetime] = None, *, visible: Optional[se
         "(SELECT count(*) FROM care_acknowledgements k WHERE k.alert_id = a.id AND k.kind IN ('arrived', 'checked_in_person')) AS arrivals "
         "FROM care_alerts a JOIN care_people p ON p.id = a.person_id "
         "WHERE p.status = 'active' AND a.status IN ('open', 'escalating', 'acknowledged') ORDER BY a.opened_at")]
+    from . import sample_data
+    sample_people = await sample_data.sample_only_people(conn)
     for a in alerts:
         a["person_name"] = name(a["person_id"])
+        # A sample-only person's alerts (care/sample_data.py) are labelled and never a reason for attention.
+        a["sample"] = a["person_id"] in sample_people
         a["awaiting_response"] = a["status"] in ("open", "escalating")
         a["follow_up_overdue"] = bool(a["status"] == "acknowledged" and a["follow_up_due_at"] and a["follow_up_due_at"] <= now and not a["arrivals"])
         a["arrived"] = bool(a["arrivals"])
@@ -102,7 +106,7 @@ async def build(conn, now: Optional[dt.datetime] = None, *, visible: Optional[se
     attention = []
     for p in people:
         reasons = []
-        mine = [a for a in alerts if a["person_id"] == str(p["id"])]
+        mine = [a for a in alerts if a["person_id"] == str(p["id"]) and not a["sample"]]
         if any(a["awaiting_response"] for a in mine):
             reasons.append("an alert is waiting for someone")
         if any(a["follow_up_overdue"] for a in mine):
