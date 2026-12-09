@@ -927,7 +927,11 @@ def test_the_test_server_now_line_is_read_below_the_fold_and_a_bottom_edge_butto
     assert "self.read_message_line(lambda text: text in TEST_SERVER_REFUSALS)" in refused
     scroller = text[text.index("def scroll_to_text("):text.index("def inject_fall(")]
     assert "on_screen(n, size)" in scroller, "a found button is lifted off the bottom edge before it is returned"
-    assert "return n if on_screen(n, size) else None" in scroller, "a button that stays off the screen is not returned as reachable"
+    assert "return n if has_bounds(n) else None" in scroller, "a button with no place on the screen is not returned as reachable"
+    # Empty bounds mean no place on the screen (About, run 48217125002); a button drawn at the edge still has one
+    # (Unpair watch…, run 48227769496, which the stricter rule had called unreachable).
+    assert smoke.has_bounds({"bounds": "[0,0][0,0]"}) is False and smoke.has_bounds(None) is False
+    assert smoke.has_bounds({"bounds": "[40,420][414,454]"}) is True
     assert 'self.step("about_shown", title is not None, t0, tapped=tapped, button_bounds=' in text
     # on_screen: the bottom tenth of the face is the edge.
     assert smoke.on_screen({"bounds": "[40,400][414,444]"}, (454, 454)) is False

@@ -248,6 +248,13 @@ def screen_size(wm_size: str) -> tuple[int, int] | None:
     return (int(found[-1][0]), int(found[-1][1])) if found else None
 
 
+def has_bounds(node: dict | None) -> bool:
+    """Whether a dumped node takes up any space: a node laid out past the edge of a column that does not
+    scroll is in the dump with bounds [0,0][0,0], and no tap can reach it."""
+    b = bounds_of(node) if node is not None else None
+    return b is not None and b[2] > b[0] and b[3] > b[1]
+
+
 def on_screen(node: dict | None, size: tuple[int, int] | None) -> bool:
     """Whether a node's centre is inside the screen, away from the round face's bottom edge."""
     if node is None:
@@ -857,17 +864,18 @@ class AdbWrist:
         for _ in range(swipes + 1):
             n = look()
             if n is not None:
-                # Drawn, but on the round face's bottom edge, where a tap misses (run 48204489053: About was
-                # tapped there and nothing opened): a short swipe lifts it, up to three times. A node that
-                # stays off the screen (empty bounds: laid out past the bottom of a column that does not
-                # scroll, run 48217125002) is not reachable, and is not returned as if it were.
+                # Drawn, but on the round face's bottom edge, where a tap can miss (run 48204489053): a short
+                # swipe lifts it, up to three times, when the column scrolls. A node with empty bounds (laid
+                # out past the bottom of a column that does not scroll, run 48217125002: About) is not
+                # reachable, and is not returned as if it were; a button that is drawn at the edge, even
+                # below the lift line, is returned and tapped (run 48227769496: Unpair watch… lives there).
                 for _ in range(3):
                     if on_screen(n, size):
                         return n
                     self.s.adb("shell", "input", "swipe", "227", "300", "227", "180", "300")
                     time.sleep(1.5)
                     n = look() or n
-                return n if on_screen(n, size) else None
+                return n if has_bounds(n) else None
             self.s.adb("shell", "input", "swipe", "227", "400", "227", "120", "300")
             time.sleep(1.5)
         return look()
