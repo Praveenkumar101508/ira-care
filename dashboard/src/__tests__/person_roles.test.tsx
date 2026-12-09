@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
 import type { Permissions } from '@/lib/types';
 
@@ -15,13 +15,15 @@ const level = (role: string): Permissions => {
   };
 };
 let perms: Permissions | 'fail' = level('viewer');
+let memoryRows: { day: string; summary: string; exchanges: number; updated_at: string }[] = [];
+let mayChange = true;
 const soon = new Date(Date.now() + 3600_000).toISOString();
 const fakeApi = {
   status: vi.fn(async () => ({ person: { id: 'p1', display_name: 'Ada', preferred_name: 'Ada', timezone: 'UTC', status: 'active', notes: '', home_address: '', home_latitude: null, home_longitude: null, home_radius_m: 150, emergency_summary: '', has_access_notes: false },
     latest_readings: [], open_alerts: [], last_checkin: null, devices: [] })),
   alerts: vi.fn(async () => []), checkins: vi.fn(async () => ({ checkins: [], answers_included: false })), vitals: vi.fn(async () => []),
   routines: vi.fn(async () => []), medications: vi.fn(async () => []), medicationEvents: vi.fn(async () => []), circle: vi.fn(async () => []),
-  settings: vi.fn(async () => null), consents: vi.fn(async () => ({ consents: [] })), memory: vi.fn(async () => []),
+  settings: vi.fn(async () => null), consents: vi.fn(async () => ({ consents: [] })), memory: vi.fn(async () => ({ memory: memoryRows, may_change: mayChange })),
   profile: vi.fn(async () => null), reminders: vi.fn(async () => []), transcripts: vi.fn(async () => []),
   visits: vi.fn(async () => [{ id: 'v1', person_id: 'p1', status: 'planned', planned_start: soon, planned_end: soon, carer_name: 'Sravani', purpose: '', outcome: '', handover: '', notes: '', tasks: [] }]),
   permissions: vi.fn(async () => { if (perms === 'fail') throw new Error('503'); return perms; }),
@@ -59,4 +61,32 @@ test('without an answer about permissions nothing that changes the record is off
   await screen.findByTestId('plan-v1');
   expect(screen.queryByText('Change the plan')).toBeNull();
   expect(screen.queryByRole('link', { name: 'Access' })).toBeNull();
+});
+
+test.each([
+  ['may', true], ['may not', false],
+])('the IRA tab offers Change and Clear this day only to an account the server says %s change what IRA remembers', async (_words, allowed) => {
+  tab = 'ira'; perms = level('member'); mayChange = allowed;
+  memoryRows = [{ day: '2026-12-08', summary: 'A quiet morning in the garden.', exchanges: 2, updated_at: '2026-12-08T10:00:00Z' }];
+  const { unmount } = render(<PersonPage />);
+  await screen.findByText('A quiet morning in the garden.');
+  expect(!!screen.queryByText('Clear this day')).toBe(allowed);
+  expect(!!screen.queryByText('Change')).toBe(allowed);
+  expect(screen.getByTestId('memory-rights')).toHaveTextContent(allowed ? 'The person or their representative can change or clear any day.' : 'Only the person or their representative can change or clear a day; this account reads.');
+  unmount(); memoryRows = []; mayChange = true;
+});
+
+test('transcripts are asked for on the IRA tab only, where they are shown', async () => {
+  fakeApi.transcripts.mockClear();
+  tab = 'overview'; perms = level('member');
+  fakeApi.memory.mockClear();
+  const { unmount } = render(<PersonPage />);
+  await screen.findAllByText(/Ada/);
+  await waitFor(() => expect(fakeApi.memory).toHaveBeenCalled());   // the overview has loaded its sections
+  expect(fakeApi.transcripts).not.toHaveBeenCalled();
+  unmount();
+  tab = 'ira';
+  render(<PersonPage />);
+  await screen.findByTestId('memory-rights');
+  await waitFor(() => expect(fakeApi.transcripts).toHaveBeenCalled());
 });

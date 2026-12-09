@@ -2668,6 +2668,16 @@ asking every 30 seconds.
   and still says so.
 - What the page can check itself is said before anything is sent: a visit must end after it starts.
 - The sweep fails a form whose refusal is shown as a status number (`refused with a status number instead of words`).
+- A control the server will always refuse is not offered. The memory list (`GET /people/{id}/memory`) says whether the
+  caller may change it (`may_change`: the person, their representative, or an administrator outside the circle; a
+  carer in the circle reads only), and the IRA tab shows Change and Clear this day only then, with a line saying who
+  may. The server still decides on every request; hiding a button is a courtesy, not the control (as `permissions_for`
+  already says).
+- The page asks only for what it shows: transcripts are requested on the IRA tab, where "Transcripts are private" is
+  shown when consent withholds them, not on every tab of the person's record (a refused request on every load was
+  noise in the access log and on the screen).
 
 **Tests.** `dashboard/src/__tests__/api.test.ts` (envelope, validation fields, no words), `live.test.ts` (refused state),
-`person_live.test.tsx` (a refused record stops asking), `view.test.ts` (visit window).
+`person_live.test.tsx` (a refused record stops asking), `view.test.ts` (visit window), `person_roles.test.tsx` (Change
+and Clear only for an account that may; transcripts asked for on the IRA tab only),
+`tests/tenancy/test_care_memory_db.py` (the list says who may change it; a carer in the circle is refused in words).

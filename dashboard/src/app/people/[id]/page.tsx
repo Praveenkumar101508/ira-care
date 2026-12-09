@@ -59,6 +59,7 @@ export default function PersonPage() {
   const [settings, setSettings] = useState<SafetySettings | null>(null);
   const [consents, setConsents] = useState<ConsentList | null>(null);
   const [memory, setMemory] = useState<Memory[]>([]);
+  const [mayChangeMemory, setMayChangeMemory] = useState(true);
   const [transcripts, setTranscripts] = useState<Transcript[] | 'refused' | null>(null);
   const [access, setAccess] = useState<AccessEntry[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
@@ -116,10 +117,12 @@ export default function PersonPage() {
       if (v.checkins) setCheckins(v.checkins); if (v.vitals) setVitals(v.vitals); if (v.routines) setRoutines(v.routines);
       if (v.medications) setMeds(v.medications); if (v.medicationEvents) setMedEvents(v.medicationEvents); if (v.circle) setCircle(v.circle);
       if (v.settings) setSettings(v.settings); if (v.consents) setConsents(v.consents); if (v.visits) setVisits(v.visits);
-      if (v.memory) setMemory(v.memory); if (v.profile) setProfile(v.profile); if (v.reminders) setReminders(v.reminders);
+      if (v.memory) { setMemory(v.memory.memory); setMayChangeMemory(v.memory.may_change); } if (v.profile) setProfile(v.profile); if (v.reminders) setReminders(v.reminders);
       if (v.access) setAccess(v.access); if (v.reports) setReports(v.reports);
       if (tab === 'plan' && 'plan' in v) setCarePlan(v.plan ?? null); if (v.planHistory) setPlanHistory(v.planHistory);
-      if (tab === 'ira' || tab === 'overview') {
+      // Transcripts are shown on the IRA tab only, so they are asked for there only: a refused
+      // request on every other tab would be noise in the access log and on the screen.
+      if (tab === 'ira') {
         try {
           const t = await api.transcripts(id);
           if (gate.current.current(ticket)) setTranscripts(t);
@@ -433,10 +436,12 @@ export default function PersonPage() {
       {tab === 'ira' && (
         <div className="card">
           <strong>What IRA remembers (summaries, never the person&apos;s words)</strong>
-          <p className="muted">The person or their representative can change or clear any day. An edited day is marked.</p>
+          <p className="muted" data-testid="memory-rights">{mayChangeMemory
+            ? 'The person or their representative can change or clear any day. An edited day is marked.'
+            : 'Only the person or their representative can change or clear a day; this account reads. An edited day is marked.'}</p>
           {memory.length === 0 ? <p className="muted">Nothing yet.</p> : (
             <table><tbody>{memory.map((m) => (
-              <MemoryRow key={m.day} m={m} busy={busy} onSave={(summary) => act(() => api!.editMemory(id, m.day, summary))} onForget={() => act(() => api!.forgetMemory(id, m.day))} />
+              <MemoryRow key={m.day} m={m} busy={busy} mayChange={mayChangeMemory} onSave={(summary) => act(() => api!.editMemory(id, m.day, summary))} onForget={() => act(() => api!.forgetMemory(id, m.day))} />
             ))}</tbody></table>
           )}
         </div>
@@ -754,7 +759,7 @@ function RemindersCard({ reminders, busy, onAdd, onAct }: { reminders: Reminder[
   );
 }
 
-function MemoryRow({ m, busy, onSave, onForget }: { m: Memory; busy: boolean; onSave: (summary: string) => void; onForget: () => void }) {
+function MemoryRow({ m, busy, mayChange, onSave, onForget }: { m: Memory; busy: boolean; mayChange: boolean; onSave: (summary: string) => void; onForget: () => void }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(m.summary);
   return (
@@ -763,8 +768,10 @@ function MemoryRow({ m, busy, onSave, onForget }: { m: Memory; busy: boolean; on
       <td style={{ whiteSpace: 'pre-line' }}>{editing ? <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} style={{ width: '100%' }} aria-label={`What IRA remembers for ${m.day}`} /> : m.summary}</td>
       <td className="muted">{m.exchanges} exchanges</td>
       <td className="row">
-        {editing ? <button disabled={busy} onClick={() => { onSave(text); setEditing(false); }}>Save</button> : <button disabled={busy} onClick={() => setEditing(true)}>Change</button>}
-        <button disabled={busy} onClick={onForget}>Clear this day</button>
+        {mayChange ? (<>
+          {editing ? <button disabled={busy} onClick={() => { onSave(text); setEditing(false); }}>Save</button> : <button disabled={busy} onClick={() => setEditing(true)}>Change</button>}
+          <button disabled={busy} onClick={onForget}>Clear this day</button>
+        </>) : null}
       </td>
     </tr>
   );

@@ -15,6 +15,8 @@ const person = (id: string, name: string) => ({
 let onWrist: boolean | null = null;
 let failConsents = false;
 let refuseStatus: number | null = null;
+const memoryRows: never[] = [];
+const mayChange = true;
 const statusCalls: string[] = [];
 const fakeApi = {
   status: vi.fn(async (id: string) => {
@@ -29,7 +31,7 @@ const fakeApi = {
   alerts: vi.fn(async () => []), checkins: vi.fn(async () => ({ checkins: [], answers_included: false })), vitals: vi.fn(async () => []),
   routines: vi.fn(async () => []), medications: vi.fn(async () => []), medicationEvents: vi.fn(async () => []), circle: vi.fn(async () => []),
   settings: vi.fn(async () => null), consents: vi.fn(async () => { if (failConsents) throw new Error('503'); return { consents: [] }; }),
-  visits: vi.fn(async () => []), memory: vi.fn(async () => []), profile: vi.fn(async () => null), reminders: vi.fn(async () => []),
+  visits: vi.fn(async () => []), memory: vi.fn(async () => ({ memory: memoryRows, may_change: mayChange })), profile: vi.fn(async () => null), reminders: vi.fn(async () => []),
   transcripts: vi.fn(async () => []),
 };
 vi.mock('@/components/useApi', () => ({ useApi: () => ({ api: fakeApi, session: { role: 'member' }, ready: true }), canManage: () => false }));

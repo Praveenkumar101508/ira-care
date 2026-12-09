@@ -1090,6 +1090,12 @@ async def _editor_role(conn, p: Principal, person_id: uuid.UUID) -> str:
     return personal.role_for(p, members)
 
 
+# Who may change or clear what IRA remembers: the person, their representative (family in the
+# circle) or an administrator outside the circle. A carer in the circle reads, never changes.
+# The memory list says so (may_change), so the dashboard offers Change and Clear only to them.
+MEMORY_EDITOR_ROLES = ("person", "representative", "admin")
+
+
 @router.get("/people/{person_id}/profile", dependencies=[Depends(person_guard)])
 async def get_profile(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
     """How IRA speaks to this person, and the topic lists (with consent)."""
@@ -1151,7 +1157,7 @@ async def edit_memory(person_id: uuid.UUID, day: dt.date, body: schemas.MemoryEd
     ensure_can_act(p)
     async with workspace_connection(p) as conn:
         role = await _editor_role(conn, p, person_id)
-        if role not in ("person", "representative", "admin"):
+        if role not in MEMORY_EDITOR_ROLES:
             raise HTTPException(status_code=403, detail="Only the person, their representative or an administrator may change what IRA remembers.")
     row = await personal.edit_memory(p, person_id, day, body.summary, role="person" if role == "person" else "representative")
     if row is None:
@@ -1164,7 +1170,7 @@ async def forget_memory(person_id: uuid.UUID, day: dt.date, p: Principal = Depen
     ensure_can_act(p)
     async with workspace_connection(p) as conn:
         role = await _editor_role(conn, p, person_id)
-        if role not in ("person", "representative", "admin"):
+        if role not in MEMORY_EDITOR_ROLES:
             raise HTTPException(status_code=403, detail="Only the person, their representative or an administrator may clear what IRA remembers.")
     if not await personal.forget_day(p, person_id, day):
         raise _not_found("Nothing remembered for that day.")
@@ -1648,14 +1654,17 @@ async def person_talk(person_id: uuid.UUID, body: schemas.Talk, p: Principal = D
 @router.get("/people/{person_id}/memory", dependencies=[Depends(person_guard)])
 async def person_memory(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
     """What IRA remembers: the rolling summaries of the last week. Summaries,
-    never the person's words; still health-adjacent, so the read is logged."""
+    never the person's words; still health-adjacent, so the read is logged.
+    may_change says whether this caller may change or clear a day, so the dashboard
+    offers those only where the server would not refuse them."""
     from . import talk
     ensure_can_read(p)
     async with workspace_connection(p) as conn:
         if not await conn.fetchval("SELECT 1 FROM care_people WHERE id = $1", person_id):
             raise _not_found("Person not found.")
         await audit.record_access(conn, p, person_id=person_id, resource_kind="checkins", detail={"memory": True})
-    return {"memory": await talk.memory_for(p, person_id)}
+        role = await _editor_role(conn, p, person_id)
+    return {"memory": await talk.memory_for(p, person_id), "may_change": authz.can_act(p) and role in MEMORY_EDITOR_ROLES}
 
 
 @router.get("/people/{person_id}/transcripts", dependencies=[Depends(person_guard)])

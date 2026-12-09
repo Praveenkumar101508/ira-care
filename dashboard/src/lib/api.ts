@@ -148,7 +148,9 @@ export class Api {
   actOnReminder(reminderId: string, action: 'confirm' | 'snooze' | 'skip' | 'cancel') { return this.req<Reminder>('POST', `/api/v1/care/reminders/${reminderId}/act`, { action, minutes: 10 }); }
   editMemory(id: string, day: string, summary: string) { return this.req<Memory>('PUT', `/api/v1/care/people/${id}/memory/${day}`, { summary }); }
   forgetMemory(id: string, day: string) { return this.req<void>('DELETE', `/api/v1/care/people/${id}/memory/${day}`); }
-  memory(id: string) { return this.req<{ memory: Memory[] }>('GET', `/api/v1/care/people/${id}/memory`).then((o) => o.memory); }
+  /** What IRA remembers, and whether this account may change or clear a day (an older server
+   *  does not say; then the buttons are offered and the server still decides). */
+  memory(id: string) { return this.req<{ memory: Memory[]; may_change?: boolean }>('GET', `/api/v1/care/people/${id}/memory`).then((o) => ({ memory: o.memory, may_change: o.may_change ?? true })); }
   accessLog(id: string) { return this.req<{ entries: AccessEntry[] }>('GET', `/api/v1/care/people/${id}/access-log?limit=200`).then((o) => o.entries); }
   personDevices(id: string) { return this.req<{ devices: Device[]; count: number }>('GET', `/api/v1/care/people/${id}/devices`).then((o) => o.devices); }
 
