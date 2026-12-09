@@ -766,6 +766,80 @@ async def device_help_location(body: schemas.LocationFix, d: tuple[Principal, di
     return {"attached": alert is not None, "alert_id": str(alert["id"]) if alert else None}
 
 
+# ── The operator console (SupraCloud staff; care/operator.py, docs/design/ADMIN_CONSOLE.md) ──
+
+OPERATOR_LOOKUP_LIMIT = "30/minute"   # a lookup names organisations by text; tries are rationed
+
+
+async def _operator(p: Principal = Depends(require_tenant_principal)) -> Principal:
+    """The caller, when the account holds a live deployment-administrator grant; 403 otherwise,
+    the same answer the Deployment page gives, so nothing else is learned."""
+    from . import deviceadmin, operator
+    try:
+        await operator.require_operator(p)
+    except deviceadmin.NotDeploymentAdmin:
+        raise HTTPException(status_code=403, detail=deviceadmin.REFUSED)
+    return p
+
+
+@router.get("/operator/organisations")
+async def operator_organisations(p: Principal = Depends(_operator)):
+    """Every organisation with its plan, care teams and counts; no person's name (D-136)."""
+    from . import operator
+    out = await operator.organisations(p)
+    await operator.record(p, page="organisations", tenant_ids=[uuid.UUID(o["tenant_id"]) for o in out["organisations"]],
+                          detail={"organisations": out["totals"]["organisations"], "care_teams": out["totals"]["care_teams"]})
+    return out
+
+
+@router.get("/operator/fleet")
+async def operator_fleet(p: Principal = Depends(_operator)):
+    """Every watch with its care team's name and state; no person."""
+    from . import operator
+    out = await operator.fleet(p)
+    await operator.record(p, page="fleet", detail={"watches": out["summary"]["watches"]})
+    return out
+
+
+@router.get("/operator/health")
+async def operator_health(p: Principal = Depends(_operator)):
+    """The database, the message store, the jobs, open help alerts by age, delivery, providers."""
+    from . import operator
+    out = await operator.health(p)
+    await operator.record(p, page="health", detail={"organisations": out["organisations"], "care_teams": out["care_teams_read"]})
+    return out
+
+
+@router.get("/operator/updates")
+async def operator_updates(p: Principal = Depends(_operator)):
+    """App versions in use and the watch OS releases with their rollout state (care/ota.py)."""
+    from . import operator
+    out = await operator.updates(p)
+    await operator.record(p, page="updates", detail={"releases": len(out["os_releases"]), "versions": len(out["versions_in_use"])})
+    return out
+
+
+@router.get("/operator/audit")
+async def operator_audit(limit: int = Query(200, ge=1, le=200), p: Principal = Depends(_operator)):
+    """What every operator looked at, latest first. Looking at the audit is itself audited."""
+    from . import operator
+    rows = await operator.audit(p, limit)
+    await operator.record(p, page="audit", detail={"rows": len(rows)})
+    return {"entries": rows, "count": len(rows)}
+
+
+@router.post("/operator/support/lookups", status_code=201)
+@limiter.limit(OPERATOR_LOOKUP_LIMIT)
+async def operator_support_lookup(request: Request, body: schemas.SupportLookup, p: Principal = Depends(_operator)):
+    """Find an organisation by name or a member's e-mail address, with a recorded reason. View-only:
+    the same aggregates as the Organisations page, filtered. The text is never stored, only its hash."""
+    from . import operator
+    out = await operator.support_lookup(p, body.query)
+    await operator.record(p, page="support", action="lookup", reason=body.reason, query=body.query,
+                          tenant_ids=[uuid.UUID(o["tenant_id"]) for o in out["matches"]], detail={"matches": out["count"]})
+    return out
+
+
 # ── Push registration for the family and carer apps ──────────────────────────
 
 @router.post("/push/register", status_code=201)
