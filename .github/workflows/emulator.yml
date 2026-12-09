@@ -50,7 +50,7 @@ on:
         type: boolean
         default: false
       steps:
-        description: "Extended journey groups after the eleven core steps (care-journey only): all, or a comma list of medication, checkin, fall, help_during_fall, offline, reboot, server_errors, permission, visit, storage, crash, unpair, accessibility; or readings, activity, second_wearer, activity_hours (simulated-sensor build only); or fall_doubt, recogniser"
+        description: "Extended journey groups after the eleven core steps (care-journey only): all, or a comma list of medication, checkin, fall, help_during_fall, offline, reboot, server_errors, permission, visit, storage, storage_fault, crash, buttons, unpair, accessibility; or readings, activity, second_wearer, activity_hours (simulated-sensor build only); or fall_doubt, recogniser"
         type: string
         default: all
       simulated_sensors:
@@ -103,7 +103,9 @@ jobs:
     runs-on: ubuntu-latest
     # Round 9: the extended journey waits twice for the face to go quiet (the server shows a closed
     # SOS for ten minutes), so the whole run is about 50 minutes; standard runners are free here.
-    timeout-minutes: 60
+    # The buttons group (December 2026) adds about eight minutes: run 48217125002 reached 73 steps in
+    # 58 minutes and was cut off at 60 before the accessibility check.
+    timeout-minutes: 80
     services:
       postgres:
         image: pgvector/pgvector:pg16

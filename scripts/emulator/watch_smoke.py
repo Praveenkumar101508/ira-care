@@ -67,7 +67,25 @@ PERMISSIONS = ("android.permission.BODY_SENSORS", "android.permission.ACTIVITY_R
 #: (watch/.../ui/MainActivity.kt).
 UNPAIR_BUTTON = ("Unpair watch", "Unpair this watch")
 GROUPS = ("medication", "checkin", "fall", "help_during_fall", "offline", "reboot", "server_errors", "permission", "visit", "storage",
-          "storage_fault", "crash", "unpair", "accessibility")
+          "storage_fault", "crash", "buttons", "unpair", "accessibility")
+#: The buttons group (Task B, December 2026) presses every button no other group presses, each for its visible
+#: result. On the pairing screen, before pairing (pairing_screen_buttons): the debug build's Test server screen
+#: (testserver/TestServer.kt), its refusals (api/ServerAddress.kt) and the Keyboard button (ui/WatchKeyboard.kt).
+#: On the paired watch (journey_buttons): About and its Back, Talk to IRA and the lines the service speaks
+#: (service/CareForegroundService.talk), and the Not today choice of a medicine reminder.
+TEST_SERVER_BUTTON = "Test server…"
+TEST_SERVER_TITLE = "Test server"
+TEST_SERVER_REFUSALS = ("Type the test server's https:// address.", "That is not an address.", "Start the address with https://",
+                        "That address has no server name.", "No user name or password in the address.",
+                        "Only the server's address, nothing after it.", "That port is not valid.", "Use an https:// address.")
+NO_KEYBOARD_LINE = "No keyboard on this watch. Use the box above."
+ABOUT_TITLE = "Open-source licences"
+TALK_BUTTON = "Talk to IRA"
+TALKING = "Talking…"
+LISTENING_LINE = "I'm listening."
+NOT_HEARD_LINE = "I didn't catch that. Press Talk and try again."
+#: How long the watch listens after Talk (CareForegroundService.LISTEN_MS), in seconds.
+LISTEN_S = 20
 #: The debug build's storage-fault switch (src/debug StorageFaultReceiver, C-19.c).
 STORAGE_FAULT_RECEIVER = "care.ira.watch.debug.StorageFaultReceiver"
 STORAGE_FAULT_ACTION = "care.ira.watch.debug.STORAGE_FAULT"
@@ -182,6 +200,18 @@ def app_crashes(crash_log: str, package: str) -> list[str]:
             if ("FATAL EXCEPTION" in ln or "Process: " in ln) and package in ln]
 
 
+def crash_traces(crash_log: str, package: str, lines: int = 40) -> list[list[str]]:
+    """Each crash of this app's process with the stack trace that follows it in the crash buffer, so a
+    failed run says where the app broke (run 48298980489 had only "Process: care.ira.watch.debug")."""
+    rows = crash_log.splitlines()
+    traces: list[list[str]] = []
+    for i, ln in enumerate(rows):
+        if "Process: " in ln and package in ln:
+            start = i - 1 if i > 0 and "FATAL EXCEPTION" in rows[i - 1] else i
+            traces.append([r.strip() for r in rows[start:start + lines] if "AndroidRuntime" in r])
+    return traces
+
+
 def visible_text(nodes: list[dict]) -> list[str]:
     """The texts and descriptions on screen, in order, without blanks or repeats."""
     seen: list[str] = []
@@ -228,6 +258,19 @@ def screen_size(wm_size: str) -> tuple[int, int] | None:
     """`adb shell wm size` → (width, height); the override size when one is set."""
     found = re.findall(r"(\d+)x(\d+)", wm_size or "")
     return (int(found[-1][0]), int(found[-1][1])) if found else None
+
+
+def on_test_server(nodes: list[dict]) -> bool:
+    """Whether the face shows the debug build's Test server screen: its title, or its Save button when the
+    column has scrolled the title away (the pairing screen has no Save)."""
+    return find(nodes, text=TEST_SERVER_TITLE) is not None or find(nodes, text="Save") is not None
+
+
+def has_bounds(node: dict | None) -> bool:
+    """Whether a dumped node takes up any space: a node laid out past the edge of a column that does not
+    scroll is in the dump with bounds [0,0][0,0], and no tap can reach it."""
+    b = bounds_of(node) if node is not None else None
+    return b is not None and b[2] > b[0] and b[3] > b[1]
 
 
 def on_screen(node: dict | None, size: tuple[int, int] | None) -> bool:
@@ -835,10 +878,22 @@ class AdbWrist:
         def look():
             nodes = self.s.dump()
             return next((n for n in (contains_text(nodes, p) for p in parts) if n is not None), None)
+        size = screen_size(self.s.adb("shell", "wm", "size", check=False))
         for _ in range(swipes + 1):
             n = look()
             if n is not None:
-                return n
+                # Drawn, but on the round face's bottom edge, where a tap can miss (run 48204489053): a short
+                # swipe lifts it, up to three times, when the column scrolls. A node with empty bounds (laid
+                # out past the bottom of a column that does not scroll, run 48217125002: About) is not
+                # reachable, and is not returned as if it were; a button that is drawn at the edge, even
+                # below the lift line, is returned and tapped (run 48227769496: Unpair watch… lives there).
+                for _ in range(3):
+                    if on_screen(n, size):
+                        return n
+                    self.s.adb("shell", "input", "swipe", "227", "300", "227", "180", "300")
+                    time.sleep(1.5)
+                    n = look() or n
+                return n if has_bounds(n) else None
             self.s.adb("shell", "input", "swipe", "227", "400", "227", "120", "300")
             time.sleep(1.5)
         return look()
@@ -998,9 +1053,16 @@ class ApiWrist:
         buttons = reminder_buttons(kind) if self.countdown is None and not sos_active else []
         out += buttons or ["I'm OK"]
         out.append("Help")
+        if self.screen == "about":
+            return [ABOUT_TITLE, "Back"]
+        talking = time.time() < getattr(self, "talk_until", 0.0)
+        if talking:
+            out.append(CAPTION_DESC + LISTENING_LINE)
+        elif time.time() < getattr(self, "talk_caption_until", 0.0):
+            out.append(CAPTION_DESC + NOT_HEARD_LINE)
         if self.question is None and self.countdown is None:
-            out.append("Talk to IRA")
-            if self.sos.get("state") in (None, "idle") and not self.outbox:
+            out.append(TALKING if talking else TALK_BUTTON)
+            if self.sos.get("state") in (None, "idle") and not self.outbox and not talking:
                 out += ["Unpair watch…", "About"]
         return out
 
@@ -1043,8 +1105,14 @@ class ApiWrist:
                 self.enqueue("help", "/api/v1/care/devices/me/help", {"via": "button"})
         elif label in ("Unpair watch…", "Unpair this watch"):
             self.screen = "unpair"
-        elif label == "Keep paired":
+        elif label in ("Keep paired", "Back"):
             self.screen = "home"
+        elif label == "About":
+            self.screen = "about"
+        elif label == TALK_BUTTON:
+            # CareForegroundService.talk with no recogniser: "I'm listening.", nothing heard, the not-heard line.
+            self.talk_until = time.time() + 4
+            self.talk_caption_until = self.talk_until + 8
         elif label == "Unpair":
             code, _ = self.call("POST", "/api/v1/care/devices/me/unpair", {})
             if code in (200, 401):
@@ -1437,6 +1505,10 @@ class Smoke:
             return self.finish()
         if not a.api:
             return self.finish()
+        groups = select_groups(GROUPS, a.steps, a.until, OPT_IN_GROUPS)
+        if "buttons" in groups:
+            # The pairing screen's other buttons are only reachable before pairing.
+            self.pairing_screen_buttons()
 
         # ── The care journey against the backend ─────────────────────────────
         self.login()
@@ -1475,26 +1547,36 @@ class Smoke:
         # of it. Help speaks "Sending your request for help..."; its caption is set before the engine is
         # asked and stays up for at least its reading time (CaptioningSpeaker.readingMs), so this holds on
         # an image with no speech engine too. The stock AOSP image found that it did not, at first.
+        # The caption is looked for in every dump until the server's answer is on the face, and for a few
+        # dumps after it: "Sending your request for help" stays 1.5 to 3 s on an image with no speech engine,
+        # and one UI dump of a slow emulator can take longer than that (run 50903412880 missed it in a 10 s
+        # window of its own); "Help request received." is captioned too, so a caption of either sentence is
+        # the visible result. Dumps run back to back here, with no pause between them.
         t_cap = time.time()
-        caption = main = None
-        while time.time() - t_cap < 10 and caption is None:
-            nodes = self.dump()
-            caption = caption_node(nodes)
-            main = main_line_above(nodes, caption)
-            if caption is None:
-                time.sleep(0.5)
-        self.step("speech_caption_shown", caption is not None and main is not None, t_cap,
-                  caption=(caption or {}).get("content-desc"), caption_bounds=(caption or {}).get("bounds"),
-                  main_line=(main or {}).get("text"), main_line_bounds=(main or {}).get("bounds"))
-        received = None
+        caption = main = received = None
+        captions_seen: list[str] = []
         deadline = time.time() + a.ui_timeout
+        extra_dumps = 0
         while time.time() < deadline:
             nodes = self.dump()
-            received = next((n for n in nodes if "Help request received" in n.get("text", "")
-                             or "Help request received" in n.get("content-desc", "")), None)
-            if received:
+            c = caption_node(nodes)
+            if c is not None and c.get("content-desc") not in captions_seen:
+                captions_seen.append(c.get("content-desc"))
+            if caption is None and c is not None:
+                caption, main = c, main_line_above(nodes, c)
+            if received is None:
+                received = next((n for n in nodes if "Help request received" in n.get("text", "")
+                                 or "Help request received" in n.get("content-desc", "")), None)
+            if received is not None and (caption is not None or extra_dumps >= 3):
                 break
-            time.sleep(3)
+            if received is not None:
+                extra_dumps += 1
+            elif caption is not None:
+                time.sleep(3)
+        self.step("speech_caption_shown", caption is not None and main is not None, t_cap,
+                  caption=(caption or {}).get("content-desc"), caption_bounds=(caption or {}).get("bounds"),
+                  main_line=(main or {}).get("text"), main_line_bounds=(main or {}).get("bounds"),
+                  captions_seen=captions_seen, dumps_s=round(time.time() - t_cap, 1))
         self.save_dump("after_help")
         shot = self.shot("after_help")
         alerts = self.api("GET", "/api/v1/care/alerts?open_only=true&limit=50", None, h).get("alerts", [])
@@ -1528,7 +1610,6 @@ class Smoke:
         self.step("no_app_crash", not mine_crashes, t0, crashes=mine_crashes[:5])
 
         # ── The extended journey ───────────────────────────────────────────────
-        groups = select_groups(GROUPS, a.steps, a.until, OPT_IN_GROUPS)
         if groups:
             self.core_alert_ids = {str(x["id"]) for x in mine}
             # The Help alert the core opened is closed first: a live SOS outranks a reminder on the face.
@@ -1538,7 +1619,8 @@ class Smoke:
             t0 = time.time()
             crash = self.adb("logcat", "-d", "-b", "crash", timeout=60, check=False)
             mine_crashes = app_crashes(crash, pkg)
-            self.step("no_app_crash_after_journey", not mine_crashes, t0, crashes=mine_crashes[:5])
+            self.step("no_app_crash_after_journey", not mine_crashes, t0, crashes=mine_crashes[:5],
+                      traces=crash_traces(crash, pkg)[:3])
         return self.finish()
 
     def bring_into_view(self, *, text: str | None = None, cls: str | None = None, tries: int = 4) -> dict | None:
@@ -1555,6 +1637,170 @@ class Smoke:
             time.sleep(1)
             node = find(self.dump(), text=text, cls=cls)
         return node
+
+    def to_top_of_column(self, swipes: int = 4) -> list[dict]:
+        """Swipes the face's column back to its top (downwards, a short swipe at a time); the dump after."""
+        w, h = screen_size(self.adb("shell", "wm", "size", check=False)) or (454, 454)
+        for _ in range(swipes):
+            self.adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.4)), str(w // 2), str(int(h * 0.7)), "300", check=False)
+            time.sleep(1)
+        return self.dump()
+
+    def tap_node(self, node: dict | None) -> bool:
+        """Taps the clickable ancestor of a dumped node (Compose puts the text inside the button)."""
+        if node is None:
+            return False
+        self.adb("shell", "input", "tap", *map(str, centre(clickable_ancestor(self.last_xml, node) or node)))
+        return True
+
+    def close_keyboard(self) -> None:
+        for key in ("KEYCODE_ESCAPE", "KEYCODE_BACK"):
+            if self.keyboard_shown():
+                self.adb("shell", "input", "keyevent", key, check=False)
+                time.sleep(2)
+
+    def replace_field_text(self, field: dict, text: str) -> str | None:
+        """Taps a text field, clears it and types `text`; the field's text afterwards (None if no field)."""
+        self.adb("shell", "input", "tap", *map(str, centre(field)))
+        time.sleep(2)
+        # Select all and overtype (Android 12+); on an older image, the end of the text and sixty deletes.
+        self.adb("shell", "input", "keycombination", "113", "29", check=False)
+        self.adb("shell", "input", "keyevent", "KEYCODE_MOVE_END", check=False)
+        self.adb("shell", "for i in $(seq 60); do input keyevent 67; done", timeout=300, check=False)
+        self.adb("shell", "input", "text", text.replace(" ", "%s"))
+        time.sleep(2)
+        self.close_keyboard()
+        after = find(self.dump(), cls="android.widget.EditText")
+        return (after or {}).get("text")
+
+    def test_server_screen(self) -> tuple[dict | None, str | None]:
+        """Opens the Test server screen from the pairing screen: its title node and the "Now: …" line."""
+        btn = self.bring_into_view(text=TEST_SERVER_BUTTON)
+        title = self.wait_for(min(self.a.ui_timeout, 120), text=TEST_SERVER_TITLE) if self.tap_node(btn) else None
+        now_line = self.read_now_line() if title is not None else None
+        return title, now_line
+
+    def read_now_line(self) -> str | None:
+        """The Test server screen's "Now: …" line (its message line before anything is saved)."""
+        return self.read_message_line(lambda text: text.startswith("Now: "))
+
+    def read_message_line(self, wanted) -> str | None:
+        """The Test server screen's message line (the stored address, then what Save said), as the first text
+        `wanted` accepts. On the base build it comes after Back, below the fold of a 454 px face (runs
+        48204489053 and 48217125002: the dump holds only what is drawn), so when it is not on screen the
+        screen is scrolled down to it, read, and scrolled back up so the buttons above are where the next
+        press expects them. On a build that draws the line above the field it is read without a swipe."""
+        size = screen_size(self.adb("shell", "wm", "size", check=False)) or (454, 454)
+        w, h = size
+        line, swipes = None, 0
+        for swipes in range(4):
+            line = next((n.get("text") for n in self.dump() if wanted(n.get("text") or "")), None)
+            if line is not None:
+                break
+            self.adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.7)), str(w // 2), str(int(h * 0.4)), "300", check=False)
+            time.sleep(1)
+        for _ in range(swipes):   # back to the top, as far as it went down
+            self.adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.4)), str(w // 2), str(int(h * 0.7)), "300", check=False)
+            time.sleep(1)
+        return line
+
+    def back_to_pairing(self) -> dict | None:
+        """The pairing screen, from the Test server screen (its Back button) or wherever the face is."""
+        self.close_keyboard()
+        if on_test_server(self.dump()):
+            self.tap_node(self.bring_into_view(text="Back"))
+        return self.wait_for_app_screen(self.a.ui_timeout, text=PAIR_TITLE)
+
+    def pairing_screen_buttons(self) -> None:
+        """Every button of the pairing screen but Pair itself (the buttons group, before pairing). Test server…
+        opens the test-server screen with the stored address; its Keyboard button brings up Wear OS's input
+        screen or says there is none; Save refuses a bad address with a reason and keeps the stored address;
+        Back returns to pairing with nothing changed; Save with the address as it is returns to pairing.
+        Pair, and the pairing screen's own Keyboard button, are pressed by type_code_and_pair."""
+        a = self.a
+        t0 = time.time()
+        title, now_line = self.test_server_screen()
+        self.save_dump("test_server")
+        shot = self.shot("test_server")
+        if not self.step("test_server_screen_opened", title is not None and now_line is not None, t0,
+                         screenshot=shot, stored=now_line, visible=visible_text(parse_nodes(self.last_xml))[:12]):
+            self.back_to_pairing()
+            return
+        stored = now_line[len("Now: "):]
+
+        # The Keyboard button: Wear OS's own input screen, or the line that says there is none.
+        t0 = time.time()
+        kb = self.bring_into_view(text="Keyboard")
+        tapped = self.tap_node(kb)
+        time.sleep(4)
+        nodes = self.dump()
+        no_keyboard = contains_text(nodes, NO_KEYBOARD_LINE) is not None
+        input_screen = not no_keyboard and (not self.app_in_front() or self.keyboard_shown()
+                                            or find(nodes, text=TEST_SERVER_TITLE) is None)
+        shot = self.shot("test_server_keyboard")
+        for _ in range(3):   # back to the test-server screen from whatever came up; never from the screen itself
+            if find(self.dump(), text=TEST_SERVER_TITLE) is not None and self.app_in_front() and not self.keyboard_shown():
+                break
+            self.adb("shell", "input", "keyevent", "KEYCODE_BACK", check=False)
+            time.sleep(2)
+        returned = find(self.dump(), text=TEST_SERVER_TITLE) is not None
+        self.step("test_server_keyboard_answers", tapped and (no_keyboard or input_screen) and returned, t0, screenshot=shot,
+                  result="says there is no keyboard" if no_keyboard else "an input screen came up" if input_screen
+                  else "nothing visible happened", back_on_test_server=returned)
+
+        # A bad address: refused with a reason, the screen stays, the stored address is kept.
+        t0 = time.time()
+        bad = "http://example.com/not-the-server"
+        field = self.bring_into_view(cls="android.widget.EditText")
+        typed = self.replace_field_text(field, bad) if field is not None else None
+        saved = self.tap_node(self.bring_into_view(text="Save"))
+        reason = None
+        deadline = time.time() + 30
+        while reason is None and time.time() < deadline:
+            # The reason is the message line, which the base build draws below Back (run 48217125002).
+            reason = self.read_message_line(lambda text: text in TEST_SERVER_REFUSALS)
+            if reason is None:
+                time.sleep(2)
+        # The screen is judged before the keyboard is closed: on the Wear OS image the keyboard check can
+        # see a keyboard that is not up, and the Back that closes it then leaves the screen (run 48298980489
+        # read the reason on the Test server screen and then found the pairing screen).
+        nodes = self.dump()
+        still = on_test_server(nodes)
+        # A refused Save can leave the keyboard up, the column scrolled to the field and the title off the face
+        # (run 48264270091): close it, and know the screen by its title or its Save button.
+        self.close_keyboard()
+        if not still:
+            nodes = self.dump()
+            still = on_test_server(nodes)
+        if not still:
+            # Reading the reason can leave the column scrolled past both the title and Save (run 48296489601
+            # found the reason and then not the screen): back to the top of the column, then look again.
+            nodes = self.to_top_of_column()
+            still = on_test_server(nodes)
+        self.save_dump("test_server_refused")
+        shot = self.shot("test_server_refused")
+        self.step("test_server_refuses_bad_address", typed is not None and saved and reason is not None and still, t0,
+                  screenshot=shot, typed=typed, saved=saved, reason=reason, on_test_server=still,
+                  visible=[t for t in (n.get("text") or n.get("content-desc") for n in nodes) if t][:12])
+
+        # Back: pairing again, and the stored address as it was.
+        t0 = time.time()
+        pairing = self.back_to_pairing()
+        title2, now2 = self.test_server_screen() if pairing is not None else (None, None)
+        self.step("test_server_back_changes_nothing", pairing is not None and title2 is not None and now2 == now_line, t0,
+                  before=now_line, after=now2)
+
+        # Save with the address as it is: back to pairing, the watch still pointing at the same server.
+        t0 = time.time()
+        field = self.bring_into_view(cls="android.widget.EditText") if title2 is not None else None
+        typed = self.replace_field_text(field, stored) if field is not None else None
+        saved = self.tap_node(self.bring_into_view(text="Save")) if typed is not None else False
+        pairing = self.wait_for_app_screen(min(a.ui_timeout, 120), text=PAIR_TITLE) if saved else None
+        title3, now3 = self.test_server_screen() if pairing is not None else (None, None)
+        ok = pairing is not None and now3 == now_line
+        self.save_dump("test_server_saved")
+        self.step("test_server_saved_same_address", ok, t0, typed=typed, saved=saved, before=now_line, after=now3)
+        self.back_to_pairing()
 
     def type_code_and_pair(self, code: str, dev: dict, prefix: str) -> bool:
         """Types the pairing code and presses Pair: the steps `type_code` and `paired` (prefixed when
@@ -2904,6 +3150,70 @@ class Smoke:
         words = ("care.ira", "MainActivity", "ActivityTaskManager", "IraOutbox", "IraUnpair", "Unpair", "AndroidRuntime")
         return [ln.strip()[:240] for ln in out.splitlines() if any(k in ln for k in words)][-keep:]
 
+    def journey_buttons(self) -> None:
+        """Every button of the paired watch that no other group presses, each for its visible result: About
+        and its Back; Talk to IRA (the button reads Talking…, IRA says it is listening, then what it says when
+        it hears nothing: the emulator image has no recogniser, so a reply is not exercised here, see the
+        recogniser group and Task 3a); the Not today choice of a medicine reminder, recorded as a skipped
+        dose. Help, I'm OK, Done, Later, Unpair and Keep paired are pressed by the groups named after them;
+        the pairing screen's buttons by pairing_screen_buttons."""
+        w, pid = self.wrist, self.person["id"]
+        self.quiet_face("before_buttons")
+        # About, and Back to the face.
+        t0 = time.time()
+        btn = w.scroll_to_text("About") if hasattr(w, "scroll_to_text") else w.wait_text("About", 30)
+        tapped = w.tap("About") if btn is not None else None
+        title = w.wait_text(ABOUT_TITLE, self.a.ui_timeout) if tapped else None
+        snap = w.snapshot("about")
+        if not self.step("about_shown", title is not None, t0, tapped=tapped, button_bounds=(btn or {}).get("bounds"), **snap):
+            return
+        t0 = time.time()
+        back = w.tap("Back")
+        home = w.wait_text("I'm OK", self.a.ui_timeout) if back else None   # the quiet face's first button
+        self.step("about_back_to_face", home is not None, t0, tapped=back)
+
+        # Talk to IRA.
+        t0 = time.time()
+        btn = w.scroll_to_text(TALK_BUTTON) if hasattr(w, "scroll_to_text") else w.wait_text(TALK_BUTTON, 30)
+        tapped = w.tap(TALK_BUTTON) if btn is not None else None
+        seen = {"talking": False, "listening": False, "not_heard": False, "captions": []}
+        deadline = time.time() + LISTEN_S + 90
+        while tapped and time.time() < deadline:
+            shown = w.visible()
+            seen["talking"] |= TALKING in shown
+            for cap in (t[len(CAPTION_DESC):] for t in shown if t.startswith(CAPTION_DESC)):
+                if cap not in seen["captions"]:
+                    seen["captions"].append(cap)
+            seen["listening"] |= LISTENING_LINE in seen["captions"]
+            seen["not_heard"] |= NOT_HEARD_LINE in seen["captions"]
+            if seen["not_heard"] or (seen["talking"] and TALK_BUTTON in shown and seen["captions"]):
+                break
+        restored = w.wait_text(TALK_BUTTON, 60) if tapped else None
+        snap = w.snapshot("after_talk")
+        self.step("talk_button_answers", tapped is not None and (seen["talking"] or seen["listening"])
+                  and bool(seen["captions"]) and restored is not None, t0, reply_exercised=False,
+                  note="no recogniser on the emulator image: the visible result is what IRA says when nothing is heard",
+                  **seen, **snap)
+
+        # Not today, on a medicine reminder: the dose is recorded as skipped, the reminder finished.
+        meds = self.api("GET", f"/api/v1/care/people/{pid}/medications", None, self.h)["medications"]
+        med = meds[0]
+        t0 = time.time()
+        rem = self.api("POST", f"/api/v1/care/people/{pid}/reminders",
+                       {"text": "", "due_at": iso_now(0), "kind": "medication", "medication_id": med["id"]}, self.h)
+        asked = self.wait_until(lambda: checkin_for_reminder(self.checkins(), rem["id"], ("asked", "repeated")), self.a.reminder_timeout)
+        shown = w.wait_text("Not today", self.a.ui_timeout) if asked else None
+        snap = w.snapshot("reminder_skip")
+        tapped = w.tap("Not today") if shown else None
+        answered = self.wait_until(lambda: checkin_for_reminder(self.checkins(), rem["id"], ("answered",)), self.a.ui_timeout) if tapped else None
+        rem_after = self.reminder(rem["id"]) or {}
+        skipped = [e for e in self.med_events() if str(e.get("medication_id")) == str(med["id"]) and e.get("status") == "skipped"]
+        summary = (answered or {}).get("answer_summary") or ""
+        self.step("medication_not_today_recorded", tapped is not None and answered is not None and rem_after.get("status") == "skipped"
+                  and summary.startswith("Pressed Not today on the watch.") and len(skipped) >= 1, t0,
+                  reminder_status=rem_after.get("status"), answer_summary=summary, answered_via=(answered or {}).get("answered_via"),
+                  skipped_doses=len(skipped), taken_doses=len(taken_doses(self.med_events(), med["id"])), voice_exercised=False, **snap)
+
     def journey_unpair(self) -> None:
         """Unpairing from the wrist, with its warning; the server's row; a dead token; pairing again."""
         w, pid = self.wrist, self.person["id"]
@@ -3005,7 +3315,8 @@ class Smoke:
             return
         dpi = self.wrist.density()
         min_px = min_target_px(dpi)
-        wanted = ("home", "reminder", "reminder_confirm", "checkin", "fall", "fall_alert", "help_during_fall", "responder", "after_help", "permission", "unpair")
+        wanted = ("pairing", "test_server", "home", "reminder", "reminder_confirm", "reminder_skip", "checkin", "fall", "fall_alert",
+                  "help_during_fall", "responder", "after_help", "permission", "about", "unpair")
         screens = {label: app_nodes(parse_nodes(self.dumps[label]), self.a.package) for label in wanted if label in self.dumps}
         unlabelled = {label: unlabelled_clickables_xml(self.dumps[label], self.a.package) for label in screens}
         small = {label: small_targets(nodes, min_px) for label, nodes in screens.items()}

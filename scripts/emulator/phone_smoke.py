@@ -38,9 +38,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from adbkit import (  # noqa: E402
-    ALL_WELL_WORDS, STALE_WORDS, WEARER_ONLY_IDS, adb_text, app_sessions, carer_home_problems, find_id, has_text, is_selected,
-    nothing_revealed_problems, offline_problems, person_record_problems, plan_problems, recovered_problems,
-    revocation_problems,
+    ALL_WELL_WORDS, STALE_WORDS, WEARER_ONLY_IDS, adb_text, app_sessions, carer_home_problems, control_outcome, find_id, has_text,
+    is_selected, nothing_revealed_problems, under_tab_bar, offline_problems, person_record_problems, plan_problems, recovered_problems,
+    revocation_problems, screen_ids,
 )
 from watch_smoke import app_crashes, centre, find, parse_nodes, visible_text  # noqa: E402
 
@@ -48,6 +48,38 @@ from watch_smoke import app_crashes, centre, find, parse_nodes, visible_text  # 
 OWN_AGENT = "ira-care-phone-journey/1"
 
 PACKAGE = "care.ira.family"
+
+#: The button pass (press_everything): (test id, the id it must bring up, where to go next). Ids are the
+#: app's testIDs (mobile/src/shell/*.tsx, mobile/src/screens/*.tsx). "home" goes back to the Home tab;
+#: "stay" stays; any other value is the id to tap to come back (Back to settings, a tab).
+FAMILY_PRESSES: list[tuple] = [
+    ("tab-care", "tab-plan", "stay"),                      # the person's record, with its own tabs
+    ("tab-visits", None, "stay"), ("tab-ira", None, "stay"), ("tab-history", None, "stay"),
+    ("tab-reports", None, "stay"), ("tab-contacts", None, "stay"), ("tab-consent", None, "stay"),
+    ("tab-status", "ask-now", "stay"), ("ask-now", None, "home"),
+    ("tab-alerts", None, "home"),
+    ("tab-settings", "settings-appearance", "stay"),         # the family home has no "Who sees what" card (run 48198865088)
+    ("settings-appearance", "mode-light", "stay"), ("mode-light", "selected:mode-light", "stay"), ("mode-system", "selected:mode-system", "settings-back"),
+    ("settings-accessibility", "contrast", "stay"), ("contrast", None, "stay"), ("contrast", None, "stay"),
+    ("motion", None, "stay"), ("motion", None, "settings-back"),
+    ("settings-notifications", "register-push", "stay"), ("register-push", None, "settings-back"),
+    ("settings-contacts", "settings-back", "settings-back"),
+    ("settings-privacy", "privacy-care", "stay"), ("privacy-care", "tab-plan", "home"),
+    ("tab-settings", "settings-watch", "stay"), ("settings-watch", "watch-setup", "stay"), ("watch-setup", "pair-create", "home"),
+    ("tab-settings", "settings-licences", "stay"), ("settings-licences", "licences", "stay"), ("licences-back", "settings-licences", "home"),
+]
+WEARER_PRESSES: list[tuple] = [
+    ("home-talk", "talk-input", "stay"), ("talk-aloud", None, "stay"), ("talk-speak", None, "home"),
+    ("home-sharing", "settings-appearance", "home"),         # Who sees what → the settings tab (the wearer's home only)
+    ("tab-care", "tab-plan", "stay"), ("open-talk", "talk-input", "home"),
+]
+CARER_PRESSES: list[tuple] = [
+    ("tab-care", None, "stay"), ("tab-alerts", None, "stay"), ("tab-home", "card-people", "stay"),
+    ("tab-settings", "settings-account", "stay"), ("settings-account", "sign-out", "settings-back"),
+]
+#: Controls under a long list, with the flings it takes to reach them: the licences Back button is below 1,157
+#: paragraphs of notices (mobile/assets/legal/THIRD_PARTY_NOTICES.json), far beyond four swipes (run 48198865088).
+FAR_DOWN: dict[str, int] = {"licences-back": 120}
 #: What the sign-in screen must show (mobile/src/screens/LoginScreen.tsx).
 SIGN_IN_TEXT = "Sign in with the account your care circle gave you."
 
@@ -369,12 +401,25 @@ class PhoneSmoke:
                          visible_text=visible_text(parse_nodes(self.last_xml))[:12])
 
     def scroll_to_id(self, rid: str, swipes: int = 4) -> bool:
-        """Scroll a list until a test id is on screen (uiautomator dumps only what is drawn)."""
-        for _ in range(swipes + 1):
-            if find_id(self.dump(), rid) is not None:
-                return True
-            self.adb("shell", "input", "swipe", "540", "1900", "540", "700", "300")
-            time.sleep(1.5)
+        """Scroll a list until a test id is on screen (uiautomator dumps only what is drawn). Past four swipes
+        the swipes become flings, and the search stops early once the screen stops moving (the end of the list)."""
+        last = None
+        for i in range(swipes + 1):
+            nodes = self.dump()
+            node = find_id(nodes, rid)
+            if node is not None:
+                if under_tab_bar(nodes, node):
+                    # On screen but under the tab bar, where the tap would hit a tab: lift it clear first.
+                    self.adb("shell", "input", "swipe", "540", "1400", "540", "800", "300")
+                    time.sleep(1.5)
+                    node = find_id(self.dump(), rid)
+                return node is not None
+            shown = visible_text(nodes)
+            if i >= 4 and shown == last:
+                return False
+            last = shown
+            self.adb("shell", "input", "swipe", "540", "1900", "540", "700", "300" if i < 4 else "60")
+            time.sleep(1.5 if i < 4 else 0.8)
         return find_id(self.dump(), rid) is not None
 
     def sign_out_app(self) -> list[dict]:
@@ -572,7 +617,84 @@ class PhoneSmoke:
             nodes = self.wait_for(lambda n: find_id(n, "card-people") is not None, a.ui_timeout)
             problems = carer_home_problems(nodes)
             self.step("carer_home_isolated", not problems, t0, missing=problems, screenshot=self.shot("carer_home"))
+            self.press_everything("carer", CARER_PRESSES)
             self.sign_out_app()
+
+        # 10. Every button on every screen, as each account (Task B, December 2026): each press must change
+        # the screen, bring up what it promises and never show a crash. The steps above already press
+        # sign-in, home-care, tab-plan, home-on-my-way, mode-dark, settings-back, home-talk, talk-send and
+        # sign-out; these are the rest.
+        if self.sign_in_app(self.family, "family_buttons"):
+            self.press_everything("family", FAMILY_PRESSES + self.person_tab_presses())
+            self.sign_out_app()
+        if self.sign_in_app(self.wearer, "wearer_buttons"):
+            self.press_everything("wearer", WEARER_PRESSES)
+            self.sign_out_app()
+
+    def go_home(self) -> bool:
+        """Back to a screen with the tab bar: the app's own Back button first, then the system key."""
+        for _ in range(5):
+            nodes = self.dump()
+            if find_id(nodes, "tab-home") is not None:
+                return True
+            back = find(nodes, text="Back") or find(nodes, desc_prefix="Back") or find_id(nodes, "settings-back") or find_id(nodes, "licences-back")
+            if back is not None:
+                self.adb("shell", "input", "tap", *map(str, centre(back)))
+            elif not self.app_in_front():
+                self.adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
+            else:
+                self.adb("shell", "input", "keyevent", "KEYCODE_BACK")
+            time.sleep(2)
+        return find_id(self.dump(), "tab-home") is not None
+
+    def person_tab_presses(self) -> list[tuple]:
+        """The second person's chip on the family home: pressing it must show that person."""
+        others = [p for p in self.creds["people"] if p["id"] != self.person["id"]]
+        return [(f"switch-{p['id']}", None, "home") for p in others[:1]]
+
+    def press_everything(self, who: str, presses: list[tuple]) -> None:
+        """One press per control: (test id, the id it must bring up or None, where to go next: "home",
+        "stay" or a test id to tap to come back). Recorded as one step with a row per control, failing
+        if any press changed nothing, missed what it promised, or showed a crash; a control not on
+        screen (and not found by scrolling) is a failure too, since the screen list says it is there."""
+        t0 = time.time()
+        rows = []
+        for rid, expect, then in presses:
+            before = self.dump()
+            found = find_id(before, rid) is not None
+            if (not found or under_tab_bar(before, find_id(before, rid))) and self.scroll_to_id(rid, swipes=FAR_DOWN.get(rid, 4)):
+                before = self.dump()
+                found = True
+            taps = 0
+            if found:
+                # What it promised, up to 20 s; or, promising nothing in particular, any change, up to 8 s more
+                # (run 48212842741: a selection that the dump showed late was called a dead button). A press
+                # that changed nothing by then is tapped once more (run 48227769496: the emulator dropped the
+                # tap on Light); the number of taps is recorded, so a second tap is never hidden.
+                for taps in (1, 2):
+                    self.tap_id(rid, before)
+                    time.sleep(2.5)
+                    after = self.wait_for(lambda n: control_outcome(before, n, expect)["ok"], 20 if expect else 8)
+                    out = control_outcome(before, after, expect)
+                    if out["changed"]:
+                        break
+            else:
+                after = before
+                out = {"changed": False, "expected_seen": False, "crash": None, "ok": False, "ids_after": screen_ids(before)[:12]}
+            rows.append({"control": rid, "found": found, "taps": taps, **out, "words": visible_text(after)[:5]})
+            if not out["ok"]:
+                self.shot(f"{who}_press_{rid}")
+            if then == "home":
+                self.go_home()
+                self.tap_id("tab-home")
+                time.sleep(1.5)
+            elif then != "stay":
+                self.scroll_to_id(then)   # finds it, scrolls to it, lifts it clear of the tab bar
+                self.tap_id(then)
+                time.sleep(1.5)
+        failed = [r["control"] for r in rows if not r["ok"]]
+        self.step(f"every_button_{who}", not failed, t0, pressed=len(rows), failed=failed, controls=rows,
+                  screenshot=self.shot(f"{who}_buttons_done"))
 
     def install_voice(self) -> dict:
         """Puts the open speech engine and recogniser on the emulator (test only) and makes them the defaults."""

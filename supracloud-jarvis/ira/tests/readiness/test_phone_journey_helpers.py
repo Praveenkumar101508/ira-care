@@ -4,6 +4,7 @@ with a recorded shape of the app's screens. Nothing here touches adb or a server
 from __future__ import annotations
 
 import importlib.util
+import re
 import pathlib
 import struct
 import zlib
@@ -259,3 +260,128 @@ def test_the_recogniser_is_up_or_released_by_its_own_service_record():
     assert p.recogniser_live(up)
     assert not p.recogniser_live("ACTIVITY MANAGER SERVICES (dumpsys activity services)\n  (nothing)\n")
     assert not p.recogniser_live("  * ServiceRecord{x u0 com.elishaazaria.sayboard/.ime.IMEService}\n")
+
+
+# ── every button (Task B, December 2026) ────────────────────────────────────
+
+def test_a_press_must_change_the_screen_bring_up_what_it_promises_and_never_crash(kit):
+    home = [node("Home", rid="tab-home"), node("Who sees what", rid="card-sharing"), node("Sharing and privacy", rid="home-sharing")]
+    settings = [node("Settings", rid="tab-settings"), node("Appearance", rid="settings-appearance"), node("Accessibility", rid="settings-accessibility")]
+    assert kit.screen_ids(home) == ["tab-home", "card-sharing", "home-sharing"]
+    assert kit.screen_ids([node("x", rid=f"{PKG}:id/tab-home"), node("y", rid="tab-home")]) == ["tab-home"]   # qualified or bare, once
+    out = kit.control_outcome(home, settings, expect="settings-appearance")
+    assert out["ok"] and out["changed"] and out["expected_seen"] and out["crash"] is None
+    # Negative controls: the same screen again is a dead button; the promised id missing fails; a crash word fails
+    # even though the screen changed.
+    assert kit.control_outcome(home, home)["ok"] is False and kit.control_outcome(home, home)["changed"] is False
+    assert kit.control_outcome(home, settings, expect="mode-dark")["ok"] is False
+    broken = kit.control_outcome(home, [node("Something went wrong", rid="error")])
+    assert broken["ok"] is False and broken["crash"] == "Something went wrong"
+    # A toggle that only changes words (a switch's state) still counts as a change.
+    assert kit.control_outcome([node("High contrast off", rid="contrast")], [node("High contrast on", rid="contrast")])["ok"]
+
+
+def test_the_phone_journey_presses_every_listed_control_as_each_account():
+    text = (ROOT / "scripts/emulator/phone_smoke.py").read_text(encoding="utf-8")
+    assert "def press_everything(" in text and 'self.step(f"every_button_{who}"' in text
+    for who in ("family", "wearer", "carer"):
+        assert f'self.press_everything("{who}"' in text, who
+    # Every id the pass presses exists in the app's sources (a renamed testID would otherwise be a silent miss).
+    sources = "".join(f.read_text(encoding="utf-8") for f in (ROOT / "mobile/src").rglob("*.tsx"))
+    blocks = re.findall(r"_PRESSES: list\[tuple\] = \[(.*?)\n\]", text, re.S)   # the three press lists
+    assert len(blocks) == 3
+    listed = {m for b in blocks for m in re.findall(r'\("([a-z][a-z-]*[a-z])",', b)}   # the first field of every press tuple
+    assert {"tab-care", "home-sharing", "settings-licences", "licences-back", "talk-speak", "watch-setup", "ask-now"} <= listed
+    for rid in sorted(listed):
+        # A literal testID, or a templated one (testID={`mode-${m}`}) whose value is a quoted word in the sources.
+        head, _, tail = rid.partition("-")
+        templated = f"testID={{`{head}-$" in sources and (f"'{tail}'" in sources or f'"{tail}"' in sources)
+        assert f'testID="{rid}"' in sources or templated, rid
+
+
+def test_each_account_presses_only_the_home_cards_it_has_and_reaches_the_licences_back_button():
+    """Run 48198865088: the family pass pressed "Sharing and privacy" (home-sharing), a card only the wearer's
+    home has, so it was never found and the settings controls after it were pressed on the wrong screen; and
+    the licences screen's Back button sits under 1,157 paragraphs of notices, further than four swipes reach."""
+    text = (ROOT / "scripts/emulator/phone_smoke.py").read_text(encoding="utf-8")
+    experience = (ROOT / "mobile/src/model/experience.ts").read_text(encoding="utf-8")
+    home_tab = (ROOT / "mobile/src/shell/HomeTab.tsx").read_text(encoding="utf-8")
+    # Which home cards each experience has (mobile/src/model/experience.ts HOME_CARDS).
+    cards_of = {who: set(re.findall(r"key: '([a-z_]+)'", body))
+                for who, body in re.findall(r"\n  (wearer|family|carer): \[(.*?)\n  \]", experience, re.S)}
+    assert set(cards_of) == {"wearer", "family", "carer"} and "sharing" in cards_of["wearer"] and "sharing" not in cards_of["family"]
+    # Which card each home-* control is drawn on (mobile/src/shell/HomeTab.tsx render(key)).
+    card_of_control = {}
+    for key, body in re.findall(r"case '([a-z_]+)':(.*?)(?=\n      case '|\n    }\n)", home_tab, re.S):
+        for rid in re.findall(r'testID="(home-[a-z-]+)"', body):
+            card_of_control[rid] = key
+    assert card_of_control["home-sharing"] == "sharing" and card_of_control["home-care"] == "person"
+    for who in ("family", "wearer", "carer"):
+        block = re.search(rf"{who.upper()}_PRESSES: list\[tuple\] = \[(.*?)\n\]", text, re.S).group(1)
+        pressed = re.findall(r'\("(home-[a-z-]+)",', block)
+        for rid in pressed:
+            assert card_of_control[rid] in cards_of[who], f"{who} presses {rid}, drawn on the {card_of_control[rid]!r} card, which that home does not have"
+    assert "home-sharing" in re.search(r"WEARER_PRESSES: list\[tuple\] = \[(.*?)\n\]", text, re.S).group(1), "the wearer's Sharing and privacy button is pressed"
+    # The licences Back button is below the whole notices text: it is scrolled to with many flings, not four swipes.
+    far_down = re.search(r"FAR_DOWN[^\n]*= \{(.*?)\}", text, re.S)
+    assert far_down and '"licences-back"' in far_down.group(1)
+    assert "swipes=FAR_DOWN.get(rid" in text
+
+
+def test_a_press_that_only_changes_which_choice_is_selected_counts_as_a_change(kit):
+    """Run 48204489053: Light and Follow the phone in Appearance were called dead buttons. Pressing one
+    changes only which choice is selected (the same words, the same ids), so the selected state is
+    compared too."""
+    before = [node("Light", rid="mode-light"), node("Follow the phone", rid="mode-system", selected=True)]
+    after = [node("Light", rid="mode-light", selected=True), node("Follow the phone", rid="mode-system")]
+    assert kit.control_outcome(before, after)["ok"] and kit.control_outcome(before, after)["changed"]
+    assert kit.control_outcome(before, before)["changed"] is False
+
+
+def test_a_control_drawn_under_the_tab_bar_is_known_so_it_is_scrolled_clear_before_the_tap(kit):
+    """Run 48204489053: the appearance section's Back to settings came on screen with its centre under the
+    tab bar, so the tap landed on the Alerts tab and every settings control after it was looked for on the
+    wrong screen. A control whose centre is level with or below the tab bar's top is under it."""
+    tab = {**node("Home", rid="tab-home"), "bounds": "[0,2100][270,2250]"}
+    low = {**node("Back to settings", rid="settings-back"), "bounds": "[40,2040][1040,2180]"}   # centre y 2110
+    clear = {**node("Back to settings", rid="settings-back"), "bounds": "[40,1700][1040,1840]"}
+    assert kit.under_tab_bar([tab, low], low) is True
+    assert kit.under_tab_bar([tab, clear], clear) is False
+    assert kit.under_tab_bar([clear], clear) is False, "no tab bar on screen: nothing is under it"
+    text = (ROOT / "scripts/emulator/phone_smoke.py").read_text(encoding="utf-8")
+    assert "under_tab_bar(" in text.split("def scroll_to_id(")[1].split("\n    def ")[0], "scroll_to_id lifts a control clear of the tab bar"
+
+
+def test_a_switch_that_only_changes_its_checked_state_counts_as_a_change_and_the_states_are_recorded(kit):
+    """Run 48212842741: High contrast and Less motion were called dead buttons. A switch changes only its
+    checked state (the same words, the same ids), so that is compared too, and the chosen and checked
+    controls before and after are recorded so a dead button can be told from a dump that lagged."""
+    before = [{**node("High contrast", rid="contrast"), "checked": "false"}, {**node("Less motion", rid="motion"), "checked": "false"}]
+    after = [{**node("High contrast", rid="contrast"), "checked": "true"}, {**node("Less motion", rid="motion"), "checked": "false"}]
+    out = kit.control_outcome(before, after)
+    assert out["ok"] and out["changed"]
+    assert out["checked_before"] == [] and out["checked_after"] == ["contrast"]
+    assert kit.control_outcome(before, before)["changed"] is False
+    chosen = kit.control_outcome([node("Light", rid="mode-light", selected=True)], [node("Light", rid="mode-light")])
+    assert chosen["chosen_before"] == ["mode-light"] and chosen["chosen_after"] == []
+    # A press that promises nothing in particular is given time to show its change before it is called dead.
+    text = (ROOT / "scripts/emulator/phone_smoke.py").read_text(encoding="utf-8")
+    loop = text[text.index("def press_everything("):text.index("def install_voice(")]
+    assert 'self.wait_for(lambda n: control_outcome(before, n, expect)["ok"], 20 if expect else 8)' in loop
+
+
+def test_a_press_may_promise_a_selection_and_a_press_that_changed_nothing_is_tried_once_more(kit):
+    """Run 48227769496: the tap on Light did not take (the dump showed Follow the phone still selected; an
+    emulator drops a tap now and then), so Follow the phone, pressed next, changed nothing and was called
+    dead. A press can now promise which choice must be selected afterwards ("selected:mode-light"), and a
+    press that changed nothing after its wait is tapped once more, with the number of taps recorded."""
+    before = [node("Light", rid="mode-light"), node("Follow the phone", rid="mode-system", selected=True)]
+    after = [node("Light", rid="mode-light", selected=True), node("Follow the phone", rid="mode-system")]
+    assert kit.control_outcome(before, after, expect="selected:mode-light")["ok"]
+    assert kit.control_outcome(before, after, expect="selected:mode-system")["expected_seen"] is False
+    assert kit.control_outcome(before, after, expect="selected:mode-system")["ok"] is False
+    text = (ROOT / "scripts/emulator/phone_smoke.py").read_text(encoding="utf-8")
+    family = re.search(r"FAMILY_PRESSES: list\[tuple\] = \[(.*?)\n\]", text, re.S).group(1)
+    assert '("mode-light", "selected:mode-light", "stay")' in family and '("mode-system", "selected:mode-system",' in family
+    loop = text[text.index("def press_everything("):text.index("def install_voice(")]
+    assert "taps" in loop and "for taps in (1, 2):" in loop

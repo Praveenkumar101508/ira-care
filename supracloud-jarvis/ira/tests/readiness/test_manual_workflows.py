@@ -21,12 +21,13 @@ import yaml
 ROOT = Path(__file__).resolve().parents[4]
 WORKFLOWS = ROOT / ".github" / "workflows"
 # emulator.yml: 60 since round 9, when the extended journey's two ten-minute quiet-face waits took the
-# run to about 50 minutes (run 45910155640 hit 45).
+# run to about 50 minutes (run 45910155640 hit 45); 80 since the buttons group of December 2026 added
+# about eight minutes and run 48217125002 was cut off at 60 after 73 steps, before the accessibility check.
 # ios-simulator.yml: 150 since round 10: the build takes about 30 minutes and the authenticated
 # journey's Maestro steps about 2 minutes each, and run 46071161313 was stopped at 90 with steps left.
 # soak.yml: 355, just under the 6-hour job limit of a standard runner (5.5-hour soak).
 # watch-device-test.yml: 340, up to 5 hours of service for the stand-in watch plus start-up, under 6 hours.
-MANUAL = {"emulator.yml": 60, "ios-simulator.yml": 150, "phone-emulator.yml": 60, "soak.yml": 355, "deploy-guide.yml": 60,
+MANUAL = {"emulator.yml": 80, "ios-simulator.yml": 150, "phone-emulator.yml": 60, "soak.yml": 355, "deploy-guide.yml": 60,
           "dataset-provenance.yml": 30, "watch-device-test.yml": 340, "fall-umafall.yml": 40, "boot-animation.yml": 45,
           "os-layer.yml": 60,
           # judge-capacity.yml: 90, two model downloads (about 15 GB) and two load runs on a standard runner.

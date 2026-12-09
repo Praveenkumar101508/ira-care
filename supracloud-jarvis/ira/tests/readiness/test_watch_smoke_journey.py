@@ -309,7 +309,8 @@ def test_workflow_passes_the_steps_input_and_uploads_evidence():
     emu = next(s for s in steps if "android-emulator-runner" in s.get("uses", ""))
     assert "--steps" in emu["with"]["script"] and "inputs.steps" in emu["with"]["script"]
     assert any("upload-artifact" in s.get("uses", "") for s in steps)
-    assert json.dumps(doc["jobs"]["wear-emulator"]["timeout-minutes"]) == "60"
+    # 60 minutes cut run 48217125002 off at 73 steps, before the accessibility check (the buttons group).
+    assert json.dumps(doc["jobs"]["wear-emulator"]["timeout-minutes"]) == "80"
 
 
 # --------------------------------------------------------------------------- host network wait
@@ -825,6 +826,147 @@ def test_the_pairing_screen_is_scrolled_until_the_field_and_pair_are_on_the_face
     assert not smoke.on_screen({"bounds": "[100,420][354,480]"}, size)
     assert not smoke.on_screen(None, size)
     assert smoke.on_screen({"bounds": "[100,420][354,480]"}, None), "with no size known, a found node is used as it is"
+
+
+# ── The buttons group (Task B, December 2026) ───────────────────────────────
+
+def test_the_buttons_group_runs_before_unpair_and_its_words_match_the_watch(smoke):
+    """Every button no other group presses: the pairing screen's Test server, Keyboard, Save and Back
+    before pairing; About, Back, Talk to IRA and Not today on the paired watch."""
+    g = smoke.GROUPS
+    assert "buttons" in g and g.index("buttons") > g.index("crash") and g.index("buttons") < g.index("unpair")
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert "def pairing_screen_buttons(" in text and 'if "buttons" in groups' in text
+    for step in ("test_server_screen_opened", "test_server_keyboard_answers", "test_server_refuses_bad_address",
+                 "test_server_back_changes_nothing", "test_server_saved_same_address", "about_shown", "about_back_to_face",
+                 "talk_button_answers", "medication_not_today_recorded"):
+        assert f'"{step}"' in text, step
+    main = (ROOT / "watch/app/src/main/java/care/ira/watch/ui/MainActivity.kt").read_text(encoding="utf-8")
+    test_server = (ROOT / "watch/app/src/debug/java/care/ira/watch/testserver/TestServer.kt").read_text(encoding="utf-8")
+    address = (ROOT / "watch/app/src/main/java/care/ira/watch/api/ServerAddress.kt").read_text(encoding="utf-8")
+    service = (ROOT / "watch/app/src/main/java/care/ira/watch/service/CareForegroundService.kt").read_text(encoding="utf-8")
+    # A screen's words are a Text, or the label of the shared BigButton (since the friendlier screens, #251).
+    def shown(words: str, source: str) -> bool:
+        return f'Text("{words}"' in source or f'label = "{words}"' in source
+    assert shown(smoke.TEST_SERVER_BUTTON, main) and shown(smoke.ABOUT_TITLE, main)
+    assert f'Text("{smoke.TEST_SERVER_TITLE}"' in test_server and f'"{smoke.NO_KEYBOARD_LINE}"' in test_server
+    assert f'"{smoke.TALK_BUTTON}"' in main and f'"{smoke.TALKING}"' in main
+    # The not-heard sentence is one of Talk's reasons in words (TalkWords, since #259); silence is the usual one.
+    talk_words = (ROOT / "watch/app/src/main/java/care/ira/watch/voice/TalkWords.kt").read_text(encoding="utf-8")
+    assert f'speak("{smoke.LISTENING_LINE}"' in service and f'"{smoke.NOT_HEARD_LINE}"' in talk_words
+    assert "TalkWords.notHeard(" in service
+    assert f"LISTEN_MS = {smoke.LISTEN_S}_000L" in service
+    # Every refusal the address check can give is one the journey recognises, and no other.
+    reasons = set(re.findall(r'Check\.Refused\("([^"]+)"\)', address))
+    assert reasons == set(smoke.TEST_SERVER_REFUSALS)
+    # The caption check now runs for the whole wait for the server's answer, with no 10 s window.
+    body = text[text.index('t_cap = time.time()'):text.index('"speech_caption_shown"')]
+    assert "time.time() - t_cap < 10" not in body and "captions_seen" in body
+    # The new screens are read by the accessibility check.
+    acc = text[text.index("def journey_accessibility"):]
+    for label in ("pairing", "test_server", "about", "reminder_skip"):
+        assert f'"{label}"' in acc[:acc.index("screens = ")], label
+
+
+def test_api_wrist_shows_about_talk_and_not_today(smoke, tmp_path):
+    """The API-only wrist plays the buttons group: About and Back, Talk with nothing heard (the lines the
+    service speaks, as captions), and Not today sent as the skip choice."""
+    class Args:
+        out, api, api_only, package = str(tmp_path), "http://fake", True, PKG
+
+    s = smoke.Smoke(Args())
+    posts = []
+    state = {"sos": {"state": "idle"}, "due": {"checkin": None}}
+
+    def fake_api_status(method, path, body=None, headers=None, form=False):
+        if method == "POST":
+            posts.append((path, body))
+            if path.endswith("/devices/pair"):
+                return 200, {"id": "dev-1", "device_token": "tok", "person_id": "p", "status": "paired"}
+            return 200, {}
+        if path.endswith("/devices/me"):
+            return 200, {"sos": state["sos"], "fall": {"fall_countdown_s": 30}}
+        if path.endswith("/checkins/due"):
+            return 200, state["due"]
+        return 200, {}
+
+    s.api_status = fake_api_status
+    w = smoke.ApiWrist(s)
+    assert w.pair("ABCD-1234", {"id": "dev-1"}, "")
+    assert "About" in w.visible() and w.tap("About") == "About"
+    assert w.visible() == [smoke.ABOUT_TITLE, "Back"]
+    assert w.tap("Back") == "Back" and "I'm OK" in w.visible()
+    # Talk: the button reads Talking…, IRA says it is listening; then the not-heard line, then the button is back.
+    assert w.tap(smoke.TALK_BUTTON) == smoke.TALK_BUTTON
+    shown = w.visible()
+    assert smoke.TALKING in shown and smoke.CAPTION_DESC + smoke.LISTENING_LINE in shown and "About" not in shown
+    w.talk_until = 0.0
+    shown = w.visible()
+    assert smoke.TALK_BUTTON in shown and smoke.CAPTION_DESC + smoke.NOT_HEARD_LINE in shown
+    w.talk_caption_until = 0.0
+    assert not any(t.startswith(smoke.CAPTION_DESC) for t in w.visible())
+    # Not today on a medicine reminder: the skip choice, by button, and nothing else sent.
+    state["due"] = {"checkin": {"id": "c-9", "question_text": "Praveen, it's time for the tablet.", "question_kind": "medication", "reminder_id": "r-9"}}
+    assert w.wait_text("Not today", 0.1) is not None
+    n = len(posts)
+    assert w.tap("Not today") == "Not today"
+    answers = [p for p in posts[n:] if "/checkins/c-9/answer" in p[0]]
+    assert answers == [(f"/api/v1/care/devices/me/checkins/c-9/answer", {"text": "", "via": "button", "choice": "skip"})]
+    # Negative control: Help is never a reminder choice, so pressing it sends a help request, not an answer.
+    state["due"] = {"checkin": None}
+    assert w.tap("Help") == "Help"
+    assert posts[-1][0].endswith("/devices/me/help")
+
+
+def test_the_test_server_now_line_is_read_below_the_fold_and_a_bottom_edge_button_is_lifted_before_the_tap(smoke):
+    """Run 48204489053 (the real Wear OS image, 454 px): the Test server screen's "Now: …" line comes after
+    Back, below the fold, so it was never seen and the whole pairing-screen group was skipped; About was
+    drawn on the round face's bottom edge and the tap there opened nothing."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    opened = text[text.index("def test_server_screen("):text.index("def read_now_line(")]
+    assert "self.read_now_line()" in opened
+    reader = text[text.index("def read_message_line("):text.index("def back_to_pairing(")]
+    assert reader.count('"input", "swipe"') == 2, "scrolls down to the line and back up"
+    assert 'self.read_message_line(lambda text: text.startswith("Now: "))' in text
+    # The refusal after Save is the same line, read the same way (run 48217125002: never on screen).
+    refused = text[text.index('bad = "http://example.com/not-the-server"'):text.index('"test_server_refuses_bad_address"')]
+    assert "self.read_message_line(lambda text: text in TEST_SERVER_REFUSALS)" in refused
+    scroller = text[text.index("def scroll_to_text("):text.index("def inject_fall(")]
+    assert "on_screen(n, size)" in scroller, "a found button is lifted off the bottom edge before it is returned"
+    assert "return n if has_bounds(n) else None" in scroller, "a button with no place on the screen is not returned as reachable"
+    # Empty bounds mean no place on the screen (About, run 48217125002); a button drawn at the edge still has one
+    # (Unpair watch…, run 48227769496, which the stricter rule had called unreachable).
+    assert smoke.has_bounds({"bounds": "[0,0][0,0]"}) is False and smoke.has_bounds(None) is False
+    assert smoke.has_bounds({"bounds": "[40,420][414,454]"}) is True
+    assert 'self.step("about_shown", title is not None, t0, tapped=tapped, button_bounds=' in text
+    # on_screen: the bottom tenth of the face is the edge.
+    assert smoke.on_screen({"bounds": "[40,400][414,444]"}, (454, 454)) is False
+    assert smoke.on_screen({"bounds": "[40,300][414,344]"}, (454, 454)) is True
+
+
+def test_the_test_server_screen_is_known_by_its_save_button_when_the_title_has_scrolled_away(smoke):
+    # Run 48264270091: a refused Save left the keyboard up and the title off the face; the journey took the
+    # screen for the pairing screen, never pressed Back, and typed the pairing code into the address field.
+    assert smoke.on_test_server([{"text": "Test server"}])
+    assert smoke.on_test_server([{"text": "Save"}, {"text": "Back"}])
+    assert not smoke.on_test_server([{"text": "Pair this watch"}, {"text": "Pair"}])
+
+
+def test_a_crash_is_reported_with_its_stack_trace(smoke):
+    """A crash after the journey says where the app broke, not only that its process died."""
+    log = "\n".join([
+        "12-09 13:02:55.640  6544  6544 E AndroidRuntime: FATAL EXCEPTION: main",
+        "12-09 13:02:55.644  6544  6544 E AndroidRuntime: Process: care.ira.watch.debug, PID: 6544",
+        "12-09 13:02:55.645  6544  6544 E AndroidRuntime: java.lang.IllegalStateException: example",
+        "12-09 13:02:55.646  6544  6544 E AndroidRuntime: \tat care.ira.watch.ui.MainActivity.AboutScreen(MainActivity.kt:270)",
+        "12-09 13:02:55.700  1000  1000 I ActivityManager: unrelated",
+    ])
+    traces = smoke.crash_traces(log, "care.ira.watch.debug")
+    assert len(traces) == 1
+    assert traces[0][0].endswith("FATAL EXCEPTION: main")
+    assert any("MainActivity.AboutScreen" in line for line in traces[0])
+    assert not any("unrelated" in line for line in traces[0])
+    assert smoke.crash_traces(log, "care.other") == []
 
 
 LISTEN_RETRY = """1764500000.100  1234  1234 I IraListen: microphone allowed=true

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import struct
 import zlib
 
@@ -46,6 +47,19 @@ def texts_starting(nodes: list[dict], prefix: str) -> list[str]:
 
 def is_selected(node: dict | None) -> bool:
     return node is not None and node.get("selected") == "true"
+
+
+def under_tab_bar(nodes: list[dict], node: dict) -> bool:
+    """True when the control's centre is level with or below the top of the tab bar (the Home tab's top
+    edge), where a tap would hit a tab instead (run 48204489053: Back to settings tapped the Alerts tab).
+    With no tab bar on screen nothing is under it."""
+    tab = find_id(nodes, "tab-home")
+    tab_bounds = re.findall(r"\d+", tab.get("bounds", "")) if tab else []
+    own = re.findall(r"\d+", node.get("bounds", ""))
+    if len(tab_bounds) != 4 or len(own) != 4:
+        return False
+    centre_y = (int(own[1]) + int(own[3])) // 2
+    return centre_y >= int(tab_bounds[1])
 
 
 # ── adb input ───────────────────────────────────────────────────────────────
@@ -105,6 +119,54 @@ def medication_line(m: dict) -> str:
     """One medicine as PersonScreen's Plan tab draws it (medicationLine)."""
     times = ", ".join(str(t)[:5] for t in m.get("times") or [])
     return f"{m['name']}{' · ' + m['dose'] if m.get('dose') else ''}{' · ' + times if times else ''}"
+
+
+# ── every button (Task B, December 2026) ────────────────────────────────────
+
+#: Words that mean the app broke rather than answered (a React Native red box, a thrown error shown as text).
+CRASH_WORDS = ("Something went wrong", "TypeError", "ReferenceError", "undefined is not", "is not a function", "Unhandled")
+
+
+def screen_ids(nodes: list[dict]) -> list[str]:
+    """The React Native test ids on screen, bare, in order, without repeats."""
+    out: list[str] = []
+    for n in nodes:
+        rid = n.get("resource-id", "")
+        bare = rid.rsplit("/", 1)[-1].split(":id/")[-1] if rid else ""
+        if bare and bare not in out:
+            out.append(bare)
+    return out
+
+
+def control_outcome(before: list[dict], after: list[dict], expect: str | None = None) -> dict:
+    """What a press did, from the screen before and after it: whether anything changed (ids, words, a
+    selection or a switch), whether what it promised is there (an id on screen, or "selected:<id>"), and
+    whether the app showed a crash. A press that changes nothing is a dead button; a crash word is a bug
+    whatever else happened."""
+    ids_before, ids_after = screen_ids(before), screen_ids(after)
+    words_before = [n.get("text", "") for n in before if n.get("text")]
+    words_after = [n.get("text", "") for n in after if n.get("text")]
+    # Which choices are selected (a mode or wallpaper button changes only this: run 48204489053).
+    bare = lambda n: n.get("resource-id", "").rsplit("/", 1)[-1].split(":id/")[-1]   # noqa: E731
+    chosen_before = [bare(n) for n in before if is_selected(n)]
+    chosen_after = [bare(n) for n in after if is_selected(n)]
+    # A switch (high contrast, less motion) changes only its checked state (run 48212842741).
+    checked_before = [bare(n) for n in before if n.get("checked") == "true"]
+    checked_after = [bare(n) for n in after if n.get("checked") == "true"]
+    crash = next((w for w in words_after for c in CRASH_WORDS if c in w), None)
+    # What the press promised: an id on screen, or "selected:<id>", that choice selected (run 48227769496).
+    if expect is None:
+        expected_seen = True
+    elif expect.startswith("selected:"):
+        expected_seen = expect[len("selected:"):] in chosen_after
+    else:
+        expected_seen = any(i == expect for i in ids_after)
+    changed = (ids_before != ids_after or words_before != words_after
+               or chosen_before != chosen_after or checked_before != checked_after)
+    return {"changed": changed, "expected_seen": expected_seen, "crash": crash,
+            "ok": changed and expected_seen and crash is None, "ids_after": ids_after[:12],
+            "chosen_before": chosen_before, "chosen_after": chosen_after,
+            "checked_before": checked_before, "checked_after": checked_after}
 
 
 # ── step checks ─────────────────────────────────────────────────────────────
