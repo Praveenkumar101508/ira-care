@@ -118,3 +118,46 @@ async def test_the_daily_report_carries_visits_reminders_and_what_ira_remembers(
     assert "What IRA remembers (summary by IRA" in text
     assert "lovely morning" not in text, "the person's words never appear in a report"
     assert rep["body"]["visits"]["done"] == 1 and rep["body"]["reminders"]["confirmed"] == 1
+
+
+async def test_sample_watches_and_sample_alerts_are_marked_and_never_a_reason_for_attention(client, families):
+    """The seed's sample watch never answers, so its person's alerts piled up on the overview as if someone
+    were in danger (the owner, 8 December 2026). A watch paired with the seed's app version is marked sample
+    and listed after a real one; the alerts of a person whose only watch is the sample one are marked sample
+    and left out of "needs attention now". A real watch beside the sample one makes everything real."""
+    from care import sample_data
+    fam = families["a"]
+    p = await _setup(client, fam)                      # a real watch (app version blank, as a watch sends it)
+    client.act_as(fam, "admin", "workspace_admin")
+    # The same person also keeps the seed's sample watch.
+    r = await client.post(f"{C}/people/{p['id']}/devices", json={"platform": "wearos", "model": sample_data.SAMPLE_WATCH_MODEL})
+    sample = (await client.post(f"{C}/devices/pair", json={"pairing_code": r.json()["pairing_code"],
+                                                           "app_version": sample_data.SAMPLE_APP_VERSION})).json()
+    status = (await client.get(f"{C}/people/{p['id']}/status")).json()
+    assert [d["sample"] for d in status["devices"]] == [False, True], status["devices"]
+    assert status["devices"][1]["model"] == "Sample watch" and status["devices"][0]["app_version"] == ""
+    # Help from the sample watch is still a real alert: the person has a real watch too.
+    r = await client.post(f"{C}/devices/me/help", json={"via": "button"}, headers={"X-Device-Token": sample["device_token"]})
+    assert r.status_code == 201
+    ov = (await client.get(f"{C}/overview")).json()
+    mine = [a for a in ov["alerts"] if a["person_id"] == p["id"]]
+    assert mine and all(a["sample"] is False for a in mine)
+    assert any(x["person_id"] == p["id"] for x in ov["attention"])
+    assert all(a["sample"] is False for a in (await client.get(f"{C}/alerts?open_only=true")).json()["alerts"] if a["person_id"] == p["id"])
+
+    # A second person with only the sample watch: their alert is sample, labelled, and no reason for attention.
+    r = await client.post(f"{C}/people", json={"display_name": "Sample Only", "preferred_name": "Sam", "timezone": "UTC"})
+    other = r.json()
+    r = await client.post(f"{C}/people/{other['id']}/devices", json={"platform": "wearos", "model": sample_data.SAMPLE_WATCH_MODEL})
+    only = (await client.post(f"{C}/devices/pair", json={"pairing_code": r.json()["pairing_code"],
+                                                         "app_version": sample_data.SAMPLE_APP_VERSION})).json()
+    r = await client.post(f"{C}/devices/me/help", json={"via": "button"}, headers={"X-Device-Token": only["device_token"]})
+    assert r.status_code == 201
+    ov = (await client.get(f"{C}/overview")).json()
+    theirs = [a for a in ov["alerts"] if a["person_id"] == other["id"]]
+    assert theirs and all(a["sample"] is True for a in theirs)
+    assert not any(x["person_id"] == other["id"] for x in ov["attention"]), ov["attention"]
+    listed = [a for a in (await client.get(f"{C}/alerts?open_only=true")).json()["alerts"] if a["person_id"] == other["id"]]
+    assert listed and all(a["sample"] is True for a in listed)
+    one = (await client.get(f"{C}/alerts/{listed[0]['id']}")).json()
+    assert one["sample"] is True
