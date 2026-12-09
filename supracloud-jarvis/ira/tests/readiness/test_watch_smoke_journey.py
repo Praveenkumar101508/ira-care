@@ -845,7 +845,10 @@ def test_the_buttons_group_runs_before_unpair_and_its_words_match_the_watch(smok
     test_server = (ROOT / "watch/app/src/debug/java/care/ira/watch/testserver/TestServer.kt").read_text(encoding="utf-8")
     address = (ROOT / "watch/app/src/main/java/care/ira/watch/api/ServerAddress.kt").read_text(encoding="utf-8")
     service = (ROOT / "watch/app/src/main/java/care/ira/watch/service/CareForegroundService.kt").read_text(encoding="utf-8")
-    assert f'Text("{smoke.TEST_SERVER_BUTTON}"' in main and f'Text("{smoke.ABOUT_TITLE}"' in main
+    # A screen's words are a Text, or the label of the shared BigButton (since the friendlier screens, #251).
+    def shown(words: str, source: str) -> bool:
+        return f'Text("{words}"' in source or f'label = "{words}"' in source
+    assert shown(smoke.TEST_SERVER_BUTTON, main) and shown(smoke.ABOUT_TITLE, main)
     assert f'Text("{smoke.TEST_SERVER_TITLE}"' in test_server and f'"{smoke.NO_KEYBOARD_LINE}"' in test_server
     assert f'"{smoke.TALK_BUTTON}"' in main and f'"{smoke.TALKING}"' in main
     assert f'speak("{smoke.LISTENING_LINE}"' in service and f'speak("{smoke.NOT_HEARD_LINE}"' in service
