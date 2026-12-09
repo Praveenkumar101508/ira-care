@@ -2744,3 +2744,84 @@ instructing watches (that stays on `/admin/devices`, D-085/D-089); alerting oper
 families as numbers, no person's name, lookup needs a reason and stores only a hash, append-only log),
 `dashboard/src/__tests__/operator.test.tsx` (11: refusal on every page, each page from a stand-in server, lookup
 form, audit, accessibility), `test_classification_manifest.py`, `test_p1201_coverage_is_complete.py`.
+
+## D-136 An error that escapes a route still answers as the API does: in words, with its request id and its CORS headers (9 December 2026)
+
+**Context.** The button sweep of 9 December 2026 pressed "Show entry instructions" on a record whose
+sealed notes had been written by a server holding another encryption key. `AccessNotesUnavailable` escaped
+the route as a 500, and because Starlette answers an unhandled error in its outermost layer, outside
+`CORSMiddleware`, the browser reported "blocked by CORS policy" and showed neither the status nor the
+request id. (D-134 and D-135 are recorded on other branches of the same programme.)
+
+**Decision.**
+- A sealed record that cannot be opened is a `503 sealed_record_unreadable`, not retryable, saying in words
+  that it was sealed with a key this server does not hold and that nothing was changed. The handler lives
+  with the other envelope handlers in `core/runtime/errors.py`, so every route that opens sealed notes is
+  covered, now and later.
+- An exception no handler took is answered from inside the middleware stack (`EnvelopeOnUnhandledError`,
+  added by `install_error_handlers` before the application adds CORS), with the same internal-error
+  envelope and request id, so CORS and any other outer layer still decorate the response. Starlette's own
+  outer handler stays for errors raised by the layers above it. An error after the response has started is
+  re-raised: there is nothing left to say in its place.
+
+**Tests.** `tests/readiness/test_care_api_error_handlers.py`: a sealed record answers 503 in words; a crash
+answers 500 with `Access-Control-Allow-Origin` and `X-Request-ID`. Both fail before the change.
+
+## D-139 A refusal is explained in words, never shown as a status number, and is not retried (8 December 2026)
+
+**Context.** The button sweep of 8 December 2026 (`e2e/button_sweep.spec.ts`, `docs/evidence/BUTTON_SWEEP_2026-12.md`)
+pressed every control of the dashboard as each role. Three kinds of refusal reached the screen as developer words:
+"The server answered 404." when a watch code was wrong (the server had said "No watch is showing that code…" in its
+error envelope, `core/runtime/errors.py`, which the dashboard did not read); "The server answered 422." when a visit
+ended before it started or a safety setting was out of range; and "Not connected: this record could not be loaded.
+Trying again." when a viewer opened a person outside their caseload, where the server's 404 was final and the page kept
+asking every 30 seconds.
+
+**Decision.**
+- The dashboard reads the server's envelope (`message`, and `safe_details.fields` for a validation refusal) and shows
+  those words. A validation refusal names the fields as words ("planned end", not `planned_end`). Only when the server
+  sent no words at all does the message carry the status, after the words.
+- A definite refusal (403, 404, 410) of a person's record is said once ("This record is not available to this
+  account…") and is not asked again until the reader moves to another person. A connection problem is still retried
+  and still says so.
+- What the page can check itself is said before anything is sent: a visit must end after it starts.
+- The sweep fails a form whose refusal is shown as a status number (`refused with a status number instead of words`).
+- A control the server will always refuse is not offered. The memory list (`GET /people/{id}/memory`) says whether the
+  caller may change it (`may_change`: the person, their representative, or an administrator outside the circle; a
+  carer in the circle reads only), and the IRA tab shows Change and Clear this day only then, with a line saying who
+  may. The server still decides on every request; hiding a button is a courtesy, not the control (as `permissions_for`
+  already says).
+- The page asks only for what it shows: transcripts are requested on the IRA tab, where "Transcripts are private" is
+  shown when consent withholds them, not on every tab of the person's record (a refused request on every load was
+  noise in the access log and on the screen).
+
+**Tests.** `dashboard/src/__tests__/api.test.ts` (envelope, validation fields, no words), `live.test.ts` (refused state),
+`person_live.test.tsx` (a refused record stops asking), `view.test.ts` (visit window), `person_roles.test.tsx` (Change
+and Clear only for an account that may; transcripts asked for on the IRA tab only),
+`tests/tenancy/test_care_memory_db.py` (the list says who may change it; a carer in the circle is refused in words).
+
+## D-138 Talk recovers on its own and says why when it cannot hear (9 December 2026)
+
+**Context.** On the owner's Galaxy Watch 4, Talk to IRA answered "I didn't catch that" every time. The owner's
+IraListen log was not available, so Task 3a fixes every likely cause together and adds logging to say which one it
+was.
+
+**Decision.**
+- The recogniser is first asked for the on-watch model (prefer-offline), as before. On "language unavailable" (13),
+  "language not supported" (12), "no match" (7) or an empty transcript, it is tried once more without
+  prefer-offline, inside the same time limit. The second recogniser is created only after the first is destroyed,
+  so the one-at-a-time rule (C-17.a) still holds. There is one retry and no more. It waits 500 ms first: in emulator
+  run 48260907719, a recogniser created 3 ms after the previous one was destroyed was refused with error 11.
+- No microphone permission: no recogniser is created, and the watch says so.
+- For Talk only, when the watch has no recogniser or neither try could use the language, the system's own "speak
+  now" screen (`RecognizerIntent.ACTION_RECOGNIZE_SPEECH`) is the last resort. It is never used for the fall
+  countdown or a check-in. A countdown must not be covered by another screen, and those listens are short.
+- When nothing is heard, the watch speaks one plain reason, and the caption shows it on the face
+  (`voice/TalkWords.kt`). The reasons are: microphone, no recogniser, language, network, busy, stopped, or silence.
+- Every decision is logged under `IraListen`, never with the words heard. The owner's check is item 1 of
+  `docs/launch/OWNER_TODO.md`.
+- "Hey IRA" stays opt-in and off by default (Task E). It stays off if it costs more than 10% battery in 2 hours.
+
+**Tests.** `SpeechCoreTest` (retry, one time limit, microphone, speak-now fallback, reasons) and
+`tests/readiness/test_watch_smoke_journey.py` (two sessions per press are allowed, never overlapping). The
+emulator journey allows one or two sessions per Talk press.

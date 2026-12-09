@@ -172,3 +172,35 @@ async def test_115_purges_only_check_in_notes_even_under_force_rls():
     finally:
         await tx.rollback()
         await conn.close()
+
+
+async def test_the_memory_list_says_who_may_change_it_and_a_carer_in_the_circle_may_not(client, families):
+    """The dashboard offers Change and Clear only where the server would not refuse them: the
+    list carries may_change. The daughter (family in the circle) and the care manager outside the
+    circle may; a carer in the circle reads only, and a try is refused in words, not a bare 403."""
+    fam = families["a"]
+    p = await _person(client, fam)
+    await _talk(client, fam, p, "I watered the tomatoes before breakfast")
+    client.act_as(fam, "admin", "workspace_admin")
+    r = await client.post(f"{C}/people/{p['id']}/circle", json={"display_name": "Day carer", "role": "carer",
+                                                              "relationship": "care coordinator", "user_id": str(fam["viewer"])})
+    assert r.status_code in (200, 201), r.text
+
+    client.act_as(fam, "member", "member")            # the daughter: family in the circle
+    listed = (await client.get(f"{C}/people/{p['id']}/memory")).json()
+    assert listed["may_change"] is True and listed["memory"], listed
+    day = listed["memory"][0]["day"]
+
+    client.act_as(fam, "admin", "workspace_admin")    # the care manager, outside the circle
+    assert (await client.get(f"{C}/people/{p['id']}/memory")).json()["may_change"] is True
+
+    client.act_as(fam, "viewer", "member")            # a carer inside the circle: reads, never changes
+    listed = (await client.get(f"{C}/people/{p['id']}/memory")).json()
+    assert listed["may_change"] is False and listed["memory"], listed
+    r = await client.put(f"{C}/people/{p['id']}/memory/{day}", json={"summary": "changed by a carer"})
+    assert r.status_code == 403 and "Only the person, their representative or an administrator" in r.text, r.text
+    r = await client.delete(f"{C}/people/{p['id']}/memory/{day}")
+    assert r.status_code == 403 and "Only the person, their representative or an administrator" in r.text, r.text
+
+    client.act_as(fam, "viewer", "viewer")            # a read-only account: may read, may not change
+    assert (await client.get(f"{C}/people/{p['id']}/memory")).json()["may_change"] is False
