@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { roleWords } from '@/lib/words';
 import { Api, ApiError } from '@/lib/api';
 import type { Workspace } from '@/lib/types';
 import { DEFAULT_BASE_URL, saveSession } from '@/lib/session';
@@ -36,7 +37,7 @@ export default function LoginPage() {
         <h2>Choose a care organisation</h2>
         {choices.workspaces.map((w) => (
           <div key={w.id} className="card">
-            <strong>{w.name}</strong> <span className="muted">{w.role.replace('_', ' ')}</span>
+            <strong>{w.name}</strong> <span className="muted">{roleWords(w.role)}</span>
             <div><button onClick={() => pick(choices.token, choices.refresh, w)}>Open</button></div>
           </div>
         ))}
