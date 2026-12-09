@@ -178,6 +178,9 @@ interface SpeechEngine {
     fun init(onReady: (Boolean) -> Unit)
     fun setRate(rate: Float)
     fun speak(text: String, id: String, volume: Float, onDone: (String) -> Unit): Boolean
+    /** `ownVoice`: a help or fall line, always said by the watch's own voice (IraVoice, D-141). */
+    fun speak(text: String, id: String, volume: Float, onDone: (String) -> Unit, ownVoice: Boolean): Boolean =
+        speak(text, id, volume, onDone)
     fun stop()
     fun shutdown()
 }
@@ -247,9 +250,10 @@ class EngineSpeaker(
                     val id = newId()
                     withTimeoutOrNull(limitFor(text)) {
                         suspendCancellableCoroutine<Unit> { cont ->
-                            val accepted = engine.speak(text, id, if (louder) 1.0f else 0.8f) { finished ->
+                            // Louder lines are help and fall lines: the watch's own voice says them (D-141).
+                            val accepted = engine.speak(text, id, if (louder) 1.0f else 0.8f, { finished ->
                                 if (finished == id && cont.isActive) cont.resume(Unit)
-                            }
+                            }, ownVoice = louder)
                             if (!accepted && cont.isActive) cont.resume(Unit)
                         }
                     } ?: engine.stop() // over time: stop it, never wait on a stuck engine

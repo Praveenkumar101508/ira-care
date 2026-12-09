@@ -2,13 +2,19 @@ package care.ira.watch.voice
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioTrack
+import android.os.Handler
+import android.os.Looper
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /** Something that can say a sentence aloud. The real one wraps Android's TextToSpeech. */
 interface Speaker {
@@ -23,9 +29,70 @@ interface Speaker {
  * sentence, the volume put back after "louder") are in [EngineSpeaker]; this only adapts the
  * platform engine to them.
  */
-class AndroidSpeaker(context: Context) : Speaker by EngineSpeaker(
-    AndroidSpeechEngine(context), AndroidVolume(context.getSystemService(AudioManager::class.java)), Dispatchers.Main,
+class AndroidSpeaker(context: Context, voiceSource: VoiceSource? = null) : Speaker by EngineSpeaker(
+    engineFor(context, voiceSource), AndroidVolume(context.getSystemService(AudioManager::class.java)), Dispatchers.Main,
 )
+
+/** IRA's own voice from the server when there is a source (D-141), the watch's own voice otherwise. */
+private fun engineFor(context: Context, source: VoiceSource?): SpeechEngine {
+    val own = AndroidSpeechEngine(context)
+    if (source == null) return own
+    return HybridSpeechEngine(
+        own, source, AudioTrackPlayer(),
+        CoroutineScope(SupervisorJob() + Dispatchers.Main), Dispatchers.IO, Dispatchers.Main,
+        log = { Log.i(TAG, it) },
+    )
+}
+
+/**
+ * The best voice the watch's engine has for British English, then any English: installed on the watch
+ * (no network needed), the highest quality, and a neural or "high" voice where the engine offers one.
+ * Samsung's engine on Galaxy watches lists several; the default is not always the best.
+ */
+internal object VoicePick {
+    data class Candidate(val name: String, val language: String, val country: String, val quality: Int,
+                         val needsNetwork: Boolean, val notInstalled: Boolean)
+
+    fun best(voices: List<Candidate>): Candidate? = voices
+        .filter { it.language == "en" && !it.needsNetwork && !it.notInstalled }
+        .maxWithOrNull(compareBy<Candidate>({ it.country == "GB" }, { it.quality }, { it.name.contains("neural", ignoreCase = true) }))
+}
+
+/** Plays IRA's voice as the assistant's speech, at the sentence's volume. */
+private class AudioTrackPlayer : PcmPlayer {
+    private var track: AudioTrack? = null
+    private val handler = Handler(Looper.getMainLooper())
+
+    override fun play(pcm: Pcm, volume: Float, onDone: () -> Unit) {
+        stop()
+        val t = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(pcm.sampleRate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .setBufferSizeInBytes(pcm.samples.size * 2)
+            .build()
+        track = t
+        t.write(pcm.samples, 0, pcm.samples.size)
+        t.setVolume(volume)
+        t.setNotificationMarkerPosition(pcm.samples.size)
+        var finished = false
+        val done = { if (!finished) { finished = true; onDone() } }
+        t.setPlaybackPositionUpdateListener(object : AudioTrack.OnPlaybackPositionUpdateListener {
+            override fun onMarkerReached(track: AudioTrack?) = done()
+            override fun onPeriodicNotification(track: AudioTrack?) {}
+        }, handler)
+        // The marker is not reached on every device: the line's own length, with a margin, also ends it.
+        handler.postDelayed({ if (track === t) done() }, pcm.durationMs + 300)
+        t.play()
+    }
+
+    override fun stop() {
+        track?.let { runCatching { it.stop() }; it.release() }
+        track = null
+    }
+}
 
 private class AndroidSpeechEngine(private val context: Context) : SpeechEngine {
     private var tts: TextToSpeech? = null
@@ -46,7 +113,8 @@ private class AndroidSpeechEngine(private val context: Context) : SpeechEngine {
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
             )
             engine.language = Locale.UK
-            Log.i(TAG, "ready engine=${engine.defaultEngine}")
+            pickBestVoice(engine)
+            Log.i(TAG, "ready engine=${engine.defaultEngine} voice=${engine.voice?.name}")
             // One listener for the engine's life: each utterance finds its own waiter by id.
             engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
@@ -58,6 +126,15 @@ private class AndroidSpeechEngine(private val context: Context) : SpeechEngine {
             })
             onReady(true)
         }
+    }
+
+    private fun pickBestVoice(engine: TextToSpeech) {
+        val voices = runCatching { engine.voices?.toList() }.getOrNull().orEmpty()
+        val best = VoicePick.best(voices.map {
+            VoicePick.Candidate(it.name, it.locale.language, it.locale.country, it.quality, it.isNetworkConnectionRequired,
+                it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) == true)
+        }) ?: return
+        voices.firstOrNull { it.name == best.name }?.let { engine.voice = it }
     }
 
     private fun finished(id: String?, how: String) {

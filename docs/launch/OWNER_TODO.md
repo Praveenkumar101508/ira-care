@@ -100,6 +100,20 @@ until the library is present. When the owner has the library: put the `.aar` in 
 Task F pull request names (never commit it if its licence forbids redistribution) and set the
 flag on.
 
+## 9. IRA's own voice on the Galaxy Watch 4: does it sound natural, and how quickly does it start? (Task E)
+
+Needs the server with IRA's voice (D-141): the "watch device test server (manual)" run sets it up itself.
+
+1. Pair the watch to the test server (guide, section 3) and connect `adb` (guide, section 2A).
+2. Laptop: `adb logcat -c`.
+3. On the watch press **Talk to IRA**. IRA says "I'm listening." Say "How am I today?" and listen to the
+   answer. Then press **I'm OK** with nothing open, and listen again.
+4. Laptop: `adb logcat -d -s IraSpeech > voice_log.txt`. The lines `voice source=server first_sound_ms=…` give
+   how long each line took from text to first sound; `voice source=watch why=…` says when the watch used its
+   own voice instead, and why. The log has no words, only lengths and times.
+5. Write down, in your own words: does IRA sound natural? Better or worse than before? Too fast or too slow?
+6. Attach `voice_log.txt` and your words to the Task E pull request.
+
 ## Done
 
 Move finished items here with the date and where the evidence went.
