@@ -245,6 +245,18 @@ jobs:
         if: failure() && inputs.journey == 'care-journey'
         run: tail -n 60 "$RUNNER_TEMP/api.log" || true
 
+      # The screenshots as text, so a pull request can carry before/after pictures of every screen even
+      # where the artifact store cannot be reached. One collapsed group per picture, 76 characters a line.
+      - name: Print the screenshots into the log (base64)
+        if: always()
+        run: |
+          for f in build/emulator-smoke/*.png; do
+            [ -f "$f" ] || continue
+            echo "::group::screenshot $(basename "$f") ($(stat -c %s "$f") bytes)"
+            base64 -w 76 "$f"
+            echo "::endgroup::"
+          done
+
       - name: Upload screenshots, UI dumps, logcat and results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
