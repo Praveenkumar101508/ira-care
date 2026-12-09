@@ -98,3 +98,33 @@ object OkWithoutQuestion {
     }
 }
 
+
+
+/**
+ * The SOS screen's second line and its vibration (3b): who, when and what happens next, from the state
+ * the server reported and nothing more. Pure Kotlin, tested on the JVM.
+ */
+object SosWords {
+    /** The line under the main line, or null when the main line says it all. */
+    fun detail(state: SosState): String? = when (state) {
+        SosState.Idle, SosState.Closed, is SosState.Arrived -> null
+        SosState.Sending -> "Sending to your family and carers…"
+        SosState.WaitingForConnection -> "It is sent as soon as the watch is connected."
+        SosState.Received -> "Your family and carers are being told."
+        is SosState.OnTheWay -> "Stay where you are if you can."
+    }
+
+    /** "Help sent at 16:05", from when the request opened; null while nothing is open. */
+    fun since(sinceMillis: Long?, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String? = sinceMillis?.let {
+        val t = java.time.Instant.ofEpochMilli(it).atZone(zone)
+        "Help sent at %02d:%02d".format(t.hour, t.minute)
+    }
+
+    /**
+     * A gentle vibration when the news changes: someone is on the way, has arrived, or closed it. Not for
+     * the watch's own steps (sending, waiting, received), which the person just caused, and never twice
+     * for the same state.
+     */
+    fun vibrates(from: SosState, to: SosState): Boolean =
+        from != to && (to is SosState.OnTheWay || to is SosState.Arrived || to == SosState.Closed)
+}

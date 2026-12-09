@@ -64,7 +64,8 @@ class WatchKeyboardTest {
             assertFalse("$name: no String-driven field of its own", screen.contains("BasicTextField("))
             assertTrue("$name: field value, not String", screen.contains("TextFieldValue") || screen.contains("fieldValue("))
             assertTrue("$name: keyboard button", screen.contains("KeyboardButton("))
-            assertTrue("$name: scrolls on a small face", screen.contains("verticalScroll(rememberScrollState())"))
+            // WatchScreen (MainActivity) is the shared scrolling column; AccessibilityTest checks it scrolls.
+            assertTrue("$name: scrolls on a small face", screen.contains("WatchScreen {") || screen.contains("verticalScroll(rememberScrollState())"))
         }
     }
 }
