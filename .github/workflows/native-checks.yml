@@ -65,3 +65,9 @@ jobs:
     uses: ./.github/workflows/phone-emulator.yml
     with:
       api_level: "34"
+  # The phone app targets API 35, and Android 15 draws an app that does so edge to edge, under the
+  # status and navigation bars: the same journey on Android 15 shows that every screen keeps clear of them.
+  phone-emulator-android15:
+    uses: ./.github/workflows/phone-emulator.yml
+    with:
+      api_level: "35"

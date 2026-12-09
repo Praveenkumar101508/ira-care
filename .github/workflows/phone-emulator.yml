@@ -32,7 +32,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: phone-emulator-${{ github.ref }}
+  group: phone-emulator-${{ github.ref }}-api${{ inputs.api_level || '34' }}
   cancel-in-progress: true
 
 env:

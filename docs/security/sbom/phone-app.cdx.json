@@ -14958,6 +14958,29 @@
       "version": "3.3.3"
     },
     {
+      "bom-ref": "pkg:npm/react-native-safe-area-context@4.12.0",
+      "copyright": "Copyright (c) 2019 Th3rd Wave",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "name": "react-native-safe-area-context",
+      "properties": [
+        {
+          "name": "ira:licence-status",
+          "value": "allowed"
+        },
+        {
+          "name": "ira:where",
+          "value": "production dependency tree"
+        }
+      ],
+      "purl": "pkg:npm/react-native-safe-area-context@4.12.0",
+      "type": "library",
+      "version": "4.12.0"
+    },
+    {
       "bom-ref": "pkg:npm/react-native-web@0.19.13",
       "copyright": "Copyright (c) Nicolas Gallagher.; Copyright (c) Meta Platforms, Inc. and affiliates.",
       "licenses": [
@@ -19038,6 +19061,7 @@
         "pkg:npm/react-is@16.13.1",
         "pkg:npm/react-is@18.3.1",
         "pkg:npm/react-native-health-connect@3.3.3",
+        "pkg:npm/react-native-safe-area-context@4.12.0",
         "pkg:npm/react-native-web@0.19.13",
         "pkg:npm/react-native@0.76.9",
         "pkg:npm/react-refresh@0.14.2",
