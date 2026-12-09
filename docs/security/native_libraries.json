@@ -324,6 +324,10 @@
       "evidence": "Alpine's package licence field (apk L:), read in the image (Apache-2.0); LLVM's own licence carries the LLVM exception",
       "licence": "Apache-2.0 WITH LLVM-exception"
     },
+    "llvm22-libs": {
+      "evidence": "Alpine's package licence field (apk L:), read in postgres:16-alpine (Alpine 3.25.0, llvm22-libs 22.1.8-r1) on 9 December 2026 (Apache-2.0); LLVM's own licence carries the LLVM exception",
+      "licence": "Apache-2.0 WITH LLVM-exception"
+    },
     "lz4-libs": {
       "evidence": "Alpine's package licence field (apk L:), read in the image says BSD-2-Clause AND GPL-2.0-or-later for the source package; the library (lib/) is BSD-2-Clause, the command-line tool GPL-2.0-or-later",
       "licence": "BSD-2-Clause"
