@@ -17,7 +17,7 @@ import type {
   AccessEntry, Alert, Checkin, CircleMember, ConsentList, Device, HomeUpdate, InvitationOut, Medication, Memory, MedicationEvent, Person, PersonStatus, Reminder, Report, Routine, SafetySettings, SearchResponse, Transcript, Visit, VisitOutcome, CommunicationProfile, Permissions, CarePlan,
 } from '@/lib/types';
 import { VISIT_OUTCOME_WORDS } from '@/lib/types';
-import { VISIT_WORDS, byDay, checkinCounts, circleWords, freshness, headline, isSampleReading, series, sortAlerts, timeAgo, timeline, visitLine, wristState } from '@/lib/view';
+import { VISIT_WORDS, byDay, checkinCounts, circleWords, freshness, headline, isSampleDevice, isSampleReading, realWatchesFirst, series, sortAlerts, timeAgo, timeline, visitLine, watchWords, wristState } from '@/lib/view';
 import { LiveGate, REFRESH_MS, liveWords, settleAll, type LiveStatus } from '@/lib/live';
 
 /** What was looked at, in a reader's words; who looked, in their role's words rather than a raw identifier. */
@@ -73,6 +73,7 @@ export default function PersonPage() {
   const [pairing, setPairing] = useState<Device | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [asked, setAsked] = useState('');
   const [live, setLive] = useState<LiveStatus>({ lastOk: null, failures: 0 });
   const [ops, setOps] = useState<{ monitoring_paused: boolean; delivery?: { delivery_problem: boolean } } | null>(null);
   const [partial, setPartial] = useState<string[]>([]);
@@ -160,7 +161,17 @@ export default function PersonPage() {
   const name = person.preferred_name || person.display_name;
   const act = async (fn: () => Promise<unknown>) => { setBusy(true); try { await fn(); await load(); } catch (e) { setError(e instanceof ApiError ? e.message : 'Failed.'); } finally { setBusy(false); } };
   const counts = checkinCounts(checkins.checkins);
-  const device = status.devices[0];
+  // Every paired watch, the real one first; the headline watch is the first real one (the seed's
+  // sample watch, when still paired, is listed after it and labelled: the owner, 8 December 2026).
+  const watches = realWatchesFirst(status.devices);
+  const device = watches.find((d) => !isSampleDevice(d)) ?? watches[0];
+  const askNow = async () => {
+    setAsked('');
+    setBusy(true);
+    try { await api!.askNow(id); setAsked('IRA is asking now. The answer shows here when it comes.'); await load(); }
+    catch (e) { setAsked(e instanceof ApiError ? e.message : 'IRA could not ask now.'); }
+    finally { setBusy(false); }
+  };
 
   return (
     <>
@@ -171,7 +182,7 @@ export default function PersonPage() {
       <p data-testid="headline" style={{ fontSize: 18, margin: '0 0 8px' }}>{headline(status, visits.find((v) => v.status === 'arrived') ?? visits.filter((v) => (v.status === 'planned' || v.status === 'late') && new Date(v.planned_end) > new Date()).sort((x, y) => x.planned_start.localeCompare(y.planned_start))[0] ?? null, clock,
         { dataStale: liveNow.state !== 'live', monitoringPaused: ops ? ops.monitoring_paused : true, deliveryProblem: ops ? !!ops.delivery?.delivery_problem : true })}</p>
       <div className="card row">
-        <span><strong>Watch:</strong> {device ? `${device.status}, battery ${device.battery_percent ?? '?'} %, ${wristState(device).words}, synced ${timeAgo(device.last_sync_at)}${device.background_sensor_permission === false ? ', sensor permission OFF' : ''}` : 'none paired'}</span>
+        <span><strong>Watch:</strong> {device ? `${watchWords(device)}, synced ${timeAgo(device.last_sync_at)}${device.background_sensor_permission === false ? ', sensor permission OFF' : ''}` : 'none paired'}{watches.length > 1 ? <span className="muted"> · {watches.length} watches paired, see below</span> : null}</span>
         <span><strong>Check-ins (last 200):</strong> {counts.answered} answered, {counts.missed} missed, {counts.skippedQuiet} at night</span>
         <span><strong>Open alerts:</strong> {status.open_alerts.length}</span>
       </div>
@@ -182,9 +193,13 @@ export default function PersonPage() {
 
       {tab === 'overview' && (
         <div className="grid" data-testid="overview-tab">
-          <div className="card"><strong>The watch</strong>
-            <div>{device ? `${device.status}, battery ${device.battery_percent ?? '?'} %, ${wristState(device).words}` : 'None paired'}</div>
-            <div className="muted">Last sync {timeAgo(device?.last_sync_at)}{device?.background_sensor_permission === false ? ' · sensor permission OFF' : ''}</div>
+          <div className="card" data-testid="watches"><strong>{watches.length > 1 ? 'The watches' : 'The watch'}</strong>
+            {watches.length === 0 ? <div className="muted">None paired. Pair one from the Health and wellbeing tab.</div> : watches.map((d) => (
+              <div key={d.id} data-testid={isSampleDevice(d) ? 'sample-watch' : 'real-watch'} style={{ marginBottom: 6 }}>
+                {isSampleDevice(d) ? <span className="pill grey">Sample watch</span> : <span className="pill ok">{d.model || 'Watch'}</span>}{' '}
+                {`${d.status}, battery ${d.battery_percent ?? '?'} %, ${wristState(d).words}`}
+                <div className="muted">Last sync {timeAgo(d.last_sync_at)}{d.background_sensor_permission === false ? ' · sensor permission OFF' : ''}{isSampleDevice(d) ? ' · seeded sample data, not a real watch' : ''}</div>
+              </div>))}
           </div>
           <div className="card"><strong>Latest readings</strong>
             {status.latest_readings.length === 0 ? <div className="muted">No readings yet.</div> : status.latest_readings.map((r) => {
@@ -195,6 +210,8 @@ export default function PersonPage() {
           <div className="card"><strong>Last check-in</strong>
             {status.last_checkin ? <div>{status.last_checkin.question_kind} · {status.last_checkin.status} · {timeAgo(status.last_checkin.scheduled_at)}{status.last_checkin.answer_summary ? <div className="muted">{status.last_checkin.answer_summary}</div> : null}</div> : <div className="muted">None yet.</div>}
             <div className="muted">Last 200: {counts.answered} answered, {counts.missed} missed, {counts.skippedQuiet} at night</div>
+            {perms?.can_act ? <p style={{ margin: '8px 0 0' }}><button className="ok" disabled={busy} onClick={() => void askNow()} data-testid="check-in-now">Check in now</button></p> : null}
+            {asked ? <p className="muted" role="status" data-testid="check-in-now-result">{asked}</p> : null}
           </div>
           <div className="card"><strong>Visits</strong>
             {(() => { const v = visits.find((x) => x.status === 'arrived') ?? visits.filter((x) => (x.status === 'planned' || x.status === 'late') && new Date(x.planned_end) > new Date()).sort((x, y) => x.planned_start.localeCompare(y.planned_start))[0]; return v ? <div>{VISIT_WORDS[v.status]}: {visitLine(v)}</div> : <div className="muted">No visit planned.</div>; })()}

@@ -232,6 +232,19 @@ export function reachWords(tier: number): string {
 export function isSampleReading(reading: { source?: string | null } | null | undefined): boolean {
   return reading?.source === 'simulator';
 }
-export function isSampleAlert(alert: { details?: Record<string, unknown> | null } | null | undefined): boolean {
-  return alert?.details?.sample === true || alert?.details?.demo === true;
+export function isSampleAlert(alert: { details?: Record<string, unknown> | null; sample?: boolean } | null | undefined): boolean {
+  return alert?.sample === true || alert?.details?.sample === true || alert?.details?.demo === true;
+}
+/** The seed's sample watch, told from a real one by the server (care/sample_data.py). */
+export function isSampleDevice(device: { sample?: boolean; app_version?: string } | null | undefined): boolean {
+  return device?.sample === true || device?.app_version === 'demo-seed';
+}
+/** Real watches first (the server already orders them so; this keeps older servers honest too). */
+export function realWatchesFirst<T extends { sample?: boolean; app_version?: string }>(devices: T[]): T[] {
+  return [...devices].sort((a, b) => Number(isSampleDevice(a)) - Number(isSampleDevice(b)));
+}
+/** One watch in words: its state, battery, wrist and, for the seed's watch, that it is a sample. */
+export function watchWords(device: { status: string; battery_percent: number | null; on_wrist?: boolean | null; last_sync_at?: string | null; sample?: boolean; app_version?: string }, now = new Date()): string {
+  const base = `${device.status}, battery ${device.battery_percent ?? '?'} %, ${wristState(device, 60, now).words}`;
+  return isSampleDevice(device) ? `Sample watch (seeded data, not a real watch): ${base}` : base;
 }

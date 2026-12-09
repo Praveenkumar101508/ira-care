@@ -25,6 +25,7 @@ import care.ira.watch.checkin.CheckinController
 import care.ira.watch.checkin.FallCountdown
 import care.ira.watch.core.WearEvents
 import care.ira.watch.checkin.ReminderButtons
+import care.ira.watch.checkin.NotOk
 import care.ira.watch.checkin.ReminderChoice
 import care.ira.watch.sensors.FallConfirmation
 import care.ira.watch.sensors.FallDetector
@@ -101,6 +102,14 @@ class CareForegroundService : LifecycleService() {
                     controller.openCheckinId() != null -> perform(controller.answered("", "button"))
                     // No question open: say so, rather than nothing (OkWithoutQuestion).
                     else -> deps.speaker.speak(OkWithoutQuestion.line(deps.status.value.sos), louder = false)
+                }
+            }
+            ACTION_NOT_OK -> lifecycleScope.launch(Dispatchers.IO) {
+                // "Not OK" and then "no help" on a question (NotOk): the words go as the answer, via the
+                // button, and the server reads them. Never during a fall countdown, whose own buttons rule.
+                if (fallCountdown.state !is FallCountdown.State.Counting && controller.openCheckinId() != null) {
+                    perform(controller.answered(NotOk.WORDS, "button"))
+                    deps.speaker.speak(NotOk.LINE, louder = false)
                 }
             }
             ACTION_REMINDER -> lifecycleScope.launch(Dispatchers.IO) {
@@ -257,13 +266,13 @@ class CareForegroundService : LifecycleService() {
                     // Through the outbox: it reaches the server even if the link is down right now.
                     // Keyed by the incident (FallOutbox): a later detection attaches to the same alert.
                     FallOutbox.started(deps.outbox, action)
-                    deps.status.value = deps.status.value.copy(sos = SosState.Sending, urgentPending = deps.outbox.size())
+                    deps.status.value = deps.status.value.withSos(SosState.Sending, deps.clock.nowMillis()).copy(urgentPending = deps.outbox.size())
                     deps.sync.drainOutbox()
                 }
                 is FallCountdown.Action.ReportFallOk -> {
                     WearEvents.record(WearEvents.COUNTDOWN_CANCELLED)
                     FallOutbox.ok(deps.outbox, action)
-                    deps.status.value = deps.status.value.copy(sos = SosState.Idle, urgentPending = deps.outbox.size())
+                    deps.status.value = deps.status.value.withSos(SosState.Idle, deps.clock.nowMillis()).copy(urgentPending = deps.outbox.size())
                     deps.sync.drainOutbox()
                     // Not when a later detection means the person is being asked again (D-092).
                     if (fallCountdown.state !is FallCountdown.State.Counting) deps.speaker.speak("Good. I will leave you be.", louder = false)
@@ -349,7 +358,7 @@ class CareForegroundService : LifecycleService() {
                     // HELP_FIX_MS (null then: the server says "location unknown", never guesses),
                     // and IRA speaks only after the request is written down and being sent.
                     // Speaking first let a slow or stuck speech engine hold the request back.
-                    deps.status.value = deps.status.value.copy(sos = SosState.Sending)
+                    deps.status.value = deps.status.value.withSos(SosState.Sending, deps.clock.nowMillis())
                     val fix = deps.location.currentFix(HELP_FIX_MS)
                     // A fall incident's Help is keyed by the incident, so it is queued and opened once.
                     if (action.incidentId != null) FallOutbox.help(deps.outbox, action.incidentId, action.via, fix)
@@ -509,6 +518,7 @@ class CareForegroundService : LifecycleService() {
         const val NOTIFICATION_ID = 1
         const val ACTION_OK = "care.ira.watch.OK"
         const val ACTION_HELP = "care.ira.watch.HELP"
+        const val ACTION_NOT_OK = "care.ira.watch.NOT_OK"
         const val ACTION_SYNC = "care.ira.watch.SYNC"
         const val ACTION_TALK = "care.ira.watch.TALK"
         const val ACTION_REMINDER = "care.ira.watch.REMINDER"

@@ -2683,6 +2683,31 @@ gone from every screen, message, check-in question, seed row, journey and test f
 (`test_readings_record_their_source_and_a_watch_is_never_sample`), `dashboard/src/__tests__/{view,alertcard,person_live}`,
 `mobile/src/__tests__/model.test.ts`.
 
+## D-135 Sample watches and sample alerts are told from real ones by the seed's own marks, and carers can ask for a check-in now (9 December 2026)
+
+**Owner's report (8 December 2026).** On the dashboard the person page showed the seed's sample watch ("battery 82 %,
+synced 1 h ago") next to the real Galaxy Watch 4 as if both were real; the overview filled with sample SOS alerts that
+kept escalating, because the scheduler asks the seeded people and the sample watch never answers; and a carer had no
+"Check in now" button, although the server already had the route the watch and the family app use.
+
+**Decision.**
+- A device is a sample device when it was paired with the seed's app version (`demo-seed`,
+  `care/sample_data.py`), and a person is sample-only when every paired watch of theirs is one. The seed is the only
+  thing that pairs with that version; a real watch sends its own version or none. No column, flag or migration was
+  added: the mark is derived from what the seed already writes, so it can never be set by a device.
+- The status, overview and alert routes return `sample` on each device and alert. Alerts of a sample-only person are
+  sample alerts: still listed and still resolvable, but never a reason for attention on the overview, and the overview
+  says how many it set aside and why ("seeded data, nobody is in danger"). An alert raised through a sample watch for
+  a person who also has a real watch is a real alert, because the person is real. Their check-ins go to the sample
+  watch, which never answers, so "no check-in answered since the usual wake time" is not a reason for them either;
+  a late or missed visit still is.
+- The person page lists each paired watch separately, real watches first, the sample one named "Sample watch" with
+  the words "seeded sample data, not a real watch". The summary line describes the real watch when there is one.
+- Carers with `can_act` get a "Check in now" button on the person page; it calls the existing ask-now route and shows
+  the answer or the server's quiet-hours message in plain words. Viewers do not see it.
+- Alert creation was not changed: the seeded people are still asked and still escalate, so the demonstration keeps
+  showing the escalation chain; the dashboard now says plainly that it is the sample.
+
 ## D-136 An error that escapes a route still answers as the API does: in words, with its request id and its CORS headers (9 December 2026)
 
 **Context.** The button sweep of 9 December 2026 pressed "Show entry instructions" on a record whose

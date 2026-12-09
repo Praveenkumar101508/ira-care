@@ -45,6 +45,9 @@ from demo._local_state import fresh_password, prepare_environment, write_private
 # A fresh sealing key on every seed: the notes it seals are reseeded with it.
 prepare_environment(renew_key=True, edition="cloud", model="fake")
 
+# The marks that tell the seed's sample watch and readings from a real watch's (care/sample_data.py).
+from care import sample_data  # noqa: E402 - after prepare_environment, as the care package needs its environment
+
 UTC = dt.UTC
 # The watch device test server (.github/workflows/watch-device-test.yml) signs the coordinator in to
 # its public test dashboard with a password the owner keeps as a repository secret, so it is never
@@ -106,6 +109,7 @@ PEOPLE = [
 # Seeded readings are sample data, never anyone's real health: stored with this source so every
 # screen labels them "Sample reading". A real watch's readings arrive with source "watch".
 SAMPLE_SOURCE = "simulator"
+assert SAMPLE_SOURCE == sample_data.SAMPLE_READING_SOURCE, "the seed and the server must agree on the sample source"
 
 
 def principal_for(user_id, tenant_id, workspace_id, role):
@@ -194,8 +198,8 @@ async def seed(dsn: str, admin_dsn: str, out: Path) -> dict:
             body = {k: settings[k] for k in repo._SETTINGS_FIELDS}
             body.update(heart_rate_min=45, heart_rate_max=130)
             await repo.put_settings(manager, pid, body)
-            created = await repo.create_device(manager, pid, {"platform": "wearos"})
-            paired = await repo.pair_device(created["pairing_code"], app_version="demo-seed")
+            created = await repo.create_device(manager, pid, {"platform": "wearos", "model": sample_data.SAMPLE_WATCH_MODEL})
+            paired = await repo.pair_device(created["pairing_code"], app_version=sample_data.SAMPLE_APP_VERSION)
             device = dict(paired); device["person_id"] = pid; device["id"] = paired["id"]
             # A week of sample readings and answered check-ins, labelled as sample on every screen.
             await history(conn_factory=workspace_connection, jp=jp, device=device, pid=pid, now=now, rng=rng, repo=repo)
