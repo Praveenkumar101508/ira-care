@@ -1,21 +1,13 @@
 package care.ira.watch.testserver
 
 import android.content.Context
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -23,11 +15,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import care.ira.watch.ui.BigButton
+import care.ira.watch.ui.WatchScreen
+import care.ira.watch.ui.WatchTokens
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.wear.compose.material.Button
-import androidx.wear.compose.material.ButtonDefaults
 import androidx.wear.compose.material.Text
 import care.ira.watch.BuildConfig
 import care.ira.watch.api.ServerAddress
@@ -83,22 +74,18 @@ private fun TestServerScreen(onDone: () -> Unit) {
     // A TextFieldValue, not a String: it keeps the keyboard's composing word (WatchFieldOptions).
     var text by remember { mutableStateOf(fieldValue(TestServer.stored(context) ?: "https://")) }
     var message by remember { mutableStateOf("Now: " + TestServer.baseUrl(context)) }
-    // Scrolls: with the Keyboard button the screen is taller than a small round face.
-    Column(
-        // Room under the last button: on a round face Save sat on the curved edge and taps missed it
-        // (8 December 2026, Galaxy Watch 4).
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 28.dp, bottom = 56.dp),
-        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text("Test server", fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
-        Spacer(Modifier.height(4.dp))
-        Text("Test build only. Type the https:// address.", fontSize = 11.sp, textAlign = TextAlign.Center)
+    // Scrolls, like every screen (WatchScreen); the end padding keeps Save off the round edge, where taps
+    // missed it (8 December 2026, Galaxy Watch 4).
+    WatchScreen {
+        Text("Test server", fontSize = WatchTokens.TextTitle, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(WatchTokens.Gap))
+        Text("Test build only. Type the https:// address.", fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center)
         // The stored address, then what Save said: above the field, where a small face shows it. Below Back
         // it was off the bottom of a 454 px face, so a refused address looked like nothing happening
         // (the emulator journey of 9 December 2026, run 48217125002).
-        Text(message, fontSize = 10.sp, textAlign = TextAlign.Center,
+        Text(message, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center, color = WatchTokens.Muted,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(WatchTokens.Gap))
         val save: () -> Unit = {
             when (val check = TestServer.save(context, text.text)) {
                 is ServerAddress.Check.Ok -> { message = "Saved."; onDone() }
@@ -110,10 +97,9 @@ private fun TestServerScreen(onDone: () -> Unit) {
             onValueChange = { text = it },
             description = "Test server address",
             placeholder = "https://…",
-            fontSize = 11.sp,
             onDone = save,   // the keyboard's Done key saves too
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(WatchTokens.Gap))
         // A second way in: Wear OS's own input screen (WatchKeyboard).
         KeyboardButton(
             title = "Test server address",
@@ -121,16 +107,9 @@ private fun TestServerScreen(onDone: () -> Unit) {
             onText = { text = fieldValue(it) },
             onUnavailable = { message = "No keyboard on this watch. Use the box above." },
         )
-        Spacer(Modifier.height(6.dp))
-        Button(
-            onClick = save,
-            modifier = Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "Save the test server address" },
-        ) { Text("Save", fontSize = 13.sp) }
-        Spacer(Modifier.height(4.dp))
-        Button(
-            onClick = onDone,
-            colors = ButtonDefaults.secondaryButtonColors(),
-            modifier = Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "Back to pairing. Nothing changes." },
-        ) { Text("Back", fontSize = 12.sp) }
+        Spacer(Modifier.height(WatchTokens.Gap))
+        BigButton(label = "Save", description = "Save the test server address", colour = WatchTokens.Ok, onClick = save)
+        Spacer(Modifier.height(WatchTokens.Gap))
+        BigButton(label = "Back", description = "Back to pairing. Nothing changes.", colour = WatchTokens.Grey, onClick = onDone)
     }
 }
