@@ -5,7 +5,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { canManage, useApi } from '@/components/useApi';
 import { ApiError } from '@/lib/api';
 import type { Alert, Overview, Person } from '@/lib/types';
-import { alertWords, isSampleAlert, timeAgo, worstOpenAlert } from '@/lib/view';
+import { alertWords, isSampleAlert, timeAgo, worstOpenAlert, reachWords } from '@/lib/view';
+import { severityWords, timezoneWords } from '@/lib/words';
 
 /** The live overview: who needs attention now, visits due or overdue, alerts awaiting a response, stale watches. Refreshes every 30 seconds. */
 export default function OverviewPage() {
@@ -54,8 +55,8 @@ export default function OverviewPage() {
             <strong id="awaiting">Alerts awaiting a response</strong>
             {ov.alerts.filter((a) => !isSampleAlert(a)).length === 0 ? <p className="muted">None.</p> : (
               <ul>{ov.alerts.filter((a) => !isSampleAlert(a)).map((a) => (
-                <li key={a.id}><span className={`pill ${a.severity}`}>{a.severity.toUpperCase()}</span>{' '}
-                  <Link href={`/people/${a.person_id}?tab=alerts`}>{a.person_name}</Link> · {alertWords({ kind: a.kind } as Alert)} · {timeAgo(a.opened_at)} · tier {a.current_tier}
+                <li key={a.id}><span className={`pill ${a.severity}`}>{severityWords(a.severity)}</span>{' '}
+                  <Link href={`/people/${a.person_id}?tab=alerts`}>{a.person_name}</Link> · {alertWords({ kind: a.kind } as Alert)} · {timeAgo(a.opened_at)} · {reachWords(a.current_tier)}
                   {a.awaiting_response ? <span className="error"> · nobody has responded</span> : a.arrived ? <span className="muted"> · {a.responder || 'someone'} has arrived</span> : a.follow_up_overdue ? <span className="error"> · {a.responder || 'the responder'} said they were coming and has not arrived</span> : <span className="muted"> · {a.responder || 'someone'} is on the way</span>}
                 </li>
               ))}</ul>
@@ -81,10 +82,10 @@ export default function OverviewPage() {
           return (
             <Link key={p.id} href={`/people/${p.id}`} className="card" data-testid={`person-${p.id}`}>
               <strong style={{ fontSize: 17 }}>{p.preferred_name || p.display_name}</strong>
-              <div className="muted">{p.display_name} · {p.timezone}</div>
+              <div className="muted">{p.display_name} · {timezoneWords(p.timezone)}</div>
               <div style={{ marginTop: 8 }}>
-                {worst ? <><span className={`pill ${worst.severity}`}>{worst.severity.toUpperCase()}</span> {alertWords(worst)} · {timeAgo(worst.opened_at)}</>
-                  : <span className="pill ok">ALL WELL</span>}
+                {worst ? <><span className={`pill ${worst.severity}`}>{severityWords(worst.severity)}</span> {alertWords(worst)} · {timeAgo(worst.opened_at)}</>
+                  : <span className="pill ok">All well</span>}
               </div>
             </Link>
           );

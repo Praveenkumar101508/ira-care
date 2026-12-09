@@ -22,6 +22,14 @@ const FORBIDDEN: { re: RegExp; why: string }[] = [
   { re: /\b[A-Z]{2,}(?:_[A-Z]+)+\b/, why: 'no error codes on a screen' },
 ];
 
+/** Patterns in the source itself, not only in visible strings: a stored code or a shouting pill reaching the screen. */
+const SOURCE_RULES: { re: RegExp; why: string }[] = [
+  { re: /severity\.toUpperCase\(\)/, why: 'a pill says "Help", not "SOS" in capitals (lib/words.ts severityWords)' },
+  { re: /· tier \{/, why: 'say who was told (reachWords), not "tier N"' },
+  { re: /\{[a-z]+\.(status|kind|role|question_kind|confirmed_via|granted_by)\.replace\(/, why: 'spell a code with lib/words.ts, not replace(_)' },
+  { re: /(?:>| · )\{[a-z]+\.(status|question_kind|confirmed_via|severity)\}(?:<| · )/, why: 'a stored code is not shown raw (lib/words.ts)' },
+];
+
 const ROOT = join(__dirname, '..');
 const EXCLUDED = ['__tests__', 'presenter'];
 
@@ -53,4 +61,16 @@ test('no screen shows a developer word', () => {
     }
   }
   expect(offences).toEqual([]);
+});
+
+test('no source shows a stored code raw, or a pill in capitals', () => {
+  const hits: string[] = [];
+  for (const f of files(ROOT)) {
+    const src = readFileSync(f, 'utf-8');
+    for (const rule of SOURCE_RULES) {
+      const m = src.match(rule.re);
+      if (m) hits.push(`${f.replace(ROOT, '')}: "${m[0]}" (${rule.why})`);
+    }
+  }
+  expect(hits).toEqual([]);
 });
