@@ -87,7 +87,8 @@ bundle and says so.
 
 ## 6. Hey IRA (wake word) battery measurement (Task E; the feature stays off by default)
 
-After the Task E build lands: turn **Hey IRA** on in the watch's settings, wear the watch for two
+Not yet: "Hey IRA" waits for a wake-word model that may be used commercially (D-140,
+`docs/design/WAKE_WORD.md`). Once it is built and merged: turn **Hey IRA** on in the watch's settings, wear the watch for two
 hours doing ordinary things, and read the battery before and after. If it used more than 10 % in
 those two hours, it stays off by default and the pull request says so; the measurement goes in
 `docs/evidence/` by pull request. Do not do this before Task E's pull request is merged.
