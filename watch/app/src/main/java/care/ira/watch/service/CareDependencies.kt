@@ -153,7 +153,8 @@ class CareDependencies private constructor(context: Context) {
     private val json = Json { ignoreUnknownKeys = true }
     /** Every sentence spoken is also captioned on the face (CaptioningSpeaker; `status` is read when it speaks). */
     val speaker: Speaker = care.ira.watch.voice.CaptioningSpeaker(
-        AndroidSpeaker(context),
+        // IRA's own voice from the server (D-141); the watch's own voice for help, falls and when it is slow.
+        AndroidSpeaker(context, care.ira.watch.voice.VoiceSource { text, speed, timeoutMs -> api.speechAudio(text, speed, timeoutMs) }),
         { c -> status.value = status.value.copy(caption = c) },
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default),
     )

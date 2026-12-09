@@ -327,6 +327,25 @@ class CareApi(
         }
     }
 
+    /**
+     * One of IRA's lines in IRA's own voice (D-141): a WAV, or null when the server has no voice, is slow
+     * past `timeoutMs`, or cannot be reached. Null is never an error: the watch then says it itself.
+     */
+    fun speechAudio(text: String, speed: Float, timeoutMs: Long): ByteArray? {
+        val token = tokenProvider() ?: return null
+        val body = JsonObject(mapOf("text" to JsonPrimitive(text.take(SPEECH_MAX_CHARS)), "speed" to JsonPrimitive(speed)))
+        val request = Request.Builder().url("$baseUrl$PATH_SPEECH").header(TOKEN_HEADER, token)
+            .post(body.toString().toRequestBody(mediaType)).build()
+        val quick = client.newBuilder().callTimeout(timeoutMs, TimeUnit.MILLISECONDS).build()
+        return try {
+            quick.newCall(request).execute().use { r ->
+                if (r.isSuccessful && r.header("Content-Type")?.startsWith("audio/wav") == true) r.body?.bytes() else null
+            }
+        } catch (e: IOException) {
+            null
+        }
+    }
+
     fun help(request: HelpRequest, idempotencyKey: String? = null): ApiOutcome<JsonObject> =
         post("/api/v1/care/devices/me/help", json.encodeToString(request), idempotencyKey = idempotencyKey)
             .map { json.parseToJsonElement(it).jsonObject }
@@ -434,6 +453,9 @@ class CareApi(
         const val TOKEN_HEADER = "X-Device-Token"
         const val IDEMPOTENCY_HEADER = "X-Idempotency-Key"
         const val PATH_HELP = "/api/v1/care/devices/me/help"
+        const val PATH_SPEECH = "/api/v1/care/devices/me/speech"
+        /** The server speaks at most this much at once (care/voice.py MAX_CHARS). */
+        const val SPEECH_MAX_CHARS = 400
         const val PATH_WATCH_CODE = "/api/v1/care/devices/pair/start"
         const val PATH_WATCH_CODE_CHECK = "/api/v1/care/devices/pair/check"
         const val PATH_HELP_LOCATION = "/api/v1/care/devices/me/help/location"
