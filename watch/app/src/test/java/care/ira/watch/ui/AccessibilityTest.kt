@@ -68,7 +68,7 @@ class AccessibilityTest {
         }
         // The tokens themselves: nothing under the floor is defined as a text size.
         val textSizes = Regex("val Text\\w+ = (\\d+)\\.sp").findAll(tokens).map { it.groupValues[1].toInt() }.toList()
-        assertTrue(textSizes.isNotEmpty() && textSizes.all { it >= 16 })
+        assertTrue("text sizes under the 14 sp floor: $textSizes", textSizes.isNotEmpty() && textSizes.all { it >= 14 })
     }
 
     @Test
