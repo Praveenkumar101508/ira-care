@@ -1,4 +1,5 @@
 import { VISIT_OUTCOME_WORDS, type Alert, type Person, type Checkin, type Reading, type Visit, type VisitOutcome } from './types';
+import { checkinKindWords, checkinStatusWords, deviceStatusWords } from './words';
 
 export const ALERT_WORDS: Record<string, string> = {
   suspected_fall: 'Suspected fall',
@@ -130,8 +131,8 @@ export function timeline(checkins: Checkin[], visits: Visit[], alerts: Alert[]):
     out.push({
       id: `c-${c.id}`, at: c.answered_at ?? c.asked_at ?? c.scheduled_at, kind: 'checkin',
       source: c.status === 'answered' ? 'watch' : 'IRA',
-      title: `${c.question_kind} check-in${c.question_source === 'model' ? ' (composed)' : ''}`,
-      detail: `${c.status}${c.answer_summary ? `: ${c.answer_summary}` : ''}`,
+      title: `${checkinKindWords(c.question_kind)} check-in${c.question_source === 'model' ? ' (composed)' : ''}`,
+      detail: `${checkinStatusWords(c.status)}${c.answer_summary ? `: ${c.answer_summary}` : ''}`,
       tone: c.status === 'answered' ? 'ok' : c.status === 'missed' || c.status === 'escalated' ? 'urgent' : 'grey',
     });
   }
@@ -148,7 +149,7 @@ export function timeline(checkins: Checkin[], visits: Visit[], alerts: Alert[]):
     out.push({
       id: `a-${a.id}`, at: a.resolved_at ?? a.opened_at, kind: 'alert',
       source: a.kind === 'help_requested' || a.kind === 'suspected_fall' ? 'watch' : a.kind === 'manual' ? 'carer' : 'server',
-      title: alertWords(a), detail: `resolved${a.outcome ? `: ${a.outcome.replace(/_/g, ' ')}` : ''}`,
+      title: alertWords(a), detail: `Resolved${a.outcome ? `: ${a.outcome.replace(/_/g, ' ')}` : ''}`,
       tone: a.severity === 'notice' ? 'grey' : 'notice',
     });
   }
@@ -253,6 +254,6 @@ export function realWatchesFirst<T extends { sample?: boolean; app_version?: str
 }
 /** One watch in words: its state, battery, wrist and, for the seed's watch, that it is a sample. */
 export function watchWords(device: { status: string; battery_percent: number | null; on_wrist?: boolean | null; last_sync_at?: string | null; sample?: boolean; app_version?: string }, now = new Date()): string {
-  const base = `${device.status}, battery ${device.battery_percent ?? '?'} %, ${wristState(device, 60, now).words}`;
+  const base = `${deviceStatusWords(device.status)}, battery ${device.battery_percent ?? '?'} %, ${wristState(device, 60, now).words}`;
   return isSampleDevice(device) ? `Sample watch (seeded data, not a real watch): ${base}` : base;
 }

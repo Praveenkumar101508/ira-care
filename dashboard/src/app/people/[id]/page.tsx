@@ -17,7 +17,8 @@ import type {
   AccessEntry, Alert, Checkin, CircleMember, ConsentList, Device, HomeUpdate, InvitationOut, Medication, Memory, MedicationEvent, Person, PersonStatus, Reminder, Report, Routine, SafetySettings, SearchResponse, Transcript, Visit, VisitOutcome, CommunicationProfile, Permissions, CarePlan,
 } from '@/lib/types';
 import { VISIT_OUTCOME_WORDS } from '@/lib/types';
-import { VISIT_WORDS, byDay, checkinCounts, circleWords, freshness, headline, isSampleDevice, isSampleReading, realWatchesFirst, series, sortAlerts, timeAgo, timeline, visitLine, watchWords, wristState, visitWindowProblem } from '@/lib/view';
+import { VISIT_WORDS, alertWords, byDay, checkinCounts, circleWords, freshness, headline, isSampleDevice, isSampleReading, realWatchesFirst, series, sortAlerts, timeAgo, timeline, visitLine, watchWords, wristState, visitWindowProblem } from '@/lib/view';
+import { EMPTY, deviceStatusWords, reportWords, alertStatusWords, checkinKindWords, checkinStatusWords, confirmedViaWords, consentWords, doseWords, freshnessWords, grantedByWords, personStatusWords, readingWords, roleWords, routineWords, severityWords, sourceWords, timezoneWords } from '@/lib/words';
 import { LiveGate, REFRESH_MS, REFUSED_STATUSES, liveWords, settleAll, type LiveStatus } from '@/lib/live';
 
 /** What was looked at, in a reader's words; who looked, in their role's words rather than a raw identifier. */
@@ -184,7 +185,7 @@ export default function PersonPage() {
 
   return (
     <>
-      <h2>{name} <span className="muted" style={{ fontSize: 14 }}>{person.display_name} · {person.timezone} · {person.status}</span></h2>
+      <h2>{name} <span className="muted" style={{ fontSize: 14 }}>{person.display_name} · {timezoneWords(person.timezone)} · {personStatusWords(person.status)}</span></h2>
       <p data-testid="live" role="status" aria-live="polite" className={liveNow.state === 'live' ? 'muted' : 'error'} style={{ margin: '0 0 6px', fontSize: 13 }}>
         {liveNow.words}{partial.length ? ` Some sections could not be loaded (${partial.join(', ')}); what they show may be missing.` : ''}
       </p>
@@ -203,21 +204,21 @@ export default function PersonPage() {
       {tab === 'overview' && (
         <div className="grid" data-testid="overview-tab">
           <div className="card" data-testid="watches"><strong>{watches.length > 1 ? 'The watches' : 'The watch'}</strong>
-            {watches.length === 0 ? <div className="muted">None paired. Pair one from the Health and wellbeing tab.</div> : watches.map((d) => (
+            {watches.length === 0 ? <div className="muted">{EMPTY.watches}</div> : watches.map((d) => (
               <div key={d.id} data-testid={isSampleDevice(d) ? 'sample-watch' : 'real-watch'} style={{ marginBottom: 6 }}>
                 {isSampleDevice(d) ? <span className="pill grey">Sample watch</span> : <span className="pill ok">{d.model || 'Watch'}</span>}{' '}
-                {`${d.status}, battery ${d.battery_percent ?? '?'} %, ${wristState(d).words}`}
+                {`${deviceStatusWords(d.status)}, battery ${d.battery_percent ?? '?'} %, ${wristState(d).words}`}
                 <div className="muted">Last sync {timeAgo(d.last_sync_at)}{d.background_sensor_permission === false ? ' · sensor permission OFF' : ''}{isSampleDevice(d) ? ' · seeded sample data, not a real watch' : ''}</div>
               </div>))}
           </div>
           <div className="card"><strong>Latest readings</strong>
-            {status.latest_readings.length === 0 ? <div className="muted">No readings yet.</div> : status.latest_readings.map((r) => {
+            {status.latest_readings.length === 0 ? <div className="muted">{EMPTY.readings}</div> : status.latest_readings.map((r) => {
               const f = freshness(r as Reading & { received_at?: string | null }, Math.max(30, (settings?.reading_upload_interval_s ?? 60) / 60 * 3));
-              return <div key={r.kind}><span className={`pill ${f.state === 'fresh' ? 'ok' : f.state === 'stale' ? 'urgent' : 'grey'}`}>{f.state}</span> {r.kind.replace('_', ' ')} {Math.round(r.value)}{r.unit ? ` ${r.unit}` : ''} <span className="muted">· {f.words}</span>{isSampleReading(r) ? <> <span className="pill grey" data-testid="sample-reading">Sample reading</span></> : null}</div>;
+              return <div key={r.kind}><span className={`pill ${f.state === 'fresh' ? 'ok' : f.state === 'stale' ? 'urgent' : 'grey'}`}>{freshnessWords(f.state)}</span> {readingWords(r.kind)} {Math.round(r.value)}{r.unit ? ` ${r.unit}` : ''} <span className="muted">· {f.words}</span>{isSampleReading(r) ? <> <span className="pill grey" data-testid="sample-reading">Sample reading</span></> : null}</div>;
             })}
           </div>
           <div className="card"><strong>Last check-in</strong>
-            {status.last_checkin ? <div>{status.last_checkin.question_kind} · {status.last_checkin.status} · {timeAgo(status.last_checkin.scheduled_at)}{status.last_checkin.answer_summary ? <div className="muted">{status.last_checkin.answer_summary}</div> : null}</div> : <div className="muted">None yet.</div>}
+            {status.last_checkin ? <div>{checkinKindWords(status.last_checkin.question_kind)} · {checkinStatusWords(status.last_checkin.status)} · {timeAgo(status.last_checkin.scheduled_at)}{status.last_checkin.answer_summary ? <div className="muted">{status.last_checkin.answer_summary}</div> : null}</div> : <div className="muted">{EMPTY.checkins}</div>}
             <div className="muted">Last 200: {counts.answered} answered, {counts.missed} missed, {counts.skippedQuiet} at night</div>
             {perms?.can_act ? <p style={{ margin: '8px 0 0' }}><button className="ok" disabled={busy} onClick={() => void askNow()} data-testid="check-in-now">Check in now</button></p> : null}
             {asked ? <p className="muted" role="status" data-testid="check-in-now-result">{asked}</p> : null}
@@ -227,11 +228,11 @@ export default function PersonPage() {
             <div className="muted">{visits.filter((v) => v.status === 'departed').length} done, {visits.filter((v) => v.status === 'missed').length} did not happen (loaded)</div>
           </div>
           <div className="card"><strong>Alerts</strong>
-            {status.open_alerts.length === 0 ? <div className="muted">None open.</div> : status.open_alerts.map((a) => <div key={a.id}><span className={`pill ${a.severity}`}>{a.severity.toUpperCase()}</span> {a.kind.replace(/_/g, ' ')} · {a.status} · {timeAgo(a.opened_at)}</div>)}
+            {status.open_alerts.length === 0 ? <div className="muted">{EMPTY.alerts}</div> : status.open_alerts.map((a) => <div key={a.id}><span className={`pill ${a.severity}`}>{severityWords(a.severity)}</span> {alertWords(a as Alert)} · {alertStatusWords(a.status)} · {timeAgo(a.opened_at)}</div>)}
             <Link href={`/people/${id}?tab=alerts`}>All alerts, with delivery and outcomes</Link>
           </div>
           <div className="card"><strong>What IRA remembers today</strong>
-            {memory[0] ? <div style={{ whiteSpace: 'pre-line' }}>{memory[0].summary}</div> : <div className="muted">Nothing yet. Summaries by IRA, never the person&apos;s words.</div>}
+            {memory[0] ? <div style={{ whiteSpace: 'pre-line' }}>{memory[0].summary}</div> : <div className="muted">{EMPTY.memory}</div>}
             {visits.filter((v) => v.status === 'departed' && v.handover)[0] ? <div className="muted">Last handover: {visits.filter((v) => v.status === 'departed' && v.handover)[0].handover}</div> : null}
           </div>
         </div>
@@ -247,7 +248,7 @@ export default function PersonPage() {
               onArrived={(x) => { void act(() => api!.acknowledge(x.id, 'from the dashboard', 'arrived')); }}
               onResolve={(x, outcome, resolution) => { void act(() => api!.resolve(x.id, resolution, outcome)); }} />
           ))}
-          {alerts.length === 0 ? <p className="muted">No alerts recorded.</p> : null}
+          {alerts.length === 0 ? <p className="muted">No alerts recorded. When IRA raises one it appears here with who was told and what happened.</p> : null}
         </>
       )}
 
@@ -276,7 +277,7 @@ export default function PersonPage() {
                 {items.map((e) => (
                   <tr key={e.id}>
                     <td className="muted">{e.at.slice(11, 16)}</td>
-                    <td><span className="pill grey" title="Where this line came from">{e.source}</span></td>
+                    <td><span className="pill grey" title="Where this line came from">{sourceWords(e.source)}</span></td>
                     <td>{e.title}</td>
                     <td><span className={`pill ${e.tone}`}>{e.detail.split(':')[0]}</span></td>
                     <td>{e.detail.includes(':') ? e.detail.slice(e.detail.indexOf(':') + 1).trim() : ''}
@@ -341,9 +342,9 @@ export default function PersonPage() {
             const f = freshness(latest, Math.max(30, (settings?.reading_upload_interval_s ?? 60) / 60 * 3));
             return (
               <div className="card" key={k} data-testid={`reading-${k}`}>
-                <div className="row"><strong>{k.replace('_', ' ')}</strong> <span className={`pill ${f.state === 'fresh' ? 'ok' : f.state === 'stale' ? 'urgent' : 'grey'}`}>{f.state}</span></div>
+                <div className="row"><strong>{readingWords(k)}</strong> <span className={`pill ${f.state === 'fresh' ? 'ok' : f.state === 'stale' ? 'urgent' : 'grey'}`}>{freshnessWords(f.state)}</span></div>
                 <div>{latest ? `${Math.round(latest.value)}${latest.unit ? ` ${latest.unit}` : ''}` : 'Unavailable'} <span className="muted">· {f.words}</span>{isSampleReading(latest) ? <> <span className="pill grey" data-testid="sample-reading">Sample reading</span></> : null}</div>
-                {series(vitals, k).length > 1 ? <Sparkline points={series(vitals, k)} label={k.replace('_', ' ')} /> : null}
+                {series(vitals, k).length > 1 ? <Sparkline points={series(vitals, k)} label={readingWords(k)} /> : null}
               </div>
             );
           })}
@@ -355,8 +356,10 @@ export default function PersonPage() {
 
       {tab === 'care' && (
         <div className="card">
+          <strong>Routines</strong>
+          {routines.length === 0 ? <p className="muted">{EMPTY.routines}</p> : null}
           <table><thead><tr><th>Routine</th><th>Kind</th><th>Time</th><th>Days</th></tr></thead><tbody>
-            {routines.map((r) => <tr key={r.id}><td>{r.name}</td><td>{r.kind}</td><td>{r.time_of_day?.slice(0, 5) ?? '-'}</td><td>{r.days_of_week.join(' ')}</td></tr>)}
+            {routines.map((r) => <tr key={r.id}><td>{r.name}</td><td>{routineWords(r.kind)}</td><td>{r.time_of_day?.slice(0, 5) ?? '-'}</td><td>{r.days_of_week.join(' ')}</td></tr>)}
           </tbody></table>
           {manage ? <AddRoutine onAdd={(b) => act(() => api!.addRoutine(id, b))} /> : null}
         </div>
@@ -365,6 +368,8 @@ export default function PersonPage() {
       {tab === 'care' && (
         <>
           <div className="card">
+            <strong>Medication</strong>
+            {meds.length === 0 ? <p className="muted">{EMPTY.medication}</p> : null}
             <table><thead><tr><th>Medication</th><th>Dose</th><th>Times</th></tr></thead><tbody>
               {meds.map((m) => <tr key={m.id}><td>{m.name}</td><td>{m.dose}</td><td>{m.times.map((t) => t.slice(0, 5)).join(', ')}</td></tr>)}
             </tbody></table>
@@ -372,8 +377,9 @@ export default function PersonPage() {
           </div>
           <div className="card">
             <strong>Doses</strong>
+            {medEvents.length === 0 ? <p className="muted">{EMPTY.doses}</p> : null}
             <table><tbody>
-              {medEvents.map((e) => <tr key={e.id}><td className="muted">{e.due_at.slice(0, 16).replace('T', ' ')}</td><td>{meds.find((m) => m.id === e.medication_id)?.name ?? ''}</td><td><span className={`pill ${e.status === 'taken' ? 'ok' : e.status === 'missed' ? 'urgent' : 'grey'}`}>{e.status}</span></td><td className="muted">{e.confirmed_via}</td></tr>)}
+              {medEvents.map((e) => <tr key={e.id}><td className="muted">{e.due_at.slice(0, 16).replace('T', ' ')}</td><td>{meds.find((m) => m.id === e.medication_id)?.name ?? ''}</td><td><span className={`pill ${e.status === 'taken' ? 'ok' : e.status === 'missed' ? 'urgent' : 'grey'}`}>{doseWords(e.status)}</span></td><td className="muted">{confirmedViaWords(e.confirmed_via)}</td></tr>)}
             </tbody></table>
           </div>
         </>
@@ -381,8 +387,10 @@ export default function PersonPage() {
 
       {tab === 'profile' && (
         <div className="card">
+          <strong>The circle</strong>
+          {circle.length === 0 ? <p className="muted">{EMPTY.circle}</p> : null}
           <table><thead><tr><th>Name</th><th>Role</th><th>Called</th><th>Phone</th><th>Active</th></tr></thead><tbody>
-            {circle.map((m) => <tr key={m.id}><td>{m.display_name}{m.relationship ? ` (${m.relationship})` : ''}</td><td>{m.role.replace('_', ' ')}</td><td>{circleWords(m.tier).toLowerCase()}</td><td>{m.phone}</td><td>{m.active ? 'yes' : 'no'}</td></tr>)}
+            {circle.map((m) => <tr key={m.id}><td>{m.display_name}{m.relationship ? ` (${m.relationship})` : ''}</td><td>{roleWords(m.role)}</td><td>{circleWords(m.tier).toLowerCase()}</td><td>{m.phone}</td><td>{m.active ? 'yes' : 'no'}</td></tr>)}
           </tbody></table>
           {manage ? <AddMember onAdd={(b) => act(() => api!.addMember(id, b))} /> : null}
           {manage ? <InviteForm onInvite={(b) => api!.invite(id, b)} /> : null}
@@ -437,8 +445,9 @@ export default function PersonPage() {
             <li>Activity estimate shared by the watch: <strong>{consents.effective.activity_sharing ? 'allowed' : 'not allowed'}</strong></li>
             <li>Kept for <strong>{consents.retention_months} months</strong></li>
           </ul>
-          <table><thead><tr><th>Kind</th><th>Decision</th><th>By</th><th>When</th></tr></thead><tbody>
-            {consents.consents.map((c) => <tr key={c.id}><td>{c.kind.replace(/_/g, ' ')}</td><td>{c.granted ? 'granted' : 'declined'}{c.revoked_at ? ' (revoked)' : ''}</td><td>{c.granted_by.replace('_', ' ')} {c.granted_by_name}</td><td className="muted">{timeAgo(c.recorded_at)}</td></tr>)}
+          {consents.consents.length === 0 ? <p className="muted">{EMPTY.consents}</p> : null}
+          <table><thead><tr><th>What</th><th>Decision</th><th>By</th><th>When</th></tr></thead><tbody>
+            {consents.consents.map((c) => <tr key={c.id}><td>{consentWords(c.kind)}</td><td>{c.granted ? 'given' : 'declined'}{c.revoked_at ? ' (withdrawn)' : ''}</td><td>{grantedByWords(c.granted_by)} {c.granted_by_name}</td><td className="muted">{timeAgo(c.recorded_at)}</td></tr>)}
           </tbody></table>
           <p className="muted">Consents are recorded from the family app or by an administrator with the person present.</p>
         </div>
@@ -456,7 +465,7 @@ export default function PersonPage() {
           <p className="muted" data-testid="memory-rights">{mayChangeMemory
             ? 'The person or their representative can change or clear any day. An edited day is marked.'
             : 'Only the person or their representative can change or clear a day; this account reads. An edited day is marked.'}</p>
-          {memory.length === 0 ? <p className="muted">Nothing yet.</p> : (
+          {memory.length === 0 ? <p className="muted">{EMPTY.memory}</p> : (
             <table><tbody>{memory.map((m) => (
               <MemoryRow key={m.day} m={m} busy={busy} mayChange={mayChangeMemory} onSave={(summary) => act(() => api!.editMemory(id, m.day, summary))} onForget={() => act(() => api!.forgetMemory(id, m.day))} />
             ))}</tbody></table>
@@ -471,7 +480,7 @@ export default function PersonPage() {
               {transcripts.map((t) => <tr key={t.id}><td className="muted">{t.created_at.slice(0, 16).replace('T', ' ')}</td><td>{t.speaker === 'companion' ? 'IRA' : name}</td><td>{t.text}</td></tr>)}
             </tbody></table>
           ) : null}
-          {Array.isArray(transcripts) && transcripts.length === 0 ? <p className="muted">No conversation yet.</p> : null}
+          {Array.isArray(transcripts) && transcripts.length === 0 ? <p className="muted">{EMPTY.transcripts}</p> : null}
         </div>
       )}
 
@@ -484,11 +493,11 @@ export default function PersonPage() {
           </div>
           {reports.map((r) => (
             <div className="card" key={r.id}>
-              <strong>{r.title}</strong> <span className="muted">· {r.kind.replace('_', ' ')} · sent via {r.delivered_channels.join(', ') || 'not yet'}</span>
+              <strong>{r.title}</strong> <span className="muted">· {reportWords(r.kind)} · sent via {r.delivered_channels.join(', ') || 'not yet'}</span>
               <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', marginTop: 8 }}>{r.body_text}</pre>
             </div>
           ))}
-          {reports.length === 0 ? <p className="muted">No reports yet.</p> : null}
+          {reports.length === 0 ? <p className="muted">{EMPTY.reports}</p> : null}
         </>
       )}
 
@@ -501,8 +510,8 @@ export default function PersonPage() {
           </form>
           {found ? (
             <>
-              <p className="muted">{found.results.length} result(s) for &quot;{found.query}&quot;{found.transcripts_included ? '' : ' · conversation not included without consent'}</p>
-              <table><tbody>{found.results.map((x) => <tr key={`${x.kind}-${x.id}`}><td className="muted">{x.at.slice(0, 16).replace('T', ' ')}</td><td><span className="pill grey">{x.kind}</span></td><td>{x.text}</td></tr>)}</tbody></table>
+              <p className="muted">{found.results.length === 0 ? EMPTY.search : found.results.length === 1 ? '1 result' : `${found.results.length} results`} for &quot;{found.query}&quot;{found.transcripts_included ? '' : ' · conversation not included without consent'}</p>
+              <table><tbody>{found.results.map((x) => <tr key={`${x.kind}-${x.id}`}><td className="muted">{x.at.slice(0, 16).replace('T', ' ')}</td><td><span className="pill grey">{sourceWords(x.kind)}</span></td><td>{x.text}</td></tr>)}</tbody></table>
             </>
           ) : null}
         </div>
@@ -511,6 +520,7 @@ export default function PersonPage() {
       {tab === 'access' && manage && (
         <div className="card">
           <p className="muted">Every view of this person&apos;s health data or transcripts.</p>
+          {access.length === 0 ? <p className="muted">{EMPTY.access}</p> : null}
           {access.length > 100 ? <p className="muted">The latest 100 of {access.length} entries.</p> : null}
           <table><thead><tr><th>When</th><th>Who</th><th>What</th><th>Action</th></tr></thead><tbody>
             {access.slice(0, 100).map((e) => <tr key={e.id}><td className="muted">{e.at.slice(0, 16).replace('T', ' ')}</td><td>{accessWho(e.actor_label || e.actor_user_id || 'system')}</td><td>{ACCESS_WORDS[e.resource_kind] ?? e.resource_kind.replace(/_/g, ' ')}</td><td>{e.action === 'view' ? 'viewed' : e.action}</td></tr>)}
@@ -552,7 +562,7 @@ function AddMember({ onAdd }: { onAdd: (b: { display_name: string; role: string;
     <form className="row" style={{ marginTop: 10 }} onSubmit={(e) => { e.preventDefault(); void onAdd({ display_name: name, role, tier, phone, relationship: rel }); setName(''); setPhone(''); }}>
       <input placeholder="Name" aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
       <input placeholder="Relationship" aria-label="Relationship" value={rel} onChange={(e) => setRel(e.target.value)} />
-      <select aria-label="Role in the circle" value={role} onChange={(e) => setRole(e.target.value)}>{['family', 'carer', 'clinician', 'care_organisation'].map((k) => <option key={k} value={k}>{k.replace('_', ' ')}</option>)}</select>
+      <select aria-label="Role in the circle" value={role} onChange={(e) => setRole(e.target.value)}>{['family', 'carer', 'clinician', 'care_organisation'].map((k) => <option key={k} value={k}>{roleWords(k)}</option>)}</select>
       <input placeholder="+44..." aria-label="Phone number" value={phone} onChange={(e) => setPhone(e.target.value)} />
       <button type="submit">Add to circle ({tier === 1 ? 'called first' : tier === 2 ? 'called second' : 'called last'})</button>
     </form>
