@@ -148,7 +148,7 @@ ACTIONS: dict[str, tuple[str, tuple[str, ...]]] = {
     "manage_people": ("manage", ("POST /care/people", "PATCH /care/people/{person_id}", "DELETE /care/people/{person_id}")),
     "manage_circle": ("manage", ("POST /care/people/{person_id}/circle", "PATCH /care/circle/{member_id}",
                                  "DELETE /care/circle/{member_id}", "POST /care/people/{person_id}/invitations")),
-    "manage_watches": ("manage", ("POST /care/people/{person_id}/devices", "POST /care/devices/{device_id}/revoke")),
+    "manage_watches": ("manage", ("POST /care/people/{person_id}/devices", "POST /care/people/{person_id}/devices/claim", "POST /care/devices/{device_id}/revoke")),
     "manage_safety_settings": ("manage", ("PUT /care/people/{person_id}/settings",)),
     "manage_medication_list": ("manage", ("POST /care/people/{person_id}/medications",)),
     "manage_consents": ("manage", ("POST /care/people/{person_id}/consents",)),

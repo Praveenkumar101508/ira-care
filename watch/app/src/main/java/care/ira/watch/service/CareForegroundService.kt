@@ -16,6 +16,7 @@ import care.ira.watch.api.CheckinAnswer
 import care.ira.watch.api.HelpRequest
 import care.ira.watch.outbox.FallOutbox
 import care.ira.watch.outbox.Outbox
+import care.ira.watch.outbox.OkWithoutQuestion
 import care.ira.watch.outbox.SosState
 import care.ira.watch.queue.WearerWindow
 import kotlinx.serialization.encodeToString
@@ -95,8 +96,12 @@ class CareForegroundService : LifecycleService() {
         super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
             ACTION_OK -> lifecycleScope.launch(Dispatchers.IO) {
-                if (fallCountdown.state is FallCountdown.State.Counting) performFall(fallCountdown.okPressed())
-                else perform(controller.answered("", "button"))
+                when {
+                    fallCountdown.state is FallCountdown.State.Counting -> performFall(fallCountdown.okPressed())
+                    controller.openCheckinId() != null -> perform(controller.answered("", "button"))
+                    // No question open: say so, rather than nothing (OkWithoutQuestion).
+                    else -> deps.speaker.speak(OkWithoutQuestion.line(deps.status.value.sos), louder = false)
+                }
             }
             ACTION_REMINDER -> lifecycleScope.launch(Dispatchers.IO) {
                 // A reminder's button: never while a fall countdown runs (that screen shows "I'm OK").

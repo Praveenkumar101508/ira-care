@@ -84,3 +84,17 @@ sealed class VisitState {
         }
     }
 }
+
+/**
+ * What the watch says when "I'm OK" is pressed with no question open (8 December 2026, Galaxy
+ * Watch 4: the press did nothing at all, which looked broken). A help request is not cancelled
+ * from the wrist: the person is told that help is still coming and a carer closes it.
+ */
+object OkWithoutQuestion {
+    fun line(sos: SosState): String = when (sos) {
+        SosState.Sending, SosState.WaitingForConnection, SosState.Received, is SosState.OnTheWay, is SosState.Arrived ->
+            "Thank you. Help is still coming; your carer will close it when they reach you."
+        else -> "Thank you. There is nothing to answer right now."
+    }
+}
+

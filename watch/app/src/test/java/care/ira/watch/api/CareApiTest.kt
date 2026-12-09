@@ -29,6 +29,25 @@ class CareApiTest {
     }
 
     @Test
+    fun `the watch asks for a short code and checks with its secret, both without a token`() {
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"code":"K7P-4QX","check_secret":"s3cr3t-s3cr3t-s3cr3t-s3cr3t","expires_in":600,"check_every_s":3}"""))
+        server.enqueue(MockResponse().setBody("""{"status":"waiting","expires_in":590}"""))
+        server.enqueue(MockResponse().setBody("""{"status":"ready","pairing_code":"cp1.scope.ABCDEFGH"}"""))
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"detail":"expired"}"""))
+        val code = (api.watchCode("Galaxy Watch4", "1.0") as ApiOutcome.Ok).value
+        assertEquals("K7P-4QX", code.code)
+        val start = server.takeRequest()
+        assertEquals(CareApi.PATH_WATCH_CODE, start.path)
+        assertNull(start.getHeader(CareApi.TOKEN_HEADER))
+        assertEquals("waiting", (api.checkWatchCode(code.checkSecret) as ApiOutcome.Ok).value.status)
+        val check = server.takeRequest()
+        assertEquals(CareApi.PATH_WATCH_CODE_CHECK, check.path)
+        assertTrue(check.body.readUtf8().contains("\"check_secret\":\"s3cr3t-s3cr3t-s3cr3t-s3cr3t\""))
+        assertEquals("cp1.scope.ABCDEFGH", (api.checkWatchCode(code.checkSecret) as ApiOutcome.Ok).value.pairingCode)
+        assertEquals(404, (api.checkWatchCode(code.checkSecret) as ApiOutcome.Failed).status)
+    }
+
+    @Test
     fun `a report carries the token and the readings in the backend's shape`() {
         server.enqueue(MockResponse().setBody("""{"accepted":2,"stored":1}"""))
         val out = api.report(DeviceReport(listOf(Reading("heart_rate", 71.0, "2026-11-21T10:00:00Z", "bpm")), 64, true, true, "0.1"))

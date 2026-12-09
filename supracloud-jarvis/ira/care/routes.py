@@ -31,12 +31,18 @@ from core.identity.principal import Principal
 
 from . import staff as care_staff
 from . import search as care_search
-from . import activity, authz, audit, checkin_cycle, consent, history, onboarding, ops, personal, plans, push, reports, repository as repo, schemas, sos, visits
+from . import activity, authz, audit, checkin_cycle, consent, history, onboarding, ops, personal, plans, push, reports, repository as repo, schemas, sos, visits, watch_codes
 from .authz import ensure_can_act, ensure_can_manage, ensure_can_read
 
 # The two care routes anyone can call without signing in (the Twilio callback is the third,
 # and is refused unless its signature is valid). Per client address (P2-03 key).
 PAIR_LIMIT = "10/minute"
+# Pairing by the code the watch shows (watch_codes). A watch asks for a code rarely, and
+# checks every few seconds while it shows one (20 a minute); typing a code is rationed like
+# guessing a pairing code.
+WATCH_CODE_START_LIMIT = "6/minute"
+WATCH_CODE_CHECK_LIMIT = "40/minute"
+WATCH_CODE_CLAIM_LIMIT = "10/minute"
 SIGNUP_LIMIT = "3/minute"
 # Workspace-wide search reads across everyone the caller may see: rationed per address.
 SEARCH_LIMIT = "30/minute"
@@ -345,6 +351,31 @@ async def create_device(person_id: uuid.UUID, body: schemas.DeviceCreate,
     return device
 
 
+@router.post("/people/{person_id}/devices/claim", status_code=201, dependencies=[Depends(person_guard)])
+@limiter.limit(WATCH_CODE_CLAIM_LIMIT)   # a typed code names a waiting watch: tries are rationed
+async def claim_watch_code(request: Request, person_id: uuid.UUID, body: schemas.WatchCodeClaim,
+                           p: Principal = Depends(require_workspace_principal)):
+    """Pair the watch that shows this code with this person (watch_codes). Answers with the
+    new watch; the watch itself collects what pairs it, so nothing that pairs is returned."""
+    ensure_can_manage(p)
+    waiting = await watch_codes.take(body.code)
+    if waiting is None:
+        raise _not_found("No watch is showing that code. Check it, or open IRA CARE on the watch for a new one.")
+    try:
+        wanted = schemas.DeviceCreate(platform="wearos", model=(waiting.get("model") or "")[:80])
+        device = await repo.create_device(p, person_id, wanted.model_dump())
+    except Exception:
+        await watch_codes.put_back(body.code, waiting)
+        raise
+    if device is None:
+        await watch_codes.put_back(body.code, waiting)
+        raise _not_found("Person not found.")
+    pairing_code = device.pop("pairing_code")
+    if not await watch_codes.hand_over(waiting, pairing_code):
+        raise HTTPException(status_code=410, detail="The watch stopped waiting. Open IRA CARE on the watch for a new code.")
+    return device
+
+
 @router.get("/people/{person_id}/devices", dependencies=[Depends(person_guard)])
 async def list_devices(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
     ensure_can_read(p)
@@ -362,6 +393,23 @@ async def revoke_device(device_id: uuid.UUID, p: Principal = Depends(require_wor
 
 
 # ── Devices (watch side) ─────────────────────────────────────────────────────
+
+@router.post("/devices/pair/start", status_code=201)
+@limiter.limit(WATCH_CODE_START_LIMIT)   # unauthenticated: each call holds a code for ten minutes
+async def start_watch_code(request: Request, body: schemas.WatchCodeStart):
+    """A short code for the watch to show, and the secret it checks with (watch_codes)."""
+    return await watch_codes.start(model=body.model, app_version=body.app_version)
+
+
+@router.post("/devices/pair/check")
+@limiter.limit(WATCH_CODE_CHECK_LIMIT)   # unauthenticated: the secret is the credential
+async def check_watch_code(request: Request, body: schemas.WatchCodeCheck):
+    """Waiting, or the pairing code once someone has typed the watch's code (handed over once)."""
+    state = await watch_codes.check(body.check_secret)
+    if state is None:
+        raise HTTPException(status_code=404, detail="This code has expired. Ask for a new one.")
+    return state
+
 
 @router.post("/devices/pair")
 @limiter.limit(PAIR_LIMIT)   # unauthenticated: the code is the credential, so guesses are rationed per address
