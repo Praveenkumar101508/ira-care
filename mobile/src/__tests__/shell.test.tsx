@@ -143,7 +143,7 @@ test('the tab bar names its four tabs and counts the alerts that need someone', 
   expect(tabs[0].props.accessibilityState).toEqual({ selected: true });
 });
 
-test('with nothing open, family read one calm true line and the three big actions', () => {
+test('with nothing open, family read one calm true line, Check in now and Alerts, and never Talk', () => {
   const a = actions();
   const calls: string[] = [];
   const last = { question_kind: 'wellbeing', status: 'answered', scheduled_at: '2026-12-09T16:05:00+00:00', answer_summary: 'Said they were OK.' };
@@ -151,9 +151,13 @@ test('with nothing open, family read one calm true line and the three big action
   const tree = r.toJSON() as Node;
   expect(text(byId(tree, 'calm-line'))).toBe('All is well · last check-in 4:05 pm');
   press(r, 'home-check-in');
-  press(r, 'home-talk');
   press(r, 'home-alerts');
-  expect([...calls, ...a.calls]).toEqual(['checkin', 'talk', 'alerts']);
+  expect([...calls, ...a.calls]).toEqual(['checkin', 'alerts']);
+  // Talk to IRA is the wearer's: not offered to family or to a carer (the phone journey checks the same).
+  expect(byId(tree, 'home-talk')).toBeUndefined();
+  const carer = render(<HomeTab d={data({ experience: 'carer', alerts: [], lastCheckin: last, person: { ...person, timezone: 'Europe/London' } })} a={{ ...actions(), onCheckInNow: () => {} }} />);
+  expect(byId(carer, 'home-talk')).toBeUndefined();
+  expect(byId(carer, 'home-check-in')).toBeDefined();
   // The line never says all is well when the last check-in had no answer.
   const missed = render(<HomeTab d={data({ experience: 'family', alerts: [], lastCheckin: { ...last, status: 'missed' }, person: { ...person, timezone: 'Europe/London' } })} a={actions()} />);
   expect(text(byId(missed, 'calm-line'))).toBe('No answer to the 4:05 pm check-in');

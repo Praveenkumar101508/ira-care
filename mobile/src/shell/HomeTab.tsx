@@ -61,12 +61,12 @@ export function HomeTab({ d, a }: { d: HomeData; a: HomeActions }) {
     // The last refresh failed: what is on screen may be out of date, so it is not called well.
     <Card key="alerts-first" testID="card-stale"><Text style={{ color: c.urgent, fontSize: 16 }} maxFontSizeMultiplier={2}>{STALE_WORDS}</Text></Card>
   ) : (
-    // The calm home (docs/design/UI.md): one true line first, then the three things a family member does.
+    // The calm home (docs/design/UI.md): one true line first, then what a family member or carer does.
+    // Talk to IRA is not here: it is the wearer's own (their 'talk' card), never offered to family or carers.
     <Card key="alerts-first" testID="card-alerts">
       <Text style={[styles.calm, { color: c.ok }]} maxFontSizeMultiplier={2} accessibilityRole="header" testID="calm-line">{calmLine(d.alerts, d.lastCheckin, d.person?.timezone)}</Text>
       <Muted>No open alerts.</Muted>
       {d.person && a.onCheckInNow ? <BigButton label="Check in now" color={c.ok} testID="home-check-in" hint={`Asks IRA to check in on ${name} now`} onPress={a.onCheckInNow} /> : null}
-      {d.person ? <BigButton label="Talk to IRA" color={c.notice} testID="home-talk" hint="Say anything; IRA listens and answers" onPress={a.onTalk} /> : null}
       <BigButton label="Alerts" color={c.muted} testID="home-alerts" hint="Every alert, open and resolved" onPress={a.onAlerts} />
     </Card>
   );
