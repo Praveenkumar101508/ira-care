@@ -36,6 +36,9 @@ CONSENT_KINDS = frozenset({
     "topics",
     # The watch may send hourly activity estimates, and the care circle may see them (121, D-084).
     "activity_sharing",
+    # The person shares this kind of wellness reading with the circle (125, D-142).
+    "health_share_steps", "health_share_heart_rate", "health_share_resting_heart_rate",
+    "health_share_sleep_minutes", "health_share_spo2", "health_share_active_minutes",
 })
 
 #: Months of history kept when no consent record names a retention period.

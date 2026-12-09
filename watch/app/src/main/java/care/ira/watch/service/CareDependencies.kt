@@ -111,6 +111,10 @@ class CareDependencies private constructor(context: Context) {
     /** Our own push channel: the server's held connection, nothing in between. */
     val channel: ServerChannel by lazy { SosStreamChannel(api) }
     val speech: SpeechCapabilities by lazy { SpeechCapabilities.probe(context) }
+    /** Blood oxygen: a Galaxy Watch build made with the Samsung Health Sensor SDK only (D-142). */
+    val spo2: care.ira.watch.health.Spo2Meter by lazy {
+        if (care.ira.watch.BuildConfig.SPO2) care.ira.watch.health.Spo2Meters.create(context) else care.ira.watch.health.BloodOxygen.Unavailable
+    }
     /** Asked once per SOS; never polled. */
     val location: LocationSource = AndroidLocationSource(context)
     val accelerometer: AccelerometerSource = AndroidAccelerometerSource(context)
@@ -153,7 +157,8 @@ class CareDependencies private constructor(context: Context) {
     private val json = Json { ignoreUnknownKeys = true }
     /** Every sentence spoken is also captioned on the face (CaptioningSpeaker; `status` is read when it speaks). */
     val speaker: Speaker = care.ira.watch.voice.CaptioningSpeaker(
-        AndroidSpeaker(context),
+        // IRA's own voice from the server (D-141); the watch's own voice for help, falls and when it is slow.
+        AndroidSpeaker(context, care.ira.watch.voice.VoiceSource { text, speed, timeoutMs -> api.speechAudio(text, speed, timeoutMs) }),
         { c -> status.value = status.value.copy(caption = c) },
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default),
     )

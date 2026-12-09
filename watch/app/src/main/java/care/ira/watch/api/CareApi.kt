@@ -174,6 +174,17 @@ data class ActivitySettingsDto(val sharing: Boolean = false)
 @Serializable
 data class ActivityReport(val periods: List<care.ira.watch.activity.ActivityPeriod>)
 
+/** A wellness reading for `/devices/me/health` (D-142): blood oxygen from a Galaxy Watch. */
+@Serializable
+data class HealthReadingDto(val kind: String, val value: Double, val recorded_at: String)
+
+@Serializable
+data class HealthReportDto(val readings: List<HealthReadingDto>)
+
+/** `not_shared` names the kinds the person does not share: the server stored none of those. */
+@Serializable
+data class HealthAck(val stored: Int = 0, val not_shared: List<String> = emptyList(), val shared: List<String> = emptyList())
+
 /** `sharing` false: the consent is not granted, nothing was stored, and the watch stops sending. */
 @Serializable
 data class ActivityAck(val accepted: Int = 0, val stored: Int = 0, val sharing: Boolean = false)
@@ -275,6 +286,11 @@ class CareApi(
         post(PATH_ACTIVITY, json.encodeToString(ActivityReport(periods)))
             .map { json.decodeFromString<ActivityAck>(it) }
 
+    /** Wellness readings (blood oxygen, D-142). Stored only if the person shares that kind; never an alert. */
+    fun health(readings: List<HealthReadingDto>): ApiOutcome<HealthAck> =
+        post(PATH_HEALTH, json.encodeToString(HealthReportDto(readings)))
+            .map { json.decodeFromString<HealthAck>(it) }
+
     /** The watch's own record and the carer's fall settings; asked after each sync. */
     fun me(): ApiOutcome<DeviceMe> =
         get("/api/v1/care/devices/me").map { json.decodeFromString<DeviceMe>(it) }
@@ -324,6 +340,25 @@ class CareApi(
             }
         } catch (e: IOException) {
             ApiOutcome.Offline(e.javaClass.simpleName)
+        }
+    }
+
+    /**
+     * One of IRA's lines in IRA's own voice (D-141): a WAV, or null when the server has no voice, is slow
+     * past `timeoutMs`, or cannot be reached. Null is never an error: the watch then says it itself.
+     */
+    fun speechAudio(text: String, speed: Float, timeoutMs: Long): ByteArray? {
+        val token = tokenProvider() ?: return null
+        val body = JsonObject(mapOf("text" to JsonPrimitive(text.take(SPEECH_MAX_CHARS)), "speed" to JsonPrimitive(speed)))
+        val request = Request.Builder().url("$baseUrl$PATH_SPEECH").header(TOKEN_HEADER, token)
+            .post(body.toString().toRequestBody(mediaType)).build()
+        val quick = client.newBuilder().callTimeout(timeoutMs, TimeUnit.MILLISECONDS).build()
+        return try {
+            quick.newCall(request).execute().use { r ->
+                if (r.isSuccessful && r.header("Content-Type")?.startsWith("audio/wav") == true) r.body?.bytes() else null
+            }
+        } catch (e: IOException) {
+            null
         }
     }
 
@@ -434,12 +469,16 @@ class CareApi(
         const val TOKEN_HEADER = "X-Device-Token"
         const val IDEMPOTENCY_HEADER = "X-Idempotency-Key"
         const val PATH_HELP = "/api/v1/care/devices/me/help"
+        const val PATH_SPEECH = "/api/v1/care/devices/me/speech"
+        /** The server speaks at most this much at once (care/voice.py MAX_CHARS). */
+        const val SPEECH_MAX_CHARS = 400
         const val PATH_WATCH_CODE = "/api/v1/care/devices/pair/start"
         const val PATH_WATCH_CODE_CHECK = "/api/v1/care/devices/pair/check"
         const val PATH_HELP_LOCATION = "/api/v1/care/devices/me/help/location"
         const val PATH_FALL = "/api/v1/care/devices/me/fall"
         const val PATH_FALL_OK = "/api/v1/care/devices/me/fall/ok"
         const val PATH_ACTIVITY = "/api/v1/care/devices/me/activity"
+        const val PATH_HEALTH = "/api/v1/care/devices/me/health"
         fun pathAnswer(checkinId: String) = "/api/v1/care/devices/me/checkins/$checkinId/answer"
         fun pathMissed(checkinId: String) = "/api/v1/care/devices/me/checkins/$checkinId/missed"
     }

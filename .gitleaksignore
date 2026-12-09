@@ -35,3 +35,7 @@ c6aea74073828e32569fe624344960d3afd4840f:supracloud-jarvis/ira/tests/tenancy/_ca
 # the demo seed's password shape; it signs in to nothing). Replaced in the next commit on the
 # same branch by "not-a-real-password"; the original commit stays in the branch's history.
 eb31b3ef513f3c79aff0f332bcae1c36b6148980:supracloud-jarvis/ira/tests/readiness/test_ios_care_journey.py:generic-api-key:136
+# The published SHA-256 of Kokoro's tokenizer.json in scripts/voice/fetch_voice.py: gitleaks reads
+# "tokenizer" plus a long hex string as a key. It is a checksum of a public file; the line now
+# carries gitleaks:allow, and this entry covers the commit that added it before that.
+25e1a7a3e3c144e04d6d69089ced430963cccf87:scripts/voice/fetch_voice.py:generic-api-key:33
