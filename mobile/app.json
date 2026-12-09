@@ -33,8 +33,10 @@
         "backgroundImage": "./assets/adaptive-icon-background.png"
       },
       "permissions": [
-        "POST_NOTIFICATIONS",
-        "CALL_PHONE"
+        "POST_NOTIFICATIONS"
+      ],
+      "blockedPermissions": [
+        "android.permission.CALL_PHONE"
       ]
     },
     "web": {
