@@ -60,11 +60,14 @@ Every `adb shell …` command in this guide is typed in Bugjaeger's **Shell** wi
 1. Laptop or phone browser: the server address followed by `/login`. Sign in as
    `praveen@example.com` with the password saved as the repository secret
    `IRA_WATCH_TEST_DASHBOARD_PASSWORD`.
-2. **Ada**, tab **Health and wellbeing**, **Create a pairing code** (works once, 15 minutes;
-   never post it anywhere public).
-3. Watch, IRA CARE: **Test server…**, type the address (`adb shell input text "…"`), **Save**.
-4. Type the pairing code, **Pair**. Then allow every permission it asks for; on the settings page
-   it opens, body sensors **All the time**.
+2. Watch, IRA CARE: **Test server…**, type the address (`adb shell input text "…"`), **Save**.
+3. The pairing screen shows a short code, like **K7P-4QX** (a new one every 10 minutes).
+4. **Ada**, tab **Health and wellbeing**: type that code in **Code shown on the watch**, **Pair this
+   watch**. Within a few seconds the watch pairs itself. Then allow every permission it asks for;
+   on the settings page it opens, body sensors **All the time**.
+
+   The long way still works: **Create a pairing code** (works once, 15 minutes; never post it
+   anywhere public), then type it on the watch (`input text …` from Bugjaeger's Shell) and **Pair**.
 
 ## 4. The device checklist
 

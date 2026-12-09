@@ -1,6 +1,7 @@
 'use client';
 
 import { NotMeasured } from '@/components/NotMeasured';
+import { WatchCodeForm } from '@/components/WatchCodeForm';
 import { ActivityTrend } from '@/components/ActivityTrend';
 import { demoPagesEnabled } from '@/lib/demoPages';
 import { useParams, useSearchParams } from 'next/navigation';
@@ -372,13 +373,26 @@ export default function PersonPage() {
         <div className="card">
           <strong>Pair a watch, step by step</strong>
           <ol>
-            <li>{device ? `A watch is ${device.status} (battery ${device.battery_percent ?? '?'} %, synced ${timeAgo(device.last_sync_at)}).` : 'No watch is paired yet.'} {manage ? <button disabled={busy || !!pairing} onClick={() => { void act(async () => setPairing(await api!.newDevice(id))); }}>Create a pairing code</button> : null}</li>
-            {pairing?.pairing_code ? <li>Type this code on the watch within 15 minutes: <code style={{ fontSize: 18 }}>{pairing.pairing_code}</code> (it works once).</li> : <li>The code appears here; it works once and expires after 15 minutes.</li>}
-            <li>On the watch: install the IRA CARE app, open it, and type the code.</li>
+            <li>{device ? `A watch is ${device.status} (battery ${device.battery_percent ?? '?'} %, synced ${timeAgo(device.last_sync_at)}).` : 'No watch is paired yet.'}</li>
+            <li>On the watch: install the IRA CARE app and open it. It shows a short code, like <strong>K7P-4QX</strong>.</li>
+            {manage ? (
+              <li data-testid="watch-code-step">Type that code here. The watch pairs itself; nothing is typed on the watch.
+                <WatchCodeForm onClaim={async (code) => { await api!.claimWatch(id, code); await load(); }} />
+              </li>
+            ) : <li>Someone who manages this person&apos;s watches types the code here.</li>}
             <li>Allow body sensors, physical activity, the microphone, notifications and location when asked, then allow <em>body sensors in the background</em> on the settings page the app opens.</li>
             <li>Keep the app&apos;s ongoing notification: it is what collects readings and asks the questions.</li>
             <li>Within a few minutes the Readings tab shows the first readings and the watch line above says &quot;synced just now&quot;. Then ask IRA to check in now and answer on the watch.</li>
           </ol>
+          {manage ? (
+            <div style={{ marginTop: 8 }}>
+              <p className="muted">
+                Or, to type a long code on the watch instead:{' '}
+                <button disabled={busy || !!pairing} onClick={() => { void act(async () => setPairing(await api!.newDevice(id))); }}>Create a pairing code</button>
+              </p>
+              {pairing?.pairing_code ? <p>Type this code on the watch within 15 minutes: <code style={{ fontSize: 18 }}>{pairing.pairing_code}</code> (it works once).</p> : null}
+            </div>
+          ) : null}
           {demoPagesEnabled() ? <p className="muted">No watch to hand? The <a href="/watch">browser watch</a> pairs with the same code.</p> : null}
         </div>
       ) : null}

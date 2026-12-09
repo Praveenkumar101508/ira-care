@@ -463,6 +463,11 @@ async def record_answer(principal: Principal, device: dict, checkin_id: uuid.UUI
             reading = rules.AnswerReading(summary=summary[:400], said={"ok": "yes", "help": "no"}.get(safety_outcome, "unclear"),
                                           signals=reading.signals,
                                           asked_for_help=safety_outcome == "help" or reading.asked_for_help)
+        elif via == "button" and not (text or "").strip() and row["reminder_id"] is None:
+            # The I'm OK button on an ordinary question: a reply, not silence. It was recorded as
+            # "No answer." (8 December 2026, Galaxy Watch 4). Nothing is read into it beyond that.
+            reading = rules.AnswerReading(summary="Pressed I'm OK.", said=reading.said, signals=reading.signals,
+                                          asked_for_help=reading.asked_for_help, dose=reading.dose)
         reminder_result = None
         if row["reminder_id"] is not None:
             from . import personal

@@ -812,3 +812,16 @@ def test_the_nearest_line_above_the_caption_is_the_main_line_not_a_title(smoke):
            "bounds": "[20,180][434,250]"}
     assert smoke.main_line_above([title, main, cap], cap) is main
     assert smoke.main_line_above([main, title, cap], cap) is main
+
+
+def test_the_pairing_screen_is_scrolled_until_the_field_and_pair_are_on_the_face(smoke):
+    # The pairing screen shows the watch's own code first, so on a small face the field and Pair
+    # can sit below the edge; the journey swipes until their centre is on the face.
+    assert smoke.screen_size("Physical size: 454x454") == (454, 454)
+    assert smoke.screen_size("Physical size: 454x454\nOverride size: 384x384") == (384, 384)
+    assert smoke.screen_size("") is None
+    size = (454, 454)
+    assert smoke.on_screen({"bounds": "[100,200][354,260]"}, size)
+    assert not smoke.on_screen({"bounds": "[100,420][354,480]"}, size)
+    assert not smoke.on_screen(None, size)
+    assert smoke.on_screen({"bounds": "[100,420][354,480]"}, None), "with no size known, a found node is used as it is"

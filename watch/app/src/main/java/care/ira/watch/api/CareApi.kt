@@ -43,6 +43,33 @@ data class PairRequest(
     @SerialName("app_version") val appVersion: String = "",
 )
 
+/** Asking for a short code to show (server: care/watch_codes.py). */
+@Serializable
+data class WatchCodeRequest(
+    val model: String = "",
+    @SerialName("app_version") val appVersion: String = "",
+)
+
+/** The code the watch shows, like K7P-4QX, and the secret only the watch checks with. */
+@Serializable
+data class WatchCode(
+    val code: String,
+    @SerialName("check_secret") val checkSecret: String,
+    @SerialName("expires_in") val expiresIn: Int,
+    @SerialName("check_every_s") val checkEveryS: Int = 3,
+)
+
+@Serializable
+data class WatchCodeCheck(@SerialName("check_secret") val checkSecret: String)
+
+/** "waiting", or "ready" with the pairing code to pair with (handed over once). */
+@Serializable
+data class WatchCodeState(
+    val status: String,
+    @SerialName("pairing_code") val pairingCode: String? = null,
+    @SerialName("expires_in") val expiresIn: Int? = null,
+)
+
 @Serializable
 data class PairedDevice(
     val id: String,
@@ -219,6 +246,16 @@ class CareApi(
         post("/api/v1/care/devices/pair", json.encodeToString(PairRequest(code, appVersion)), auth = false)
             .map { json.decodeFromString<PairedDevice>(it) }
 
+    /** A short code for the watch to show; someone in the family types it on the dashboard. */
+    fun watchCode(model: String, appVersion: String): ApiOutcome<WatchCode> =
+        post(PATH_WATCH_CODE, json.encodeToString(WatchCodeRequest(model.take(80), appVersion.take(40))), auth = false)
+            .map { json.decodeFromString<WatchCode>(it) }
+
+    /** Whether the code has been typed yet. Failed(404): the code expired, ask for a new one. */
+    fun checkWatchCode(checkSecret: String): ApiOutcome<WatchCodeState> =
+        post(PATH_WATCH_CODE_CHECK, json.encodeToString(WatchCodeCheck(checkSecret)), auth = false)
+            .map { json.decodeFromString<WatchCodeState>(it) }
+
     fun report(report: DeviceReport): ApiOutcome<ReportAck> =
         post("/api/v1/care/devices/me/report", json.encodeToString(report))
             .map { json.decodeFromString<ReportAck>(it) }
@@ -385,6 +422,8 @@ class CareApi(
         const val TOKEN_HEADER = "X-Device-Token"
         const val IDEMPOTENCY_HEADER = "X-Idempotency-Key"
         const val PATH_HELP = "/api/v1/care/devices/me/help"
+        const val PATH_WATCH_CODE = "/api/v1/care/devices/pair/start"
+        const val PATH_WATCH_CODE_CHECK = "/api/v1/care/devices/pair/check"
         const val PATH_HELP_LOCATION = "/api/v1/care/devices/me/help/location"
         const val PATH_FALL = "/api/v1/care/devices/me/fall"
         const val PATH_FALL_OK = "/api/v1/care/devices/me/fall/ok"
