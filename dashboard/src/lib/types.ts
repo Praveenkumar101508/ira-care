@@ -10,10 +10,15 @@ export interface HomeUpdate {
   emergency_summary?: string; access_notes?: string;
 }
 export interface AccessNotes { allowed: boolean; access_notes: string; emergency_summary: string; home_address: string }
-export interface Reading { kind: string; value: number; unit: string; recorded_at: string }
+/** `source` is 'watch' for what a device sent; 'simulator' marks sample data (the demo seed), shown with a badge. */
+export interface Reading { kind: string; value: number; unit: string; recorded_at: string; source?: string }
 export interface Device {
   id: string; platform: string; status: string; battery_percent: number | null; on_wrist: boolean | null;
   background_sensor_permission: boolean | null; last_sync_at: string | null; pairing_code?: string;
+  /** The watch's own model name, when it said; the seed's sample watch is "Sample watch". */
+  model?: string; app_version?: string;
+  /** The demo seed's sample watch (care/sample_data.py): shown after a real watch and labelled. */
+  sample?: boolean;
 }
 /** What happened, recorded when an alert is resolved. An alert stays open until it is. */
 export type AlertOutcome = 'all_well' | 'needed_help' | 'taken_to_hospital' | 'false_alarm' | 'other';
@@ -26,6 +31,8 @@ export interface Alert {
   status: 'asking' | 'open' | 'escalating' | 'acknowledged' | 'resolved' | 'cancelled'; opened_at: string;
   current_tier: number; acknowledged_at: string | null; resolved_at: string | null; details: Record<string, unknown>;
   attempts?: Attempt[]; acknowledgements?: Acknowledgement[];
+  /** An alert of a person whose only watch is the seed's sample watch (care/sample_data.py). */
+  sample?: boolean;
   location_latitude?: number | null; location_longitude?: number | null; location_accuracy_m?: number | null;
   location_at?: string | null; at_home?: boolean | null;
   follow_up_due_at?: string | null; follow_up_asked_at?: string | null; re_escalations?: number; outcome?: AlertOutcome | '';
@@ -65,7 +72,7 @@ export interface VisitDepart { outcome: Exclude<VisitOutcome, ''>; notes: string
 export interface OverviewAlert {
   id: string; person_id: string; person_name: string; kind: string; severity: 'notice' | 'urgent' | 'sos'; status: string; opened_at: string;
   current_tier: number; acknowledged_at: string | null; follow_up_due_at: string | null; follow_up_asked_at: string | null; re_escalations: number;
-  responder: string | null; awaiting_response: boolean; follow_up_overdue: boolean; arrived: boolean;
+  responder: string | null; awaiting_response: boolean; follow_up_overdue: boolean; arrived: boolean; sample?: boolean;
 }
 export interface OverviewVisit { id: string; person_id: string; person_name: string; carer_name: string; planned_start: string; planned_end: string; status: string; arrived_at: string | null; state: 'overdue' | 'in_progress' | 'due_soon' | 'planned' }
 export interface Overview {

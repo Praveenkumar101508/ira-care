@@ -51,6 +51,20 @@ class HomeScreenTest {
         assertEquals("singleTask", main.getAttributeNS(ns, "launchMode"))
     }
 
+    /** The APK installed on a phone and showed a stretched, useless screen (the owner, 8 December 2026). */
+    @Test
+    fun `the app declares itself for watches only`() {
+        val f = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        val doc = f.newDocumentBuilder().parse(File("src/main/AndroidManifest.xml"))
+        val features = doc.getElementsByTagName("uses-feature")
+        var watch: Element? = null
+        for (i in 0 until features.length) {
+            val e = features.item(i) as Element
+            if (e.getAttributeNS(ns, "name") == "android.hardware.type.watch") watch = e
+        }
+        assertEquals("true", watch?.getAttributeNS(ns, "required"))
+    }
+
     @Test
     fun `back does nothing on the OS home screen and behaves normally on Wear OS`() {
         assertTrue(HomePolicy.backDoesNothing("aosp"))

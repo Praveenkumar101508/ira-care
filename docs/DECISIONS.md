@@ -2648,3 +2648,62 @@ quantised base itself offers a named person on 91 of 149 distress turns where th
 
 **Tests.** `tests/readiness/test_holdout_result_run10.py` (4), `test_served_result_run10.py` (5),
 `test_closure_consistency.py`.
+
+## D-134 The demonstration names only the team, and seeded health data says it is sample data (8 December 2026)
+
+**Owner's choice.** On 8 December 2026 the owner asked that nothing in IRA CARE name anyone but the team: Praveen
+Kamineti (who wears the real test watch and coordinates care through the existing staff account), Uday (the second
+person looked after) and Sravani Perni (family and carer). The made-up people of D-064 (Ada Hartley, Bert Lowe) are
+gone from every screen, message, check-in question, seed row, journey and test fixture.
+
+**Decision.**
+- `scripts/demo/seed_demo.py` seeds Praveen Kamineti and Uday as the people looked after, with Sravani Perni and
+  Praveen in their circles. The wearer's own login (`praveen.watch@example.com`) is a second account for the same
+  person, linked to his circle with the relationship "self", so the phone app's wearer view can be signed into.
+  E-mail addresses stay at example.com and telephone numbers in the range reserved for fiction; no real contact
+  details are kept anywhere.
+- Seeded readings are sample data and are stored as such: `record_report` gains a `source` argument (checked against
+  the `care_vitals.source` values the schema already allows) and the seed records `simulator`; a device's report is
+  recorded as `watch`, as before, and no route lets a device choose its source. The seeded alert carries
+  `details.sample = true`. The dashboard and the family app show a "Sample reading" / "Sample alert" badge for these
+  and no badge for anything a real watch sent, so a reviewer can never mistake the sample week for a person's health.
+  No migration was needed.
+- `docs/BUILD_RULES.md` rule 1 and `supracloud-jarvis/ira/tests/test_demo_data_rules.py` enforce it: only the three
+  names in the demonstration files, the former names in none of the demonstration, emulator or browser journey files,
+  every seeded report recorded with the sample source. Unit-test fixtures across the server, dashboard, family app and
+  watch use the same names; a test that needs more distinct actors than three uses role words.
+- **Left as recorded.** The frozen evaluation corpora (`tests/care/eval/*.jsonl`), the conversation training set and
+  its name lists (`scripts/training/`), the round 9 scenario script, the evidence records under `docs/evidence/**` and
+  `docs/ai/conversation/`, the film as recorded, and earlier entries of this log keep the names of their day: they are
+  evidence of what ran, and editing them would change what the hashes and the hold-out results describe. Each
+  evidence page that names the old people carries a note saying the names changed under this decision. Code comments
+  that quote a recorded model reply keep the quotation.
+
+**Tests.** `tests/test_demo_data_rules.py` (8), `tests/tenancy/test_care_continuous_db.py`
+(`test_readings_record_their_source_and_a_watch_is_never_sample`), `dashboard/src/__tests__/{view,alertcard,person_live}`,
+`mobile/src/__tests__/model.test.ts`.
+
+## D-135 Sample watches and sample alerts are told from real ones by the seed's own marks, and carers can ask for a check-in now (9 December 2026)
+
+**Owner's report (8 December 2026).** On the dashboard the person page showed the seed's sample watch ("battery 82 %,
+synced 1 h ago") next to the real Galaxy Watch 4 as if both were real; the overview filled with sample SOS alerts that
+kept escalating, because the scheduler asks the seeded people and the sample watch never answers; and a carer had no
+"Check in now" button, although the server already had the route the watch and the family app use.
+
+**Decision.**
+- A device is a sample device when it was paired with the seed's app version (`demo-seed`,
+  `care/sample_data.py`), and a person is sample-only when every paired watch of theirs is one. The seed is the only
+  thing that pairs with that version; a real watch sends its own version or none. No column, flag or migration was
+  added: the mark is derived from what the seed already writes, so it can never be set by a device.
+- The status, overview and alert routes return `sample` on each device and alert. Alerts of a sample-only person are
+  sample alerts: still listed and still resolvable, but never a reason for attention on the overview, and the overview
+  says how many it set aside and why ("seeded data, nobody is in danger"). An alert raised through a sample watch for
+  a person who also has a real watch is a real alert, because the person is real. Their check-ins go to the sample
+  watch, which never answers, so "no check-in answered since the usual wake time" is not a reason for them either;
+  a late or missed visit still is.
+- The person page lists each paired watch separately, real watches first, the sample one named "Sample watch" with
+  the words "seeded sample data, not a real watch". The summary line describes the real watch when there is one.
+- Carers with `can_act` get a "Check in now" button on the person page; it calls the existing ask-now route and shows
+  the answer or the server's quiet-hours message in plain words. Viewers do not see it.
+- Alert creation was not changed: the seeded people are still asked and still escalate, so the demonstration keeps
+  showing the escalation chain; the dashboard now says plainly that it is the sample.

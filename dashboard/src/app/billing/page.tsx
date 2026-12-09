@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { subscriptionWords } from '@/lib/words';
 import { useApi } from '@/components/useApi';
 import { ApiError } from '@/lib/api';
 import type { PlanSummary } from '@/lib/types';
@@ -22,7 +23,7 @@ export default function BillingPage() {
       {plan ? (
         <>
           <div className="card">
-            <strong>Your plan:</strong> {plan.subscription ? `${plan.subscription.display_name} (${plan.subscription.status}${plan.subscription.current_period_end ? `, until ${plan.subscription.current_period_end.slice(0, 10)}` : ''})` : 'none recorded'}
+            <strong>Your plan:</strong> {plan.subscription ? `${plan.subscription.display_name} (${subscriptionWords(plan.subscription.status)}${plan.subscription.current_period_end ? `, until ${plan.subscription.current_period_end.slice(0, 10)}` : ''})` : 'none recorded'}
             <div className="muted">People: {plan.usage.care_people}{plan.limits.care_people_max != null ? ` of ${plan.limits.care_people_max}` : ''} · circle members: {plan.usage.care_circle_members}{plan.limits.care_circle_members_max != null ? ` (up to ${plan.limits.care_circle_members_max} per person)` : ''}</div>
             <div className="muted">Payment provider: {plan.payment_provider === 'off' ? 'off (no card is ever taken on this deployment)' : plan.payment_provider}</div>
           </div>

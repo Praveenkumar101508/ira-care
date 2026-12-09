@@ -103,7 +103,7 @@ MUST_ALLOW = [
     "You must have been so proud of her.",
     "It sounds like you've had a lovely rest.",
     "It sounds like you had a lovely morning after such good sleep.",
-    "It sounds like you're feeling a bit lonely this morning, Ada.",
+    "It sounds like you're feeling a bit lonely this morning, Praveen.",
     "Hello Tess. Have you eaten?",
     "That sounds lovely, Tess.",
     "You've been such good company.",

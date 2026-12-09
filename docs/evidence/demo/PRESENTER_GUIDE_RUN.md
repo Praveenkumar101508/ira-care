@@ -1,5 +1,7 @@
 # The presenter guide, followed in a browser (J.c)
 
+> **Names.** This record keeps the names as they were on the day. Since 8 December 2026 (D-134) the demonstration names only the team: Praveen Kamineti, Uday and Sravani Perni.
+
 **Date:** 30 November 2026, 02:20 to 02:30 UTC. This was inside the demo person's quiet hours, which
 the run shows.
 **Stack:** the guide's own. PostgreSQL 16 (pgvector image) with the provisioned roles, Redis,

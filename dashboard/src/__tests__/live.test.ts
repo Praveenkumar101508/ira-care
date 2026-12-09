@@ -32,11 +32,11 @@ test('answers arriving in the wrong order: only the newest person is ever shown'
     gate.end(t);
   };
   gate.next();
-  const a = loadFor('Ada', 30); // slow
+  const a = loadFor('Praveen', 30); // slow
   gate.next();
-  const b = loadFor('Bea', 5); // fast
+  const b = loadFor('Uday', 5); // fast
   await Promise.all([a, b]);
-  expect(shown).toEqual(['Bea']);
+  expect(shown).toEqual(['Uday']);
 });
 
 test('the record says how live it is, and never that it is live when it is not', () => {

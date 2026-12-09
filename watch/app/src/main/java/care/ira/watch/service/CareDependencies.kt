@@ -16,6 +16,7 @@ import care.ira.watch.api.ReadingSettingsDto
 import care.ira.watch.api.SosStateDto
 import care.ira.watch.outbox.Outbox
 import care.ira.watch.outbox.SosState
+import care.ira.watch.outbox.SosWords
 import care.ira.watch.outbox.VisitState
 import care.ira.watch.outbox.UrgentEvent
 import kotlinx.serialization.json.Json
@@ -53,6 +54,8 @@ data class WatchStatus(
     val lastAnswer: String? = null,
     /** The true state of a Help request or a fall, as the server reports it (never guessed). */
     val sos: SosState = SosState.Idle,
+    /** When the open Help request or fall started, for "Help sent at 16:05" on the wrist; null while idle. */
+    val sosSinceMillis: Long? = null,
     /** A carer's visit, as the server reports it (109). */
     val visit: VisitState = VisitState.None,
     val queued: Int = 0,
@@ -70,6 +73,13 @@ data class WatchStatus(
     /** What IRA is saying now, as a caption (CaptioningSpeaker), or null. */
     val caption: String? = null,
 )
+
+/**
+ * The SOS state together with when it opened: set when a request opens, kept while it runs, cleared
+ * when nothing is open. Every change of [WatchStatus.sos] goes through here.
+ */
+fun WatchStatus.withSos(next: SosState, nowMillis: Long): WatchStatus =
+    copy(sos = next, sosSinceMillis = if (next is SosState.Idle) null else (sosSinceMillis ?: nowMillis))
 
 /**
  * The app's wiring, built once. Real Android implementations here; tests
@@ -192,7 +202,9 @@ class CareDependencies private constructor(context: Context) {
         }
         val visit = dto.visit?.let { VisitState.fromServer(it.state, it.carerName, it.plannedStart) } ?: status.value.visit
         val arrivedNow = visit is VisitState.Here && status.value.visit !is VisitState.Here
-        if (next != current || visit != status.value.visit) status.value = status.value.copy(sos = next, visit = visit)
+        if (next != current || visit != status.value.visit) status.value = status.value.withSos(next, clock.nowMillis()).copy(visit = visit)
+        // The news changed (on the way, arrived, closed): two soft taps, so it is not missed with the wrist down.
+        if (SosWords.vibrates(current, next) && profile.vibration) haptics.pattern(Haptics.GENTLE)
         if (arrivedNow) onCarerArrived(dto.visit?.visitId)
     }
 
@@ -216,7 +228,7 @@ class CareDependencies private constructor(context: Context) {
             // A refused Help request must never read as help coming: ask the server what it holds.
             when (val s = api.sosState()) {
                 is ApiOutcome.Ok -> applyServerSos(s.value)
-                else -> status.value = status.value.copy(sos = SosState.WaitingForConnection)
+                else -> status.value = status.value.withSos(SosState.WaitingForConnection, clock.nowMillis())
             }
         }
     }
@@ -229,7 +241,7 @@ class CareDependencies private constructor(context: Context) {
         status.value = status.value.copy(urgentPending = outbox.size())
         outbox.nextAttemptAt()?.let { onRetryAt(it) }
         if (event.kind == Outbox.KIND_HELP || event.kind == Outbox.KIND_FALL_STARTED) {
-            status.value = status.value.copy(sos = SosState.WaitingForConnection)
+            status.value = status.value.withSos(SosState.WaitingForConnection, clock.nowMillis())
         }
     }
 

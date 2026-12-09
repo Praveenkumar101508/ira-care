@@ -21,7 +21,7 @@ from core.identity.background import background_principal
 from core.identity.db_context import workspace_connection
 from core.identity.principal import Principal
 
-from . import devices as _devices
+from . import devices as _devices, sample_data
 
 
 def _d(row) -> Optional[dict]:
@@ -41,6 +41,14 @@ def _alert(row) -> Optional[dict]:
 
 def _ds(rows) -> list[dict]:
     return [dict(r) for r in rows]
+
+
+def _mark_sample(alerts: list, sample_people: set) -> list:
+    """`sample` on every alert of a sample-only person (care/sample_data.py): shown with a label, never
+    as someone in danger."""
+    for a in alerts:
+        a["sample"] = a.get("person_id") in sample_people
+    return alerts
 
 
 def _now() -> dt.datetime:
@@ -428,9 +436,17 @@ async def authenticate_device(token: str) -> Optional[tuple[Principal, dict]]:
     return principal, _public_device(dict(row))
 
 
-async def record_report(principal: Principal, device: dict, report: dict) -> dict:
+#: Where a reading came from (care_vitals.source). The watch route always records "watch";
+#: "simulator" marks sample data (the demo seed), which every screen labels "Sample reading".
+READING_SOURCES = ("watch", "phone", "manual", "simulator")
+
+
+async def record_report(principal: Principal, device: dict, report: dict, *, source: str = "watch") -> dict:
     """Store a watch's readings and state. Re-sent readings are ignored, not
-    duplicated (unique on device, kind, recorded_at)."""
+    duplicated (unique on device, kind, recorded_at). ``source`` is "watch" for
+    anything a device sends; only the demo seed records "simulator" (sample data)."""
+    if source not in READING_SOURCES:
+        raise ValueError(f"unknown reading source {source!r}")
     readings = report.get("readings") or []
     async with workspace_connection(principal) as conn:
         inserted = 0
@@ -438,7 +454,7 @@ async def record_report(principal: Principal, device: dict, report: dict) -> dic
             rows = await conn.fetch(
                 """
                 INSERT INTO care_vitals (person_id, device_id, kind, value, unit, recorded_at, source)
-                SELECT $1, $2, r.kind, r.value, r.unit, r.recorded_at, 'watch'
+                SELECT $1, $2, r.kind, r.value, r.unit, r.recorded_at, $4
                   FROM jsonb_to_recordset($3::jsonb)
                        AS r(kind text, value double precision, unit text, recorded_at timestamptz)
                 ON CONFLICT (device_id, kind, recorded_at) WHERE device_id IS NOT NULL DO NOTHING
@@ -449,6 +465,7 @@ async def record_report(principal: Principal, device: dict, report: dict) -> dic
                     "kind": r["kind"], "value": r["value"], "unit": r.get("unit", ""),
                     "recorded_at": r["recorded_at"].isoformat(),
                 } for r in readings]),
+                source,
             )
             inserted = len(rows)
         await conn.execute(
@@ -625,7 +642,7 @@ async def list_alerts(principal: Principal, *, person_id: Optional[uuid.UUID], o
                       limit: int, only_people: Optional[set] = None) -> list[dict]:
     """`only_people`: limit to these people (care/authz.visible_people); None for everyone."""
     async with workspace_connection(principal) as conn:
-        return [_alert(r) for r in await conn.fetch(
+        rows = [_alert(r) for r in await conn.fetch(
             """
             SELECT * FROM care_alerts
              WHERE ($1::uuid IS NULL OR person_id = $1)
@@ -633,11 +650,14 @@ async def list_alerts(principal: Principal, *, person_id: Optional[uuid.UUID], o
                AND ($4::uuid[] IS NULL OR person_id = ANY($4::uuid[]))
              ORDER BY opened_at DESC LIMIT $3
             """, person_id, open_only, limit, list(only_people) if only_people is not None else None)]
+        return _mark_sample(rows, await sample_data.sample_only_people(conn))
 
 
 async def get_alert(principal: Principal, alert_id: uuid.UUID) -> Optional[dict]:
     async with workspace_connection(principal) as conn:
         alert = _alert(await conn.fetchrow("SELECT * FROM care_alerts WHERE id = $1", alert_id))
+        if alert is not None:
+            _mark_sample([alert], await sample_data.sample_only_people(conn))
         if alert is None:
             return None
         alert["attempts"] = _ds(await conn.fetch(
@@ -973,10 +993,14 @@ async def person_status(conn, person_id: uuid.UUID) -> Optional[dict[str, Any]]:
     person = await conn.fetchrow("SELECT * FROM care_people WHERE id = $1", person_id)
     if person is None:
         return None
-    devices = await conn.fetch(
-        "SELECT id, platform, status, battery_percent, on_wrist, background_sensor_permission, "
-        "last_sync_at, last_seen_at FROM care_devices WHERE person_id = $1 AND status = 'paired'",
-        person_id)
+    from . import sample_data
+    # A real watch first; the seed's sample watch, if still paired, after it and marked as sample.
+    devices = [dict(r) for r in await conn.fetch(
+        "SELECT id, platform, model, app_version, status, battery_percent, on_wrist, background_sensor_permission, "
+        "last_sync_at, last_seen_at FROM care_devices WHERE person_id = $1 AND status = 'paired' "
+        "ORDER BY (app_version = $2), last_sync_at DESC NULLS LAST", person_id, sample_data.SAMPLE_APP_VERSION)]
+    for d in devices:
+        d["sample"] = sample_data.is_sample_device(d)
     open_alerts = await conn.fetch(
         "SELECT id, kind, severity, status, opened_at, current_tier FROM care_alerts "
         "WHERE person_id = $1 AND status IN ('open', 'escalating', 'acknowledged') ORDER BY opened_at DESC",

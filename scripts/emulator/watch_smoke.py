@@ -1477,7 +1477,16 @@ class Smoke:
 
         t0 = time.time()
         title = self.wait_for_app_screen(a.ui_timeout, text=PAIR_TITLE)
-        pair_btn = find(self.dump(), text="Pair") if title else None
+        # Pair sits below the code, the hint and the typed-code field; on a small round face it starts
+        # below the fold (run 148110835620 saw the field as the last row), so scroll to it first, then
+        # swipe back so the screenshot shows the screen as it opens.
+        pair_btn = self.bring_into_view(text="Pair") if title else None
+        if pair_btn is not None:
+            size = screen_size(self.adb("shell", "wm", "size", check=False))
+            if size is not None:
+                w, h = size
+                self.adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.3)), str(w // 2), str(int(h * 0.9)), "300", check=False)
+                time.sleep(1)
         self.save_dump("pairing")
         shot = self.shot("pairing_screen")
         if not self.step("pairing_screen_shown", title is not None and pair_btn is not None, t0, screenshot=shot):

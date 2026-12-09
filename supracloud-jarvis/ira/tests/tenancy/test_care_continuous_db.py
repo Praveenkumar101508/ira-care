@@ -201,3 +201,25 @@ async def test_the_operations_check_notices_when_the_jobs_stop(client, families,
     client.act_as(fam, "member", "member")
     r = await client.get(f"{C}/ops/status")
     assert r.status_code == 200 and "monitoring_paused" in r.json()
+
+
+async def test_readings_record_their_source_and_a_watch_is_never_sample(client, families):
+    """The demo seed stores sample readings with source "simulator" so every screen can badge
+    them; a device's report is stored as "watch" unless told otherwise, and an unknown source is
+    refused before anything is written (D-134)."""
+    fam = families["a"]
+    p = await _setup(client, fam)
+    jp, device = p["jp"], p["device"]
+    t = dt.datetime(2026, 12, 8, 9, 0, tzinfo=UTC)
+    await repo.record_report(jp, device, _report([70], t))
+    await repo.record_report(jp, device, _report([71], t + dt.timedelta(minutes=5)), source="simulator")
+    with pytest.raises(ValueError):
+        await repo.record_report(jp, device, _report([72], t + dt.timedelta(minutes=10)), source="made_up")
+    client.act_as(fam, "member", "member")
+    vitals = (await client.get(f"{C}/people/{p['id']}/vitals", params={"kind": "heart_rate"})).json()
+    rows = vitals["vitals"]
+    by_value = {round(r["value"]): r.get("source") for r in rows}
+    assert by_value == {70: "watch", 71: "simulator"}, by_value
+    status = (await client.get(f"{C}/people/{p['id']}/status")).json()
+    latest = [r for r in status["latest_readings"] if r["kind"] == "heart_rate"]
+    assert latest and latest[0]["source"] == "simulator" and round(latest[0]["value"]) == 71

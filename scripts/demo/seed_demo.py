@@ -4,16 +4,21 @@
     IRA_TEST_DATABASE_DSN=... IRA_TEST_ADMIN_DSN=... python scripts/demo/seed_demo.py [--reset]
 
 What it creates follows docs/BUILD_RULES.md "Demonstration data": the care
-organisation "Lowbridge Care"; Praveen Kamineti as the care coordinator and
-Sravani Perni as family (the two people who build IRA CARE); two made-up people
-being looked after, Ada Hartley and Bert Lowe, with example.com addresses,
-07700 900xxx telephone numbers (the UK range reserved for fiction) and
-addresses in a town that does not exist; routines, medication, a week of
-readings and check-ins, one resolved alert and one report. Four accounts can
-sign in: Praveen (dashboard and app, the carer's experience), Sravani (the
-family experience), Ada (the wearer's own phone) and a read-only viewer. Their passwords and the device tokens are
-generated afresh on every run, printed to the terminal and written for the
-local scripts to `.demo/demo.local.json` (mode 0600, ignored by git). Nothing
+organisation "Lowbridge Care" and only the team's own names (the owner's choice of
+8 December 2026, D-134). Praveen Kamineti wears the watch (he wears the real test
+watch) and also coordinates care through his own staff account; Uday is the second
+person being looked after; Sravani Perni is family and carer. Nobody made up is
+named. Addresses are at example.com, telephone numbers are in the 07700 900xxx
+range reserved for fiction, and home addresses are in a town that does not exist:
+the team's real contact details are never used. Each person gets routines,
+medication, a week of SAMPLE readings and check-ins, one resolved sample alert and
+one report. Sample readings carry source "simulator" so every screen shows them with
+a "Sample reading" badge; what a real watch sends is stored with source "watch" and
+shown without it. Four accounts can sign in: Praveen's staff account (dashboard and
+app, the carer's experience), Sravani (the family experience), Praveen's wearer
+account (his own phone) and a read-only viewer. Their passwords and the device
+tokens are generated afresh on every run, printed to the terminal and written for
+the local scripts to `.demo/demo.local.json` (mode 0600, ignored by git). Nothing
 in the repository can sign in to any seeded demo.
 
 Idempotent: `--reset` (or a second run) removes the previous demo tenant first.
@@ -40,11 +45,17 @@ from demo._local_state import fresh_password, prepare_environment, write_private
 # A fresh sealing key on every seed: the notes it seals are reseeded with it.
 prepare_environment(renew_key=True, edition="cloud", model="fake")
 
+# The marks that tell the seed's sample watch and readings from a real watch's (care/sample_data.py).
+from care import sample_data  # noqa: E402 - after prepare_environment, as the care package needs its environment
+
 UTC = dt.UTC
 # The watch device test server (.github/workflows/watch-device-test.yml) signs the coordinator in to
 # its public test dashboard with a password the owner keeps as a repository secret, so it is never
 # printed. Unset (every other use), the coordinator's password is random like the rest.
 COORDINATOR_PASSWORD_ENV = "IRA_DEMO_COORDINATOR_PASSWORD"
+# The same test server signs the family member in to the family app on the owner's phone
+# (docs/device/FAMILY_APP_TEST_GUIDE.md); the workflow gives both accounts the one secret.
+FAMILY_PASSWORD_ENV = "IRA_DEMO_FAMILY_PASSWORD"
 
 
 def coordinator_password() -> str:
@@ -54,6 +65,15 @@ def coordinator_password() -> str:
     if len(given) < 12:
         raise SystemExit(f"{COORDINATOR_PASSWORD_ENV} must be at least 12 characters")
     return given
+
+
+def family_password() -> str:
+    given = os.environ.get(FAMILY_PASSWORD_ENV, "")
+    if not given:
+        return fresh_password()
+    if len(given) < 12:
+        raise SystemExit(f"{FAMILY_PASSWORD_ENV} must be at least 12 characters")
+    return given
 SLUG = "demo-care-organisation"
 DISPLAY = "Lowbridge Care"
 ACCOUNTS = [
@@ -61,30 +81,35 @@ ACCOUNTS = [
     # on every run (fresh_password) and never written into the repository.
     ("coordinator", "praveen@example.com", "Praveen Kamineti", "owner", "workspace_admin"),
     ("family", "sravani@example.com", "Sravani Perni", "member", "member"),
-    ("wearer", "ada@example.com", "Ada Hartley", "member", "member"),
+    # The wearer's own login is separate from the coordinator's staff account: one person, two roles.
+    ("wearer", "praveen.watch@example.com", "Praveen Kamineti", "member", "member"),
     ("viewer", "viewer@example.com", "Care viewer", "member", "viewer"),
 ]
 PEOPLE = [
-    {"display_name": "Ada Hartley", "preferred_name": "Ada", "timezone": "Europe/London", "language": "en-GB",
+    {"display_name": "Praveen Kamineti", "preferred_name": "Praveen", "timezone": "Europe/London", "language": "en-GB",
      "home_address": "14 Orchard Close, Lowbridge, LB1 2AB", "home_latitude": 51.5, "home_longitude": -0.12,
-     "emergency_summary": "Hard of hearing: speak clearly and face them. Uses a walking stick.",
-     "access_notes": "Key safe left of the front door, code on the circle's record. Small friendly dog called Biscuit.",
+     "emergency_summary": "Sample record: no real medical information is kept here.",
+     "access_notes": "Sample record: key safe left of the front door, code on the circle's record.",
      "routines": [("breakfast", "meal", "08:00"), ("lunch", "meal", "12:30"), ("afternoon walk", "activity", "15:00"), ("tea", "meal", "18:00")],
      "medications": [("the morning tablets", "one", ["08:00"]), ("the evening tablet", "one", ["20:00"])],
      # name, role, tier, phone, relationship, linked account (a key in ACCOUNTS or None)
-     "circle": [("Ada Hartley", "family", 3, "+447700900000", "self", "wearer"),
-                ("Sravani Perni", "family", 1, "+447700900001", "daughter", "family"),
+     "circle": [("Praveen Kamineti", "family", 3, "+447700900000", "self", "wearer"),
+                ("Sravani Perni", "family", 1, "+447700900001", "family", "family"),
                 ("Praveen Kamineti", "carer", 1, "+447700900002", "care coordinator", "coordinator"),
                 ("Lowbridge Care desk", "care_organisation", 2, "+447700900003", "", None)]},
-    {"display_name": "Bert Lowe", "preferred_name": "Bert", "timezone": "Europe/London", "language": "en-GB",
+    {"display_name": "Uday", "preferred_name": "Uday", "timezone": "Europe/London", "language": "en-GB",
      "home_address": "Flat 3, Mill House, Lowbridge, LB1 4QT", "home_latitude": 51.52, "home_longitude": -0.1,
-     "emergency_summary": "", "access_notes": "Door code with the warden. No pets.",
+     "emergency_summary": "", "access_notes": "Sample record: door code with the warden.",
      "routines": [("breakfast", "meal", "09:00"), ("lunch", "meal", "13:00")],
      "medications": [("the blue tablet", "one", ["09:00", "21:00"])],
-     "circle": [("Sravani Perni", "family", 1, "+447700900001", "niece", "family"),
+     "circle": [("Sravani Perni", "family", 1, "+447700900001", "family", "family"),
                 ("Praveen Kamineti", "carer", 1, "+447700900002", "care coordinator", "coordinator"),
                 ("Lowbridge Care desk", "care_organisation", 2, "+447700900003", "", None)]},
 ]
+# Seeded readings are sample data, never anyone's real health: stored with this source so every
+# screen labels them "Sample reading". A real watch's readings arrive with source "watch".
+SAMPLE_SOURCE = "simulator"
+assert SAMPLE_SOURCE == sample_data.SAMPLE_READING_SOURCE, "the seed and the server must agree on the sample source"
 
 
 def principal_for(user_id, tenant_id, workspace_id, role):
@@ -128,7 +153,7 @@ async def seed(dsn: str, admin_dsn: str, out: Path) -> dict:
         users, passwords = {}, {}
         for key, email, name, trole, wrole in ACCOUNTS:
             uid = uuid.uuid4()
-            password = passwords[email] = coordinator_password() if key == "coordinator" else fresh_password()
+            password = passwords[email] = coordinator_password() if key == "coordinator" else family_password() if key == "family" else fresh_password()
             await admin.execute(
                 "INSERT INTO users (id, email, email_verified_at, display_name, auth_provider, status) "
                 "VALUES ($1, $2, NOW(), $3, 'password', 'active')", uid, email, name)
@@ -173,10 +198,10 @@ async def seed(dsn: str, admin_dsn: str, out: Path) -> dict:
             body = {k: settings[k] for k in repo._SETTINGS_FIELDS}
             body.update(heart_rate_min=45, heart_rate_max=130)
             await repo.put_settings(manager, pid, body)
-            created = await repo.create_device(manager, pid, {"platform": "wearos"})
-            paired = await repo.pair_device(created["pairing_code"], app_version="demo-seed")
+            created = await repo.create_device(manager, pid, {"platform": "wearos", "model": sample_data.SAMPLE_WATCH_MODEL})
+            paired = await repo.pair_device(created["pairing_code"], app_version=sample_data.SAMPLE_APP_VERSION)
             device = dict(paired); device["person_id"] = pid; device["id"] = paired["id"]
-            # A week of ordinary readings and answered check-ins, obviously synthetic.
+            # A week of sample readings and answered check-ins, labelled as sample on every screen.
             await history(conn_factory=workspace_connection, jp=jp, device=device, pid=pid, now=now, rng=rng, repo=repo)
             out_people.append({"id": str(pid), "display_name": spec["display_name"], "device_token": paired["device_token"],
                                "home_latitude": spec["home_latitude"], "home_longitude": spec["home_longitude"]})
@@ -201,9 +226,9 @@ async def history(*, conn_factory, jp, device, pid, now, rng, repo) -> None:
             t = base + dt.timedelta(minutes=20 * step)
             readings.append({"kind": "heart_rate", "value": round(rng.uniform(62, 88), 1), "unit": "bpm", "recorded_at": t})
             readings.append({"kind": "steps", "value": float(rng.randint(0, 60)), "unit": "", "recorded_at": t})
-    await repo.record_report(jp, device, {"readings": readings[:2000], "battery_percent": 82, "on_wrist": True, "background_sensor_permission": True})
+    await repo.record_report(jp, device, {"readings": readings[:2000], "battery_percent": 82, "on_wrist": True, "background_sensor_permission": True}, source=SAMPLE_SOURCE)
     if len(readings) > 2000:
-        await repo.record_report(jp, device, {"readings": readings[2000:], "battery_percent": 82, "on_wrist": True, "background_sensor_permission": True})
+        await repo.record_report(jp, device, {"readings": readings[2000:], "battery_percent": 82, "on_wrist": True, "background_sensor_permission": True}, source=SAMPLE_SOURCE)
     summaries = ["Said they were doing well.", "Said they had eaten.", "Said they had taken the morning tablets.",
                  "Answered about their plans.", "Said they slept well.", "Answered about how they feel. (sounded low)"]
     kinds = ["wellbeing", "meal", "medication", "plans", "mood", "mood"]
@@ -217,7 +242,7 @@ async def history(*, conn_factory, jp, device, pid, now, rng, repo) -> None:
                 await conn.execute(
                     "INSERT INTO care_checkins (person_id, scheduled_at, asked_at, status, question_kind, question_text, "
                     "answered_at, answer_summary, answered_via) VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8)",
-                    pid, asked, status, kinds[k], f"Hello. A demo question about {kinds[k]}?",
+                    pid, asked, status, kinds[k], f"Hello. A sample question about {kinds[k]}?",
                     asked + dt.timedelta(seconds=25) if status == "answered" else None,
                     summaries[k] if status == "answered" else "No answer.", "voice" if status == "answered" else "none")
         opened = (now - dt.timedelta(days=3)).replace(hour=12, minute=45, second=0, microsecond=0)
@@ -225,8 +250,8 @@ async def history(*, conn_factory, jp, device, pid, now, rng, repo) -> None:
             "INSERT INTO care_alerts (person_id, kind, severity, status, current_tier, opened_at, acknowledged_at, resolved_at, "
             "resolution, details) VALUES ($1, 'no_answer_no_movement', 'sos', 'resolved', 1, $2, $3, $4, $5, $6::jsonb)",
             pid, opened, opened + dt.timedelta(minutes=4), opened + dt.timedelta(minutes=30),
-            "Checked in person; had fallen asleep in the chair. All well.",
-            json.dumps({"summary": "No answer to the check-in and no movement for 3 minutes.", "demo": True}))
+            "Sample alert: checked in person; had fallen asleep in the chair. All well.",
+            json.dumps({"summary": "Sample alert: no answer to the check-in and no movement for 3 minutes.", "demo": True, "sample": True}))
         person = dict(await conn.fetchrow("SELECT * FROM care_people WHERE id = $1", pid))
         await reports.generate(conn, person, reports.DAILY, (now - dt.timedelta(days=1)).date())
 

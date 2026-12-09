@@ -35,6 +35,8 @@ interface Haptics {
     companion object {
         val DEFAULT = longArrayOf(0, 400, 200, 400, 200, 600)
         val SHORT = longArrayOf(0, 250)
+        /** Two soft taps: the SOS state changed (someone is on the way, has arrived, closed it). Never startling. */
+        val GENTLE = longArrayOf(0, 120, 120, 120)
     }
 }
 

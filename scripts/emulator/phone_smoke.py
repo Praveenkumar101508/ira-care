@@ -326,8 +326,8 @@ class PhoneSmoke:
         self.h_coord = self.sign_in_api(self.coordinator)
         self.h_family = self.sign_in_api(self.family)
         # The app shows the person's preferred name (PersonScreen, HomeTab); the seed file carries
-        # only the display name, so the record is read for it (run 45910155640: "Ada" was shown and
-        # "Ada Hartley" looked for).
+        # only the display name, so the record is read for it (run 45910155640: "Praveen" was shown and
+        # "Praveen Kamineti" looked for).
         try:
             record = self.api("GET", f"/api/v1/care/people/{self.person['id']}", None, self.h_coord)
             self.person.setdefault("preferred_name", record.get("preferred_name") or "")

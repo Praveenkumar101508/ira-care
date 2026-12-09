@@ -60,7 +60,7 @@ class OfflineQueueTest {
         q.append(listOf(r(1), r(2)))
         assertTrue(java.io.File(dir, "readings-ada.jsonl").readLines().all { it.startsWith("s1:") })
         person = "bea"
-        assertEquals("nothing of Ada's to send as Bea", 0, q.size())
+        assertEquals("nothing of Praveen's to send as Uday", 0, q.size())
         q.append(listOf(r(3)))
         assertEquals(1, q.peek().size)
         person = "ada"

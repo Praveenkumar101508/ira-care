@@ -49,13 +49,18 @@ or the tool used. No commit trailer that credits a co-author or a generating too
 1. No secrets, real phone numbers, real names or real health data anywhere in the
    repository. Test data is obviously fake.
    **Demonstration data** (the demo seed, the scenarios, the recording, the screenshots and
-   the demo script) names only the two people who build IRA CARE, Praveen Kamineti (the
-   care coordinator or carer) and Sravani Perni (family), as real people. The people being
-   looked after are made up and keep one consistent name each (Ada Hartley, Bert Lowe).
-   E-mail addresses are at example.com, telephone numbers are in the UK range reserved for
-   fiction (07700 900000 to 07700 900999, written +447700900xxx), and addresses are in a
-   town that does not exist (Lowbridge). `supracloud-jarvis/ira/tests/test_demo_data_rules.py`
-   fails if the demonstration files break this.
+   the demo script) names only the team (D-134, 8 December 2026): Praveen Kamineti (the
+   wearer of the test watch and the care coordinator), Uday (the second person looked after)
+   and Sravani Perni (family and carer). Nobody else is named: no made-up people, no other
+   staff. E-mail addresses are at example.com, telephone numbers are in the UK range reserved
+   for fiction (07700 900000 to 07700 900999, written +447700900xxx), and addresses are in a
+   town that does not exist (Lowbridge). Seeded readings and alerts are sample data and say so:
+   readings carry `source = 'simulator'` and alerts carry `details.sample = true`, and every
+   screen shows them with a "Sample reading" or "Sample alert" badge; a real watch's readings
+   carry no badge. `supracloud-jarvis/ira/tests/test_demo_data_rules.py` fails if the
+   demonstration files break this. Unit-test fixtures use the same three names; a test that
+   needs more distinct actors than three uses role words ("the carer", "the viewer"), never
+   another person's name.
 2. New tables carry a tenant (and where appropriate a workspace) column, FORCE row-level
    security, a rollback file, an entry in the tenancy classification manifest and an
    erasure rule. The existing ratchet tests enforce each of these.
