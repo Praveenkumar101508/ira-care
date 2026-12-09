@@ -2,6 +2,7 @@ package care.ira.watch.ui
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -81,7 +82,11 @@ class AccessibilityTest {
             val screen = main.substringAfter("fun $name(").substringBefore("\n    }\n")
             assertTrue("$name scrolls", screen.contains("WatchScreen {"))
         }
-        assertTrue(main.substringAfter("fun AboutScreen(").substringBefore("\n    }\n").contains("ScalingLazyColumn("))
+        val about = main.substringAfter("fun AboutScreen(").substringBefore("\n    }\n")
+        assertTrue(about.contains("LazyColumn("))
+        // Not Wear's ScalingLazyColumn: Wear Compose 1.4.0 reads the global reduce_motion setting for it,
+        // which an app targeting SDK 35 may not read, and About crashed on the Wear OS image.
+        assertFalse(main.contains("ScalingLazyColumn(") || main.contains("lazy.ScalingLazyColumn"))
         assertTrue(File("src/debug/java/care/ira/watch/testserver/TestServer.kt").readText().contains("WatchScreen {"))
     }
 

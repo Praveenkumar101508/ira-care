@@ -44,7 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.material.MaterialTheme
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.wear.compose.material.Text
 import care.ira.watch.R
 import care.ira.watch.api.ApiOutcome
@@ -264,12 +264,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** About, Open-source licences: the notices this build carries (Notices), as a scrolling list. */
+    /** About, Open-source licences: the notices this build carries (Notices), as a scrolling list.
+     *  A plain LazyColumn, not Wear's ScalingLazyColumn: Wear Compose 1.4.0 reads the global
+     *  reduce_motion setting for it, which an app targeting SDK 35 may not read, and the app crashed with
+     *  a SecurityException as About opened on the Wear OS image (emulator journey, 9 December 2026). */
     @Composable
     private fun AboutScreen(onBack: () -> Unit) {
         val text = remember { runCatching { Notices.read { assets.open(it) } }.getOrElse { "The notices could not be read: ${it.message}" } }
         val paragraphs = remember(text) { Notices.paragraphs(text) }
-        ScalingLazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = WatchTokens.EdgePadding)) {
+        LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = WatchTokens.EdgePadding)) {
             item {
                 Text("Open-source licences", fontSize = WatchTokens.TextTitle, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().semantics { heading() })
