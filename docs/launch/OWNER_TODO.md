@@ -1,0 +1,95 @@
+# Things only the owner can do
+
+Everything on this page needs Praveen's hands: the Galaxy Watch 4 on a wrist, the phone, an account, a
+secret or a payment. Nothing else waits for it. Each item says what to do, what to send back, and which
+piece of work it unblocks. Tick items off by editing this file in a pull request, or paste the results
+into the pull request named in the item.
+
+Rules that still apply while doing these: never paste a password or token anywhere, not even into a
+chat; results are reported exactly as they happened, including failures.
+
+## 1. Talk to IRA on the Galaxy Watch 4 (unblocks Task 3a's confirmation)
+
+The fix ships without this log; the log tells us which of the likely causes was the real one.
+
+1. Install the newest watch APK from the latest "Watch app" workflow run (see
+   `docs/device/GALAXY_WATCH4_TEST_GUIDE.md`, section 1 and 2).
+2. Connect the laptop to the watch with `adb` (guide, section 2A, steps 3 to 5).
+3. Laptop: `adb logcat -c` to clear the old log.
+4. On the watch, press **Talk**, wait for "I'm listening", then say clearly: "I am fine, thank you."
+5. Watch what the screen says and write it down word for word (for example "I didn't catch that",
+   or the reply IRA gave).
+6. Laptop, within two minutes:
+
+   ```
+   adb logcat -d -t 2000 -s IraListen > talk_log.txt
+   ```
+
+7. Repeat steps 3 to 6 once more with a longer sentence, then once in a quiet room with the watch
+   held 10 cm from the mouth.
+8. Attach the three `talk_log.txt` files and the words the screen showed to the Task 3a pull request.
+   The log holds no speech audio, only the recogniser's state changes and error codes.
+
+## 2. The full help loop, seen on the wrist (unblocks the Task B confirmation of "who is coming")
+
+Pull request #249 makes the watch reconnect to the help stream after 90 seconds of silence, so the
+"on the way" and "arrived" messages reach the wrist. The emulator journey proves the states change;
+only a real watch proves they are seen.
+
+1. Pair the watch to the test server (guide, section 3) and sign into the dashboard as the carer
+   account (never type the dashboard password anywhere but the dashboard's own login page).
+2. On the watch press **Help** and take a photo or screenshot of the screen (expect
+   "Help request received").
+3. On the dashboard, open the alert and press **On my way**. Within 30 seconds the watch should show
+   who is coming. Photo it.
+4. Dashboard: press **Arrived**. Watch: expect the arrived message. Photo it.
+5. Dashboard: close the alert. Watch: expect the home screen. Photo it.
+6. If any step takes longer than a minute, note the time it took, run
+   `adb logcat -d -t 2000 -s IraOutbox IraSpeech > help_log.txt` and attach it with the photos
+   to the Task B evidence page `docs/evidence/BUTTON_SWEEP_2026-12.md` (section 4) by pull request.
+
+## 3. "I'm OK" with no question open (confirmation only)
+
+Fixed in #242 and covered by `OkWithoutQuestionTest`. On the watch, with no question showing, press
+**I'm OK**. Expect the watch to say there is nothing to answer right now (and, while a help request is open,
+that help is still coming and cannot be cancelled from the wrist). The dashboard's last check-in should
+read "Pressed I'm OK.". Write "seen" or what happened instead in the evidence page.
+
+## 4. The test-server Save button on the round edge (confirmation only)
+
+Fixed in #245. Open the test-server screen on the watch, scroll to the bottom. Expect **Save** fully
+visible and pressable. Write "seen" or a photo in the evidence page.
+
+## 5. Accounts, secrets and payments (unblock Task G, Google Play readiness)
+
+None of these are typed into a chat or a file. Each goes into GitHub's repository secrets
+(Settings, Secrets and variables, Actions) under the name given, by the owner only.
+
+| What | Secret name | Needed for |
+|---|---|---|
+| Google Play developer account (one-time registration fee, paid by the owner) | none; an account | Uploading the first internal-testing build |
+| Upload key store (`.jks`), made by the owner with `keytool` and kept off the repository | `IRA_UPLOAD_KEYSTORE_BASE64` | Signed Android App Bundles |
+| Key store password and key alias password | `IRA_UPLOAD_KEYSTORE_PASSWORD`, `IRA_UPLOAD_KEY_PASSWORD` | Signed Android App Bundles |
+| Play Console service-account JSON, if automatic upload is wanted | `IRA_PLAY_SERVICE_ACCOUNT_JSON` | Uploading from the workflow instead of by hand |
+
+Task G writes the workflow that reads these; until they exist the workflow builds an unsigned
+bundle and says so.
+
+## 6. Hey IRA (wake word) battery measurement (Task E; the feature stays off by default)
+
+After the Task E build lands: turn **Hey IRA** on in the watch's settings, wear the watch for two
+hours doing ordinary things, and read the battery before and after. If it used more than 10 % in
+those two hours, it stays off by default and the pull request says so; the measurement goes in
+`docs/evidence/` by pull request. Do not do this before Task E's pull request is merged.
+
+## 7. Samsung Health and SpO2 (Task F)
+
+The Samsung Health Sensor SDK needs the owner's Samsung developer account to download the
+library and a partner approval for the SpO2 sensor. Task F builds behind a build flag that is off
+until the library is present. When the owner has the library: put the `.aar` in the place the
+Task F pull request names (never commit it if its licence forbids redistribution) and set the
+flag on.
+
+## Done
+
+Move finished items here with the date and where the evidence went.
