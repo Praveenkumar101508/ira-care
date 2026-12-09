@@ -107,7 +107,7 @@ export function OrganisationCard({ o }: { o: Organisation }) {
           <tbody>
             {o.workspaces.map((t) => (
               <tr key={t.workspace_id}>
-                <td>{t.name}{t.status !== 'active' ? <span className="muted"> · {t.status}</span> : null}</td>
+                <td>{t.name}{t.status !== 'active' ? <span className="muted"> · {words(ORG_STATUS_WORDS, t.status)}</span> : null}</td>
                 <td>{teamLine(t)}</td>
                 <td>{staffLine(t.staff)}</td>
               </tr>
