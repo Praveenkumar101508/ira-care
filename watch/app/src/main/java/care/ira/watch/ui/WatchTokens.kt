@@ -29,28 +29,30 @@ object WatchTokens {
     /** A gentle warning line: no connection, a trouble getting a code. */
     val Warning = Color(0xFFE0C068)
 
-    /** No text on the watch is smaller than this: 16 sp reads from a wrist held at arm's length. */
-    val TextBody = 16.sp
+    /**
+     * No text on the watch is smaller than this. 14 sp, not 16: on a 1.2" face (about 227 dp across) the
+     * main line, I'm OK, Help and Talk must all be on screen without scrolling, and at 16 sp with 52 dp
+     * buttons Help was pushed below the fold on the fall, Help and offline screens (wear emulator, PR #251).
+     */
+    val TextBody = 14.sp
     /** The main line: a question, who is coming, the one status line on the face. */
-    val TextTitle = 20.sp
-    /** The clock on the home screen. */
-    val TextClock = 36.sp
+    val TextTitle = 16.sp
+    /** The time on the home screen: one small line under the actions, so it never pushes Help down. */
+    val TextClock = 14.sp
     /** The pairing code: nine characters that must fit one line of a small round face. */
     val TextCode = 28.sp
-    /** The fall countdown's number: readable from the floor. */
-    val TextCountdown = 72.sp
     /** The label of a big button. */
-    val TextButton = 20.sp
+    val TextButton = 18.sp
 
-    /** No button is shorter than this: a 52 dp target is hit on the first try on a 1.2" face. */
-    val Target = 52.dp
+    /** No button is shorter than this: 44 dp, the floor every watch control has kept since PR #245. */
+    val Target = 44.dp
     /** The two buttons that matter most, I'm OK and Help: taller still. */
-    val BigTarget = 64.dp
-    /** I'm OK during a fall countdown: most of the screen, so it is hit from the floor. */
-    val FallOkTarget = 112.dp
+    val BigTarget = 48.dp
+    /** I'm OK during a fall countdown: the tallest button on the watch, with Help still on screen under it. */
+    val FallOkTarget = 56.dp
     /** Side padding that keeps text and buttons off the round edge of the face. */
-    val EdgePadding = 14.dp
+    val EdgePadding = 12.dp
     /** Top and bottom padding of a scrolling screen: the first and last row clear the round edge. */
-    val EndPadding = 30.dp
-    val Gap = 8.dp
+    val EndPadding = 16.dp
+    val Gap = 6.dp
 }

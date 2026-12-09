@@ -33,8 +33,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.invisibleToUser
-import androidx.compose.ui.ExperimentalComposeUiApi
 import care.ira.watch.checkin.NotOk
 import care.ira.watch.outbox.SosWords
 import kotlinx.coroutines.delay
@@ -382,7 +380,7 @@ private fun MainLine(mainLine: String, caption: String?) {
     }
 }
 
-/** The quiet face: a clock first, then the one status line, then I'm OK, Help and Talk. Rare things last. */
+/** The quiet face: the one status line, then I'm OK, Help and Talk, all on screen; the time under them; rare things last. */
 @Composable
 private fun FaceScreen(
     mainLine: String, caption: String?, listening: Boolean, online: Boolean, activityLine: String?,
@@ -392,18 +390,9 @@ private fun FaceScreen(
     LaunchedEffect(Unit) {
         while (true) { delay(FaceClock.millisToNextMinute(now)); now = java.time.LocalDateTime.now() }
     }
-    Column(horizontalAlignment = Alignment.CenterHorizontally,
-        // One spoken phrase for the clock and the date, so a screen reader does not read two fragments.
-        modifier = Modifier.clearAndSetSemantics { contentDescription = FaceClock.spoken(now) }) {
-        Text(FaceClock.time(now), fontSize = WatchTokens.TextClock, fontWeight = FontWeight.Bold, color = WatchTokens.Text)
-        Text(FaceClock.date(now), fontSize = WatchTokens.TextBody, color = WatchTokens.Muted)
-    }
-    Spacer(Modifier.height(WatchTokens.Gap))
     MainLine(mainLine, caption)
     if (listening) Text("Listening…", fontSize = WatchTokens.TextBody, color = WatchTokens.Muted)
     if (!online) Text("Offline: saving for later", fontSize = WatchTokens.TextBody, color = WatchTokens.Warning)
-    // The wearer's own activity estimate: only when nothing else is happening, and said to be an estimate.
-    if (activityLine != null) Text(activityLine, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center, color = WatchTokens.Muted)
     Spacer(Modifier.height(WatchTokens.Gap))
     BigButton(label = "I'm OK", description = "I'm OK. Answers the question, or says you are fine after a fall.",
         colour = WatchTokens.Ok, onClick = onOk, height = WatchTokens.BigTarget)
@@ -413,6 +402,13 @@ private fun FaceScreen(
     Spacer(Modifier.height(WatchTokens.Gap))
     BigButton(label = if (talking) "Talking…" else "Talk to IRA", description = "Talk to IRA. Say anything; IRA listens and answers.",
         colour = WatchTokens.Notice, onClick = onTalk, enabled = !talking)
+    // The time and date under the actions: on a 1.2" face a clock above them pushed Help off the screen.
+    Spacer(Modifier.height(WatchTokens.Gap))
+    Text(FaceClock.time(now) + " · " + FaceClock.date(now), fontSize = WatchTokens.TextClock, color = WatchTokens.Muted, textAlign = TextAlign.Center,
+        // One spoken phrase for the clock and the date, so a screen reader does not read two fragments.
+        modifier = Modifier.clearAndSetSemantics { contentDescription = FaceClock.spoken(now) })
+    // The wearer's own activity estimate: only when nothing else is happening, and said to be an estimate.
+    if (activityLine != null) Text(activityLine, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center, color = WatchTokens.Muted)
     // Below the fold, and only when nothing is happening: unpairing is rare and deliberate.
     if (!talking) {
         Spacer(Modifier.height(WatchTokens.EndPadding))
@@ -422,13 +418,11 @@ private fun FaceScreen(
     }
 }
 
-/** A fall countdown: the number large enough to read from the floor, I'm OK filling most of the screen, Help under it. */
-@OptIn(ExperimentalComposeUiApi::class)
+/** A fall countdown: the question with its seconds, I'm OK as the tallest button, Help under it, both on screen. */
 @Composable
 private fun FallScreen(mainLine: String, secondsLeft: Int, caption: String?, onOk: () -> Unit, onHelp: () -> Unit) {
-    // The number alone is for the eye: the main line already says "Help in N s" to a screen reader.
-    Text("$secondsLeft", fontSize = WatchTokens.TextCountdown, fontWeight = FontWeight.Bold, color = WatchTokens.Sos,
-        modifier = Modifier.semantics { invisibleToUser() })
+    // No separate big number: the main line already says "Help in N s", and a 72 sp number above it
+    // pushed I'm OK and Help off a 1.2" face. Both buttons are on screen for the whole countdown.
     MainLine(mainLine, caption)
     Spacer(Modifier.height(WatchTokens.Gap))
     BigButton(label = "I'm OK", description = "I'm OK. Answers the question, or says you are fine after a fall.",
@@ -444,8 +438,6 @@ private fun SosScreen(
     onOk: () -> Unit, onHelp: () -> Unit, onTalk: () -> Unit, talking: Boolean,
 ) {
     MainLine(mainLine, caption)
-    SosWords.detail(sos)?.let { Text(it, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center, color = WatchTokens.Text) }
-    SosWords.since(sinceMillis)?.let { Text(it, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center, color = WatchTokens.Muted) }
     if (!online) Text("Offline: saving for later", fontSize = WatchTokens.TextBody, color = WatchTokens.Warning)
     Spacer(Modifier.height(WatchTokens.Gap))
     // I'm OK never cancels a Help request (OkWithoutQuestion): it answers a question, or says thank you.
@@ -453,6 +445,9 @@ private fun SosScreen(
         colour = WatchTokens.Ok, onClick = onOk, height = WatchTokens.BigTarget)
     Spacer(Modifier.height(WatchTokens.Gap))
     BigButton(label = "Help", description = "Help. Tells your family and carers you need them now.", colour = WatchTokens.Sos, onClick = onHelp)
+    // What happens next and since when, under the two buttons, so neither is ever pushed off the screen.
+    SosWords.detail(sos)?.let { Text(it, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center, color = WatchTokens.Text) }
+    SosWords.since(sinceMillis)?.let { Text(it, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center, color = WatchTokens.Muted) }
     Spacer(Modifier.height(WatchTokens.Gap))
     BigButton(label = if (talking) "Talking…" else "Talk to IRA", description = "Talk to IRA. Say anything; IRA listens and answers.",
         colour = WatchTokens.Notice, onClick = onTalk, enabled = !talking)

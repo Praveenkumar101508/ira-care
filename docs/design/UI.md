@@ -31,9 +31,9 @@ never colour alone: every pill and button carries its word.
 
 | | Dashboard | Family app | Watch |
 |---|---|---|---|
-| Smallest text | 16 px body, 14 px in pills | 16 px body × the person's scale (0.85–1.6) | 16 sp (`TextBody`); 20 sp for the main line |
-| Headings | 18–24 px | 20–24 px | 20 sp main line, 36 sp clock, 72 sp fall countdown |
-| Smallest target | 40 × 40 px | 44 × 44 px | 52 dp tall, full width (`Target`); I'm OK and Help 64 dp (`BigTarget`); I'm OK in a fall 112 dp |
+| Smallest text | 16 px body, 14 px in pills | 16 px body × the person's scale (0.85–1.6) | 14 sp (`TextBody`); 16 sp for the main line |
+| Headings | 18–24 px | 20–24 px | 16 sp main line; the fall countdown is in the main line ("Help in 25 s"); the time is a 14 sp line under the actions |
+| Smallest target | 40 × 40 px | 44 × 44 px | 44 dp tall, full width (`Target`); I'm OK and Help 48 dp (`BigTarget`); I'm OK in a fall 56 dp. Help is always on screen without scrolling (a 1.2\" face is about 227 dp across) |
 | Edge | 16–20 px page padding | 16–20 px | 14 dp sides, 30 dp top and bottom: nothing on the round edge; every screen scrolls |
 
 ## The watch screens (3b)
@@ -44,11 +44,11 @@ emulator journey is one sentence.
 
 | Screen | Shows | Actions |
 |---|---|---|
-| Quiet face | clock and date, one status line ("All well", "No connection…", a visit), IRA's caption | I'm OK (ok, big), Help (sos, big), Talk to IRA (notice); below the fold Unpair watch…, About (grey) |
+| Quiet face | one status line ("All well", "No connection…", a visit), IRA's caption; the time and date under the actions | I'm OK (ok, big), Help (sos, big), Talk to IRA (notice), all on screen; below the fold Unpair watch…, About (grey) |
 | Check-in question | the question, large, read aloud | I'm OK (big); Not OK (urgent) → "Do you want help?" → Yes, send help (sos) / No, but I'm not OK (urgent) / Back; Help |
 | Reminder | the reminder | Done (ok, big), Later (notice), Not today (grey, medication and hydration only); Help |
-| Help request | the server's word (received, who is on the way, arrived, resolved), what happens next, "Help sent at 16:05"; two soft taps when the news changes | I'm OK (never cancels help), Help, Talk |
-| Fall countdown | the seconds left, large; "Did you fall? Are you OK? Help in N s" | I'm OK filling most of the screen; Help |
+| Help request | the server's word (received, who is on the way, arrived, resolved); under I'm OK and Help, what happens next and "Help sent at 16:05"; two soft taps when the news changes | I'm OK (never cancels help), Help, Talk |
+| Fall countdown | "Did you fall? Are you OK? Help in N s" (the seconds are in the line) | I'm OK, the tallest button on the watch; Help under it, both on screen |
 | Pairing | the code to type on the dashboard, large; or the box to type a code | Pair (ok), Keyboard (notice), Test server… (debug builds) |
 
 Help sends on a tap, as before: a hold-to-send gesture was considered and left out, because a

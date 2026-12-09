@@ -29,11 +29,11 @@ class AccessibilityTest {
         Regex("val $name = (\\d+)\\.$unit").find(tokens)?.groupValues?.get(1)?.toInt() ?: error("no token $name")
 
     @Test
-    fun `the tokens keep the floors of 16 sp text and 52 dp targets`() {
-        assertTrue(token("TextBody", "sp") >= 16)
+    fun `the tokens keep the floors of 14 sp text and 44 dp targets`() {
+        assertTrue(token("TextBody", "sp") >= 14)
         assertTrue(token("TextTitle", "sp") >= token("TextBody", "sp"))
         assertTrue(token("TextButton", "sp") >= token("TextBody", "sp"))
-        assertTrue(token("Target", "dp") >= 52)
+        assertTrue(token("Target", "dp") >= 44)
         assertTrue(token("BigTarget", "dp") >= token("Target", "dp"))
         assertTrue(token("FallOkTarget", "dp") >= token("BigTarget", "dp"))
     }
@@ -50,8 +50,8 @@ class AccessibilityTest {
             val described = Regex("description = (\"|choice\\.description|description[,)])").findAll(src).count()
             if (f.name != "WatchButtons.kt") assertTrue("${f.name}: calls=$calls described=$described", described >= calls)
             // No height literal under the target; heights are tokens or at least Target.
-            val small = Regex("height(?:In)?\\((?:min = )?(\\d+)\\.dp\\)").findAll(src).map { it.groupValues[1].toInt() }.filter { it < 52 }.toList()
-            assertTrue("${f.name}: heights under 52 dp: $small", small.isEmpty())
+            val small = Regex("height(?:In)?\\((?:min = )?(\\d+)\\.dp\\)").findAll(src).map { it.groupValues[1].toInt() }.filter { it < 44 }.toList()
+            assertTrue("${f.name}: heights under 44 dp: $small", small.isEmpty())
         }
         assertTrue("the home screen holds controls at all", Regex("BigButton\\(").findAll(main.substringAfter("fun HomeScreen(")).count() >= 3)
         assertTrue(File(ui, "WatchButtons.kt").readText().contains("fillMaxWidth().height(height)"))
@@ -103,5 +103,30 @@ class AccessibilityTest {
         val labels = Regex("label = (\"[^\"]+\"|if \\(talking\\) \"Talking…\" else \"Talk to IRA\")").findAll(face).map { it.groupValues[1] }.toList()
         assertEquals(listOf("\"I'm OK\"", "\"Help\"", "if (talking) \"Talking…\" else \"Talk to IRA\"", "\"Unpair watch…\"", "\"About\""), labels)
         assertTrue(face.indexOf("Spacer(Modifier.height(WatchTokens.EndPadding))") in face.indexOf("Talk to IRA")..face.indexOf("Unpair watch"))
+    }
+
+    /**
+     * Help is never below the fold. On a 1.2" face (about 227 dp across, 454 px at density 2 on the
+     * wear emulator) a 72 sp countdown, a 36 sp clock and 64 dp buttons pushed Help off the fall, Help and
+     * offline screens, and the emulator journey could not press it (PR #251). So: on each of these screens
+     * nothing but the main line and the offline notice comes before I'm OK and Help, and the heights add up.
+     */
+    @Test
+    fun `on the face, the fall countdown and a Help request, Help is on screen without scrolling`() {
+        fun body(name: String) = main.substringAfter("private fun $name(").substringBefore("\n}\n")
+        for (name in listOf("FaceScreen", "FallScreen", "SosScreen")) {
+            val b = body(name)
+            val help = b.indexOf("label = \"Help\"")
+            assertTrue("$name has Help", help > 0)
+            val before = b.substring(0, help)
+            for (late in listOf("FaceClock.time", "SosWords.detail", "SosWords.since", "Text(activityLine", "TextCountdown")) {
+                assertTrue("$name: $late is drawn before Help", !before.contains(late))
+            }
+        }
+        // Budget in dp: top padding, a two-line main line (2 x 22), the offline line (20), the tallest I'm OK,
+        // Help; it must end inside the 227 dp face.
+        val top = token("EndPadding", "dp"); val gap = token("Gap", "dp")
+        val end = top + 44 + 20 + gap + token("FallOkTarget", "dp") + gap + token("BigTarget", "dp")
+        assertTrue("Help ends at $end dp on a 227 dp face", end <= 227)
     }
 }
