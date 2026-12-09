@@ -142,3 +142,17 @@ test('the tab bar names its four tabs and counts the alerts that need someone', 
   expect(tabs[2].props.accessibilityHint).toBe('2 need someone');
   expect(tabs[0].props.accessibilityState).toEqual({ selected: true });
 });
+
+test('the notifications section shows in words what the last Register press did', () => {
+  const el = (note: string | null) => (
+    <ThemeProvider appearance={DEFAULT_APPEARANCE}>
+      <SettingsTab appearance={DEFAULT_APPEARANCE} onAppearance={() => {}} experience="family" circle={[]} consents={null} pushRegistered={false} pushNote={note}
+        onRegisterPush={() => {}} username="sravani@example.com" server="https://care.example.org" onSignOut={() => {}} onPairWatch={() => {}} onOpenCare={() => {}} onPickPhoto={async () => null} />
+    </ThemeProvider>
+  );
+  const r = renderer.create(el(null));
+  press(r, 'settings-notifications');
+  expect(byId(r.toJSON() as Node, 'push-outcome')).toBeUndefined();
+  act(() => { r.update(el('This is not a phone, so alerts cannot reach it.')); });
+  expect(text(byId(r.toJSON() as Node, 'push-outcome'))).toContain('This is not a phone');
+});

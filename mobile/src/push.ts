@@ -7,22 +7,34 @@ import { clearPendingRevocation, loadPendingRevocation, loadPushToken, savePendi
 /**
  * Register this phone for push. The backend sends through the existing
  * notifier (mobile push is off there until its key is configured), so this is
- * best effort and silent when unavailable.
+ * best effort; when it cannot register, the outcome says why in words, so the
+ * Register button never changes nothing on screen (the button sweep of 9 December
+ * 2026, run 48212842741, on the emulator).
  *
  * The token this phone registered is kept on the phone (`savePushToken`) so that a sign-out after an app
  * restart still knows which token to revoke.
  */
 let registeredToken: string | null = null;
 
+/** What a registration attempt came to; `reason` is shown to the person when it did not register. */
+export interface PushRegistration { registered: boolean; reason?: string }
+
+export const NOT_A_PHONE = 'This is not a phone (an emulator or a simulator), so alerts cannot reach it. On a real phone, press Register this phone.';
+export const NOTIFICATIONS_OFF = "Notifications are turned off for IRA CARE on this phone. Allow them in the phone's settings, then press Register this phone again.";
+export function couldNotRegister(e: unknown): string {
+  const why = e instanceof Error && e.message ? e.message : String(e || 'no answer');
+  return `This phone could not be registered: ${why.endsWith('.') ? why : `${why}.`} Check the connection and try again.`;
+}
+
 /** Who the registration is for, so a revocation left pending can be matched to a later sign-in. */
 export interface PushIdentity { baseUrl: string; username: string }
 
-export async function registerForPush(client: CareClient, who?: PushIdentity): Promise<boolean> {
+export async function registerForPush(client: CareClient, who?: PushIdentity): Promise<PushRegistration> {
+  if (!Device.isDevice) return { registered: false, reason: NOT_A_PHONE };
   try {
-    if (!Device.isDevice) return false;
     if (who) await settlePendingRevocation(client, who);
     const { status } = await Notifications.requestPermissionsAsync();
-    if (status !== 'granted') return false;
+    if (status !== 'granted') return { registered: false, reason: NOTIFICATIONS_OFF };
     const token = (await Notifications.getExpoPushTokenAsync()).data;
     await client.registerPush(token, Platform.OS);
     registeredToken = token;
@@ -31,9 +43,9 @@ export async function registerForPush(client: CareClient, who?: PushIdentity): P
     // (account switching), so a revocation left pending for the same token is settled by that registration.
     const pending = await loadPendingRevocation();
     if (pending && pending.token === token && pending.baseUrl === client.baseUrl) await clearPendingRevocation();
-    return true;
-  } catch {
-    return false;
+    return { registered: true };
+  } catch (e) {
+    return { registered: false, reason: couldNotRegister(e) };
   }
 }
 
