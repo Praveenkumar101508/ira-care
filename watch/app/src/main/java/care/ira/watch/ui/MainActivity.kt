@@ -32,17 +32,19 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.invisibleToUser
+import androidx.compose.ui.ExperimentalComposeUiApi
+import care.ira.watch.checkin.NotOk
+import care.ira.watch.outbox.SosWords
+import kotlinx.coroutines.delay
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.runtime.LaunchedEffect
 import care.ira.watch.pairing.WatchCodeLoop
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.wear.compose.material.Button
-import androidx.wear.compose.material.ButtonDefaults
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.material.Text
@@ -66,10 +68,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Three screens, one at a time, big text and two big buttons:
- *  pairing (until the watch has a token), permission (until background
- *  sensors are allowed), then home: the question when there is one,
- *  "I'm OK" and "Help". From home, About shows the open-source licences.
+ * One screen at a time, large text and large buttons, every colour and size from [WatchTokens]
+ * (docs/design/UI.md): pairing (until the watch has a token), permission (until background
+ * sensors are allowed), then the home screen, which is a clock first and shows the one thing that
+ * matters now: a fall countdown, a Help request and who is coming, a question, a reminder, or
+ * "All well" with I'm OK, Help and Talk. From home, About shows the open-source licences.
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -109,6 +112,8 @@ class MainActivity : ComponentActivity() {
                         onOk = { CareForegroundService.send(this, CareForegroundService.ACTION_OK) },
                         onHelp = { CareForegroundService.send(this, CareForegroundService.ACTION_HELP) },
                         onTalk = { CareForegroundService.send(this, CareForegroundService.ACTION_TALK) },
+                        onNotOk = { CareForegroundService.send(this, CareForegroundService.ACTION_NOT_OK) },
+                        sosSinceMillis = status.sosSinceMillis,
                         talking = status.talking,
                         activityLine = status.activityLine,
                         caption = status.caption,
@@ -162,27 +167,24 @@ class MainActivity : ComponentActivity() {
         }
         // Scrolls, like UnpairScreen: with the code and the Keyboard button the screen is taller
         // than a small round face. The typed-code field and Pair come straight after the code.
-        Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 28.dp),
-            verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(getString(R.string.pair_title), fontSize = 16.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(4.dp))
+        WatchScreen {
+            Text(getString(R.string.pair_title), fontSize = WatchTokens.TextTitle, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+            Spacer(Modifier.height(WatchTokens.Gap))
             when (val s = shown) {
-                is WatchCodeLoop.Shown.Asking -> Text("Getting a code…", fontSize = 12.sp, textAlign = TextAlign.Center)
+                is WatchCodeLoop.Shown.Asking -> Text("Getting a code…", fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center)
                 is WatchCodeLoop.Shown.Code -> {
                     Text(
-                        s.code, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, textAlign = TextAlign.Center,
+                        s.code, fontSize = WatchTokens.TextCode, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, textAlign = TextAlign.Center,
                         // Read out one character at a time.
                         modifier = Modifier.semantics { contentDescription = "Code " + s.code.filter { it != '-' }.toList().joinToString(" ") },
                     )
-                    Text("Type it on the family dashboard.", fontSize = 11.sp, textAlign = TextAlign.Center)
+                    Text("Type it on the family dashboard.", fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center)
                 }
-                is WatchCodeLoop.Shown.Trouble -> Text(s.line, fontSize = 11.sp, textAlign = TextAlign.Center, color = Color(0xFFE0C068))
+                is WatchCodeLoop.Shown.Trouble -> Text(s.line, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center, color = WatchTokens.Warning)
             }
-            Spacer(Modifier.height(6.dp))
-            Text(getString(R.string.pair_hint), fontSize = 10.sp, textAlign = TextAlign.Center, color = Color(0xFFB0BEC5))
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(WatchTokens.Gap))
+            Text(getString(R.string.pair_hint), fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center, color = WatchTokens.Muted)
+            Spacer(Modifier.height(WatchTokens.Gap))
             WatchTextField(
                 value = code,
                 onValueChange = { code = it },
@@ -190,17 +192,17 @@ class MainActivity : ComponentActivity() {
                 placeholder = "Tap here to type",
                 onDone = { if (PairingStore.looksLikePairingCode(code.text)) pair() },
             )
-            Spacer(Modifier.height(8.dp))
-            Button(
-                enabled = PairingStore.looksLikePairingCode(code.text),
-                onClick = pair,
-            ) { Text(getString(R.string.pair_button)) }
+            Spacer(Modifier.height(WatchTokens.Gap))
+            BigButton(
+                label = getString(R.string.pair_button), description = "Pair. Joins this watch to the family's IRA CARE.",
+                colour = WatchTokens.Ok, onClick = pair, enabled = PairingStore.looksLikePairingCode(code.text),
+            )
             // Says why Pair is still grey, rather than nothing happening (8 December 2026).
             val typedHint = PairingHint.of(code.text)
-            if (typedHint.isNotEmpty() && message.isEmpty()) Text(typedHint, fontSize = 11.sp, textAlign = TextAlign.Center, color = Color(0xFFB0BEC5))
-            if (message.isNotEmpty()) Text(message, fontSize = 12.sp, textAlign = TextAlign.Center)
-            if (detail.isNotEmpty()) Text(detail, fontSize = 10.sp, textAlign = TextAlign.Center, color = Color(0xFFB0BEC5))
-            Spacer(Modifier.height(6.dp))
+            if (typedHint.isNotEmpty() && message.isEmpty()) Text(typedHint, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center, color = WatchTokens.Muted)
+            if (message.isNotEmpty()) Text(message, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            if (detail.isNotEmpty()) Text(detail, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center, color = WatchTokens.Muted)
+            Spacer(Modifier.height(WatchTokens.Gap))
             // The watch keyboard does not reach the field above on Galaxy watches (WatchKeyboard):
             // this opens Wear OS's own input screen instead. A code it returns goes into the field
             // and, when it has the shape of a pairing code, pairing starts straight away, so nobody
@@ -217,12 +219,8 @@ class MainActivity : ComponentActivity() {
                 onUnavailable = { message = "No keyboard on this watch. Use the box above." },
             )
             if (onTestServer != null) {
-                Spacer(Modifier.height(4.dp))
-                Button(
-                    onClick = onTestServer,
-                    colors = ButtonDefaults.secondaryButtonColors(),
-                    modifier = Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "Test server address. Test build only." },
-                ) { Text("Test server…", fontSize = 11.sp) }
+                Spacer(Modifier.height(WatchTokens.Gap))
+                BigButton(label = "Test server…", description = "Test server address. Test build only.", colour = WatchTokens.Grey, onClick = onTestServer)
             }
         }
     }
@@ -237,26 +235,21 @@ class MainActivity : ComponentActivity() {
         val check = Unpairing.check(status.urgentPending, status.sos, status.fallCountdown)
         // Scrolls: on a small round face the warning (longer when readings are waiting) can push the
         // Unpair button to the very edge, where a tap meant for it is lost or lands on Keep paired.
-        Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 28.dp),
-            verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+        WatchScreen {
             val text = when (check) {
                 is Unpairing.Check.Refused -> check.reason
                 Unpairing.Check.Allowed -> message.ifEmpty { Unpairing.warning(status.queued) }
             }
-            Text(text, fontSize = 13.sp, textAlign = TextAlign.Center,
+            Text(text, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            Spacer(Modifier.height(8.dp))
-            Button(
-                onClick = onKeep,
-                modifier = Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "Keep paired. Nothing changes." },
-                colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFF2E7D32)),
-            ) { Text("Keep paired", fontSize = 14.sp) }
+            Spacer(Modifier.height(WatchTokens.Gap))
+            BigButton(label = "Keep paired", description = "Keep paired. Nothing changes.", colour = WatchTokens.Ok, onClick = onKeep)
             if (check is Unpairing.Check.Allowed) {
-                Spacer(Modifier.height(6.dp))
-                Button(
-                    enabled = !busy,
+                Spacer(Modifier.height(WatchTokens.Gap))
+                BigButton(
+                    label = if (busy) "Unpairing…" else "Unpair",
+                    description = "Unpair. IRA stops watching over you and your family and carers are told.",
+                    colour = WatchTokens.Grey, enabled = !busy,
                     onClick = {
                         busy = true
                         // What happened, never who: the emulator journey reads these when unpairing stalls.
@@ -268,11 +261,7 @@ class MainActivity : ComponentActivity() {
                             if (result is Unpairing.Result.NotNow) message = result.reason
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().height(44.dp).semantics {
-                        contentDescription = "Unpair. IRA stops watching over you and your family and carers are told."
-                    },
-                    colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFF6D4C41)),
-                ) { Text(if (busy) "Unpairing…" else "Unpair", fontSize = 13.sp) }
+                )
             }
         }
     }
@@ -282,19 +271,13 @@ class MainActivity : ComponentActivity() {
     private fun AboutScreen(onBack: () -> Unit) {
         val text = remember { runCatching { Notices.read { assets.open(it) } }.getOrElse { "The notices could not be read: ${it.message}" } }
         val paragraphs = remember(text) { Notices.paragraphs(text) }
-        ScalingLazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+        ScalingLazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = WatchTokens.EdgePadding)) {
             item {
-                Text("Open-source licences", fontSize = 14.sp, textAlign = TextAlign.Center,
+                Text("Open-source licences", fontSize = WatchTokens.TextTitle, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().semantics { heading() })
             }
-            item {
-                Button(
-                    onClick = onBack,
-                    modifier = Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "Back to the watch face." },
-                    colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFF37474F)),
-                ) { Text("Back", fontSize = 14.sp) }
-            }
-            items(paragraphs.size) { i -> Text(paragraphs[i], fontSize = 11.sp, color = Color(0xFFECEFF1)) }
+            item { BigButton(label = "Back", description = "Back to the watch face.", colour = WatchTokens.Grey, onClick = onBack) }
+            items(paragraphs.size) { i -> Text(paragraphs[i], fontSize = WatchTokens.TextBody, color = WatchTokens.Text) }
         }
     }
 
@@ -322,23 +305,39 @@ class MainActivity : ComponentActivity() {
                     android.net.Uri.fromParts("package", packageName, null)))
             }
         }
-        Column(
-            modifier = Modifier.fillMaxSize().padding(12.dp),
-            verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(getString(R.string.permission_title), fontSize = 16.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(6.dp))
-            Text(getString(R.string.permission_hint), fontSize = 12.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(8.dp))
-            Button(onClick = {
+        WatchScreen {
+            Text(getString(R.string.permission_title), fontSize = WatchTokens.TextTitle, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+            Spacer(Modifier.height(WatchTokens.Gap))
+            Text(getString(R.string.permission_hint), fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(WatchTokens.Gap))
+            BigButton(label = getString(R.string.permission_button), description = "Allow. Opens the permission questions.", colour = WatchTokens.Ok, onClick = {
                 launcher.launch(arrayOf(Manifest.permission.BODY_SENSORS, Manifest.permission.ACTIVITY_RECOGNITION,
                     Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS,
                     Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-            }) { Text(getString(R.string.permission_button)) }
+            })
         }
     }
 }
 
+/**
+ * Every screen scrolls and keeps its first and last row off the round edge, so no control is ever
+ * where a finger cannot reach it or a tap is lost (the sweep of 8 and 9 December 2026).
+ */
+@Composable
+fun WatchScreen(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = WatchTokens.EdgePadding, vertical = WatchTokens.EndPadding),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+    ) { content() }
+}
+
+/**
+ * The home screen: whichever of the fall countdown, a Help request, a question, a reminder or the
+ * quiet face is true now, each with at most the few buttons that matter then (3b). The main line is
+ * [FaceText.main] in every case, so what is spoken, shown and checked by the emulator journey is one
+ * sentence; the screens differ in what sits around it.
+ */
 @Composable
 fun HomeScreen(
     question: String?, listening: Boolean, lastAnswer: String?, sos: SosState, online: Boolean,
@@ -349,79 +348,157 @@ fun HomeScreen(
     reminderChoices: List<ReminderChoice> = emptyList(), onChoice: (ReminderChoice) -> Unit = {},
     activityLine: String? = null,
     caption: String? = null,
+    onNotOk: () -> Unit = {},
+    sosSinceMillis: Long? = null,
 ) {
     val mainLine = FaceText.main(fallCountdown, sos.text(), question, lastAnswer, visit.text(), online)
-    // Scrolls: with Talk, Unpair watch… and About under the two big buttons the column is taller than a
-    // 454 px face, and a column that does not scroll leaves About off the bottom where no finger reaches
-    // it (the emulator journey of 9 December 2026, run 48217125002: About had no place on screen at all).
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(10.dp),
-        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            // The SOS line is the server's word, never the watch's guess (SosState.text).
-            text = mainLine,
-            fontSize = 16.sp, textAlign = TextAlign.Center,
-            // Read aloud by a screen reader as it changes: the question, the countdown, "help is on its way".
-            modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Assertive },
-        )
-        // IRA's words as a caption, under the main line and smaller: it never replaces the main line.
-        // Not a live region: the sentence is already being spoken, so a screen reader would say it twice.
-        FaceText.caption(caption, mainLine)?.let {
-            Text(it, fontSize = 13.sp, textAlign = TextAlign.Center, color = Color(0xFFE3F2FD), maxLines = 4,
-                modifier = Modifier.semantics { contentDescription = "IRA said: $it" })
-        }
-        if (listening) Text("Listening…", fontSize = 12.sp, color = Color(0xFF9FD3A0))
-        if (!online) Text("Offline: saving for later", fontSize = 10.sp, color = Color(0xFFE0C068))
-        // The wearer's own activity estimate: small, only when nothing else is happening, and said to be an estimate.
-        if (activityLine != null && question == null && fallCountdown == null && sos is SosState.Idle)
-            Text(activityLine, fontSize = 11.sp, textAlign = TextAlign.Center, color = Color(0xFFB0BEC5))
-        Spacer(Modifier.height(10.dp))
-        if (reminderChoices.isEmpty()) {
-            Button(
-                onClick = onOk,
-                modifier = Modifier.fillMaxWidth().height(48.dp).semantics { contentDescription = "I'm OK. Answers the question, or says you are fine after a fall." },
-                colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFF2E7D32)),
-            ) { Text("I'm OK", fontSize = 18.sp) }
-        } else {
-            // A reminder: its own buttons in place of "I'm OK" (ReminderButtons). Help stays below.
-            reminderChoices.forEachIndexed { i, choice ->
-                if (i > 0) Spacer(Modifier.height(6.dp))
-                Button(
-                    onClick = { onChoice(choice) },
-                    modifier = Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = choice.description },
-                    colors = ButtonDefaults.buttonColors(backgroundColor = if (choice == ReminderChoice.DONE) Color(0xFF2E7D32) else Color(0xFF37474F)),
-                ) { Text(choice.label, fontSize = 16.sp) }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Button(
-            onClick = onHelp,
-            modifier = Modifier.fillMaxWidth().height(48.dp).semantics { contentDescription = "Help. Tells your family and carers you need them now." },
-            colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFFC62828)),
-        ) { Text("Help", fontSize = 18.sp) }
-        if (question == null && fallCountdown == null) {
-            Spacer(Modifier.height(8.dp))
-            Button(
-                onClick = onTalk, enabled = !talking,
-                modifier = Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "Talk to IRA. Say anything; IRA listens and answers." },
-                colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFF37474F)),
-            ) { Text(if (talking) "Talking…" else "Talk to IRA", fontSize = 14.sp) }
-        }
-        // Small and last, and only when nothing is happening: unpairing is rare and deliberate.
-        if (question == null && fallCountdown == null && sos is SosState.Idle && !talking) {
-            Spacer(Modifier.height(4.dp))
-            Button(
-                onClick = onUnpair,
-                modifier = Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "Unpair this watch. Asks before doing anything." },
-                colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFF263238)),
-            ) { Text("Unpair watch…", fontSize = 12.sp, color = Color(0xFFCFD8DC)) }
-            Spacer(Modifier.height(4.dp))
-            Button(
-                onClick = onAbout,
-                modifier = Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "About. The open-source licences of the software on this watch." },
-                colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFF263238)),
-            ) { Text("About", fontSize = 12.sp, color = Color(0xFFCFD8DC)) }
+    val sosOpen = sos !is SosState.Idle && sos !is SosState.Closed
+    WatchScreen {
+        when {
+            fallCountdown != null -> FallScreen(mainLine, fallCountdown, caption, onOk, onHelp)
+            sosOpen -> SosScreen(mainLine, sos, sosSinceMillis, caption, online, onOk, onHelp, onTalk, talking)
+            question != null && reminderChoices.isNotEmpty() -> ReminderScreen(mainLine, caption, reminderChoices, onChoice, onHelp)
+            question != null -> QuestionScreen(mainLine, caption, listening, onOk, onNotOk, onHelp)
+            else -> FaceScreen(mainLine, caption, listening, online, activityLine, onOk, onHelp, onTalk, talking, onUnpair, onAbout)
         }
     }
+}
+
+/** The one line that is spoken as it changes: a question, the countdown, who is on the way. */
+@Composable
+private fun MainLine(mainLine: String, caption: String?) {
+    Text(
+        // The SOS line is the server's word, never the watch's guess (SosState.text).
+        text = mainLine,
+        fontSize = WatchTokens.TextTitle, textAlign = TextAlign.Center, color = WatchTokens.Text,
+        // Read aloud by a screen reader as it changes: the question, the countdown, "help is on its way".
+        modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Assertive },
+    )
+    // IRA's words as a caption, under the main line: it never replaces the main line.
+    // Not a live region: the sentence is already being spoken, so a screen reader would say it twice.
+    FaceText.caption(caption, mainLine)?.let {
+        Text(it, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center, color = WatchTokens.Muted, maxLines = 4,
+            modifier = Modifier.semantics { contentDescription = "IRA said: $it" })
+    }
+}
+
+/** The quiet face: a clock first, then the one status line, then I'm OK, Help and Talk. Rare things last. */
+@Composable
+private fun FaceScreen(
+    mainLine: String, caption: String?, listening: Boolean, online: Boolean, activityLine: String?,
+    onOk: () -> Unit, onHelp: () -> Unit, onTalk: () -> Unit, talking: Boolean, onUnpair: () -> Unit, onAbout: () -> Unit,
+) {
+    var now by remember { mutableStateOf(java.time.LocalDateTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) { delay(FaceClock.millisToNextMinute(now)); now = java.time.LocalDateTime.now() }
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally,
+        // One spoken phrase for the clock and the date, so a screen reader does not read two fragments.
+        modifier = Modifier.clearAndSetSemantics { contentDescription = FaceClock.spoken(now) }) {
+        Text(FaceClock.time(now), fontSize = WatchTokens.TextClock, fontWeight = FontWeight.Bold, color = WatchTokens.Text)
+        Text(FaceClock.date(now), fontSize = WatchTokens.TextBody, color = WatchTokens.Muted)
+    }
+    Spacer(Modifier.height(WatchTokens.Gap))
+    MainLine(mainLine, caption)
+    if (listening) Text("Listening…", fontSize = WatchTokens.TextBody, color = WatchTokens.Muted)
+    if (!online) Text("Offline: saving for later", fontSize = WatchTokens.TextBody, color = WatchTokens.Warning)
+    // The wearer's own activity estimate: only when nothing else is happening, and said to be an estimate.
+    if (activityLine != null) Text(activityLine, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center, color = WatchTokens.Muted)
+    Spacer(Modifier.height(WatchTokens.Gap))
+    BigButton(label = "I'm OK", description = "I'm OK. Answers the question, or says you are fine after a fall.",
+        colour = WatchTokens.Ok, onClick = onOk, height = WatchTokens.BigTarget)
+    Spacer(Modifier.height(WatchTokens.Gap))
+    BigButton(label = "Help", description = "Help. Tells your family and carers you need them now.",
+        colour = WatchTokens.Sos, onClick = onHelp, height = WatchTokens.BigTarget)
+    Spacer(Modifier.height(WatchTokens.Gap))
+    BigButton(label = if (talking) "Talking…" else "Talk to IRA", description = "Talk to IRA. Say anything; IRA listens and answers.",
+        colour = WatchTokens.Notice, onClick = onTalk, enabled = !talking)
+    // Below the fold, and only when nothing is happening: unpairing is rare and deliberate.
+    if (!talking) {
+        Spacer(Modifier.height(WatchTokens.EndPadding))
+        BigButton(label = "Unpair watch…", description = "Unpair this watch. Asks before doing anything.", colour = WatchTokens.Grey, onClick = onUnpair)
+        Spacer(Modifier.height(WatchTokens.Gap))
+        BigButton(label = "About", description = "About. The open-source licences of the software on this watch.", colour = WatchTokens.Grey, onClick = onAbout)
+    }
+}
+
+/** A fall countdown: the number large enough to read from the floor, I'm OK filling most of the screen, Help under it. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun FallScreen(mainLine: String, secondsLeft: Int, caption: String?, onOk: () -> Unit, onHelp: () -> Unit) {
+    // The number alone is for the eye: the main line already says "Help in N s" to a screen reader.
+    Text("$secondsLeft", fontSize = WatchTokens.TextCountdown, fontWeight = FontWeight.Bold, color = WatchTokens.Sos,
+        modifier = Modifier.semantics { invisibleToUser() })
+    MainLine(mainLine, caption)
+    Spacer(Modifier.height(WatchTokens.Gap))
+    BigButton(label = "I'm OK", description = "I'm OK. Answers the question, or says you are fine after a fall.",
+        colour = WatchTokens.Ok, onClick = onOk, height = WatchTokens.FallOkTarget)
+    Spacer(Modifier.height(WatchTokens.Gap))
+    BigButton(label = "Help", description = "Help. Tells your family and carers you need them now.", colour = WatchTokens.Sos, onClick = onHelp)
+}
+
+/** A Help request: the server's word on who is coming, since when, and what happens next. */
+@Composable
+private fun SosScreen(
+    mainLine: String, sos: SosState, sinceMillis: Long?, caption: String?, online: Boolean,
+    onOk: () -> Unit, onHelp: () -> Unit, onTalk: () -> Unit, talking: Boolean,
+) {
+    MainLine(mainLine, caption)
+    SosWords.detail(sos)?.let { Text(it, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center, color = WatchTokens.Text) }
+    SosWords.since(sinceMillis)?.let { Text(it, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center, color = WatchTokens.Muted) }
+    if (!online) Text("Offline: saving for later", fontSize = WatchTokens.TextBody, color = WatchTokens.Warning)
+    Spacer(Modifier.height(WatchTokens.Gap))
+    // I'm OK never cancels a Help request (OkWithoutQuestion): it answers a question, or says thank you.
+    BigButton(label = "I'm OK", description = "I'm OK. Answers the question, or says you are fine after a fall.",
+        colour = WatchTokens.Ok, onClick = onOk, height = WatchTokens.BigTarget)
+    Spacer(Modifier.height(WatchTokens.Gap))
+    BigButton(label = "Help", description = "Help. Tells your family and carers you need them now.", colour = WatchTokens.Sos, onClick = onHelp)
+    Spacer(Modifier.height(WatchTokens.Gap))
+    BigButton(label = if (talking) "Talking…" else "Talk to IRA", description = "Talk to IRA. Say anything; IRA listens and answers.",
+        colour = WatchTokens.Notice, onClick = onTalk, enabled = !talking)
+}
+
+/** A check-in question, read aloud by the service: I'm OK, or Not OK, which first asks whether help is wanted. */
+@Composable
+private fun QuestionScreen(mainLine: String, caption: String?, listening: Boolean, onOk: () -> Unit, onNotOk: () -> Unit, onHelp: () -> Unit) {
+    var asking by remember(mainLine) { mutableStateOf(false) }
+    if (asking) {
+        Text(NotOk.ASK, fontSize = WatchTokens.TextTitle, textAlign = TextAlign.Center, color = WatchTokens.Text,
+            modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Assertive })
+        Spacer(Modifier.height(WatchTokens.Gap))
+        BigButton(label = "Yes, send help", description = "Yes, send help. Tells your family and carers you need them now.",
+            colour = WatchTokens.Sos, onClick = onHelp, height = WatchTokens.BigTarget)
+        Spacer(Modifier.height(WatchTokens.Gap))
+        BigButton(label = "No, but I'm not OK", description = "No help, but I am not OK. Your family will see it.",
+            colour = WatchTokens.Urgent, onClick = { asking = false; onNotOk() }, height = WatchTokens.BigTarget)
+        Spacer(Modifier.height(WatchTokens.Gap))
+        BigButton(label = "Back", description = "Back to the question.", colour = WatchTokens.Grey, onClick = { asking = false })
+        return
+    }
+    MainLine(mainLine, caption)
+    if (listening) Text("Listening…", fontSize = WatchTokens.TextBody, color = WatchTokens.Muted)
+    Spacer(Modifier.height(WatchTokens.Gap))
+    BigButton(label = "I'm OK", description = "I'm OK. Answers the question, or says you are fine after a fall.",
+        colour = WatchTokens.Ok, onClick = onOk, height = WatchTokens.BigTarget)
+    Spacer(Modifier.height(WatchTokens.Gap))
+    BigButton(label = "Not OK", description = "Not OK. IRA then asks whether you want help.", colour = WatchTokens.Urgent, onClick = { asking = true })
+    Spacer(Modifier.height(WatchTokens.Gap))
+    BigButton(label = "Help", description = "Help. Tells your family and carers you need them now.", colour = WatchTokens.Sos, onClick = onHelp)
+}
+
+/** A reminder: its own buttons in place of I'm OK (ReminderButtons). Help stays below. */
+@Composable
+private fun ReminderScreen(mainLine: String, caption: String?, choices: List<ReminderChoice>, onChoice: (ReminderChoice) -> Unit, onHelp: () -> Unit) {
+    MainLine(mainLine, caption)
+    Spacer(Modifier.height(WatchTokens.Gap))
+    choices.forEachIndexed { i, choice ->
+        if (i > 0) Spacer(Modifier.height(WatchTokens.Gap))
+        BigButton(
+            label = choice.label, description = choice.description,
+            colour = when (choice) { ReminderChoice.DONE -> WatchTokens.Ok; ReminderChoice.LATER -> WatchTokens.Notice; ReminderChoice.SKIP -> WatchTokens.Grey },
+            onClick = { onChoice(choice) }, height = if (choice == ReminderChoice.DONE) WatchTokens.BigTarget else WatchTokens.Target,
+        )
+    }
+    Spacer(Modifier.height(WatchTokens.Gap))
+    BigButton(label = "Help", description = "Help. Tells your family and carers you need them now.", colour = WatchTokens.Sos, onClick = onHelp)
 }
