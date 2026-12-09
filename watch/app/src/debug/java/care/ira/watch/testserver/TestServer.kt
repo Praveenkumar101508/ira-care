@@ -93,6 +93,11 @@ private fun TestServerScreen(onDone: () -> Unit) {
         Text("Test server", fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(4.dp))
         Text("Test build only. Type the https:// address.", fontSize = 11.sp, textAlign = TextAlign.Center)
+        // The stored address, then what Save said: above the field, where a small face shows it. Below Back
+        // it was off the bottom of a 454 px face, so a refused address looked like nothing happening
+        // (the emulator journey of 9 December 2026, run 48217125002).
+        Text(message, fontSize = 10.sp, textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         Spacer(Modifier.height(6.dp))
         val save: () -> Unit = {
             when (val check = TestServer.save(context, text.text)) {
@@ -127,7 +132,5 @@ private fun TestServerScreen(onDone: () -> Unit) {
             colors = ButtonDefaults.secondaryButtonColors(),
             modifier = Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "Back to pairing. Nothing changes." },
         ) { Text("Back", fontSize = 12.sp) }
-        Text(message, fontSize = 10.sp, textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
 }

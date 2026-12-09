@@ -57,6 +57,23 @@ class AccessibilityTest {
      * no minimum touch size: at 11 sp with 8 dp of padding it was 42 dp (84 px at 320 dpi) on the
      * test-server screen in the emulator journey of 9 December 2026 (run 48204489053).
      */
+    /**
+     * Every control must have a place on the screen: the face column holds the two big buttons, Talk,
+     * Unpair watch… and About, taller than a 454 px face, so it scrolls; and on the test-server screen
+     * the line that says what Save did sits above the field, not below Back where a small face hides it
+     * (the emulator journey of 9 December 2026, run 48217125002: About had empty bounds, the refusal
+     * was never on screen).
+     */
+    @Test
+    fun `the face scrolls and the test-server message is above the field`() {
+        val home = source.substringAfter("fun HomeScreen(")
+        val column = home.substring(home.indexOf("Column("), home.indexOf("verticalArrangement"))
+        assertTrue(column.contains("verticalScroll(rememberScrollState())"))
+        val testServer = File("src/debug/java/care/ira/watch/testserver/TestServer.kt").readText()
+        val message = testServer.indexOf("Text(message,")
+        assertTrue(message > 0 && message < testServer.indexOf("WatchTextField("))
+    }
+
     @Test
     fun `the watch text field is at least 44 dp tall`() {
         val field = File("src/main/java/care/ira/watch/ui/WatchKeyboard.kt").readText().substringAfter("fun WatchTextField(")

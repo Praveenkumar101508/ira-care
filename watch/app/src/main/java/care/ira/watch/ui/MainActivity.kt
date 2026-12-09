@@ -351,8 +351,11 @@ fun HomeScreen(
     caption: String? = null,
 ) {
     val mainLine = FaceText.main(fallCountdown, sos.text(), question, lastAnswer, visit.text(), online)
+    // Scrolls: with Talk, Unpair watch… and About under the two big buttons the column is taller than a
+    // 454 px face, and a column that does not scroll leaves About off the bottom where no finger reaches
+    // it (the emulator journey of 9 December 2026, run 48217125002: About had no place on screen at all).
     Column(
-        modifier = Modifier.fillMaxSize().padding(10.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(10.dp),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
