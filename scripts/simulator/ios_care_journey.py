@@ -47,6 +47,9 @@ from adbkit import (  # noqa: E402
 
 BUNDLE_ID = "care.ira.family"
 #: Log words that say why the secure store kept nothing (-34018: a required entitlement is missing).
+#: iOS's "Save Password?" sheet, answered "Not Now" inside a flow when it comes up within ten seconds.
+PASSWORD_SHEET = {"dismiss_sheet": "Save Password?", "button": "Not Now", "seconds": 10}
+
 STORAGE_WORDS = ("ira-storage", "SecureStore", "-34018", "errSecMissingEntitlement", "keychain", "Keychain")
 
 
@@ -174,6 +177,15 @@ def flow(steps: list[dict], bundle_id: str = BUNDLE_ID) -> str:
         elif "scroll_to" in s:
             lines += ["- scrollUntilVisible:", "    element:", f"      id: {_q(s['scroll_to'])}", "    direction: DOWN",
                       "    timeout: 15000"]
+        elif "dismiss_sheet" in s:
+            # A system sheet that comes up a few seconds after the screen it covers (run 149323261049:
+            # iOS's "Save Password?" came after the home screen, so the flow's optional tap before the
+            # wait found nothing, and answering it afterwards cost three commands, about 200 s, on the
+            # family's and the wearer's sign-ins). Waited for briefly, then tapped only when it is there.
+            lines += ["- extendedWaitUntil:", "    visible:", f"      text: {_q(s['dismiss_sheet'])}",
+                      f"    timeout: {int(float(s.get('seconds', 10)) * 1000)}", "    optional: true",
+                      "- runFlow:", "    when:", "      visible:", f"        text: {_q(s['dismiss_sheet'])}",
+                      "    commands:", "      - tapOn:", f"          text: {_q(s['button'])}"]
         elif "wait_visible" in s:
             # The wait for the screen an action opens, inside the same command: Maestro polls the app
             # itself, where the journey's own wait read the whole hierarchy every few seconds, each read
@@ -294,8 +306,17 @@ class Journey:
         so it is not read twice (every read is a Maestro command)."""
         deadline = time.time() + seconds
         nodes = self.nodes() if nodes is None else nodes
-        while not check(nodes) and time.time() < deadline:
-            time.sleep(3)
+        read_again = False
+        while not check(nodes):
+            if time.time() >= deadline:
+                # An empty screen is a read that did not answer, not what the app shows: job 149392872208 read
+                # the Talk screen once, the read hung for 120 s, the deadline had passed, and IRA's replies,
+                # on screen in the screenshot, were never seen. After an empty read one more is always made.
+                if nodes or read_again:
+                    break
+                read_again = True
+            else:
+                time.sleep(3)
             nodes = self.nodes()
         return nodes
 
@@ -453,8 +474,10 @@ class Journey:
         # run 46093555159): it covers the app until answered, so it is answered "Not Now".
         steps += [{"dismiss_text": "Not Now"}]
         # The home screen is waited for inside the same command, so the wait costs no screen reads of
-        # its own; a workspace list instead of home is seen by the read that follows.
-        steps += [{"wait_visible": "tab-home", "seconds": self.a.ui_timeout}]
+        # its own; a workspace list instead of home is seen by the read that follows. The password
+        # sheet can come after home (run 149323261049), so it is looked for once more, still in the
+        # same command.
+        steps += [{"wait_visible": "tab-home", "seconds": self.a.ui_timeout}, PASSWORD_SHEET]
         ok = self.run(steps)
         ws = "workspace-" + self.server.creds["workspace_id"]
         nodes = self.wait_for(lambda n: find_id(n, "tab-home") is not None or find_id(n, ws) is not None, self.a.ui_timeout)
@@ -474,7 +497,7 @@ class Journey:
             retry: list[dict] = [typing("username", login["email"], True, nodes),
                                  typing("password", login["password"], True, nodes),
                                  {"tap": "sign-in", "up": True}, {"dismiss_text": "Not Now"},
-                                 {"wait_visible": "tab-home", "seconds": self.a.ui_timeout}]
+                                 {"wait_visible": "tab-home", "seconds": self.a.ui_timeout}, PASSWORD_SHEET]
             ok = self.run(retry)
             nodes = self.wait_for(lambda n: find_id(n, "tab-home") is not None or find_id(n, ws) is not None, self.a.ui_timeout)
             if has_text(nodes, "Save Password?"):
@@ -491,12 +514,14 @@ class Journey:
         return self.step(f"{label}_signed_in", signed_in, t0, screenshot=self.shot(f"{label}_home"), **extra)
 
     def sign_out(self) -> list[dict]:
-        self.answer_password_sheet()
+        # The read that answers the password sheet is the first look for the Settings tab (run
+        # 149323261049: the wearer's sign-out read the same screen twice).
+        nodes = self.answer_password_sheet()
         for _ in range(3):
-            nodes = self.nodes()
             if find_id(nodes, "tab-settings") is not None:
                 break
             self.run([{"tap_text": "Back"}])
+            nodes = self.nodes()
         self.run([{"tap": "tab-settings"}, {"scroll_to": "settings-account"}, {"tap": "settings-account"},
                   {"scroll_to": "sign-out"}, {"tap": "sign-out"}, {"wait_visible": "sign-in", "seconds": self.a.ui_timeout}])
         return self.wait_for(lambda n: find_id(n, "sign-in") is not None, self.a.ui_timeout)
