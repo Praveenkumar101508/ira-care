@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shlex
 import signal
 import subprocess
@@ -51,6 +52,17 @@ STORAGE_WORDS = ("ira-storage", "SecureStore", "-34018", "errSecMissingEntitleme
 
 # ── pure parts ───────────────────────────────────────────────────────────────
 
+ACCESS_LINE = re.compile(r'"(GET|POST|PUT|PATCH|DELETE) ([^ ?"]+)[^"]*" (\d{3})')
+
+
+def auth_requests(api_log: str, last: int = 6) -> list[str]:
+    """The care server's last sign-in requests, as "METHOD path status" (uvicorn's access lines in api.log).
+    Path and status only: no query string, no body, so no token or password can reach the result.
+    A failed sign-in then shows whether the tap reached the server at all, and what it answered."""
+    out = [f"{m.group(1)} {m.group(2)} {m.group(3)}" for m in ACCESS_LINE.finditer(api_log) if "/auth" in m.group(2)]
+    return out[-last:]
+
+
 def password_missing(node: dict | None) -> bool:
     """The password field after typing still shows nothing but its placeholder (or is not found).
     A filled secure field shows bullets, never the placeholder "Password"."""
@@ -70,7 +82,8 @@ def nodes_from_hierarchy(tree: dict) -> list[dict]:
         label = a.get("accessibilityText") or ""
         text = a.get("text") or a.get("title") or a.get("value") or label
         node = {"text": text, "content-desc": label, "resource-id": a.get("resource-id") or a.get("identifier") or "",
-                "selected": str(a.get("selected", "false")).lower(), "bounds": a.get("bounds", "")}
+                "selected": str(a.get("selected", "false")).lower(), "bounds": a.get("bounds", ""),
+                "enabled": str(a.get("enabled", "true")).lower()}
         if any(node[k] for k in ("text", "content-desc", "resource-id")):
             out.append(node)
         for c in n.get("children") or []:
@@ -216,22 +229,26 @@ class Journey:
         return nodes
 
     #: How many times a tab is tapped when the screen it opens has not appeared.
+    MIN_TAB_WAIT = 20.0
     TAB_TAPS = 3
 
     def tap_until(self, rid: str, shown, seconds: float) -> tuple[list[dict], list[dict]]:
         """Taps `rid` until `shown(nodes)`, at most TAB_TAPS times within `seconds`; each tap recorded.
         Run 46364490066: Maestro reported the Plan tab tapped, but the app stayed on Status for 145 s
         (the simulator was loaded: the screen before took 95 s). A tap the app never acted on is tapped
-        again; what the screen must then show is checked as before."""
+        again; what the screen must then show is checked as before.
+        Run 48457546460: the one Maestro tap itself took most of the budget, the deadline passed, and the tap
+        the app ignored was never made again. So a tap is always made at least twice before giving up, and
+        each is given at least MIN_TAB_WAIT seconds to show its screen."""
         deadline = time.time() + seconds
         taps: list[dict] = []
         nodes: list[dict] = []
         for k in range(self.TAB_TAPS):
             ok = self.run([{"tap": rid}])
             left = deadline - time.time()
-            nodes = self.wait_for(shown, max(0.0, left / (self.TAB_TAPS - k)))
+            nodes = self.wait_for(shown, max(self.MIN_TAB_WAIT, left / (self.TAB_TAPS - k)))
             taps.append({"flow_ok": ok, "shown": bool(shown(nodes))})
-            if shown(nodes) or time.time() >= deadline:
+            if shown(nodes) or (time.time() >= deadline and k >= 1):
                 break
         return nodes, taps
 
@@ -279,6 +296,17 @@ class Journey:
             except OSError:
                 time.sleep(2)
         return False
+
+    def auth_seen(self) -> list[str]:
+        """What the care server logged for sign-in (run 48466311725: two taps on Sign in, both fields filled,
+        the app stayed on the sign-in screen; was the request ever made, and what was the answer?)."""
+        out = getattr(self, "out", None)
+        if out is None:
+            return []
+        try:
+            return auth_requests((out / "api.log").read_text(errors="replace"))
+        except OSError as e:
+            return [f"api.log unreadable: {e.__class__.__name__}"]
 
     def stop_api(self) -> None:
         if self.api_proc is not None:
@@ -344,14 +372,18 @@ class Journey:
             # The sheet came later than the flow's own optional tap waited for.
             self.answer_password_sheet(nodes)
             nodes = self.wait_for(lambda n: find_id(n, "tab-home") is not None or find_id(n, ws) is not None, self.a.ui_timeout)
+        first_tap_enabled = None
         if find_id(nodes, "tab-home") is None and find_id(nodes, ws) is None and find_id(nodes, "sign-in") is not None:
-            # Still on the sign-in screen: once, the password again if it did not land (run 46142872577:
-            # the field still read "Password"; typing clears it first, one key at a time here), then
-            # Sign in again (run 46150368809: both fields filled, the tap did not take).
-            retry: list[dict] = []
-            if password_missing(find_id(nodes, "password")):
-                retry.append({"type": ["password", login["password"]], "slow": True})
-            retry += [{"tap": "sign-in", "up": True}, {"dismiss_text": "Not Now"}]
+            # Still on the sign-in screen: once, both fields again, one key at a time, then Sign in again.
+            # Run 46142872577: the password field still read "Password". Run 46150368809: both fields filled,
+            # the tap did not take. Run 48483132933: both fields showed their text, yet the server got no
+            # sign-in from the app: Sign in stays disabled until the app's own state holds both values
+            # (LoginScreen), and text set without the change event leaves it empty. Typing key by key
+            # sends a change for every character.
+            first_tap_enabled = (find_id(nodes, "sign-in") or {}).get("enabled")
+            retry: list[dict] = [{"type": ["username", login["email"]], "slow": True},
+                                 {"type": ["password", login["password"]], "slow": True},
+                                 {"tap": "sign-in", "up": True}, {"dismiss_text": "Not Now"}]
             ok = self.run(retry)
             nodes = self.wait_for(lambda n: find_id(n, "tab-home") is not None or find_id(n, ws) is not None, self.a.ui_timeout)
             if has_text(nodes, "Save Password?"):
@@ -361,7 +393,10 @@ class Journey:
             self.run([{"tap": ws}])
             nodes = self.wait_for(lambda n: find_id(n, "tab-home") is not None, self.a.ui_timeout)
         signed_in = ok and find_id(nodes, "tab-home") is not None
-        extra = {} if signed_in else {"screen": [{k: x[k] for k in ("resource-id", "text") if x.get(k)} for x in nodes][:40]}
+        extra = {} if signed_in else {"screen": [{k: x[k] for k in ("resource-id", "text") if x.get(k)} for x in nodes][:40],
+                                      "server_auth_requests": self.auth_seen(),
+                                      "sign_in_enabled": {"after_first_tap": first_tap_enabled,
+                                                          "at_the_end": (find_id(nodes, "sign-in") or {}).get("enabled")}}
         return self.step(f"{label}_signed_in", signed_in, t0, screenshot=self.shot(f"{label}_home"), **extra)
 
     def sign_out(self) -> list[dict]:

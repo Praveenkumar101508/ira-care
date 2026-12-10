@@ -172,3 +172,14 @@ def test_negative_control_a_launch_that_never_answers_is_a_failed_step_not_a_cra
     r = object.__new__(journey.Journey).launch("UDID", "care.ira.family")
     assert r.returncode == 1 and "did not answer in 2 attempts" in r.stderr
     assert calls.count("launch") == 2
+
+
+def test_the_pid_of_a_running_app_is_read_from_launchctl(journey):
+    """Job 148847834443: simctl launch never answered, yet the app ran and drew its sign-in screen. The
+    launch is then judged by whether the simulator lists the app with a pid, never by the hang alone."""
+    listing = "PID\tStatus\tLabel\n81493\t0\tUIKitApplication:care.ira.family[61b8][rb-legacy]\n-\t0\tcom.apple.other\n"
+    assert journey.running_pid(listing, "care.ira.family") == 81493
+    # Negative controls: listed without a pid (not running), another app, nothing at all.
+    assert journey.running_pid("-\t0\tUIKitApplication:care.ira.family[61b8]\n", "care.ira.family") is None
+    assert journey.running_pid("77\t0\tUIKitApplication:care.ira.other[1]\n", "care.ira.family") is None
+    assert journey.running_pid("", "care.ira.family") is None

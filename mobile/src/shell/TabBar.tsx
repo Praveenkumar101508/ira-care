@@ -2,13 +2,16 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { TABS, TAB_WORDS, type Tab } from '../model/experience';
 import { useColors, useTextScale } from '../ui';
+import { useInsets } from './SafeFrame';
 
 /** The four tabs: Home, Care, Alerts, Settings. Large targets, a badge for alerts that need someone. */
 export function TabBar({ tab, onTab, alertCount }: { tab: Tab; onTab: (t: Tab) => void; alertCount: number }) {
   const c = useColors();
   const scale = useTextScale();
+  // Edge to edge on Android 15: the bar's background runs under the navigation bar, its buttons stay above it.
+  const bottom = Math.max(18, useInsets().bottom + 6);
   return (
-    <View style={[styles.bar, { backgroundColor: c.card, borderTopColor: c.border }]} accessibilityRole="tablist">
+    <View style={[styles.bar, { backgroundColor: c.card, borderTopColor: c.border, paddingBottom: bottom }]} accessibilityRole="tablist">
       {TABS.map((t) => {
         const on = t === tab;
         // With a badge, the name is the words on screen ("Alerts", "2"), so a person using voice control

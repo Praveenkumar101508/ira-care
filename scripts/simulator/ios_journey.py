@@ -137,6 +137,16 @@ def launch_pid(output: str, bundle_id: str) -> int | None:
     return int(m.group(1)) if m else None
 
 
+def running_pid(launchctl_list: str, bundle_id: str) -> int | None:
+    """The app's pid from `launchctl list` in the simulator ("81493\t0\tUIKitApplication:care.ira.family[61b8]"),
+    or None when it is not listed or has no pid (a "-" in the first column: not running)."""
+    for ln in (launchctl_list or "").splitlines():
+        parts = ln.split()
+        if parts and f"UIKitApplication:{bundle_id}[" in ln and parts[0].isdigit():
+            return int(parts[0])
+    return None
+
+
 def new_crash_reports(before: set[str], after: set[str], app_name: str) -> list[str]:
     """Crash report file names that appeared during the run and name the app."""
     return sorted(f for f in after - before if app_name.lower() in f.lower())
@@ -230,8 +240,21 @@ class Journey:
         # (run 45990580023: the attached-console launch was marked passed while the app never ran).
         launch = self.launch(udid, a.bundle_id)
         pid = launch_pid(launch.stdout, a.bundle_id)
-        self.step("launched", launch.returncode == 0 and pid is not None, t0, bundle_id=a.bundle_id, pid=pid,
-                  output=(launch.stdout + launch.stderr).strip()[-300:], probe_listener=f"127.0.0.1:{a.probe_port}")
+        launched = launch.returncode == 0 and pid is not None
+        found_running = None
+        if pid is None and "did not answer" in launch.stderr:
+            # Job 148847834443: `simctl launch` started the app but never answered, twice, and the app went on to
+            # draw its sign-in screen. Whether it runs is asked of the simulator itself; a pid must be there.
+            try:
+                listing = subprocess.run(["xcrun", "simctl", "spawn", udid, "launchctl", "list"], capture_output=True,
+                                         text=True, timeout=120).stdout
+            except (subprocess.TimeoutExpired, OSError):
+                listing = ""
+            found_running = running_pid(listing, a.bundle_id)
+            pid, launched = found_running, found_running is not None
+        self.step("launched", launched, t0, bundle_id=a.bundle_id, pid=pid,
+                  output=(launch.stdout + launch.stderr).strip()[-300:], probe_listener=f"127.0.0.1:{a.probe_port}",
+                  **({"running_per_launchctl": found_running} if "did not answer" in launch.stderr else {}))
 
         def app_log(minutes: int = 5) -> str:
             predicate = f"processID == {pid}" if pid else 'process == "IRACARE"'

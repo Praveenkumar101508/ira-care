@@ -2932,9 +2932,9 @@ validate them, and nothing is to be acted on clinically.
 per release, and only the permissions in use. A shared key halves what the owner has to keep safe; Play
 allows one upload key for several apps.
 
-**Open.** The phone app's target API level is below Play's bar until it is raised with
-`expo-build-properties` (arrives with PR #269) and checked on Android 15; the server images are not yet
-built for Arm, which the £0 hosting option needs. Both are build tasks, listed in
-`docs/launch/PLAY_REQUIREMENTS.md` and `docs/launch/SERVER_HOSTING.md`.
+**Open.** The server images are not yet built for Arm, which the £0 hosting option needs: a build task,
+listed in `docs/launch/SERVER_HOSTING.md`. (The phone app's target API level, open when this was written,
+was raised to 35 after PR #269, with every screen kept clear of the system bars and the phone journey run
+on an Android 15 emulator; `docs/launch/PLAY_REQUIREMENTS.md`.)
 
 **Where.** `.github/workflows/release-bundles.yml`, `scripts/release/`, `docs/launch/`.
