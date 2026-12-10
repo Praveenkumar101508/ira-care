@@ -1029,3 +1029,13 @@ def test_talk_retries_checks_the_microphone_and_says_why():
     assert "TalkWords.notHeard(result.why)" in service
     manifest = (ROOT / "watch/app/src/main/AndroidManifest.xml").read_text()
     assert "android.speech.action.RECOGNIZE_SPEECH" in manifest and ".voice.SpeechScreenActivity" in manifest
+
+
+def test_the_activity_line_gets_more_walking_before_the_step_fails():
+    # Run 48511957138: six rounds fell short on a loaded runner; passing runs show the line only just
+    # ("about 1 min"). The walk is played for more rounds before activity_estimate_shown fails.
+    src = (ROOT / "scripts" / "emulator" / "watch_smoke.py").read_text(encoding="utf-8")
+    body = src[src.index("def journey_activity"):src.index("def walking_recording")]
+    assert "ACTIVITY_LINE_EXTRA_ROUNDS" in body and body.index("ACTIVITY_LINE_EXTRA_ROUNDS") < body.index('"activity_estimate_shown"')
+    assert "extra_replay=extra" in body
+    assert "ACTIVITY_LINE_EXTRA_ROUNDS = 3" in src
