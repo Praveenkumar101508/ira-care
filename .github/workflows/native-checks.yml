@@ -6,7 +6,10 @@
 # repository is public, so standard GitHub-hosted runners, Linux and macOS, are
 # free (docs/evidence/COMPUTE_RESOURCES.md). The path filter keeps these long jobs
 # to the pull requests that need them; tests/readiness/test_manual_workflows.py
-# fails if the filter is removed or the trigger widened.
+# fails if the filter is removed or the trigger widened. When these jobs run they
+# count like the required checks: a pull request is merged only when they are green
+# too, and a flaky run (for example a Maven 429) is re-run, never merged around
+# (CLAUDE.md, "Merging").
 name: native checks
 
 on:
