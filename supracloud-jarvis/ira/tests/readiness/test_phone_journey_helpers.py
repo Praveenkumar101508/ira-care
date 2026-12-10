@@ -428,3 +428,53 @@ def test_the_health_connect_writer_writes_the_sample_the_journey_expects():
     for kind in p.HC_KINDS:
         assert f"android.permission.health.READ_{kind}" in app
     assert "android.permission.health.WRITE_" not in app
+
+
+def test_an_expired_journey_sign_in_is_renewed_once_and_the_call_made_again(monkeypatch, tmp_path):
+    """Run 48473492626: the iOS sign-in took 1099 s, the journey's own coordinator token (15 min) expired,
+    and the next API call failed with 401. The journey now signs in again, once, and repeats the call."""
+    import argparse
+    import importlib.util
+    import io
+    import json
+    import sys
+    import urllib.error
+    sys.path.insert(0, str(ROOT / "scripts" / "emulator"))
+    spec = importlib.util.spec_from_file_location("phone_smoke_renew", ROOT / "scripts" / "emulator" / "phone_smoke.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    s = mod.PhoneSmoke(argparse.Namespace(out=str(tmp_path), api="http://care.invalid"))
+    s.creds = {"workspace_id": "w1"}
+    state = {"issued": 0, "valid": None, "logins": 0}
+
+    class Answer(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def urlopen(req, timeout=60):
+        if req.full_url.endswith("/auth/cloud/login"):
+            state["issued"] += 1
+            state["logins"] += 1
+            state["valid"] = f"t{state['issued']}"
+            return Answer(json.dumps({"access_token": state["valid"]}).encode())
+        if req.get_header("Authorization") != f"Bearer {state['valid']}":
+            raise urllib.error.HTTPError(req.full_url, 401, "Unauthorized", {}, io.BytesIO(b'{"error_code":"unauthenticated"}'))
+        return Answer(b'{"ok": true}')
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", urlopen)
+    h = s.sign_in_api({"email": "c@example.com", "password": "x"})
+    assert s.api("GET", "/api/v1/care/alerts/a1", None, h) == {"ok": True}
+    state["valid"] = "expired-everything"          # the token runs out
+    assert s.api("GET", "/api/v1/care/alerts/a1", None, h) == {"ok": True}
+    assert state["logins"] == 2 and h["Authorization"] == "Bearer t2" and s.renewed_sign_ins == 1
+    # negative controls: headers the journey did not sign in for are not renewed, and a renewal that
+    # still gets 401 fails instead of looping
+    with pytest.raises(RuntimeError, match="401"):
+        s.api("GET", "/x", None, {"Authorization": "Bearer other"})
+    monkeypatch.setattr(s, "sign_in_api", lambda login: {"Authorization": "Bearer never-valid"})
+    state["valid"] = "gone"
+    with pytest.raises(RuntimeError, match="401"):
+        s.api("GET", "/x", None, h)

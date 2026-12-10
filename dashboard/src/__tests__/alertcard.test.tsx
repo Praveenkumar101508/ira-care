@@ -100,3 +100,8 @@ test('a seeded sample alert wears a Sample alert badge; a real one does not', ()
   render(<AlertCard alert={{ ...alert, id: 'r1', details: { summary: 'No answer.' } }} personName="P" busy={false} onAcknowledge={() => {}} onResolve={() => {}} />);
   expect(screen.getAllByTestId('sample-alert')).toHaveLength(1);
 });
+
+test('the card says what the watch showed and when (G1)', () => {
+  render(<AlertCard alert={{ ...alert, id: 'g1', details: { seen_on_watch: { received: '2026-12-10T16:07:00Z' } } }} personName="P" busy={false} onAcknowledge={() => {}} onResolve={() => {}} />);
+  expect(screen.getByTestId('seen-on-watch').textContent).toMatch(/^Seen on the watch: help request received \d\d:\d\d$/);
+});

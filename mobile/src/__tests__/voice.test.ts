@@ -70,6 +70,35 @@ test('speech out is in British English at a gentle pace, and a broken engine is 
 });
 
 test('every way of hearing nothing has plain words for the person', () => {
-  for (const e of ['not_allowed', 'nothing_heard', 'unavailable', 'failed'] as const) expect(heardWords({ error: e })).toMatch(/type/);
+  for (const e of ['not_allowed', 'nothing_heard', 'unavailable', 'busy', 'failed'] as const) expect(heardWords({ error: e })).toMatch(/type/);
   expect(heardWords({ text: 'hello' })).toBeNull();
+});
+
+test('a recogniser still busy with the last turn is tried once more after a pause (Android 15)', async () => {
+  let n = 0;
+  const { mod, calls } = fakeRecogniser({ script: (emit) => {
+    n += 1;
+    if (n === 1) emit('error', { error: 'busy' });
+    else emit('result', { isFinal: true, results: [{ transcript: 'hello IRA' }] });
+  } });
+  const pauses: number[] = [];
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    expect(await makeListener(mod, 20_000, async (ms) => { pauses.push(ms); }).listen('en-GB')).toEqual({ text: 'hello IRA' });
+    expect(calls).toEqual(['start:en-GB', 'abort', 'start:en-GB']);
+    expect(pauses).toEqual([700]);
+    expect(warn).toHaveBeenCalledWith('IRA listening error: busy');
+  } finally { warn.mockRestore(); }
+});
+
+test('busy twice is told plainly, and a start that throws is retried too', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const busy = fakeRecogniser({ script: (emit) => emit('error', { error: 'client' }) });
+    expect(await makeListener(busy.mod, 20_000, async () => {}).listen('en-GB')).toEqual({ error: 'busy' });
+    expect(heardWords({ error: 'busy' })).toBe('The microphone is busy. Please tap Speak again in a moment, or type.');
+    let n = 0;
+    const throwing = fakeRecogniser({ script: (emit) => { n += 1; if (n === 1) throw new Error('not released'); emit('end'); } });
+    expect(await makeListener(throwing.mod, 20_000, async () => {}).listen('en-GB')).toEqual({ error: 'nothing_heard' });
+  } finally { warn.mockRestore(); }
 });

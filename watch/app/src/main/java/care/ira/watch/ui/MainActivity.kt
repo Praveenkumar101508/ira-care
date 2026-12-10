@@ -100,6 +100,9 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = about) { about = false }
                 BackHandler(enabled = bloodOxygen) { deps.spo2.cancel(); bloodOxygen = false }
                 BackHandler(enabled = testServer) { testServer = false }
+                // Back on the unpair screen keeps the watch paired and returns home, as "Keep paired" does;
+                // without it Back closed IRA altogether.
+                BackHandler(enabled = unpairing) { unpairing = false }
                 when {
                     about -> AboutScreen(onBack = { about = false })
                     // Never over a fall countdown or a Help request: those always come first.
@@ -121,6 +124,7 @@ class MainActivity : ComponentActivity() {
                         onTalk = { CareForegroundService.send(this, CareForegroundService.ACTION_TALK) },
                         onNotOk = { CareForegroundService.send(this, CareForegroundService.ACTION_NOT_OK) },
                         sosSinceMillis = status.sosSinceMillis,
+                        onSosShown = { deps.sosShown(it) },
                         talking = status.talking,
                         activityLine = status.activityLine,
                         caption = status.caption,
@@ -250,7 +254,9 @@ class MainActivity : ComponentActivity() {
             Text(text, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             Spacer(Modifier.height(WatchTokens.Gap))
-            BigButton(label = "Keep paired", description = "Keep paired. Nothing changes.", colour = WatchTokens.Ok, onClick = onKeep)
+            BigButton(label = "Keep paired", description = "Keep paired. Nothing changes.", colour = WatchTokens.Ok,
+                // Logged like "confirmed" below, so a journey whose unpair went home says which button was pressed.
+                onClick = { android.util.Log.i("IraUnpair", "kept"); onKeep() })
             if (check is Unpairing.Check.Allowed) {
                 Spacer(Modifier.height(WatchTokens.Gap))
                 BigButton(
@@ -392,8 +398,12 @@ fun HomeScreen(
     caption: String? = null,
     onNotOk: () -> Unit = {},
     sosSinceMillis: Long? = null,
+    onSosShown: (SosState) -> Unit = {},
 ) {
     val mainLine = FaceText.main(fallCountdown, sos.text(), question, lastAnswer, visit.text(), online)
+    // G1: the server's state is on the face now (a fall countdown would be drawn instead): say so once.
+    val sosOnFace = fallCountdown == null && sos.serverName() != null && mainLine == sos.text()
+    LaunchedEffect(sos, sosOnFace) { if (sosOnFace) onSosShown(sos) }
     val sosOpen = sos !is SosState.Idle && sos !is SosState.Closed
     WatchScreen {
         when {
@@ -408,7 +418,7 @@ fun HomeScreen(
 
 /** The one line that is spoken as it changes: a question, the countdown, who is on the way. */
 @Composable
-private fun MainLine(mainLine: String, caption: String?) {
+private fun MainLine(mainLine: String) {
     Text(
         // The SOS line is the server's word, never the watch's guess (SosState.text).
         text = mainLine,
@@ -416,8 +426,21 @@ private fun MainLine(mainLine: String, caption: String?) {
         // Read aloud by a screen reader as it changes: the question, the countdown, "help is on its way".
         modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Assertive },
     )
-    // IRA's words as a caption, under the main line: it never replaces the main line.
-    // Not a live region: the sentence is already being spoken, so a screen reader would say it twice.
+}
+
+/**
+ * What comes and goes while a screen is up: IRA's words as a caption, the listening and offline lines. Always drawn
+ * UNDER I'm OK and Help, never between the main line and them: when it appeared above, it pushed the buttons
+ * down as they were tapped, and in the emulator journey a tap meant for Help during a fall countdown landed on
+ * I'm OK and stood the alert down (job 148847834597). A person aiming at Help as IRA starts to speak would do
+ * the same. So the safety buttons never move while a screen is shown.
+ */
+@Composable
+private fun Passing(mainLine: String, caption: String?, listening: Boolean = false, online: Boolean = true) {
+    if (listening) Text("Listening…", fontSize = WatchTokens.TextBody, color = WatchTokens.Muted)
+    if (!online) Text("Offline: saving for later", fontSize = WatchTokens.TextBody, color = WatchTokens.Warning)
+    // IRA's words: never replaces the main line. Not a live region: the sentence is already being spoken,
+    // so a screen reader would say it twice.
     FaceText.caption(caption, mainLine)?.let {
         Text(it, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center, color = WatchTokens.Muted, maxLines = 4,
             modifier = Modifier.semantics { contentDescription = "IRA said: $it" })
@@ -435,15 +458,14 @@ private fun FaceScreen(
     LaunchedEffect(Unit) {
         while (true) { delay(FaceClock.millisToNextMinute(now)); now = java.time.LocalDateTime.now() }
     }
-    MainLine(mainLine, caption)
-    if (listening) Text("Listening…", fontSize = WatchTokens.TextBody, color = WatchTokens.Muted)
-    if (!online) Text("Offline: saving for later", fontSize = WatchTokens.TextBody, color = WatchTokens.Warning)
+    MainLine(mainLine)
     Spacer(Modifier.height(WatchTokens.Gap))
     BigButton(label = "I'm OK", description = "I'm OK. Answers the question, or says you are fine after a fall.",
         colour = WatchTokens.Ok, onClick = onOk, height = WatchTokens.BigTarget)
     Spacer(Modifier.height(WatchTokens.Gap))
     BigButton(label = "Help", description = "Help. Tells your family and carers you need them now.",
         colour = WatchTokens.Sos, onClick = onHelp, height = WatchTokens.BigTarget)
+    Passing(mainLine, caption, listening, online)
     Spacer(Modifier.height(WatchTokens.Gap))
     BigButton(label = if (talking) "Talking…" else "Talk to IRA", description = "Talk to IRA. Say anything; IRA listens and answers.",
         colour = WatchTokens.Notice, onClick = onTalk, enabled = !talking)
@@ -474,12 +496,13 @@ private fun FaceScreen(
 private fun FallScreen(mainLine: String, secondsLeft: Int, caption: String?, onOk: () -> Unit, onHelp: () -> Unit) {
     // No separate big number: the main line already says "Help in N s", and a 72 sp number above it
     // pushed I'm OK and Help off a 1.2" face. Both buttons are on screen for the whole countdown.
-    MainLine(mainLine, caption)
+    MainLine(mainLine)
     Spacer(Modifier.height(WatchTokens.Gap))
     BigButton(label = "I'm OK", description = "I'm OK. Answers the question, or says you are fine after a fall.",
         colour = WatchTokens.Ok, onClick = onOk, height = WatchTokens.FallOkTarget)
     Spacer(Modifier.height(WatchTokens.Gap))
     BigButton(label = "Help", description = "Help. Tells your family and carers you need them now.", colour = WatchTokens.Sos, onClick = onHelp)
+    Passing(mainLine, caption)
 }
 
 /** A Help request: the server's word on who is coming, since when, and what happens next. */
@@ -488,14 +511,14 @@ private fun SosScreen(
     mainLine: String, sos: SosState, sinceMillis: Long?, caption: String?, online: Boolean,
     onOk: () -> Unit, onHelp: () -> Unit, onTalk: () -> Unit, talking: Boolean,
 ) {
-    MainLine(mainLine, caption)
-    if (!online) Text("Offline: saving for later", fontSize = WatchTokens.TextBody, color = WatchTokens.Warning)
+    MainLine(mainLine)
     Spacer(Modifier.height(WatchTokens.Gap))
     // I'm OK never cancels a Help request (OkWithoutQuestion): it answers a question, or says thank you.
     BigButton(label = "I'm OK", description = "I'm OK. Answers the question, or says you are fine after a fall.",
         colour = WatchTokens.Ok, onClick = onOk, height = WatchTokens.BigTarget)
     Spacer(Modifier.height(WatchTokens.Gap))
     BigButton(label = "Help", description = "Help. Tells your family and carers you need them now.", colour = WatchTokens.Sos, onClick = onHelp)
+    Passing(mainLine, caption, online = online)
     // What happens next and since when, under the two buttons, so neither is ever pushed off the screen.
     SosWords.detail(sos)?.let { Text(it, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center, color = WatchTokens.Text) }
     SosWords.since(sinceMillis)?.let { Text(it, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center, color = WatchTokens.Muted) }
@@ -521,8 +544,7 @@ private fun QuestionScreen(mainLine: String, caption: String?, listening: Boolea
         BigButton(label = "Back", description = "Back to the question.", colour = WatchTokens.Grey, onClick = { asking = false })
         return
     }
-    MainLine(mainLine, caption)
-    if (listening) Text("Listening…", fontSize = WatchTokens.TextBody, color = WatchTokens.Muted)
+    MainLine(mainLine)
     Spacer(Modifier.height(WatchTokens.Gap))
     BigButton(label = "I'm OK", description = "I'm OK. Answers the question, or says you are fine after a fall.",
         colour = WatchTokens.Ok, onClick = onOk, height = WatchTokens.BigTarget)
@@ -530,12 +552,13 @@ private fun QuestionScreen(mainLine: String, caption: String?, listening: Boolea
     BigButton(label = "Not OK", description = "Not OK. IRA then asks whether you want help.", colour = WatchTokens.Urgent, onClick = { asking = true })
     Spacer(Modifier.height(WatchTokens.Gap))
     BigButton(label = "Help", description = "Help. Tells your family and carers you need them now.", colour = WatchTokens.Sos, onClick = onHelp)
+    Passing(mainLine, caption, listening)
 }
 
 /** A reminder: its own buttons in place of I'm OK (ReminderButtons). Help stays below. */
 @Composable
 private fun ReminderScreen(mainLine: String, caption: String?, choices: List<ReminderChoice>, onChoice: (ReminderChoice) -> Unit, onHelp: () -> Unit) {
-    MainLine(mainLine, caption)
+    MainLine(mainLine)
     Spacer(Modifier.height(WatchTokens.Gap))
     choices.forEachIndexed { i, choice ->
         if (i > 0) Spacer(Modifier.height(WatchTokens.Gap))
@@ -547,4 +570,5 @@ private fun ReminderScreen(mainLine: String, caption: String?, choices: List<Rem
     }
     Spacer(Modifier.height(WatchTokens.Gap))
     BigButton(label = "Help", description = "Help. Tells your family and carers you need them now.", colour = WatchTokens.Sos, onClick = onHelp)
+    Passing(mainLine, caption)
 }

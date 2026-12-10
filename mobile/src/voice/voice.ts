@@ -16,7 +16,7 @@
 
 export interface Speaker { speak(text: string, options?: { language?: string; rate?: number }): void; stop(): void }
 
-export type Heard = { text: string } | { error: 'not_allowed' | 'nothing_heard' | 'unavailable' | 'failed' };
+export type Heard = { text: string } | { error: 'not_allowed' | 'nothing_heard' | 'unavailable' | 'busy' | 'failed' };
 
 export interface Listener {
   available(): boolean;
@@ -57,9 +57,54 @@ export function makeSpeaker(mod: SpeechModule | null = load<SpeechModule>('expo-
   };
 }
 
+/**
+ * Recogniser errors that mean the previous session has not been let go yet (Android 15 releases the
+ * recognition service a moment after it ends: phone emulator, Android 15, PR #275). One more try after
+ * a short pause hears the person; a second refusal is told as "busy", in plain words.
+ */
+const RETRY_ERRORS = new Set(['busy', 'client', 'recognizer-busy']);
+export const RETRY_PAUSE_MS = 700;
+
 /** The phone's speech recogniser, one utterance at a time. */
-export function makeListener(mod: RecognitionModule | null = load<RecognitionModule>('expo-speech-recognition'), timeoutMs = 20_000): Listener {
+export function makeListener(mod: RecognitionModule | null = load<RecognitionModule>('expo-speech-recognition'), timeoutMs = 20_000,
+  pause: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))): Listener {
   const available = () => { try { return !!mod && mod.isRecognitionAvailable(); } catch { return false; } };
+  /** One try. `retry` is set when the recogniser said it is still busy with the last one. */
+  const once = (m: RecognitionModule, language: string) => new Promise<{ heard: Heard; retry: boolean }>((resolve) => {
+    let text = '';
+    let settled = false;
+    const subs: Subscription[] = [];
+    const done = (h: Heard, retry = false) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      subs.forEach((s) => { try { s.remove(); } catch { /* ignore */ } });
+      resolve({ heard: h, retry });
+    };
+    // A recogniser that never ends must not leave the screen listening for ever.
+    const timer = setTimeout(() => { try { m.abort(); } catch { /* ignore */ } done(text.trim() ? { text: text.trim() } : { error: 'nothing_heard' }); }, timeoutMs);
+    subs.push(m.addListener('result', (e: { isFinal?: boolean; results?: { transcript?: string }[] }) => {
+      const t = e?.results?.[0]?.transcript ?? '';
+      if (t) text = t;
+      if (e?.isFinal && text.trim()) done({ text: text.trim() });
+    }));
+    subs.push(m.addListener('error', (e: { error?: string; message?: string }) => {
+      const code = e?.error ?? '';
+      if (code === 'no-speech' || code === 'speech-timeout') return done({ error: 'nothing_heard' });
+      if (code === 'not-allowed') return done({ error: 'not_allowed' });
+      // Named in the log, so a failure on a device or in CI says which error it was. Never the words heard.
+      console.warn(`IRA listening error: ${code || 'unknown'}`);
+      if (RETRY_ERRORS.has(code)) return done({ error: 'busy' }, true);
+      return done({ error: 'failed' });
+    }));
+    subs.push(m.addListener('end', () => done(text.trim() ? { text: text.trim() } : { error: 'nothing_heard' })));
+    try {
+      m.start({ lang: language, interimResults: true, continuous: false, maxAlternatives: 1 });
+    } catch (err) {
+      console.warn(`IRA listening could not start: ${err instanceof Error ? err.message : 'unknown'}`);
+      done({ error: 'busy' }, true);
+    }
+  });
   return {
     available,
     stop() { try { mod?.stop(); } catch { /* ignore */ } },
@@ -69,34 +114,11 @@ export function makeListener(mod: RecognitionModule | null = load<RecognitionMod
         const perm = await mod.requestPermissionsAsync();
         if (!perm.granted) return { error: 'not_allowed' };
       } catch { return { error: 'not_allowed' }; }
-      return new Promise<Heard>((resolve) => {
-        let text = '';
-        let settled = false;
-        const subs: Subscription[] = [];
-        const done = (h: Heard) => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          subs.forEach((s) => { try { s.remove(); } catch { /* ignore */ } });
-          resolve(h);
-        };
-        // A recogniser that never ends must not leave the screen listening for ever.
-        const timer = setTimeout(() => { try { mod.abort(); } catch { /* ignore */ } done(text.trim() ? { text: text.trim() } : { error: 'nothing_heard' }); }, timeoutMs);
-        subs.push(mod.addListener('result', (e: { isFinal?: boolean; results?: { transcript?: string }[] }) => {
-          const t = e?.results?.[0]?.transcript ?? '';
-          if (t) text = t;
-          if (e?.isFinal && text.trim()) done({ text: text.trim() });
-        }));
-        subs.push(mod.addListener('error', (e: { error?: string }) => {
-          done(e?.error === 'no-speech' || e?.error === 'speech-timeout' ? { error: 'nothing_heard' } : e?.error === 'not-allowed' ? { error: 'not_allowed' } : { error: 'failed' });
-        }));
-        subs.push(mod.addListener('end', () => done(text.trim() ? { text: text.trim() } : { error: 'nothing_heard' })));
-        try {
-          mod.start({ lang: language, interimResults: true, continuous: false, maxAlternatives: 1 });
-        } catch {
-          done({ error: 'failed' });
-        }
-      });
+      const first = await once(mod, language);
+      if (!first.retry) return first.heard;
+      try { mod.abort(); } catch { /* ignore */ }
+      await pause(RETRY_PAUSE_MS);
+      return (await once(mod, language)).heard;
     },
   };
 }
@@ -108,6 +130,7 @@ export function heardWords(h: Heard): string | null {
     not_allowed: 'The phone has not been allowed to use the microphone. You can type instead, or allow it in Settings.',
     nothing_heard: "I didn't catch that. Please tap Speak and try again, or type.",
     unavailable: 'Speaking is not available on this phone. Please type instead.',
+    busy: 'The microphone is busy. Please tap Speak again in a moment, or type.',
     failed: "Something went wrong while listening. Please try again, or type.",
   }[h.error];
 }

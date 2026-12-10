@@ -19,7 +19,7 @@ Watch 4 has run the earlier builds; the guided test for this version is still to
 | Talk to IRA | The person speaks; IRA answers aloud. IRA is a helper, not a doctor; it gives no medical advice. | emulator journeys |
 | Visits | The watch shows who is expected and when they arrive. | emulator journey |
 | Pairing | The watch pairs by a code shown on it, typed on the phone or the dashboard. | emulator journeys |
-| Family app | Alerts, "I'm on my way", the person's care page, the watch set-up steps. | phone emulator journey (Android 14) |
+| Family app | Alerts, "I'm on my way", the person's care page, the watch set-up steps. | phone emulator journeys (Android 14 and Android 15) |
 | Wellness readings | Heart rate, steps and whether the watch is worn, shared with the care circle. | emulator journeys with simulated sensors; real-wear check on the guided test |
 
 ## New in this version, not yet seen on a real device

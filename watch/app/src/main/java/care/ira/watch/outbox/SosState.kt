@@ -35,6 +35,15 @@ sealed class SosState {
         Closed -> "This is now resolved."
     }
 
+    /** The server's name for a state it reported, for "seen on the watch" (G1); null for the watch's own states. */
+    fun serverName(): String? = when (this) {
+        Received -> "received"
+        is OnTheWay -> "on_the_way"
+        is Arrived -> "arrived"
+        Closed -> "closed"
+        else -> null
+    }
+
     companion object {
         /** From the server's `{state, responder_name}`; unknown states read as Received, never as help coming. */
         fun fromServer(state: String?, responderName: String?): SosState? = when (state) {
@@ -127,4 +136,28 @@ object SosWords {
      */
     fun vibrates(from: SosState, to: SosState): Boolean =
         from != to && (to is SosState.OnTheWay || to is SosState.Arrived || to == SosState.Closed)
+}
+
+
+/**
+ * Seen on the watch (G1): the face drew a state the server reported, and the server is told once per
+ * alert and state, so the dashboard can say "Seen on the watch 16:07". A report that could not be sent
+ * is tried again the next time the face draws that state. Pure Kotlin, tested on the JVM.
+ */
+class SosSeenReports {
+    private val sent = mutableSetOf<String>()
+
+    /** True when this (alert, state) has not been reported yet; it is then counted as reported. */
+    @Synchronized
+    fun claim(alertId: String?, state: SosState): Boolean {
+        val name = state.serverName() ?: return false
+        if (alertId.isNullOrBlank()) return false
+        return sent.add("$alertId/$name")
+    }
+
+    /** The report failed: let the next drawing try again. */
+    @Synchronized
+    fun release(alertId: String, state: SosState) {
+        state.serverName()?.let { sent.remove("$alertId/$it") }
+    }
 }

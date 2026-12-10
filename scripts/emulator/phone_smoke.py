@@ -327,7 +327,8 @@ class PhoneSmoke:
 
     # ── the server side ──────────────────────────────────────────────────────
 
-    def api(self, method: str, path: str, body=None, headers: dict | None = None, *, form: bool = False):
+    def api(self, method: str, path: str, body=None, headers: dict | None = None, *, form: bool = False,
+            _renewed: bool = False):
         data = None
         hdrs = {"User-Agent": OWN_AGENT, **(headers or {})}
         if body is not None:
@@ -339,11 +340,34 @@ class PhoneSmoke:
                 raw = r.read()
                 return json.loads(raw) if raw else {}
         except urllib.error.HTTPError as e:
+            known = self._signed_in.get(id(headers)) if headers is not None else None
+            login = known[0] if known is not None and known[1] is headers else None
+            if e.code == 401 and login is not None and not _renewed and not getattr(self, "_renewing", False):
+                # The journey's own sign-in outlived its access token: run 48473492626 took 1099 s to sign in
+                # on the iOS simulator, longer than the token's 15 minutes. Signed in again once, in place,
+                # so every later call with these headers carries the new token; then the call is made again.
+                self._renewing = True
+                try:
+                    headers.update(self.sign_in_api(login))
+                finally:
+                    self._renewing = False
+                self.renewed_sign_ins = getattr(self, "renewed_sign_ins", 0) + 1
+                return self.api(method, path, body, headers, form=form, _renewed=True)
             raise RuntimeError(f"{method} {path} -> {e.code}: {e.read().decode(errors='replace')[:300]}") from e
+
+    @property
+    def _signed_in(self) -> dict:
+        """The headers sign_in_api handed out, by identity, with the login that made them (the headers are kept
+        too, so an id reused after one is gone cannot match)."""
+        if "_signed_in_by_id" not in self.__dict__:
+            self.__dict__["_signed_in_by_id"] = {}
+        return self.__dict__["_signed_in_by_id"]
 
     def sign_in_api(self, login: dict) -> dict:
         tok = self.api("POST", "/auth/cloud/login", {"email": login["email"], "password": login["password"]}, form=True)
-        return {"Authorization": f"Bearer {tok['access_token']}", "X-Workspace-ID": self.creds["workspace_id"]}
+        h = {"Authorization": f"Bearer {tok['access_token']}", "X-Workspace-ID": self.creds["workspace_id"]}
+        self._signed_in[id(h)] = (login, h)
+        return h
 
     def load_credentials(self) -> None:
         self.creds = json.loads(Path(self.a.credentials).read_text())
@@ -750,9 +774,14 @@ class PhoneSmoke:
             else:
                 after = before
                 out = {"changed": False, "expected_seen": False, "crash": None, "ok": False, "ids_after": screen_ids(before)[:12]}
-            rows.append({"control": rid, "found": found, "taps": taps, **out, "words": visible_text(after)[:5]})
+            row = {"control": rid, "found": found, "taps": taps, **out, "words": visible_text(after)[:5]}
             if not out["ok"]:
                 self.shot(f"{who}_press_{rid}")
+                # The app names a listening failure in the log (src/voice/voice.ts), never the words heard:
+                # kept with the row so a failed Speak says which error it was (PR #275, Android 15).
+                log = self.adb("logcat", "-d", "-t", "400", timeout=60)
+                row["app_log"] = [ln[-200:] for ln in log.splitlines() if "IRA listening" in ln][-5:]
+            rows.append(row)
             if then == "home":
                 self.go_home()
                 self.tap_id("tab-home")

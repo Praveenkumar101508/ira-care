@@ -11,6 +11,11 @@ reaches the wrist within a couple of seconds.
     arrived      that responder said they have arrived      -> "[Name] has arrived"
     closed       the alert was resolved or cancelled
 
+Seen on the watch (G1): when the SOS screen draws one of these states the watch says so
+(`POST /devices/me/sos/seen`), and the first time each state was drawn is kept in the alert's
+`details.seen_on_watch`, so the dashboard can say "Seen on the watch 16:07". That tells a carer the
+wrist really showed "Sravani is on the way", which a dead stream could not.
+
 "Sending…" and "Waiting for connection" exist only on the watch: they describe
 the watch's own outbox before the server has answered.
 
@@ -157,6 +162,34 @@ async def stream(principal: Principal, device: dict, *, poll_s: float = STREAM_P
             yield {"heartbeat": dt.datetime.now(dt.timezone.utc).isoformat()}
         await asyncio.sleep(poll_s)
         silent += poll_s
+
+
+#: States the watch reports as drawn on its SOS screen (G1).
+SEEN_STATES = ("received", "on_the_way", "arrived", "closed")
+
+
+async def mark_seen(principal: Principal, device: dict, alert_id, state: str,
+                    now: Optional[dt.datetime] = None) -> Optional[dict]:
+    """Record that the watch drew `state` for this alert: the first time only, so a re-sent report
+    changes nothing. Returns the alert's `seen_on_watch` map, or None when the alert is not one of
+    this person's SOS alerts (another person's alert reads as not found)."""
+    if state not in SEEN_STATES:
+        raise ValueError(state)
+    now = now or dt.datetime.now(dt.timezone.utc)
+    async with workspace_connection(principal) as conn:
+        row = await conn.fetchrow(
+            "UPDATE care_alerts SET details = coalesce(details, '{}'::jsonb) || jsonb_build_object('seen_on_watch', "
+            "  coalesce(details->'seen_on_watch', '{}'::jsonb) || jsonb_build_object($3::text, $4::text)) "
+            "WHERE id = $1 AND person_id = $2 AND kind = ANY($5::text[]) "
+            "  AND NOT coalesce(details->'seen_on_watch', '{}'::jsonb) ? $3::text "
+            "RETURNING details->'seen_on_watch' AS seen",
+            alert_id, device["person_id"], state, now.isoformat(), list(SOS_KINDS))
+        if row is None:
+            row = await conn.fetchrow(
+                "SELECT coalesce(details->'seen_on_watch', '{}'::jsonb) AS seen FROM care_alerts "
+                "WHERE id = $1 AND person_id = $2 AND kind = ANY($3::text[])",
+                alert_id, device["person_id"], list(SOS_KINDS))
+        return None if row is None else _json(row["seen"])
 
 
 # ── Idempotency for the watch's urgent events ────────────────────────────────

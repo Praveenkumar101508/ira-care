@@ -222,6 +222,12 @@ class OsUpdateRequest(BaseModel):
     rollback_index: int = Field(..., ge=0, le=2_147_483_647)
 
 
+class SosSeen(BaseModel):
+    """The watch drew this SOS state on its screen (G1, care/sos.py mark_seen)."""
+    alert_id: uuid.UUID
+    state: str = Field(..., pattern="^(received|on_the_way|arrived|closed)$")
+
+
 class DeviceTarget(BaseModel):
     """Which workspace a deployment administrator means (care/deviceadmin.py): the care
     organisation's tenant and workspace. A device or instruction id from elsewhere is not found."""
