@@ -102,6 +102,11 @@ jobs:
           (cd android && bash "$GITHUB_WORKSPACE/scripts/ci/gradle_retry.sh" assembleRelease assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon --console=plain)
           ls -l android/app/build/outputs/apk/release/ android/app/build/outputs/apk/debug/
 
+      - name: Build the test-only Health Connect writer (scripts/emulator/hc-writer; sample readings, never shipped)
+        run: |
+          watch/gradlew -p scripts/emulator/hc-writer assembleDebug --no-daemon --console=plain
+          ls -l scripts/emulator/hc-writer/build/outputs/apk/debug/
+
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -164,7 +169,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: python3 scripts/emulator/phone_smoke.py --apk mobile/android/app/build/outputs/apk/release/app-release.apk --out build/phone-smoke && python3 scripts/emulator/phone_smoke.py --apk mobile/android/app/build/outputs/apk/debug/app-debug.apk --out build/phone-journey --api http://127.0.0.1:8000 --credentials "$RUNNER_TEMP/seed.json" --tts-apk "$RUNNER_TEMP/tts.apk" --recogniser-apk "$RUNNER_TEMP/recogniser.apk" --recogniser-model "$RUNNER_TEMP/vosk-model.zip"
+          script: python3 scripts/emulator/phone_smoke.py --apk mobile/android/app/build/outputs/apk/release/app-release.apk --out build/phone-smoke && python3 scripts/emulator/phone_smoke.py --apk mobile/android/app/build/outputs/apk/debug/app-debug.apk --out build/phone-journey --api http://127.0.0.1:8000 --credentials "$RUNNER_TEMP/seed.json" --tts-apk "$RUNNER_TEMP/tts.apk" --recogniser-apk "$RUNNER_TEMP/recogniser.apk" --recogniser-model "$RUNNER_TEMP/vosk-model.zip" --hc-writer-apk scripts/emulator/hc-writer/build/outputs/apk/debug/ira-hc-writer-debug.apk
 
       - name: Show the end of the demo API log (on failure)
         if: failure()

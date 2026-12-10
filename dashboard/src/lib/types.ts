@@ -15,6 +15,8 @@ export interface Reading { kind: string; value: number; unit: string; recorded_a
 export interface Device {
   id: string; platform: string; status: string; battery_percent: number | null; on_wrist: boolean | null;
   background_sensor_permission: boolean | null; last_sync_at: string | null; pairing_code?: string;
+  /** G2, G4, G5: urgent events still waiting on the wrist, the microphone permission, and Talk's last failure. */
+  outbox_pending?: number | null; microphone_permission?: boolean | null; talk_last_error?: string; talk_last_error_at?: string | null;
   /** The watch's own model name, when it said; the seed's sample watch is "Sample watch". */
   model?: string; app_version?: string;
   /** The demo seed's sample watch (care/sample_data.py): shown after a real watch and labelled. */

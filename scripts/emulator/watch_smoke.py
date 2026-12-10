@@ -117,6 +117,11 @@ HELP_DESC = "Help. Tells your family"
 
 #: The alert kinds the server counts as an SOS for the wrist (care/sos.py SOS_KINDS, the two the watch opens).
 SOS_KINDS = ("help_requested", "suspected_fall")
+#: Every alert kind the server shows on the wrist as an SOS state (care/sos.py SOS_KINDS, all of them): a
+#: heart rate outside the range or a check-in with no answer and no movement draws "Help request received"
+#: on the face just as a pressed Help does, so a face is quiet only when none of these is open.
+WRIST_SOS_KINDS = ("help_requested", "suspected_fall", "heart_rate_outside_range", "no_answer_no_movement",
+                   "off_wrist_during_check", "concerning_phrase", "missed_checkins")
 UNRESOLVED = ("asking", "open", "escalating", "acknowledged")
 
 #: The project's touch-target rule: every home-screen button is at least 44 dp tall
@@ -415,6 +420,7 @@ def keyguard_showing(window_dump: str) -> bool | None:
 
 #: Rounds of the walking recording (32 s each at 25 Hz) played before the activity line is looked for.
 ACTIVITY_LINE_ROUNDS = 6
+ACTIVITY_LINE_EXTRA_ROUNDS = 3
 
 
 #: The debug build's spoken answer (watch/app/src/debug/.../SpokenAnswerReceiver.kt): words the
@@ -684,6 +690,12 @@ def sos_alerts(alerts: list[dict], person_id: str) -> list[dict]:
             and a.get("status") in UNRESOLVED]
 
 
+def wrist_alerts(alerts: list[dict], person_id: str) -> list[dict]:
+    """The person's unresolved alerts of every kind the wrist shows an SOS state for (WRIST_SOS_KINDS)."""
+    return [a for a in alerts if str(a.get("person_id")) == str(person_id) and a.get("kind") in WRIST_SOS_KINDS
+            and a.get("status") in UNRESOLVED]
+
+
 def new_alerts(before_ids: set, alerts: list[dict]) -> list[dict]:
     """Alerts (not notices) that were not there before."""
     return [a for a in alerts if str(a.get("id")) not in before_ids and a.get("severity") != "notice"]
@@ -747,6 +759,16 @@ def face_text(countdown: int | None, sos_text: str | None, question: str | None,
     if visit_text:
         return visit_text
     return "All well"
+
+
+#: The runtime's lines for each uiautomator dump the journey itself takes; they filled the whole tail of the
+#: watch's log in job 148846284675 and hid the lines that said why a screen closed.
+UIAUTOMATOR_NOISE = ("RuntimeInit uid 2000", "Using default boot image", "Leaving lock profiling enabled",
+                     "uiautomator.Launcher", "Shutting down VM")
+
+
+def uiautomator_noise(line: str) -> bool:
+    return "AndroidRuntime" in line and any(k in line for k in UIAUTOMATOR_NOISE)
 
 
 def unpair_refusal(urgent_pending: int, sos_state: str | None, countdown: int | None) -> str | None:
@@ -1951,18 +1973,27 @@ class Smoke:
         until --sos-idle-timeout to show neither an active nor a closed SOS: the face shows a closed
         SOS for ten minutes (care/sos.py `current`), and while it does the reminder buttons and the
         Unpair button are not offered (run 45905347211: the core Help left the face in that state
-        through the medication and check-in groups)."""
+        through the medication and check-in groups).
+        Every kind the wrist shows as an SOS is resolved, not only Help and falls, and again at each look
+        while waiting: run 48522273383 waited 785 s on "Help request received" with no Help or fall open,
+        after an alert of another kind opened at 11:14 while the crash group had the watch offline (its
+        backlog of readings and an unanswered check-in arrived together when the network came back)."""
         t0 = time.time()
-        resolved = []
-        for al in self.person_alerts():
-            if al.get("status") not in ("resolved",) and al.get("kind") in ("help_requested", "suspected_fall"):
-                self.resolve(al["id"])
-                resolved.append(al["id"])
+        resolved: list[dict] = []
         quiet_words = (HELP_RECEIVED, "This is now resolved.", "is on the way", "has arrived", "Did you fall")
-        quiet = self.wait_until(lambda: (not any(q in t for t in self.wrist.visible() for q in quiet_words)) or None,
-                                self.a.sos_idle_timeout, every=15)
-        self.step(f"{label}_face_quiet", quiet is not None, t0, resolved_alerts=len(resolved), waited_s=round(time.time() - t0, 1),
-                  visible=self.wrist.visible()[:6])
+
+        def settle():
+            for al in wrist_alerts(self.person_alerts(), self.person["id"]):
+                self.resolve(al["id"])
+                resolved.append({"id": al["id"], "kind": al.get("kind")})
+            return (not any(q in t for t in self.wrist.visible() for q in quiet_words)) or None
+
+        quiet = self.wait_until(settle, self.a.sos_idle_timeout, every=15)
+        kinds: dict[str, int] = {}
+        for r in resolved:
+            kinds[str(r["kind"])] = kinds.get(str(r["kind"]), 0) + 1
+        self.step(f"{label}_face_quiet", quiet is not None, t0, resolved_alerts=len(resolved), resolved_kinds=kinds,
+                  waited_s=round(time.time() - t0, 1), visible=self.wrist.visible()[:6])
 
     def extended(self, groups: list[str]) -> None:
         self.journey_settings()
@@ -2991,9 +3022,17 @@ class Smoke:
             if question and w.tap("I'm OK"):
                 answered = question
                 shown = w.wait_text("On the move today", 60)
+        extra = None
+        if shown is None:
+            # The line needs a whole minute of windows classified active, and passing runs show it only just
+            # ("about 1 min", run 48506196253); run 48511957138 fell short after six rounds on a loaded
+            # runner. The walk is played for three more rounds before the step fails: still the watch's own
+            # estimate from the same recording, given the time a slow emulator needs.
+            extra = self.replay_walking(console, walk, rounds=ACTIVITY_LINE_EXTRA_ROUNDS)
+            shown = w.wait_text("On the move today", 60)
         snap = w.snapshot("activity_line")
         self.step("activity_estimate_shown", shown is not None, t0, **replay, line=(shown or {}).get("text"),
-                  question_answered_first=answered, **snap)
+                  question_answered_first=answered, extra_replay=extra, **snap)
 
     def walking_recording(self) -> tuple[list, str | None]:
         """UCI HAR walking (accelerometer and gyroscope, 50 Hz), fetched with its pin; ([], why) on failure."""
@@ -3205,8 +3244,8 @@ class Smoke:
     def watch_log(self, lines: int = 600, keep: int = 40) -> list[str]:
         """The watch app's and the activity manager's recent log lines (what moved the screen)."""
         out = self.adb("logcat", "-d", "-t", str(lines), timeout=60, check=False)
-        words = ("care.ira", "MainActivity", "ActivityTaskManager", "IraOutbox", "IraUnpair", "Unpair", "AndroidRuntime")
-        return [ln.strip()[:240] for ln in out.splitlines() if any(k in ln for k in words)][-keep:]
+        words = ("care.ira", "MainActivity", "ActivityTaskManager", "IraOutbox", "IraUnpair", "IraMain", "Unpair", "AndroidRuntime")
+        return [ln.strip()[:240] for ln in out.splitlines() if any(k in ln for k in words) and not uiautomator_noise(ln)][-keep:]
 
     def journey_buttons(self) -> None:
         """Every button of the paired watch that no other group presses, each for its visible result: About

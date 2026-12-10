@@ -1029,3 +1029,94 @@ def test_talk_retries_checks_the_microphone_and_says_why():
     assert "TalkWords.notHeard(result.why)" in service
     manifest = (ROOT / "watch/app/src/main/AndroidManifest.xml").read_text()
     assert "android.speech.action.RECOGNIZE_SPEECH" in manifest and ".voice.SpeechScreenActivity" in manifest
+
+
+def test_the_watch_log_leaves_out_the_journeys_own_uiautomator_lines(smoke):
+    """Job 148846284675: the tail of the watch's log was all uiautomator start-ups, hiding why the unpair
+    warning closed. Those lines are left out; the app's and the activity manager's are kept."""
+    noise = "12-10 03:27:33.030  9195  9195 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<"
+    assert smoke.uiautomator_noise(noise)
+    assert smoke.uiautomator_noise("12-10 03:27:34.207  9195  9195 D AndroidRuntime: Shutting down VM")
+    # Negative controls: a crash of the app and the app's own lines stay.
+    assert not smoke.uiautomator_noise("12-10 03:27:35.000  4242  4242 E AndroidRuntime: FATAL EXCEPTION: main")
+    assert not smoke.uiautomator_noise("12-10 03:27:35.100  4242  4242 I IraMain: created restored=true")
+    assert not smoke.uiautomator_noise("12-10 03:27:35.200  4242  4242 I IraUnpair: closed: the watch is not paired")
+
+
+def test_the_activity_line_gets_more_walking_before_the_step_fails():
+    # Run 48511957138: six rounds fell short on a loaded runner; passing runs show the line only just
+    # ("about 1 min"). The walk is played for more rounds before activity_estimate_shown fails.
+    src = (ROOT / "scripts" / "emulator" / "watch_smoke.py").read_text(encoding="utf-8")
+    body = src[src.index("def journey_activity"):src.index("def walking_recording")]
+    assert "ACTIVITY_LINE_EXTRA_ROUNDS" in body and body.index("ACTIVITY_LINE_EXTRA_ROUNDS") < body.index('"activity_estimate_shown"')
+    assert "extra_replay=extra" in body
+    assert "ACTIVITY_LINE_EXTRA_ROUNDS = 3" in src
+
+
+# ── the face is quiet only when nothing the wrist shows as an SOS is open ─────────────────────────
+
+
+def test_the_journey_knows_every_kind_the_wrist_shows_as_an_sos(smoke):
+    # care/sos.py SOS_KINDS: a heart rate outside the range or a check-in with no answer draws
+    # "Help request received" on the face as a pressed Help does.
+    sos_src = (ROOT / "supracloud-jarvis" / "ira" / "care" / "sos.py").read_text(encoding="utf-8")
+    m = re.search(r"^SOS_KINDS = \(([^)]*)\)", sos_src, re.M)
+    server = tuple(re.findall(r'"([a-z_]+)"', m.group(1)))
+    assert tuple(smoke.WRIST_SOS_KINDS) == server
+    assert set(smoke.SOS_KINDS) < set(smoke.WRIST_SOS_KINDS)
+
+
+def test_wrist_alerts_picks_every_unresolved_alert_the_wrist_shows_as_an_sos(smoke):
+    pid = "p1"
+    alerts = [{"id": "H", "person_id": pid, "kind": "help_requested", "status": "open"},
+              {"id": "R", "person_id": pid, "kind": "heart_rate_outside_range", "status": "escalating"},
+              {"id": "N", "person_id": pid, "kind": "no_answer_no_movement", "status": "acknowledged"},
+              {"id": "done", "person_id": pid, "kind": "heart_rate_outside_range", "status": "resolved"},
+              {"id": "other", "person_id": "p2", "kind": "help_requested", "status": "open"},
+              {"id": "notice", "person_id": pid, "kind": "watch_unpaired", "status": "open"}]
+    assert [a["id"] for a in smoke.wrist_alerts(alerts, pid)] == ["H", "R", "N"]
+    # The narrower helper still names only Help and falls (the two the watch itself opens).
+    assert [a["id"] for a in smoke.sos_alerts(alerts, pid)] == ["H"]
+
+
+def test_quiet_face_resolves_an_alert_that_opens_while_it_waits(smoke, monkeypatch):
+    # Run 48522273383: the face read "Help request received" for 785 s with no Help or fall open; an alert of
+    # another kind had opened while the watch was offline. Resolved at each look, the face goes quiet.
+    from types import SimpleNamespace
+    monkeypatch.setattr(smoke.time, "sleep", lambda s: None)
+    obj = object.__new__(smoke.Smoke)
+    obj.a = SimpleNamespace(sos_idle_timeout=60)
+    obj.person = {"id": "p1"}
+    obj.steps = []
+    looks = {"n": 0}
+    server = [{"id": "R", "person_id": "p1", "kind": "heart_rate_outside_range", "status": "escalating"}]
+    resolved = []
+    obj.person_alerts = lambda: list(server)
+    obj.resolve = lambda alert_id: (resolved.append(alert_id), server.clear(), {"status": "resolved"})[-1]
+
+    def visible():
+        looks["n"] += 1
+        return [smoke.HELP_RECEIVED, "I'm OK"] if server or looks["n"] < 3 else ["All well", "I'm OK"]
+    obj.wrist = SimpleNamespace(visible=visible)
+    obj.step = lambda name, ok, t0, **info: obj.steps.append((name, ok, info)) or ok
+    obj.quiet_face("before_buttons")
+    name, ok, info = obj.steps[-1]
+    assert (name, ok) == ("before_buttons_face_quiet", True)
+    assert resolved == ["R"]
+    assert info["resolved_alerts"] == 1 and info["resolved_kinds"] == {"heart_rate_outside_range": 1}
+
+
+def test_quiet_face_still_fails_when_the_face_never_goes_quiet(smoke, monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setattr(smoke.time, "sleep", lambda s: None)
+    obj = object.__new__(smoke.Smoke)
+    obj.a = SimpleNamespace(sos_idle_timeout=0.2)
+    obj.person = {"id": "p1"}
+    obj.steps = []
+    obj.person_alerts = lambda: []
+    obj.resolve = lambda alert_id: {"status": "resolved"}
+    obj.wrist = SimpleNamespace(visible=lambda: [smoke.HELP_RECEIVED])
+    obj.step = lambda name, ok, t0, **info: obj.steps.append((name, ok, info)) or ok
+    obj.quiet_face("x")
+    name, ok, info = obj.steps[-1]
+    assert (name, ok) == ("x_face_quiet", False) and info["resolved_alerts"] == 0 and info["resolved_kinds"] == {}

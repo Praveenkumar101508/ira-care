@@ -387,6 +387,49 @@ def test_a_press_may_promise_a_selection_and_a_press_that_changed_nothing_is_tri
     assert "taps" in loop and "for taps in (1, 2):" in loop
 
 
+# --------------------------------------------------------------------------- D-142, My health reads Health Connect
+
+def _health_screen(**overrides):
+    p = _phone()
+    nodes = [{"resource-id": f"care.ira.family:id/health-tile-{k}", "text": ""} for k in p.SAMPLE]
+    nodes += [{"resource-id": "", "text": v} for v in p.SAMPLE.values()]
+    nodes += [{"resource-id": "care.ira.family:id/spo2-note", "text": "A wellness reading, not for medical use."}]
+    for k, v in overrides.items():
+        nodes = [n for n in nodes if n["text"] != p.SAMPLE[k]] + ([{"resource-id": "", "text": v}] if v else [])
+    return p, nodes
+
+
+def test_my_health_is_read_only_when_every_sample_reading_is_shown():
+    p, nodes = _health_screen()
+    assert p.health_tile_problems(nodes) == []
+    # Negative controls: a reading missing or wrong, the store or the permission screen shown, no SpO2 note.
+    p, nodes = _health_screen(steps="—")
+    assert p.health_tile_problems(nodes) == ["steps: '4,321 steps' not shown"]
+    p, nodes = _health_screen(spo2="96 %")
+    assert p.health_tile_problems(nodes) == ["spo2: '97 %' not shown"]
+    assert "health-ask shown" in p.health_tile_problems(nodes + [{"resource-id": "x:id/health-ask"}])
+    assert "health-no-store shown" in p.health_tile_problems(nodes + [{"resource-id": "x:id/health-no-store"}])
+    p, nodes = _health_screen()
+    assert p.health_tile_problems([n for n in nodes if "spo2-note" not in n["resource-id"]]) == ["no blood oxygen wellness note"]
+
+
+def test_the_health_connect_writer_writes_the_sample_the_journey_expects():
+    p = _phone()
+    kt = (ROOT / "scripts/emulator/hc-writer/src/main/java/care/ira/testdata/healthconnect/WriteActivity.kt").read_text(encoding="utf-8")
+    manifest = (ROOT / "scripts/emulator/hc-writer/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+    assert "count = 4321" in kt and "HeartRateRecord.Sample(end.minusSeconds(30), 72)" in kt
+    assert "beatsPerMinute = 58" in kt and "Percentage(97.0)" in kt
+    assert "end.minus(7, ChronoUnit.HOURS)" in kt and "end.minusSeconds(30 * 60)" in kt
+    for kind in p.HC_KINDS:
+        assert f"android.permission.health.WRITE_{kind}" in manifest
+    assert "READ_" not in manifest
+    # The family app asks for read access to the same kinds, and for nothing it could write with.
+    app = (ROOT / "mobile/app.json").read_text(encoding="utf-8")
+    for kind in p.HC_KINDS:
+        assert f"android.permission.health.READ_{kind}" in app
+    assert "android.permission.health.WRITE_" not in app
+
+
 def test_an_expired_journey_sign_in_is_renewed_once_and_the_call_made_again(monkeypatch, tmp_path):
     """Run 48473492626: the iOS sign-in took 1099 s, the journey's own coordinator token (15 min) expired,
     and the next API call failed with 401. The journey now signs in again, once, and repeats the call."""
@@ -435,3 +478,15 @@ def test_an_expired_journey_sign_in_is_renewed_once_and_the_call_made_again(monk
     state["valid"] = "gone"
     with pytest.raises(RuntimeError, match="401"):
         s.api("GET", "/x", None, h)
+
+
+def test_my_health_scrolls_to_back_and_confirms_the_home_screen_after_reading():
+    # Run 48535480377: after three swipes down the single tap on Back missed it, the app stayed on My health,
+    # and the carer's and both button sweeps' sign-ins failed on that screen.
+    src = (ROOT / "scripts" / "emulator" / "phone_smoke.py").read_text(encoding="utf-8")
+    body = src[src.index("    def my_health(self)"):src.index("    def go_home(self)")]
+    tail = body[body.index('self.step("health_connect_read"'):]
+    assert 'self.scroll_to_id("health-back"' in tail and tail.index('self.scroll_to_id("health-back"') < tail.index('self.tap_id("health-back")')
+    assert "self.go_home()" in tail and tail.index("self.go_home()") > tail.index('self.tap_id("health-back")')
+    go_home = src[src.index("    def go_home(self)"):src.index("    def person_tab_presses")]
+    assert 'find_id(nodes, "health-back")' in go_home

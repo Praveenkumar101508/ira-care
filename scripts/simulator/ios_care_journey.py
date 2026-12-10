@@ -93,6 +93,27 @@ def nodes_from_hierarchy(tree: dict) -> list[dict]:
     return out
 
 
+def end_of(node: dict | None) -> str | None:
+    """A point just inside the right-hand end of a field, "x,y", from its bounds "[x1,y1][x2,y2]"; None when
+    the field or its bounds are not known (the flow then types as before)."""
+    m = re.fullmatch(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", ((node or {}).get("bounds") or "").replace(" ", ""))
+    if not m:
+        return None
+    x1, y1, x2, y2 = (int(v) for v in m.groups())
+    if x2 - x1 < 30 or y2 <= y1:
+        return None
+    return f"{x2 - 12},{(y1 + y2) // 2}"
+
+
+def typing(rid: str, text: str, slow: bool, nodes: list[dict]) -> dict:
+    """A "type" step for a field, with the point at its right-hand end when the screen gave its place."""
+    step: dict = {"type": [rid, text], "slow": slow}
+    end = end_of(find_id(nodes, rid))
+    if end:
+        step["end"] = end
+    return step
+
+
 def _q(s: str) -> str:
     return json.dumps(s)   # YAML accepts JSON strings, which quotes every character safely
 
@@ -135,8 +156,14 @@ def flow(steps: list[dict], bundle_id: str = BUNDLE_ID) -> str:
             # password field).
             # The field has focus (and the keyboard is up) before anything is typed: on a slow runner the
             # text went nowhere and the field kept its placeholder (run 46231370925).
-            lines += into_view(rid) + ["- tapOn:", f"    id: {_q(rid)}", "- waitForAnimationToEnd:", "    timeout: 5000",
-                                       "- eraseText: 80"]
+            lines += into_view(rid) + ["- tapOn:", f"    id: {_q(rid)}", "- waitForAnimationToEnd:", "    timeout: 5000"]
+            # eraseText deletes backwards from the cursor, and the tap leaves the cursor where it landed: in
+            # the middle of what the field holds, the rest survived (run 48506196253: the carer's username
+            # became "praveen@example.com.com.com", then "Wrong username or password"). With the field's
+            # place known, a second tap at its right-hand end puts the cursor after everything first.
+            if s.get("end"):
+                lines += ["- tapOn:", f"    point: {_q(s['end'])}", "- waitForAnimationToEnd:", "    timeout: 2000"]
+            lines += ["- eraseText: 80"]
             chunks = list(text) if s.get("slow") else [text]
             lines += [f"- inputText: {_q(chunk)}" for chunk in chunks]
             lines += ["- pressKey: Enter"]
@@ -350,7 +377,7 @@ class Journey:
         email = login["email"]
         attempts = []
         for slow in (False, True, True):
-            typed = self.run([{"type": ["username", email], "slow": slow}])
+            typed = self.run([typing("username", email, slow, nodes)])
             # The typed text can take a moment to show in the hierarchy: wait for it, do not read once.
             nodes = self.wait_for(lambda n: (find_id(n, "username") or {}).get("text") == email, 10)
             shown = (find_id(nodes, "username") or {}).get("text")
@@ -366,7 +393,7 @@ class Journey:
         # one key at a time if the first try did not land.
         pw_attempts = []
         for slow in (False, True, True):
-            typed = self.run([{"type": ["password", login["password"]], "slow": slow}])
+            typed = self.run([typing("password", login["password"], slow, nodes)])
             nodes = self.wait_for(lambda n: not password_missing(find_id(n, "password")), 10)
             filled = not password_missing(find_id(nodes, "password"))
             pw_attempts.append({"slow": slow, "flow_ok": typed, "filled": filled})
@@ -407,8 +434,8 @@ class Journey:
             # (LoginScreen), and text set without the change event leaves it empty. Typing key by key
             # sends a change for every character.
             first_tap_enabled = (find_id(nodes, "sign-in") or {}).get("enabled")
-            retry: list[dict] = [{"type": ["username", login["email"]], "slow": True},
-                                 {"type": ["password", login["password"]], "slow": True},
+            retry: list[dict] = [typing("username", login["email"], True, nodes),
+                                 typing("password", login["password"], True, nodes),
                                  {"tap": "sign-in", "up": True}, {"dismiss_text": "Not Now"}]
             ok = self.run(retry)
             nodes = self.wait_for(lambda n: find_id(n, "tab-home") is not None or find_id(n, ws) is not None, self.a.ui_timeout)

@@ -83,4 +83,13 @@ class NoticesTest {
             assertTrue("Back for $flag", source.contains("BackHandler(enabled = $flag)"))
         }
     }
+
+    @Test
+    fun `the unpair warning and About survive a recreation of the activity`() {
+        // Job 148846284675: the unpair warning closed by itself, neither button pressed.
+        val source = File("src/main/java/care/ira/watch/ui/MainActivity.kt").readText()
+        assertTrue(source.contains("var unpairing by rememberSaveable { mutableStateOf(false) }"))
+        assertTrue(source.contains("var about by rememberSaveable { mutableStateOf(false) }"))
+        assertTrue(source.contains("Log.i(\"IraMain\", \"created restored="))
+    }
 }
