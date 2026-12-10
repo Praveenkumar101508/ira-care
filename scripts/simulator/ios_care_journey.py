@@ -169,6 +169,12 @@ class Journey:
     # recording
     def step(self, name: str, ok: bool, t0: float, **info) -> bool:
         rec = {"step": name, "ok": bool(ok), "seconds": round(time.time() - t0, 1), **info}
+        # How much of the step was Maestro (commands since the last step, and their seconds): where a
+        # slow journey spends its time.
+        calls, secs = getattr(self, "maestro_calls", 0), getattr(self, "maestro_seconds", 0.0)
+        seen = getattr(self, "maestro_seen", (0, 0.0))
+        rec["maestro"] = {"commands": calls - seen[0], "seconds": round(secs - seen[1], 1)}
+        self.maestro_seen = (calls, secs)
         if not ok and "screen" not in rec:
             # What was on screen when the step failed, in the job log: the artifacts cannot always be
             # fetched (run 46071161313's plan step failed with nothing to show why).
@@ -185,8 +191,28 @@ class Journey:
         return 0 if ok else 1
 
     # the device
+    def maestro_cmd(self, *args: str) -> list[str]:
+        """Maestro reinstalls its iOS test driver before every command unless told not to, and on the
+        hosted runner that is most of a command's time: run 48506189391's journey took 4370 s, and its
+        one-command launch step alone 87 s. The first command installs the driver; the ones after keep
+        it. A command that failed or did not answer has the next one install it again."""
+        cmd = [self.a.maestro, "--device", self.a.udid, args[0]]
+        if args[0] in ("test", "hierarchy") and not getattr(self, "reinstall_driver", True):
+            cmd.append("--no-reinstall-driver")
+        return cmd + list(args[1:])
+
     def maestro(self, *args: str, timeout: int = 300) -> subprocess.CompletedProcess:
-        return subprocess.run([self.a.maestro, "--device", self.a.udid, *args], capture_output=True, text=True, timeout=timeout)
+        t = time.time()
+        self.maestro_calls = getattr(self, "maestro_calls", 0) + 1
+        try:
+            r = subprocess.run(self.maestro_cmd(*args), capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            self.reinstall_driver = True
+            raise
+        finally:
+            self.maestro_seconds = getattr(self, "maestro_seconds", 0.0) + time.time() - t
+        self.reinstall_driver = r.returncode != 0
+        return r
 
     def run(self, steps: list[dict]) -> bool:
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as f:
