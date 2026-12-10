@@ -31,6 +31,17 @@ def test_a_refused_download_is_tried_again_and_can_then_pass(tmp_path):
     assert "-Dorg.gradle.internal.repository.max.retries=6" in log and "assembleDebug" in log
 
 
+def test_the_tries_after_a_refusal_read_maven_central_through_the_mirror(tmp_path):
+    rc, calls, log = _run(tmp_path, [(1, REFUSED), (1, REFUSED), (0, "BUILD SUCCESSFUL")])
+    assert (rc, calls) == (0, 3)
+    args = [line for line in log.splitlines() if line.startswith("args: ")]
+    assert "-I " not in args[0]
+    assert all("maven_central_mirror.init.gradle" in a for a in args[1:])
+    init = (ROOT / "scripts" / "ci" / "maven_central_mirror.init.gradle").read_text(encoding="utf-8")
+    assert "https://maven-central.storage-download.googleapis.com/maven2/" in init
+    assert "https://repo.maven.apache.org/maven2" in init
+
+
 def test_a_code_error_fails_at_once(tmp_path):
     rc, calls, log = _run(tmp_path, [(1, "e: Unresolved reference: foo\nBUILD FAILED"), (0, "BUILD SUCCESSFUL")])
     assert (rc, calls) == (1, 1)
