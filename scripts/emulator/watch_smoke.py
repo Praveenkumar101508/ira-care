@@ -2186,6 +2186,15 @@ class Smoke:
             shown = w.wait_text(line, self.a.ui_timeout)
             snap = w.snapshot("responder_arrived")
             self.step("responder_arrived_on_wrist", shown is not None, t0, expected=line, alert_status=ack.get("status"), **snap)
+            # G1: the watch tells the server what its face drew; the dashboard shows "Seen on the watch".
+            t0 = time.time()
+            seen: dict = {}
+            while time.time() - t0 < 30:
+                seen = (self.alert(alert["id"]).get("details") or {}).get("seen_on_watch") or {}
+                if {"on_the_way", "arrived"} <= set(seen):
+                    break
+                time.sleep(2)
+            self.step("seen_on_watch_reported", {"on_the_way", "arrived"} <= set(seen), t0, seen_on_watch=seen)
         t0 = time.time()
         closed = self.resolve(alert["id"])
         self.step("help_during_fall_resolved", closed.get("status") == "resolved", t0, status=closed.get("status"))

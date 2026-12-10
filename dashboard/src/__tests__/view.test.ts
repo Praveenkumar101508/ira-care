@@ -1,5 +1,5 @@
 import type { Alert, Checkin, Reading } from '@/lib/types';
-import { visitWindowProblem, alertWords, byDay, checkinCounts, isSampleAlert, isSampleDevice, isSampleReading, polyline, realWatchesFirst, series, watchNotes, sortAlerts, timeAgo, watchWords, worstOpenAlert } from '@/lib/view';
+import { visitWindowProblem, alertWords, byDay, checkinCounts, isSampleAlert, isSampleDevice, isSampleReading, polyline, realWatchesFirst, series, watchNotes, sortAlerts, timeAgo, watchWords, worstOpenAlert, seenOnWatchWords } from '@/lib/view';
 
 const base: Alert = {
   id: 'a', person_id: 'p1', kind: 'low_battery', severity: 'notice', status: 'open', opened_at: '2026-11-21T10:00:00Z',
@@ -186,4 +186,11 @@ test('the watch card says what the wrist knows (G2, G4, G5)', () => {
   ]);
   expect(watchNotes({ outbox_pending: 0, microphone_permission: true, talk_last_error: 'something_new' }, 'UTC'))
     .toEqual(['Talk last failed: an unexpected error']);
+});
+
+test('the watch states it drew are listed in order with their times (G1)', () => {
+  const details = { seen_on_watch: { on_the_way: '2026-12-10T16:09:00+00:00', received: '2026-12-10T16:07:30+00:00', asking: 'x' } };
+  expect(seenOnWatchWords({ details }, 'UTC')).toBe('Seen on the watch: help request received 16:07 · on the way 16:09');
+  expect(seenOnWatchWords({ details: {} }, 'UTC')).toBeNull();
+  expect(seenOnWatchWords({ details: { seen_on_watch: { arrived: 'not a time' } } }, 'UTC')).toBeNull();
 });

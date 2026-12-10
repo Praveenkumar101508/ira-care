@@ -289,3 +289,28 @@ export function watchNotes(device: Pick<Device, 'outbox_pending' | 'microphone_p
   }
   return out;
 }
+
+/** The SOS states the watch reports as drawn on its screen (G1, POST /devices/me/sos/seen). */
+const SEEN_WORDS: Record<string, string> = {
+  received: 'help request received', on_the_way: 'on the way', arrived: 'arrived', closed: 'resolved',
+};
+
+/**
+ * "Seen on the watch: help request received 16:07 · on the way 16:09", from the alert's
+ * details.seen_on_watch, in the order the states happen. Null when the watch has reported nothing,
+ * which may mean the screen never showed it or the watch could not say so.
+ */
+export function seenOnWatchWords(alert: Pick<Alert, 'details'>, timeZone?: string): string | null {
+  const seen = alert.details?.seen_on_watch;
+  if (!seen || typeof seen !== 'object') return null;
+  const parts = Object.keys(SEEN_WORDS)
+    .filter((k) => typeof (seen as Record<string, unknown>)[k] === 'string')
+    .map((k) => {
+      const t = new Date((seen as Record<string, string>)[k]);
+      if (Number.isNaN(t.getTime())) return null;
+      const hhmm = t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone });
+      return `${SEEN_WORDS[k]} ${hhmm}`;
+    })
+    .filter((x): x is string => x !== null);
+  return parts.length ? `Seen on the watch: ${parts.join(' · ')}` : null;
+}

@@ -154,6 +154,9 @@ data class SosStateDto(
 )
 
 @Serializable
+data class SosSeenBody(@SerialName("alert_id") val alertId: String, val state: String)
+
+@Serializable
 data class VisitStateDto(
     val state: String = "none",
     @SerialName("carer_name") val carerName: String? = null,
@@ -426,6 +429,10 @@ class CareApi(
     /** The wrist showed "[Name] is here" (109): the person saw it. */
     fun acknowledgeVisit(visitId: String): ApiOutcome<Unit> =
         post("/api/v1/care/devices/me/visits/$visitId/acknowledge", "{}").map { }
+
+    /** The SOS screen drew this state (G1): kept by the server for the dashboard's "Seen on the watch". */
+    fun sosSeen(alertId: String, state: String): ApiOutcome<Unit> =
+        post("/api/v1/care/devices/me/sos/seen", json.encodeToString(SosSeenBody(alertId, state))).map { }
 
     fun missed(checkinId: String): ApiOutcome<Unit> =
         post("/api/v1/care/devices/me/checkins/$checkinId/missed", "{}").map { }

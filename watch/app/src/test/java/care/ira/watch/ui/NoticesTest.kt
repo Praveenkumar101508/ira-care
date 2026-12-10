@@ -75,4 +75,12 @@ class NoticesTest {
         assertTrue(source.contains("Notices.read { assets.open(it) }"))
         assertTrue(source.contains("BackHandler(enabled = about)"))
     }
+
+    @Test
+    fun `back on every screen that opens over home returns home and never closes IRA`() {
+        val source = File("src/main/java/care/ira/watch/ui/MainActivity.kt").readText()
+        for (flag in listOf("about", "bloodOxygen", "testServer", "unpairing")) {
+            assertTrue("Back for $flag", source.contains("BackHandler(enabled = $flag)"))
+        }
+    }
 }
