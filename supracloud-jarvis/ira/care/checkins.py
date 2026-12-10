@@ -247,6 +247,14 @@ _LOW = re.compile(r"\b(sad|lonely|tired|not good|not great|unwell|poorly|rough|a
                   r"rotten|didn'?t sleep|couldn'?t sleep|not slept|hardly slept|so alone|all alone|feel alone)\b")  # hold-out C
 _GOOD = re.compile(r"\b(good|fine|well|great|ok|okay|lovely|happy|better|not bad|alright|all right)\b")
 _HELP = re.compile(r"\b(help|emergency|ambulance|can'?t get up|cant get up)\b")
+# "I do not need help" (the watch's Not OK words, 3b) is not a request for help. Only that exact
+# negation is set aside; any other "help" in the same answer still counts.
+_NO_HELP = re.compile(r"\b(i )?(do not|don'?t|dont) need (any )?help\b")
+# "I am not OK" on an ordinary question: said plainly, recorded plainly (G7). Never a reason on its own
+# to raise an alert; the safety question has its own reader (read_safety_answer).
+_NOT_OK = re.compile(r"\b(i am|i'?m|im) not (ok|okay|well|fine|alright|all right)\b")
+#: The signal the overview looks for (care/overview.py).
+NOT_OK_SIGNAL = "said they are not OK"
 
 
 # ── Reading an answer about a dose: conservative by design ───────────────────
@@ -480,7 +488,10 @@ def summarise_answer(kind: str, text: str, *, subject: Optional[str] = None,
         signals.append("mentioned pain or discomfort")
     if _LOW.search(lowered):
         signals.append("sounded low")
-    if _HELP.search(lowered):
+    help_words = _NO_HELP.sub(" ", lowered)
+    if _NOT_OK.search(lowered):
+        signals.append(NOT_OK_SIGNAL)
+    if _HELP.search(help_words):
         signals.append("asked for help")
     said = ""
     dose = ""
@@ -495,6 +506,8 @@ def summarise_answer(kind: str, text: str, *, subject: Optional[str] = None,
     what = subject or ("a meal" if kind == "meal" else "medication")
     if kind in ("medication", "meal"):
         base = yes_no_summary(kind, said, subject, dose=dose)
+    elif NOT_OK_SIGNAL in signals and not _HELP.search(help_words):
+        base = "Said they are not OK and do not want help." if _NO_HELP.search(lowered) else "Said they are not OK."
     elif _GOOD.search(lowered) and not signals:
         base = "Said they were doing well."
     else:
@@ -503,9 +516,10 @@ def summarise_answer(kind: str, text: str, *, subject: Optional[str] = None,
         base = {"mood": "Answered about how they feel.", "pain": "Answered about aches and pain.",
                 "plans": "Answered about their plans.", "wellbeing": "Answered about how they are doing."
                 }.get(kind, "Gave an answer.")
-    summary = base if not signals else f"{base} ({'; '.join(signals)})"
+    shown = [sig for sig in signals if not (sig == NOT_OK_SIGNAL and base.startswith("Said they are not OK"))]
+    summary = base if not shown else f"{base} ({'; '.join(shown)})"
     return AnswerReading(summary=summary[:400], said=said, signals=tuple(signals),
-                         asked_for_help=bool(_HELP.search(lowered)), dose=dose)
+                         asked_for_help=bool(_HELP.search(help_words)), dose=dose)
 
 
 def yes_no_summary(kind: str, said: str, subject: Optional[str] = None, *, dose: str = "") -> str:

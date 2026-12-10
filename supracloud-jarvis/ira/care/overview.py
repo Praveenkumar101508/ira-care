@@ -6,7 +6,8 @@ Four lists, each a plain statement of fact from the record, never a judgement:
                    acknowledged alert whose follow-up deadline has passed, or no
                    check-in answered today after the usual wake time, or IRA still asking
                    them whether they are all right (a fall countdown or an ask-first check,
-                   status `asking`), with the time left before help goes out
+                   status `asking`), with the time left before help goes out, or whose
+                   latest answer in the last day said they are not OK (G7)
     visits         today's visits that are late or missed, and the ones due within
                    the next two hours
     alerts         every open, escalating or acknowledged alert, oldest first, with
@@ -20,6 +21,15 @@ import datetime as dt
 from typing import Optional
 
 from . import checkins as rules
+
+
+#: How care/checkins.py summarises a "not OK" answer (NOT_OK_SIGNAL).
+NOT_OK_SUMMARY = "Said they are not OK"
+
+
+def not_ok_reason(answered_at: dt.datetime, timezone: Optional[str]) -> str:
+    """'said they are not OK at 16:05', the time in the person's own time zone."""
+    return f"said they are not OK at {rules.local_now(answered_at, timezone or 'UTC'):%H:%M}"
 
 
 def _iso(v):
@@ -125,6 +135,14 @@ async def build(conn, now: Optional[dt.datetime] = None, *, visible: Optional[se
         if local >= deadline and p["id"] not in answered_today:
             quiet_people.append(p["id"])
 
+    # The latest answer to an ordinary question in the last day said "not OK" (the watch's Not OK button, or
+    # in words): the overview says so with the time, in the person's own time zone (G7). A later answer clears it.
+    not_ok = {r["person_id"]: r["answered_at"] for r in await conn.fetch(
+        "SELECT DISTINCT ON (person_id) person_id, answered_at, answer_summary FROM care_checkins "
+        "WHERE status = 'answered' AND answered_at >= $1 AND question_kind <> 'safety' "
+        "ORDER BY person_id, answered_at DESC", now - dt.timedelta(hours=24))
+        if (r["answer_summary"] or "").startswith(NOT_OK_SUMMARY)}
+
     attention = []
     for p in people:
         reasons = []
@@ -143,6 +161,8 @@ async def build(conn, now: Optional[dt.datetime] = None, *, visible: Optional[se
         # (found when the sample test ran after 09:00 UTC, past the default wake time plus its grace).
         if p["id"] in quiet_people and p["id"] not in sample_people:
             reasons.append("no check-in answered since the usual wake time")
+        if p["id"] in not_ok and p["id"] not in sample_people:
+            reasons.append(not_ok_reason(not_ok[p["id"]], p["timezone"]))
         if reasons:
             attention.append({"person_id": str(p["id"]), "person_name": name(p["id"]), "reasons": reasons})
 
@@ -155,4 +175,4 @@ async def build(conn, now: Optional[dt.datetime] = None, *, visible: Optional[se
             "visits": visits, "alerts": alerts, "stale_watches": stale}
 
 
-__all__ = ["build"]
+__all__ = ["build", "not_ok_reason", "NOT_OK_SUMMARY"]
