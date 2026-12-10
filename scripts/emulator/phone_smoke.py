@@ -80,6 +80,14 @@ CARER_PRESSES: list[tuple] = [
 #: Controls under a long list, with the flings it takes to reach them: the licences Back button is below 1,157
 #: paragraphs of notices (mobile/assets/legal/THIRD_PARTY_NOTICES.json), far beyond four swipes (run 48198865088).
 FAR_DOWN: dict[str, int] = {"licences-back": 120}
+#: The test-only writer app (scripts/emulator/hc-writer) and the sample it puts in Health Connect, as the "My health"
+#: tiles show it (mobile/src/health/health.ts valueWords). Change WriteActivity.kt with it.
+HC_WRITER = "care.ira.testdata.healthconnect"
+HC_KINDS = ("STEPS", "HEART_RATE", "RESTING_HEART_RATE", "SLEEP", "OXYGEN_SATURATION", "EXERCISE")
+SAMPLE: dict[str, str] = {
+    "steps": "4,321 steps", "active_minutes": "30 min", "sleep_minutes": "7 h 0 min",
+    "heart_rate": "72 bpm", "resting_heart_rate": "58 bpm", "spo2": "97 %",
+}
 #: What the sign-in screen must show (mobile/src/screens/LoginScreen.tsx).
 SIGN_IN_TEXT = "Sign in with the account your care circle gave you."
 
@@ -137,6 +145,25 @@ RECOGNISER_MODEL_DIR = "/sdcard/Android/data/com.elishaazaria.sayboard/files/Mod
 #: What a recording would be saved as. The app keeps none (expo-speech-recognition, persist off).
 AUDIO_SUFFIXES = (".wav", ".m4a", ".aac", ".amr", ".3gp", ".ogg", ".opus", ".pcm", ".mp3", ".webm", ".flac")
 
+
+
+def health_tile_problems(nodes: list[dict]) -> list[str]:
+    """What "My health" gets wrong against the Health Connect sample: a missing tile, a missing value, the
+    blood oxygen wellness note missing, or a screen saying the store or the permission is not there."""
+    problems = []
+    for gone in ("health-no-store", "health-ask"):
+        if find_id(nodes, gone) is not None:
+            problems.append(f"{gone} shown")
+    for kind, words in SAMPLE.items():
+        tile = [x for x in nodes if x.get("resource-id", "").split("/")[-1] == f"health-tile-{kind}"]
+        if not tile:
+            problems.append(f"no {kind} tile")
+            continue
+        if not has_text(nodes, words):
+            problems.append(f"{kind}: {words!r} not shown")
+    if find_id(nodes, "spo2-note") is None:
+        problems.append("no blood oxygen wellness note")
+    return problems
 
 def package_uid(dumpsys_package: str) -> str | None:
     """The app id (userId=10123) from `dumpsys package <name>`."""
@@ -633,6 +660,8 @@ class PhoneSmoke:
                           screens=[{"at": round(x["at"], 1), "sentences": len(x["ira"])} for x in seen][:40])
             if voice:
                 self.check_voice(voice)
+            if a.hc_writer_apk:
+                self.my_health()
             self.sign_out_app()
 
         # 9. The carer signs in: the carer's home, none of the family experience.
@@ -655,13 +684,59 @@ class PhoneSmoke:
             self.press_everything("wearer", WEARER_PRESSES)
             self.sign_out_app()
 
+    def my_health(self) -> None:
+        """8b. Patient mode reads Health Connect (D-142): the writer app puts the sample in the emulator's Health
+        Connect (Android 14 and later), the family app is given read access as the person would give it, and
+        the wearer's "My health" shows each reading. Test data only; the family app itself never writes."""
+        a, t0 = self.a, time.time()
+        sdk = int((self.adb("shell", "getprop", "ro.build.version.sdk").strip() or "0"))
+        if sdk < 34:
+            print(json.dumps({"note": f"health_connect_read not checked: API {sdk} has no built-in Health Connect"}), flush=True)
+            return
+        r = subprocess.run([a.adb, "-s", a.serial, "install", "-r", a.hc_writer_apk], capture_output=True, text=True, timeout=600)
+        for kind in HC_KINDS:
+            self.adb("shell", "pm", "grant", HC_WRITER, f"android.permission.health.WRITE_{kind}")
+            self.adb("shell", "pm", "grant", PACKAGE, f"android.permission.health.READ_{kind}")
+        self.adb("logcat", "-c")
+        self.adb("shell", "am", "start", "-W", "-n", f"{HC_WRITER}/.WriteActivity", timeout=120)
+        wrote = ""
+        for _ in range(30):
+            wrote = " ".join(ln for ln in self.adb("logcat", "-d", "-s", "IRA_HC_WRITER:*").splitlines() if "IRA_HC_WRITER" in ln)
+            if "wrote" in wrote or "failed" in wrote:
+                break
+            time.sleep(1)
+        self.adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
+        self.go_home()
+        opened = self.scroll_to_id("home-health") and self.tap_id("home-health")
+        # The readings arrive after the screen; the tiles run below the fold, so the whole screen is gathered.
+        nodes = self.wait_for(lambda n: has_text(n, SAMPLE["steps"]) or find_id(n, "health-no-store") is not None
+                              or find_id(n, "health-ask") is not None, a.ui_timeout) if opened else self.dump()
+        seen = list(nodes)
+        for _ in range(3 if opened else 0):
+            self.adb("shell", "input", "swipe", "540", "1700", "540", "900", "400")
+            time.sleep(1.5)
+            seen += self.dump()
+        nodes = seen
+        problems = ([] if r.returncode == 0 else ["writer not installed"]) + \
+            ([] if "wrote 6" in wrote else [f"writer: {wrote[-200:] or 'no log line'}"]) + \
+            ([] if opened else ["My health not opened"]) + health_tile_problems(nodes)
+        self.step("health_connect_read", not problems, t0, missing=problems, api_level=sdk, writer=wrote[-200:],
+                  shown=visible_text(nodes)[:40], screenshot=self.shot("my_health"))
+        # Back is the last row of the screen: scrolled to before it is tapped, and the home screen confirmed.
+        # Run 48535480377: one tap at wherever Back had been missed it, the app stayed on My health, and the
+        # three sign-ins after this step failed on that screen.
+        if not (self.scroll_to_id("health-back", swipes=8) and self.tap_id("health-back")):
+            print(json.dumps({"note": "health-back not found after My health; going home another way"}), flush=True)
+        self.go_home()
+
     def go_home(self) -> bool:
         """Back to a screen with the tab bar: the app's own Back button first, then the system key."""
         for _ in range(5):
             nodes = self.dump()
             if find_id(nodes, "tab-home") is not None:
                 return True
-            back = find(nodes, text="Back") or find(nodes, desc_prefix="Back") or find_id(nodes, "settings-back") or find_id(nodes, "licences-back")
+            back = (find(nodes, text="Back") or find(nodes, desc_prefix="Back") or find_id(nodes, "settings-back")
+                    or find_id(nodes, "licences-back") or find_id(nodes, "health-back"))
             if back is not None:
                 self.adb("shell", "input", "tap", *map(str, centre(back)))
             elif not self.app_in_front():
@@ -1095,6 +1170,8 @@ def main(argv=None) -> int:
     ap.add_argument("--api-only", action="store_true", help="no device: play the server side of the journey")
     ap.add_argument("--tts-apk", default=None, help="test only: an open speech engine APK (C-13.a)")
     ap.add_argument("--recogniser-apk", default=None, help="test only: an open speech recogniser APK (C-13.b)")
+    ap.add_argument("--hc-writer-apk", default=None, help="test only: scripts/emulator/hc-writer's APK, which writes "
+                    "sample readings into Health Connect for the My health step (API 34 and later)")
     ap.add_argument("--recogniser-model", default=None, help="test only: a Vosk model .zip for that recogniser (C-13.b)")
     a = ap.parse_args(argv)
     if a.api_only:
