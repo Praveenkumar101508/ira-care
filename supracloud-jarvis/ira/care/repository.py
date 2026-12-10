@@ -475,11 +475,18 @@ async def record_report(principal: Principal, device: dict, report: dict, *, sou
                    battery_percent = COALESCE($2, battery_percent),
                    on_wrist = COALESCE($3, on_wrist),
                    background_sensor_permission = COALESCE($4, background_sensor_permission),
-                   app_version = COALESCE($5, app_version)
+                   app_version = COALESCE($5, app_version),
+                   outbox_pending = COALESCE($6, outbox_pending),
+                   microphone_permission = COALESCE($7, microphone_permission),
+                   talk_last_error = COALESCE($8, talk_last_error),
+                   talk_last_error_at = CASE WHEN $8::text IS NULL THEN talk_last_error_at
+                                             WHEN $8::text = '' THEN NULL ELSE COALESCE($9, NOW()) END
              WHERE id = $1
             """,
             device["id"], report.get("battery_percent"), report.get("on_wrist"),
-            report.get("background_sensor_permission"), report.get("app_version"))
+            report.get("background_sensor_permission"), report.get("app_version"),
+            report.get("outbox_pending"), report.get("microphone_permission"),
+            report.get("talk_last_error"), report.get("talk_last_error_at"))
         # Every batch is checked as it arrives, day and night (care/continuous.py).
         asked = await evaluate_arrivals(conn, device["person_id"], now=report.get("now"))
     out = {"accepted": len(readings), "stored": inserted}
@@ -997,6 +1004,7 @@ async def person_status(conn, person_id: uuid.UUID) -> Optional[dict[str, Any]]:
     # A real watch first; the seed's sample watch, if still paired, after it and marked as sample.
     devices = [dict(r) for r in await conn.fetch(
         "SELECT id, platform, model, app_version, status, battery_percent, on_wrist, background_sensor_permission, "
+        "outbox_pending, microphone_permission, talk_last_error, talk_last_error_at, "
         "last_sync_at, last_seen_at FROM care_devices WHERE person_id = $1 AND status = 'paired' "
         "ORDER BY (app_version = $2), last_sync_at DESC NULLS LAST", person_id, sample_data.SAMPLE_APP_VERSION)]
     for d in devices:

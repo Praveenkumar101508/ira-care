@@ -284,3 +284,29 @@ async def test_erasing_a_person_leaves_only_the_access_log(client, families, poo
         for k in ("app.tenant_id", "app.workspace_id"):
             await conn.execute(f"SELECT set_config('{k}','',false)")
     assert devices == 0 and log >= 2
+
+
+async def test_the_watch_reports_its_outbox_microphone_and_talk_failure(client, families):
+    """G2, G4, G5 (migration 126): what the wrist knows reaches the watch card. A report without
+    the fields keeps the last values; an empty Talk error clears it; an unknown error is refused."""
+    fam = families["a"]
+    person = await _setup_person(client, fam)
+    paired, token = await _pair(client, fam, person)
+    h = {"X-Device-Token": token}
+    at = "2026-12-10T16:05:00+00:00"
+    r = await client.post(f"{C}/devices/me/report", json={
+        "outbox_pending": 1, "microphone_permission": False, "talk_last_error": "microphone_permission_off",
+        "talk_last_error_at": at}, headers=h)
+    assert r.status_code == 200, r.text
+    client.act_as(fam, "member", "member")
+    d = (await client.get(f"{C}/people/{person['id']}/status")).json()["devices"][0]
+    assert (d["outbox_pending"], d["microphone_permission"], d["talk_last_error"]) == (1, False, "microphone_permission_off")
+    assert dt.datetime.fromisoformat(d["talk_last_error_at"]) == dt.datetime.fromisoformat(at)
+    r = await client.post(f"{C}/devices/me/report", json={"battery_percent": 50}, headers=h)
+    d = (await client.get(f"{C}/people/{person['id']}/status")).json()["devices"][0]
+    assert (d["outbox_pending"], d["microphone_permission"], d["talk_last_error"]) == (1, False, "microphone_permission_off")
+    r = await client.post(f"{C}/devices/me/report", json={"outbox_pending": 0, "talk_last_error": ""}, headers=h)
+    d = (await client.get(f"{C}/people/{person['id']}/status")).json()["devices"][0]
+    assert (d["outbox_pending"], d["talk_last_error"], d["talk_last_error_at"]) == (0, "", None)
+    r = await client.post(f"{C}/devices/me/report", json={"talk_last_error": "rm -rf"}, headers=h)
+    assert r.status_code == 422

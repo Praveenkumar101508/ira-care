@@ -32,6 +32,13 @@ data class DeviceReport(
     @SerialName("on_wrist") val onWrist: Boolean? = null,
     @SerialName("background_sensor_permission") val backgroundSensorPermission: Boolean? = null,
     @SerialName("app_version") val appVersion: String? = null,
+    /** G2: urgent events (Help, a fall) still waiting in the outbox for the server's answer. */
+    @SerialName("outbox_pending") val outboxPending: Int? = null,
+    /** G5: whether Talk can hear the person. */
+    @SerialName("microphone_permission") val microphonePermission: Boolean? = null,
+    /** G4: Talk's last failure (TalkFailure.code), and when, as an ISO time. */
+    @SerialName("talk_last_error") val talkLastError: String? = null,
+    @SerialName("talk_last_error_at") val talkLastErrorAt: String? = null,
 )
 
 @Serializable

@@ -1041,3 +1041,13 @@ def test_the_watch_log_leaves_out_the_journeys_own_uiautomator_lines(smoke):
     assert not smoke.uiautomator_noise("12-10 03:27:35.000  4242  4242 E AndroidRuntime: FATAL EXCEPTION: main")
     assert not smoke.uiautomator_noise("12-10 03:27:35.100  4242  4242 I IraMain: created restored=true")
     assert not smoke.uiautomator_noise("12-10 03:27:35.200  4242  4242 I IraUnpair: closed: the watch is not paired")
+
+
+def test_the_activity_line_gets_more_walking_before_the_step_fails():
+    # Run 48511957138: six rounds fell short on a loaded runner; passing runs show the line only just
+    # ("about 1 min"). The walk is played for more rounds before activity_estimate_shown fails.
+    src = (ROOT / "scripts" / "emulator" / "watch_smoke.py").read_text(encoding="utf-8")
+    body = src[src.index("def journey_activity"):src.index("def walking_recording")]
+    assert "ACTIVITY_LINE_EXTRA_ROUNDS" in body and body.index("ACTIVITY_LINE_EXTRA_ROUNDS") < body.index('"activity_estimate_shown"')
+    assert "extra_replay=extra" in body
+    assert "ACTIVITY_LINE_EXTRA_ROUNDS = 3" in src

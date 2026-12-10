@@ -1,0 +1,19 @@
+// Used by gradle_retry.sh once Maven Central has refused a download: every repository that points at Maven
+// Central (repo.maven.apache.org, also what mavenCentral() is) is pointed at Google's public mirror of it
+// instead, which serves the same artifacts (run 48474200847: three tries 90 s apart all got HTTP 429 for one
+// jar). Gradle still checks every artifact against the verification metadata or lockfiles a project keeps.
+def MIRROR = "https://maven-central.storage-download.googleapis.com/maven2/"
+def central = { r ->
+    if (r instanceof MavenArtifactRepository && r.url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
+        r.url = MIRROR
+    }
+}
+beforeSettings { s ->
+    s.pluginManagement.repositories.all(central)
+    s.dependencyResolutionManagement.repositories.all(central)
+    s.buildscript.repositories.all(central)
+}
+allprojects { p ->
+    p.buildscript.repositories.all(central)
+    p.repositories.all(central)
+}
