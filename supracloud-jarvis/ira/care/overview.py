@@ -4,7 +4,9 @@ Four lists, each a plain statement of fact from the record, never a judgement:
 
     attention      people with an alert awaiting a response (open or escalating), or an
                    acknowledged alert whose follow-up deadline has passed, or no
-                   check-in answered today after the usual wake time
+                   check-in answered today after the usual wake time, or IRA still asking
+                   them whether they are all right (a fall countdown or an ask-first check,
+                   status `asking`), with the time left before help goes out
     visits         today's visits that are late or missed, and the ones due within
                    the next two hours
     alerts         every open, escalating or acknowledged alert, oldest first, with
@@ -22,6 +24,20 @@ from . import checkins as rules
 
 def _iso(v):
     return v.isoformat() if isinstance(v, dt.datetime) else v
+
+
+def asking_reason(alert: dict, now: dt.datetime) -> str:
+    """The overview's words for an alert IRA is still asking about: what, and when help goes out."""
+    what = ("IRA is asking whether they are all right after a possible fall" if alert["kind"] == "suspected_fall"
+            else "IRA is asking whether they are OK")
+    due = alert.get("next_action_at")
+    if due is None:
+        return f"{what}: no answer yet"
+    left = int((due - now).total_seconds())
+    if left <= 0:
+        return f"{what}: no answer, help is going out now"
+    return f"{what}: no answer yet, help goes out in {left} s" if left < 120 else \
+        f"{what}: no answer yet, help goes out in {left // 60} min"
 
 
 async def build(conn, now: Optional[dt.datetime] = None, *, visible: Optional[set] = None) -> dict:
@@ -57,6 +73,12 @@ async def build(conn, now: Optional[dt.datetime] = None, *, visible: Optional[se
             a[k] = _iso(a[k])
         a["id"], a["person_id"] = str(a["id"]), str(a["person_id"])
         a.pop("arrivals", None)
+
+    # Asked first and not yet answered (D-092, round 3): nobody has been told yet, but a carer looking at
+    # the overview should see that IRA is asking, and how long is left before help goes out (G3).
+    asking = [dict(r) for r in await conn.fetch(
+        "SELECT a.person_id, a.kind, a.next_action_at FROM care_alerts a JOIN care_people p ON p.id = a.person_id "
+        "WHERE p.status = 'active' AND a.status = 'asking' ORDER BY a.opened_at")]
 
     visits = [dict(r) for r in await conn.fetch(
         "SELECT v.id, v.person_id, v.carer_name, v.planned_start, v.planned_end, v.status, v.arrived_at FROM care_visits v "
@@ -109,6 +131,10 @@ async def build(conn, now: Optional[dt.datetime] = None, *, visible: Optional[se
         mine = [a for a in alerts if a["person_id"] == str(p["id"]) and not a["sample"]]
         if any(a["awaiting_response"] for a in mine):
             reasons.append("an alert is waiting for someone")
+        for a in asking:
+            if a["person_id"] != p["id"] or p["id"] in sample_people:
+                continue
+            reasons.append(asking_reason(a, now))
         if any(a["follow_up_overdue"] for a in mine):
             reasons.append("a responder said they were coming and has not arrived")
         if any(v["person_id"] == str(p["id"]) and v["state"] == "overdue" for v in visits):
