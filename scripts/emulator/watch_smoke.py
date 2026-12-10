@@ -551,7 +551,7 @@ def caption_node(nodes: list[dict]) -> dict | None:
 
 def main_line_above(nodes: list[dict], caption: dict | None) -> dict | None:
     """C-25.a: the face's main line, shown in the same dump as the caption, above it and not overlapping it
-    (the caption sits under the main line and never replaces it). None when there is no caption, or no such line."""
+    (the caption sits under the main line, below I'm OK and Help so they never move, and never replaces it). None when there is no caption, or no such line."""
     cb = bounds_of(caption) if caption else None
     if cb is None:
         return None
