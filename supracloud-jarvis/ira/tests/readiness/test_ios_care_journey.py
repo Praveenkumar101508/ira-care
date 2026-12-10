@@ -128,7 +128,7 @@ def _sign_in_journey(j, screens):
     jr.server = SimpleNamespace(creds={"workspace_id": "w1"})
     jr.ran, jr.steps_seen = [], []
     jr.nodes = lambda: screens.pop(0) if len(screens) > 1 else screens[0]
-    jr.wait_for = lambda check, seconds: jr.nodes()
+    jr.wait_for = lambda check, seconds, nodes=None: nodes if nodes is not None else jr.nodes()
     jr.run = lambda steps: jr.ran.append(steps) or True
     jr.shot = lambda name: name
     jr.step = lambda name, ok, t0, **kw: jr.steps_seen.append((name, ok)) or ok
@@ -150,13 +150,14 @@ def test_a_sign_in_tap_that_did_not_take_is_tried_once_more_with_both_fields_typ
     # Run 46150368809: both fields filled, the tap did not take. Run 48483132933: both fields showed their
     # text but the app sent no sign-in, so both are typed again one key at a time before the second tap.
     filled = _sign_in_screen("•" * 20)
-    jr = _sign_in_journey(j, [filled] * 5 + [HOME])
+    jr = _sign_in_journey(j, [filled] * 3 + [HOME])   # the form, both fields typed, still the form, home
     assert jr.sign_in(LOGIN, "family") is True
-    assert len(jr.ran) == 4, "typed username, typed password, first tap, then the retry"
+    assert len(jr.ran) == 3, "typed both fields, first tap, then the retry"
     retry = jr.ran[-1]
     assert retry[:3] == [{"type": ["username", LOGIN["email"]], "slow": True},
                          {"type": ["password", LOGIN["password"]], "slow": True},
                          {"tap": "sign-in", "up": True}]
+    assert retry[-1] == {"wait_visible": "tab-home", "seconds": 0}, "the retry waits for home in the same command"
 
 
 def test_the_sign_in_buttons_enabled_state_is_read_from_the_hierarchy(j):
@@ -170,7 +171,7 @@ def test_the_sign_in_buttons_enabled_state_is_read_from_the_hierarchy(j):
 def test_a_password_that_did_not_land_is_typed_again_before_sign_in(j):
     # Runs 46142872577 and 46619199250: the password field still read "Password" after typing.
     empty, filled = _sign_in_screen("Password"), _sign_in_screen("•" * 20)
-    jr = _sign_in_journey(j, [filled, filled, filled, empty, filled, HOME])   # sheet, form, username, password x2, home
+    jr = _sign_in_journey(j, [filled, empty, filled, HOME])   # the form, both typed (password missing), password again, home
     assert jr.sign_in(LOGIN, "family") is True
     typed = [s for steps in jr.ran for s in steps if s.get("type", [None])[0] == "password"]
     assert typed == [{"type": ["password", LOGIN["password"]], "slow": False},
@@ -344,6 +345,87 @@ def test_sign_in_passes_each_fields_end_point(j):
     filled = [{"resource-id": "sign-in", "text": "Sign in"},
               {"resource-id": "username", "text": LOGIN["email"], "bounds": "[20,300][370,344]"},
               {"resource-id": "password", "text": "•" * 20, "bounds": "[20,360][370,404]"}]
-    jr = _sign_in_journey(j, [filled] * 4 + [HOME])
+    jr = _sign_in_journey(j, [filled] * 2 + [HOME])
     assert jr.sign_in(LOGIN, "family") is True
-    assert jr.ran[0][0]["end"] == "358,322" and jr.ran[1][0]["end"] == "358,382"
+    assert jr.ran[0][0]["end"] == "358,322" and jr.ran[0][1]["end"] == "358,382"
+
+
+# ── fewer commands per sign-in (run 149245482859: the wearer's took 11 commands and 694 s) ──────────────
+
+def test_a_clean_sign_in_is_two_commands_and_three_screen_reads(j):
+    filled = _sign_in_screen("•" * 20)
+    reads = []
+    jr = _sign_in_journey(j, [filled, filled, HOME])
+    inner = jr.nodes
+    jr.nodes = lambda: reads.append(1) or inner()
+    assert jr.sign_in(LOGIN, "wearer") is True and jr.steps_seen == [("wearer_signed_in", True)]
+    assert len(jr.ran) == 2, "both fields typed in one command, then Sign in with the wait for home"
+    assert len(reads) == 3, "the form (which also answers the password sheet), both fields landed, home"
+    assert jr.ran[0] == [{"type": ["username", LOGIN["email"]], "slow": False},
+                         {"type": ["password", LOGIN["password"]], "slow": False}]
+    assert jr.ran[1][-2:] == [{"dismiss_text": "Not Now"}, {"wait_visible": "tab-home", "seconds": 0}]
+
+
+def test_a_username_that_did_not_land_with_the_password_is_typed_again_on_its_own_key_by_key(j):
+    wrong = [{"resource-id": "sign-in", "text": "Sign in"}, {"resource-id": "username", "text": "sravani@example.com.com"},
+             {"resource-id": "password", "text": "•" * 20}]
+    right = _sign_in_screen("•" * 20)
+    jr = _sign_in_journey(j, [right, wrong, right, HOME])   # the form, both typed (username wrong), username again, home
+    assert jr.sign_in(LOGIN, "wearer") is True
+    assert jr.ran[1] == [{"type": ["username", LOGIN["email"]], "slow": True}], "the username alone, one key at a time"
+    assert not any(s.get("type", [None])[0] == "password" for s in jr.ran[1]), "the password had landed and is left alone"
+    assert {"tap": "sign-in", "up": True} in jr.ran[2]
+
+
+def test_negative_control_a_username_that_never_lands_fails_after_the_combined_and_two_single_tries(j):
+    wrong = [{"resource-id": "sign-in", "text": "Sign in"}, {"resource-id": "username", "text": "sravani@example.com.com"},
+             {"resource-id": "password", "text": "•" * 20}]
+    jr = _sign_in_journey(j, [wrong])
+    assert jr.sign_in(LOGIN, "wearer") is False and jr.steps_seen == [("wearer_signed_in", False)]
+    assert len(jr.ran) == 3 and not any({"tap": "sign-in", "up": True} in steps for steps in jr.ran)
+
+
+def test_a_wait_inside_a_flow_is_maestros_own_optional_wait_in_milliseconds(j):
+    cmds = yaml.safe_load(j.flow([{"tap": "sign-in"}, {"wait_visible": "tab-home", "seconds": 45.0}]).split("---\n")[1])
+    assert cmds[-1] == {"extendedWaitUntil": {"visible": {"id": "tab-home"}, "timeout": 45000, "optional": True}}
+
+
+def test_sign_out_waits_for_the_sign_in_screen_inside_its_own_command(j):
+    from types import SimpleNamespace
+    jr = object.__new__(j.Journey)
+    jr.a = SimpleNamespace(ui_timeout=45.0)
+    jr.ran = []
+    settings = [{"resource-id": "tab-settings"}]
+    jr.nodes = lambda: settings
+    jr.answer_password_sheet = lambda nodes=None: settings
+    jr.run = lambda steps: jr.ran.append(steps) or True
+    jr.wait_for = lambda check, seconds, nodes=None: [{"resource-id": "sign-in"}]
+    jr.sign_out()
+    assert jr.ran[-1][-2:] == [{"tap": "sign-out"}, {"wait_visible": "sign-in", "seconds": 45.0}]
+
+
+def test_a_screen_already_read_is_the_waits_first_look(j, monkeypatch):
+    from types import SimpleNamespace
+    jr = object.__new__(j.Journey)
+    jr.a = SimpleNamespace()
+    reads = []
+    jr.nodes = lambda: reads.append(1) or HOME
+    monkeypatch.setattr(j.time, "sleep", lambda s: None)
+    assert jr.wait_for(lambda n: j.find_id(n, "tab-home") is not None, 5, HOME) == HOME and reads == []
+    # ...and a given screen that does not pass is read again, as before
+    assert jr.wait_for(lambda n: j.find_id(n, "tab-home") is not None, 5, []) == HOME and reads == [1]
+
+
+def test_each_step_names_its_commands_and_their_seconds(j, monkeypatch):
+    jr, fake = _driver_journey(j, [0, 0, 0])
+    monkeypatch.setattr(j.subprocess, "run", fake)
+    jr.steps = []
+    jr.run([{"tap": "sign-in"}, {"wait_visible": "tab-home", "seconds": 1}])
+    jr.maestro("hierarchy")
+    jr.step("first", True, j.time.time())
+    jr.maestro("hierarchy")
+    jr.step("second", True, j.time.time())
+    first, second = (s["maestro"]["each"] for s in jr.steps)
+    assert [e.split(" ")[0] for e in first] == ["test[tap,wait_visible]", "hierarchy"]
+    assert [e.split(" ")[0] for e in second] == ["hierarchy"], "the record starts afresh at each step"
+    assert all(e.endswith("s") for e in first + second)

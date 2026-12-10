@@ -174,6 +174,14 @@ def flow(steps: list[dict], bundle_id: str = BUNDLE_ID) -> str:
         elif "scroll_to" in s:
             lines += ["- scrollUntilVisible:", "    element:", f"      id: {_q(s['scroll_to'])}", "    direction: DOWN",
                       "    timeout: 15000"]
+        elif "wait_visible" in s:
+            # The wait for the screen an action opens, inside the same command: Maestro polls the app
+            # itself, where the journey's own wait read the whole hierarchy every few seconds, each read
+            # a command of its own (10 to 70 s on the hosted runner: run 149245482859 spent 694 s and 11
+            # commands on the wearer's sign-in). Optional: what the screen shows is still read and
+            # judged afterwards, so a wait that runs out fails nothing by itself.
+            lines += ["- extendedWaitUntil:", "    visible:", f"      id: {_q(s['wait_visible'])}",
+                      f"    timeout: {int(float(s.get('seconds', 30)) * 1000)}", "    optional: true"]
         else:
             raise ValueError(f"unknown flow step {s!r}")
     return "\n".join(lines) + "\n"
@@ -200,8 +208,10 @@ class Journey:
         # slow journey spends its time.
         calls, secs = getattr(self, "maestro_calls", 0), getattr(self, "maestro_seconds", 0.0)
         seen = getattr(self, "maestro_seen", (0, 0.0))
-        rec["maestro"] = {"commands": calls - seen[0], "seconds": round(secs - seen[1], 1)}
+        each = getattr(self, "maestro_each", [])
+        rec["maestro"] = {"commands": calls - seen[0], "seconds": round(secs - seen[1], 1), "each": each[-40:]}
         self.maestro_seen = (calls, secs)
+        self.maestro_each = []
         if not ok and "screen" not in rec:
             # What was on screen when the step failed, in the job log: the artifacts cannot always be
             # fetched (run 46071161313's plan step failed with nothing to show why).
@@ -231,19 +241,25 @@ class Journey:
     def maestro(self, *args: str, timeout: int = 300) -> subprocess.CompletedProcess:
         t = time.time()
         self.maestro_calls = getattr(self, "maestro_calls", 0) + 1
+        # Each command by name and time, for the step's record: which command of a slow step was slow.
+        words = getattr(self, "flow_words", "")
+        self.flow_words = ""
         try:
             r = subprocess.run(self.maestro_cmd(*args), capture_output=True, text=True, timeout=timeout)
         except subprocess.TimeoutExpired:
             self.reinstall_driver = True
             raise
         finally:
-            self.maestro_seconds = getattr(self, "maestro_seconds", 0.0) + time.time() - t
+            took = time.time() - t
+            self.maestro_seconds = getattr(self, "maestro_seconds", 0.0) + took
+            self.maestro_each = getattr(self, "maestro_each", []) + [f"{args[0]}{words} {took:.1f}s"]
         self.reinstall_driver = r.returncode != 0
         return r
 
     def run(self, steps: list[dict]) -> bool:
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as f:
             f.write(flow(steps))
+        self.flow_words = "[" + ",".join(next(iter(st)) for st in steps) + "]"
         r = self.maestro("test", f.name)
         os.unlink(f.name)
         if r.returncode != 0:
@@ -273,9 +289,11 @@ class Journey:
         except (ValueError, json.JSONDecodeError):
             return []
 
-    def wait_for(self, check, seconds: float) -> list[dict]:
+    def wait_for(self, check, seconds: float, nodes: list[dict] | None = None) -> list[dict]:
+        """The screen until `check(nodes)` or `seconds`; a screen just read can be given as the first look,
+        so it is not read twice (every read is a Maestro command)."""
         deadline = time.time() + seconds
-        nodes = self.nodes()
+        nodes = self.nodes() if nodes is None else nodes
         while not check(nodes) and time.time() < deadline:
             time.sleep(3)
             nodes = self.nodes()
@@ -370,38 +388,54 @@ class Journey:
     # the app
     def sign_in(self, login: dict, label: str) -> bool:
         t0 = time.time()
+        # One read of the screen answers the password sheet and is the first look for the sign-in form.
         nodes = self.answer_password_sheet()
-        nodes = self.wait_for(lambda n: find_id(n, "sign-in") is not None, self.a.ui_timeout)
-        # iOS can reorder characters during a single Maestro inputText command.
-        # Verify the seeded username before submitting, with individual keystrokes as a fallback.
+        nodes = self.wait_for(lambda n: find_id(n, "sign-in") is not None, self.a.ui_timeout, nodes)
         email = login["email"]
-        attempts = []
-        for slow in (False, True, True):
-            typed = self.run([typing("username", email, slow, nodes)])
-            # The typed text can take a moment to show in the hierarchy: wait for it, do not read once.
-            nodes = self.wait_for(lambda n: (find_id(n, "username") or {}).get("text") == email, 10)
-            shown = (find_id(nodes, "username") or {}).get("text")
-            attempts.append({"slow": slow, "flow_ok": typed, "shown": "the seeded username" if shown == email else shown})
-            if typed and shown == email:
-                break
-        else:
-            return self.step(f"{label}_signed_in", False, t0, reason="Simulator did not enter the seeded username",
-                             typing_attempts=attempts, screenshot=self.shot(f"{label}_username_mismatch"))
+
+        def username_shown(n: list[dict]) -> bool:
+            return (find_id(n, "username") or {}).get("text") == email
+
+        def password_filled(n: list[dict]) -> bool:
+            return not password_missing(find_id(n, "password"))
+
+        # Both fields in one command, then one read to see both landed (run 149245482859: the wearer's
+        # sign-in was 11 commands and 694 s; each field typed and read on its own was four of them).
+        # iOS can reorder characters during a single Maestro inputText command, so the seeded username
+        # is verified before submitting, and a field that did not land is typed again on its own, one
+        # key at a time (the fallback below).
+        typed = self.run([typing("username", email, False, nodes), typing("password", login["password"], False, nodes)])
+        # The typed text can take a moment to show in the hierarchy: wait for it, do not read once.
+        nodes = self.wait_for(lambda n: username_shown(n) and password_filled(n), 10)
+        attempts = [{"slow": False, "both": True, "flow_ok": typed, "username": username_shown(nodes),
+                     "password": password_filled(nodes)}]
+        if not (typed and username_shown(nodes)):
+            for slow in (True, True):
+                typed = self.run([typing("username", email, slow, nodes)])
+                nodes = self.wait_for(username_shown, 10)
+                shown = (find_id(nodes, "username") or {}).get("text")
+                attempts.append({"slow": slow, "flow_ok": typed, "shown": "the seeded username" if shown == email else shown})
+                if typed and shown == email:
+                    break
+            else:
+                return self.step(f"{label}_signed_in", False, t0, reason="Simulator did not enter the seeded username",
+                                 typing_attempts=attempts, screenshot=self.shot(f"{label}_username_mismatch"))
 
         # The password the same way (run 46619199250: after the sign-in tap and its one retry the field still
-        # read "Password"): typed, then seen to be filled (bullets, not the placeholder) before Sign in is tapped,
+        # read "Password"): seen to be filled (bullets, not the placeholder) before Sign in is tapped,
         # one key at a time if the first try did not land.
         pw_attempts = []
-        for slow in (False, True, True):
-            typed = self.run([typing("password", login["password"], slow, nodes)])
-            nodes = self.wait_for(lambda n: not password_missing(find_id(n, "password")), 10)
-            filled = not password_missing(find_id(nodes, "password"))
-            pw_attempts.append({"slow": slow, "flow_ok": typed, "filled": filled})
-            if typed and filled:
-                break
-        else:
-            return self.step(f"{label}_signed_in", False, t0, reason="Simulator did not enter the password",
-                             typing_attempts=pw_attempts, screenshot=self.shot(f"{label}_password_missing"))
+        if not password_filled(nodes):
+            for slow in (True, True):
+                typed = self.run([typing("password", login["password"], slow, nodes)])
+                nodes = self.wait_for(password_filled, 10)
+                filled = password_filled(nodes)
+                pw_attempts.append({"slow": slow, "flow_ok": typed, "filled": filled})
+                if typed and filled:
+                    break
+            else:
+                return self.step(f"{label}_signed_in", False, t0, reason="Simulator did not enter the password",
+                                 typing_attempts=attempts + pw_attempts, screenshot=self.shot(f"{label}_password_missing"))
 
         steps: list[dict] = []
         # The test build's default server is this one (the workflow sets it, as the Android test build's
@@ -418,6 +452,9 @@ class Journey:
         # Signed to run locally, the app gets iOS's password sheet after a sign-in ("Save Password?",
         # run 46093555159): it covers the app until answered, so it is answered "Not Now".
         steps += [{"dismiss_text": "Not Now"}]
+        # The home screen is waited for inside the same command, so the wait costs no screen reads of
+        # its own; a workspace list instead of home is seen by the read that follows.
+        steps += [{"wait_visible": "tab-home", "seconds": self.a.ui_timeout}]
         ok = self.run(steps)
         ws = "workspace-" + self.server.creds["workspace_id"]
         nodes = self.wait_for(lambda n: find_id(n, "tab-home") is not None or find_id(n, ws) is not None, self.a.ui_timeout)
@@ -436,7 +473,8 @@ class Journey:
             first_tap_enabled = (find_id(nodes, "sign-in") or {}).get("enabled")
             retry: list[dict] = [typing("username", login["email"], True, nodes),
                                  typing("password", login["password"], True, nodes),
-                                 {"tap": "sign-in", "up": True}, {"dismiss_text": "Not Now"}]
+                                 {"tap": "sign-in", "up": True}, {"dismiss_text": "Not Now"},
+                                 {"wait_visible": "tab-home", "seconds": self.a.ui_timeout}]
             ok = self.run(retry)
             nodes = self.wait_for(lambda n: find_id(n, "tab-home") is not None or find_id(n, ws) is not None, self.a.ui_timeout)
             if has_text(nodes, "Save Password?"):
@@ -460,7 +498,7 @@ class Journey:
                 break
             self.run([{"tap_text": "Back"}])
         self.run([{"tap": "tab-settings"}, {"scroll_to": "settings-account"}, {"tap": "settings-account"},
-                  {"scroll_to": "sign-out"}, {"tap": "sign-out"}])
+                  {"scroll_to": "sign-out"}, {"tap": "sign-out"}, {"wait_visible": "sign-in", "seconds": self.a.ui_timeout}])
         return self.wait_for(lambda n: find_id(n, "sign-in") is not None, self.a.ui_timeout)
 
     def main(self) -> int:

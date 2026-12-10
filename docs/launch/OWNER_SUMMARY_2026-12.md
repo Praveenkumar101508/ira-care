@@ -129,8 +129,10 @@ run locally from the start. Measured on its own run (job 149245482859, merged as
 instead of about 106; the build 720 s instead of 1112 s plus 385 s of signing; the journey 3380 s instead of 4370 s,
 all 16 steps passed. The family sign-in took 326 s (was 736 s), the carer's 424 s (was 572 s), the appearance check
 208 s (was 493 s), the launch command 53 s (was 87 s). The wearer's sign-in took 700 s (was 435 s), so one slow
-sign-in remains, and that is now the next thing to measure: each step's record carries how many Maestro commands
-ran in it and for how long, so the next slow step names itself.
+sign-in remains. The follow-up cuts each sign-in from eight or more Maestro commands to five on a clean run (both
+fields typed in one command, the home screen waited for inside the sign-in command, no screen read twice), and each
+step's record now names every command with its seconds, so the next slow command names itself. Its measured time
+is recorded on that pull request.
 
 ## 4. Still open
 
