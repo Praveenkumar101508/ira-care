@@ -722,7 +722,12 @@ class PhoneSmoke:
             ([] if opened else ["My health not opened"]) + health_tile_problems(nodes)
         self.step("health_connect_read", not problems, t0, missing=problems, api_level=sdk, writer=wrote[-200:],
                   shown=visible_text(nodes)[:40], screenshot=self.shot("my_health"))
-        self.tap_id("health-back")
+        # Back is the last row of the screen: scrolled to before it is tapped, and the home screen confirmed.
+        # Run 48535480377: one tap at wherever Back had been missed it, the app stayed on My health, and the
+        # three sign-ins after this step failed on that screen.
+        if not (self.scroll_to_id("health-back", swipes=8) and self.tap_id("health-back")):
+            print(json.dumps({"note": "health-back not found after My health; going home another way"}), flush=True)
+        self.go_home()
 
     def go_home(self) -> bool:
         """Back to a screen with the tab bar: the app's own Back button first, then the system key."""
@@ -730,7 +735,8 @@ class PhoneSmoke:
             nodes = self.dump()
             if find_id(nodes, "tab-home") is not None:
                 return True
-            back = find(nodes, text="Back") or find(nodes, desc_prefix="Back") or find_id(nodes, "settings-back") or find_id(nodes, "licences-back")
+            back = (find(nodes, text="Back") or find(nodes, desc_prefix="Back") or find_id(nodes, "settings-back")
+                    or find_id(nodes, "licences-back") or find_id(nodes, "health-back"))
             if back is not None:
                 self.adb("shell", "input", "tap", *map(str, centre(back)))
             elif not self.app_in_front():

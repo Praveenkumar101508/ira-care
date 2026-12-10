@@ -478,3 +478,15 @@ def test_an_expired_journey_sign_in_is_renewed_once_and_the_call_made_again(monk
     state["valid"] = "gone"
     with pytest.raises(RuntimeError, match="401"):
         s.api("GET", "/x", None, h)
+
+
+def test_my_health_scrolls_to_back_and_confirms_the_home_screen_after_reading():
+    # Run 48535480377: after three swipes down the single tap on Back missed it, the app stayed on My health,
+    # and the carer's and both button sweeps' sign-ins failed on that screen.
+    src = (ROOT / "scripts" / "emulator" / "phone_smoke.py").read_text(encoding="utf-8")
+    body = src[src.index("    def my_health(self)"):src.index("    def go_home(self)")]
+    tail = body[body.index('self.step("health_connect_read"'):]
+    assert 'self.scroll_to_id("health-back"' in tail and tail.index('self.scroll_to_id("health-back"') < tail.index('self.tap_id("health-back")')
+    assert "self.go_home()" in tail and tail.index("self.go_home()") > tail.index('self.tap_id("health-back")')
+    go_home = src[src.index("    def go_home(self)"):src.index("    def person_tab_presses")]
+    assert 'find_id(nodes, "health-back")' in go_home
