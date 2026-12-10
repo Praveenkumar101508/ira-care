@@ -102,4 +102,8 @@ No other item failed. Items marked **WAITING (owner)** are not passes.
 
 Filled in by pull request as runs and the owner's reports come in. Each entry: date, source, what was seen.
 
-- (none yet)
+- **9 December 2026, row W7, PASS (emulator).** "native checks" run 48355465340, job 148487332258 (Wear OS
+  emulator, API 34, the head of #262): step `responder_arrived_on_wrist` showed "Sravani Perni has arrived."
+  (`18_responder_arrived.png`) and step `help_closed_on_wrist` showed "This is now resolved."
+  (`19_help_closed.png`). The job's log has 83 passed steps and none failed. The same two steps passed again
+  on main's code in the runs of #273 and #274 (9 December). On the wrist: still **WAITING (owner)**, item 2.
