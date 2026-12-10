@@ -275,6 +275,12 @@ class DeviceReport(BaseModel):
     on_wrist: Optional[bool] = None
     background_sensor_permission: Optional[bool] = None
     app_version: Optional[str] = Field(None, max_length=40)
+    #: G2, G4, G5 (migration 126): what the wrist knows that the dashboard could not see.
+    outbox_pending: Optional[int] = Field(None, ge=0, le=10000)
+    microphone_permission: Optional[bool] = None
+    talk_last_error: Optional[str] = Field(
+        None, pattern="^(|microphone_permission_off|no_speech|recogniser_busy|recogniser_unavailable|network|other)$")
+    talk_last_error_at: Optional[dt.datetime] = None
 
 
 class HealthReading(BaseModel):

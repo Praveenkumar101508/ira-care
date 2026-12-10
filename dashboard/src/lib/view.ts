@@ -1,4 +1,4 @@
-import { VISIT_OUTCOME_WORDS, type Alert, type Person, type Checkin, type Reading, type Visit, type VisitOutcome } from './types';
+import { VISIT_OUTCOME_WORDS, type Alert, type Device, type Person, type Checkin, type Reading, type Visit, type VisitOutcome } from './types';
 import { checkinKindWords, checkinStatusWords, deviceStatusWords } from './words';
 
 export const ALERT_WORDS: Record<string, string> = {
@@ -258,6 +258,37 @@ export function watchWords(device: { status: string; battery_percent: number | n
   return isSampleDevice(device) ? `Sample watch (seeded data, not a real watch): ${base}` : base;
 }
 
+
+/** Talk's last failure on the watch, in plain words (migration 126's closed list). */
+const TALK_ERROR_WORDS: Record<string, string> = {
+  microphone_permission_off: 'microphone permission off',
+  no_speech: 'no speech heard',
+  recogniser_busy: 'speech recogniser busy',
+  recogniser_unavailable: 'no speech recogniser on the watch',
+  network: 'no connection',
+  other: 'an unexpected error',
+};
+
+/**
+ * What the wrist knows that a carer should see on the watch card (G2, G4, G5): urgent events still
+ * waiting on the watch, the microphone permission, and when Talk last failed and why. Empty when
+ * there is nothing to say (or the watch has not reported it yet).
+ */
+export function watchNotes(device: Pick<Device, 'outbox_pending' | 'microphone_permission' | 'talk_last_error' | 'talk_last_error_at'>,
+  timeZone?: string): string[] {
+  const out: string[] = [];
+  const n = device.outbox_pending ?? 0;
+  if (n > 0) out.push(n === 1 ? '1 urgent event waiting on the watch to be sent' : `${n} urgent events waiting on the watch to be sent`);
+  if (device.microphone_permission === false) out.push('microphone permission OFF (Talk cannot hear)');
+  const err = device.talk_last_error;
+  if (err) {
+    const t = device.talk_last_error_at ? new Date(device.talk_last_error_at) : null;
+    const at = t && !Number.isNaN(t.getTime())
+      ? ` at ${t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone })}` : '';
+    out.push(`Talk last failed${at}: ${TALK_ERROR_WORDS[err] ?? TALK_ERROR_WORDS.other}`);
+  }
+  return out;
+}
 
 /** The SOS states the watch reports as drawn on its screen (G1, POST /devices/me/sos/seen). */
 const SEEN_WORDS: Record<string, string> = {

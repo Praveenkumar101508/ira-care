@@ -390,6 +390,7 @@ class CareForegroundService : LifecycleService() {
         deps.status.value = deps.status.value.copy(listening = false)
         if (heard.isNullOrBlank()) {
             // Spoken, and shown on the face as a caption (CaptioningSpeaker), so the reason is seen too.
+            deps.recordTalkFailure(result.why)
             deps.speaker.speak(care.ira.watch.voice.TalkWords.notHeard(result.why), louder = false)
             deps.status.value = deps.status.value.copy(talking = false)
             return

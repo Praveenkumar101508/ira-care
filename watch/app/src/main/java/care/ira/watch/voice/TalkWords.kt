@@ -12,3 +12,20 @@ object TalkWords {
         NotHeard.SILENCE, NotHeard.NONE -> "I didn't catch that. Press Talk and try again."
     }
 }
+
+
+/**
+ * Talk's last failure, as the watch reports it to the server (G4, migration 126's closed list), so the
+ * dashboard can say "Talk last failed at 16:05: microphone permission off". Pure Kotlin, tested on the JVM.
+ */
+object TalkFailure {
+    fun code(why: NotHeard): String? = when (why) {
+        NotHeard.NONE -> null
+        NotHeard.NO_MICROPHONE -> "microphone_permission_off"
+        NotHeard.SILENCE -> "no_speech"
+        NotHeard.BUSY -> "recogniser_busy"
+        NotHeard.NO_RECOGNISER, NotHeard.LANGUAGE -> "recogniser_unavailable"
+        NotHeard.NETWORK -> "network"
+        NotHeard.FAILED -> "other"
+    }
+}

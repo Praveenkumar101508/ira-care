@@ -415,6 +415,7 @@ def keyguard_showing(window_dump: str) -> bool | None:
 
 #: Rounds of the walking recording (32 s each at 25 Hz) played before the activity line is looked for.
 ACTIVITY_LINE_ROUNDS = 6
+ACTIVITY_LINE_EXTRA_ROUNDS = 3
 
 
 #: The debug build's spoken answer (watch/app/src/debug/.../SpokenAnswerReceiver.kt): words the
@@ -2991,9 +2992,17 @@ class Smoke:
             if question and w.tap("I'm OK"):
                 answered = question
                 shown = w.wait_text("On the move today", 60)
+        extra = None
+        if shown is None:
+            # The line needs a whole minute of windows classified active, and passing runs show it only just
+            # ("about 1 min", run 48506196253); run 48511957138 fell short after six rounds on a loaded
+            # runner. The walk is played for three more rounds before the step fails: still the watch's own
+            # estimate from the same recording, given the time a slow emulator needs.
+            extra = self.replay_walking(console, walk, rounds=ACTIVITY_LINE_EXTRA_ROUNDS)
+            shown = w.wait_text("On the move today", 60)
         snap = w.snapshot("activity_line")
         self.step("activity_estimate_shown", shown is not None, t0, **replay, line=(shown or {}).get("text"),
-                  question_answered_first=answered, **snap)
+                  question_answered_first=answered, extra_replay=extra, **snap)
 
     def walking_recording(self) -> tuple[list, str | None]:
         """UCI HAR walking (accelerometer and gyroscope, 50 Hz), fetched with its pin; ([], why) on failure."""
