@@ -100,6 +100,9 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = about) { about = false }
                 BackHandler(enabled = bloodOxygen) { deps.spo2.cancel(); bloodOxygen = false }
                 BackHandler(enabled = testServer) { testServer = false }
+                // Back on the unpair screen keeps the watch paired and returns home, as "Keep paired" does;
+                // without it Back closed IRA altogether.
+                BackHandler(enabled = unpairing) { unpairing = false }
                 when {
                     about -> AboutScreen(onBack = { about = false })
                     // Never over a fall countdown or a Help request: those always come first.
