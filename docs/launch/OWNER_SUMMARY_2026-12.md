@@ -102,13 +102,14 @@ emulator and iOS included: all 17 checks passed. Problems found on the way are r
 
 ## 3b. The checks of 10 December 2026
 
-Nine pull requests merged today, each only after every check was green, iOS and the three watch emulator
+Eleven pull requests merged today, each only after every check was green, iOS and the three watch emulator
 journeys included: #275 (phone app on Android 15), #287 (steady watch buttons), #285 (iOS journey sign-in retry),
 #288 (OCR tools install retried in CI), #284 (Gradle downloads retried through a mirror on Maven's 429), #280
 (the watch card shows urgent events waiting, the microphone permission and Talk's last failure), #283 (the phone
 emulator reads sample readings from Health Connect), #286 (the unpair warning survives a recreation of the
 activity, with the iOS field-clearing fix of #289) and #291 (the Wear OS journey's quiet-face step). Then #290
-(the watch stays awake during a fall countdown, a Help request, a question and a reminder). #289 was closed
+(the watch stays awake during a fall countdown, a Help request, a question and a reminder) and #292 (the iOS check
+in 75 minutes instead of 106). #289 was closed
 without merging once #283 and #286 carried its commit. Problems found on the way, and what was done:
 
 | What went wrong | Why | What was done |
@@ -123,8 +124,13 @@ without merging once #283 and #286 carried its commit. Problems found on the way
 
 The iOS check itself is the slowest, about 106 minutes (run 48506189391): the journey 4370 s, the build 1112 s, a
 second signing build 385 s; each sign-in took 435 to 736 s and one "launch the app" command 87 s, because Maestro
-reinstalls its test driver before every command. #292 keeps the driver installed and builds the app once; its
-measured time is recorded on that pull request when it finishes.
+reinstalls its test driver before every command. #292 keeps the driver installed and builds the app once, signed to
+run locally from the start. Measured on its own run (job 149245482859, merged as f92a204): the whole job 75 min 23 s
+instead of about 106; the build 720 s instead of 1112 s plus 385 s of signing; the journey 3380 s instead of 4370 s,
+all 16 steps passed. The family sign-in took 326 s (was 736 s), the carer's 424 s (was 572 s), the appearance check
+208 s (was 493 s), the launch command 53 s (was 87 s). The wearer's sign-in took 700 s (was 435 s), so one slow
+sign-in remains, and that is now the next thing to measure: each step's record carries how many Maestro commands
+ran in it and for how long, so the next slow step names itself.
 
 ## 4. Still open
 
