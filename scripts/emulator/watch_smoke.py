@@ -117,6 +117,11 @@ HELP_DESC = "Help. Tells your family"
 
 #: The alert kinds the server counts as an SOS for the wrist (care/sos.py SOS_KINDS, the two the watch opens).
 SOS_KINDS = ("help_requested", "suspected_fall")
+#: Every alert kind the server shows on the wrist as an SOS state (care/sos.py SOS_KINDS, all of them): a
+#: heart rate outside the range or a check-in with no answer and no movement draws "Help request received"
+#: on the face just as a pressed Help does, so a face is quiet only when none of these is open.
+WRIST_SOS_KINDS = ("help_requested", "suspected_fall", "heart_rate_outside_range", "no_answer_no_movement",
+                   "off_wrist_during_check", "concerning_phrase", "missed_checkins")
 UNRESOLVED = ("asking", "open", "escalating", "acknowledged")
 
 #: The project's touch-target rule: every home-screen button is at least 44 dp tall
@@ -682,6 +687,12 @@ def plain_line_problems(lines: list[str]) -> list[str]:
 def sos_alerts(alerts: list[dict], person_id: str) -> list[dict]:
     """The person's unresolved SOS alerts (the ones the wrist shows a state for)."""
     return [a for a in alerts if str(a.get("person_id")) == str(person_id) and a.get("kind") in SOS_KINDS
+            and a.get("status") in UNRESOLVED]
+
+
+def wrist_alerts(alerts: list[dict], person_id: str) -> list[dict]:
+    """The person's unresolved alerts of every kind the wrist shows an SOS state for (WRIST_SOS_KINDS)."""
+    return [a for a in alerts if str(a.get("person_id")) == str(person_id) and a.get("kind") in WRIST_SOS_KINDS
             and a.get("status") in UNRESOLVED]
 
 
@@ -1952,18 +1963,27 @@ class Smoke:
         until --sos-idle-timeout to show neither an active nor a closed SOS: the face shows a closed
         SOS for ten minutes (care/sos.py `current`), and while it does the reminder buttons and the
         Unpair button are not offered (run 45905347211: the core Help left the face in that state
-        through the medication and check-in groups)."""
+        through the medication and check-in groups).
+        Every kind the wrist shows as an SOS is resolved, not only Help and falls, and again at each look
+        while waiting: run 48522273383 waited 785 s on "Help request received" with no Help or fall open,
+        after an alert of another kind opened at 11:14 while the crash group had the watch offline (its
+        backlog of readings and an unanswered check-in arrived together when the network came back)."""
         t0 = time.time()
-        resolved = []
-        for al in self.person_alerts():
-            if al.get("status") not in ("resolved",) and al.get("kind") in ("help_requested", "suspected_fall"):
-                self.resolve(al["id"])
-                resolved.append(al["id"])
+        resolved: list[dict] = []
         quiet_words = (HELP_RECEIVED, "This is now resolved.", "is on the way", "has arrived", "Did you fall")
-        quiet = self.wait_until(lambda: (not any(q in t for t in self.wrist.visible() for q in quiet_words)) or None,
-                                self.a.sos_idle_timeout, every=15)
-        self.step(f"{label}_face_quiet", quiet is not None, t0, resolved_alerts=len(resolved), waited_s=round(time.time() - t0, 1),
-                  visible=self.wrist.visible()[:6])
+
+        def settle():
+            for al in wrist_alerts(self.person_alerts(), self.person["id"]):
+                self.resolve(al["id"])
+                resolved.append({"id": al["id"], "kind": al.get("kind")})
+            return (not any(q in t for t in self.wrist.visible() for q in quiet_words)) or None
+
+        quiet = self.wait_until(settle, self.a.sos_idle_timeout, every=15)
+        kinds: dict[str, int] = {}
+        for r in resolved:
+            kinds[str(r["kind"])] = kinds.get(str(r["kind"]), 0) + 1
+        self.step(f"{label}_face_quiet", quiet is not None, t0, resolved_alerts=len(resolved), resolved_kinds=kinds,
+                  waited_s=round(time.time() - t0, 1), visible=self.wrist.visible()[:6])
 
     def extended(self, groups: list[str]) -> None:
         self.journey_settings()
