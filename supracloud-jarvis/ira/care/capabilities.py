@@ -20,8 +20,8 @@ _NO_SENSOR = ("The current watch has no validated sensor for this, and IRA CARE 
 
 CAPABILITIES: tuple[dict, ...] = (
     {"key": "heart_rate", "label": "Heart rate", "status": AVAILABLE, "reading": "heart_rate",
-     "how": "Measured by the watch's optical sensor. A trend for carers, checked against a range a carer or "
-            "clinician sets; not a diagnosis."},
+     "how": "Measured by the watch's optical sensor. A trend for carers, checked against a range set by a carer "
+            "for this person; there is no built-in range, and it is not a diagnosis."},
     {"key": "steps", "label": "Steps", "status": AVAILABLE, "reading": "steps",
      "how": "Counted by the watch."},
     {"key": "movement", "label": "Movement", "status": AVAILABLE, "reading": "movement",

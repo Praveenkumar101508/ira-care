@@ -1110,7 +1110,9 @@ async def visit_plan(since: Optional[dt.datetime] = Query(None), until: Optional
 
 @router.get("/research/heart/samples")
 async def research_heart_samples(p: Principal = Depends(require_workspace_principal)):
-    """The built-in research recordings and simulations. Care managers only."""
+    """The built-in research recordings and simulations. Care managers only, private edition only (D-144)."""
+    if not authz.research_mode_available():
+        raise _not_found("Research mode is not part of this edition.")
     ensure_can_manage(p)
     from . import heart_research
     return {"notice": heart_research.NOTICE, "samples": heart_research.list_samples()}
@@ -1123,6 +1125,8 @@ async def research_heart_run(request: Request, body: schemas.ResearchHeartRun,
     """Run the research heart-rate pipeline on a built-in sample or an uploaded recording, and
     return the result. Care managers only. It takes no person, opens no database connection
     and stores nothing: a research result is never a reading and never reaches an alert rule."""
+    if not authz.research_mode_available():
+        raise _not_found("Research mode is not part of this edition.")
     ensure_can_manage(p)
     from starlette.concurrency import run_in_threadpool
 

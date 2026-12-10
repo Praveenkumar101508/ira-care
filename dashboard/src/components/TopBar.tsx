@@ -6,7 +6,8 @@ import { useEffect, useState } from 'react';
 import { Api } from '@/lib/api';
 import { loadSession, saveSession, type StoredSession } from '@/lib/session';
 import { cacheKey, cachedAdmin, rememberAdmin } from '@/lib/deviceAdmin';
-import type { OpsStatus } from '@/lib/types';
+import { PILOT_LABEL, pilotBuild } from '@/lib/pilotBuild';
+import type { OpsStatus, Permissions } from '@/lib/types';
 
 /** The role in a person's words, not the workspace's. */
 export function roleWords(role: string): string {
@@ -18,7 +19,18 @@ export function TopBar() {
   const [session, setSession] = useState<StoredSession | null>(null);
   const [ops, setOps] = useState<OpsStatus | null>(null);
   const [deploymentAdmin, setDeploymentAdmin] = useState(false);
+  const [research, setResearch] = useState(false);
   useEffect(() => { setSession(loadSession()); }, []);
+  // The Research link only where research mode exists: care managers on the private edition. The
+  // commercial edition's server reports the action as not allowed and answers 404 for the route (D-144).
+  useEffect(() => {
+    if (!session || session.role !== 'workspace_admin') { setResearch(false); return; }
+    let gone = false;
+    new Api(session).permissions()
+      .then((p: Permissions) => { if (!gone) setResearch(p?.actions?.run_heart_research === true); })
+      .catch(() => { if (!gone) setResearch(false); });
+    return () => { gone = true; };
+  }, [session]);
   // Whether this account is a deployment administrator (D-085): asked once per sign-in and
   // kept in memory only, so the link appears for administrators and for nobody else.
   useEffect(() => {
@@ -49,6 +61,11 @@ export function TopBar() {
         Monitoring paused: the care jobs have not run for over {Math.round(ops.stale_after_s / 60)} minutes. Check-ins and alerts are not being processed. The operations contact has been told.
       </div>
     ) : null}
+    {pilotBuild() ? (
+      <div data-testid="pilot-label" style={{ background: 'var(--notice, #f3e9c6)', color: '#000', padding: '4px 20px', fontSize: 14, fontWeight: 600 }}>
+        {PILOT_LABEL}
+      </div>
+    ) : null}
     <header className="top" role="banner">
       <h1>IRA CARE</h1>
       {session ? (
@@ -60,7 +77,7 @@ export function TopBar() {
             <Link href="/team">Caseload</Link>
             <Link href="/search">Search</Link>
         {session.role === 'workspace_admin' ? <Link href="/billing">Plan</Link> : null}
-        {session.role === 'workspace_admin' ? <Link href="/research/heart">Research</Link> : null}
+        {research ? <Link href="/research/heart">Research</Link> : null}
         {deploymentAdmin ? <Link href="/admin" data-testid="nav-operator">Operator</Link> : null}
         {deploymentAdmin ? <Link href="/admin/devices" data-testid="nav-deployment">Deployment</Link> : null}
           </nav>

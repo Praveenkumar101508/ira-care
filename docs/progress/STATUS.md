@@ -3,6 +3,11 @@
 Updated at the start and end of every phase. If a session ends, this file and `NEXT.md`
 say where it stopped.
 
+**10 December 2026:** IRA CARE is on the non-medical track by the founders' decision (D-144). The heart-rate research
+page is refused in the commercial edition, pilot builds carry "Trial, not for sale", and the heart-rate range is described
+as set by a carer with no built-in range. The borderline features and the AI regulation inventory are drafts for the
+regulatory adviser (`docs/compliance/BORDERLINE_FEATURES.md`, `docs/compliance/AI_REGULATION.md`).
+
 ## Phases
 
 | # | Phase | Branch | State |

@@ -2938,3 +2938,49 @@ was raised to 35 after PR #269, with every screen kept clear of the system bars 
 on an Android 15 emulator; `docs/launch/PLAY_REQUIREMENTS.md`.)
 
 **Where.** `.github/workflows/release-bundles.yml`, `scripts/release/`, `docs/launch/`.
+
+## D-144 IRA CARE is on the non-medical track (decided by the founders, 10 December 2026)
+
+**Context.** On 10 December 2026 the founders spoke with the hardware design house recommended by the
+contract manufacturer. The design house's points, in plain words: a medical product and a non-medical product
+are separate design tracks, and the track has to be fixed from day one, above all for the software and the
+front end, because a regulator expects the risk decisions to have been documented from the start and a
+product cannot be turned into a medical device afterwards; several IRA features sound close to medical
+territory and deserve a double and triple check; AI makes the regulatory question harder, and on medical
+projects their clients hire separate regulatory specialists; a trial can run without full compliance if it
+is plainly marked as a trial, but selling is different.
+
+**Decision.**
+- IRA CARE is on the **non-medical track**: a care, companion and alerting service for a person who lives
+  alone and the people who look after them. It is not designed, described or sold as a medical device. This
+  is the founders' decision, taken now, before any hardware is designed.
+- The regulatory adviser's job is to **confirm** this decision and to tell us **what must change** in the
+  product's words and behaviour to stay outside the medical-device definition; it is not to choose the track.
+  The adviser questions are reworded accordingly (`docs/compliance/MHRA_ADVISER_QUESTIONS.md`).
+- A medical version of IRA CARE, if it is ever wanted, is a **separate product started from scratch**, with
+  its own intended purpose, risk file and design history. Nothing in this repository is to be presented as the
+  start of one.
+- The features that could pull the product towards a medical purpose are listed with their options in
+  `docs/compliance/BORDERLINE_FEATURES.md`. That document decides nothing: each one is for the founders to
+  decide with the adviser, and a feature is removed or changed only after that decision.
+- What changes now, with no change of behaviour: the heart-rate range is described as "set by a carer for
+  this person; there is no built-in range", not as a range a clinician sets (`care/capabilities.py`, the
+  dashboard's people page); the heart-rate research page and route are refused by the server in the
+  commercial (cloud) edition and the dashboard shows no link to them there (`care/authz.py`,
+  `tests/care/test_care_research_route.py`); pilot builds of the watch, the phone app and the dashboard say
+  **"Trial, not for sale"** (watch: `IRA_PILOT_BUILD=1` at build time; phone app: `expo.extra.pilotBuild`,
+  set by `scripts/release/version.py --pilot`; dashboard: `NEXT_PUBLIC_IRA_PILOT_BUILD=1`), and no other
+  build shows it. The AI parts and what applies to them are set out in `docs/compliance/AI_REGULATION.md`.
+- The repository never states that IRA CARE "is not a medical device" as a regulatory conclusion. It states
+  that the founders chose the non-medical track and that an adviser is to confirm the status.
+
+**Why.** The design house's advice matches the MHRA guidance already read for `INTENDED_PURPOSE.md`: the
+intended purpose decides the status, and a general disclaimer does not undo a medical claim. Deciding the
+track now, and writing the product to it, costs nothing; deciding it after the hardware is designed would
+mean redesigning the software, the words and the evidence. The founders' aim is help arriving sooner for a
+person who lives alone, which a care and alerting service does without a medical purpose.
+
+**Where.** `docs/compliance/INTENDED_PURPOSE.md`, `docs/compliance/MHRA_ADVISER_QUESTIONS.md`,
+`docs/compliance/BORDERLINE_FEATURES.md`, `docs/compliance/AI_REGULATION.md`, `docs/compliance/CLAIMS_REGISTER.md`,
+`supracloud-jarvis/ira/care/authz.py`, `watch/app/build.gradle.kts`, `mobile/src/pilotBuild.ts`,
+`dashboard/src/lib/pilotBuild.ts`.

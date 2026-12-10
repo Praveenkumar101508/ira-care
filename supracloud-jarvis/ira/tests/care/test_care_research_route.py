@@ -129,3 +129,30 @@ def test_runs_are_rationed(client):
     budget = int(routes.RESEARCH_LIMIT.split("/")[0])
     codes = [client.post(f"{R}/run", json={"sample": "simulated_rest"}).status_code for _ in range(budget + 2)]
     assert codes[:budget] == [200] * budget and set(codes[budget:]) == {429}
+
+
+# ── the commercial edition has no research mode (D-144) ───────────────────────────────────────────────
+
+def test_the_commercial_edition_answers_not_found_to_a_care_manager(client, monkeypatch):
+    monkeypatch.setenv("IRA_EDITION", "cloud")
+    client.act_as("workspace_admin")
+    assert client.get(f"{R}/samples").status_code == 404
+    r = client.post(f"{R}/run", json={"sample": "simulated_rest"})
+    assert r.status_code == 404 and "not part of this edition" in r.json()["detail"]
+
+
+def test_the_private_edition_still_serves_it(client, monkeypatch):
+    monkeypatch.setenv("IRA_EDITION", "private")
+    client.act_as("workspace_admin")
+    assert client.get(f"{R}/samples").status_code == 200
+
+
+def test_the_permissions_the_dashboard_reads_say_so_too(monkeypatch):
+    from care import authz
+    manager = make_workspace_principal(role="workspace_admin")
+    monkeypatch.setenv("IRA_EDITION", "private")
+    assert authz.permissions_for(manager)["actions"]["run_heart_research"] is True
+    monkeypatch.setenv("IRA_EDITION", "cloud")
+    perms = authz.permissions_for(manager)
+    assert perms["actions"]["run_heart_research"] is False
+    assert perms["actions"]["manage_people"] is True, "only research mode is withheld"

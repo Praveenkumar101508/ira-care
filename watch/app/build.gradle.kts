@@ -77,6 +77,9 @@ android {
     // Simulated sensors (a scripted driver, no hardware) for the emulator, CI and the
     // presenter: IRA_WATCH_SIMULATED_SENSORS=1 at build time. Never on by default.
     defaultConfig.buildConfigField("boolean", "SIMULATED_SENSORS", (System.getenv("IRA_WATCH_SIMULATED_SENSORS") == "1").toString())
+    // A pilot build says "Trial, not for sale" under About (D-144): IRA_PILOT_BUILD=1 at build time, so a
+    // trial can run before the product is sold with the watch plainly marked. Never on by default.
+    defaultConfig.buildConfigField("boolean", "PILOT_BUILD", (System.getenv("IRA_PILOT_BUILD") == "1").toString())
     buildTypes {
         release {
             isMinifyEnabled = true

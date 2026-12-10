@@ -4,6 +4,13 @@
 It claims no regulatory status and no compliance; it exists so that a regulatory adviser and
 a clinical safety officer have an accurate description to review.
 
+**The track is decided.** The founders chose the non-medical track on 10 December 2026 (D-144 in
+`docs/DECISIONS.md`): IRA CARE is a care, companion and alerting service and is not designed or
+sold as a medical device. The adviser's job is to confirm that status and to say what must change
+in the product's words and behaviour to stay outside the medical-device definition. The features
+closest to the line, with their options, are in `BORDERLINE_FEATURES.md`; what applies to the AI
+parts is in `AI_REGULATION.md`.
+
 ## What IRA CARE is intended to do
 
 IRA CARE is a companion and alerting service for an adult who lives alone and the family
@@ -52,9 +59,11 @@ chooses (the deployment guide places it on one machine in a UK region).
 
 "A gentle companion on the wrist that checks in and gets help when needed." "IRA CARE never
 dials emergency services itself." "It is not a medical device and makes no diagnosis."
-These are the claims in the store listings and the terms; the adviser should say whether the
-heart-rate rule and the fall detector, as built, keep the product outside the medical
-device definition or bring it within it (see `MHRA_ADVISER_QUESTIONS.md`).
+These are the claims in the store listings and the terms. "Not a medical device" there is the
+founders' chosen track (D-144), not a regulatory conclusion: the adviser is to confirm it and to say
+what must change so that the heart-rate rule, the fall detector and the other features in
+`BORDERLINE_FEATURES.md`, as built, stay outside the medical-device definition (see
+`MHRA_ADVISER_QUESTIONS.md`).
 
 ## Where the behaviour is specified and tested
 

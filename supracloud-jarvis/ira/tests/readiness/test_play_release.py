@@ -184,3 +184,17 @@ def test_the_owner_steps_fit_on_one_page():
     page = (LAUNCH / "LAUNCH_ONE_PAGE.md").read_text(encoding="utf-8")
     assert len(page.splitlines()) <= 60
     assert len(re.findall(r"^\d+\. \*\*", page, re.M)) <= 10
+
+
+def test_a_pilot_build_is_marked_in_the_app_config_and_other_builds_are_not(tmp_path):
+    # D-144: a trial can run before the product is sold only if it is plainly marked as a trial.
+    app = tmp_path / "app.json"
+    app.write_text(json.dumps({"expo": {"name": "x", "extra": {"careApiBaseUrl": "http://10.0.2.2:8000"}}}))
+    version.apply_expo(app, "0.2.0", "https://care.example.org", pilot=True)
+    assert json.loads(app.read_text())["expo"]["extra"]["pilotBuild"] is True
+    version.apply_expo(app, "0.2.0", "https://care.example.org")
+    assert json.loads(app.read_text())["expo"]["extra"]["pilotBuild"] is False, "a release without --pilot clears it"
+    checked_in = json.loads((ROOT / "mobile/app.json").read_text())
+    assert checked_in["expo"]["extra"]["pilotBuild"] is False
+    assert version.main(["--apply-expo", str(app), "--server", "https://care.example.org", "--pilot"]) == 0
+    assert json.loads(app.read_text())["expo"]["extra"]["pilotBuild"] is True
