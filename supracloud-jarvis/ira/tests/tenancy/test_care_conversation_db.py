@@ -103,6 +103,39 @@ async def test_answers_are_read_into_a_structure_and_the_stricter_reading_wins(c
     assert all("neighbour" not in (c["answer_summary"] or "") for c in listed)
 
 
+async def test_the_watch_not_ok_answer_is_recorded_as_said_and_the_overview_shows_it(client, families):
+    """G7: the watch's Not OK words ("I am not OK, but I do not need help.") are a person who is not well
+    and wants no emergency: recorded as that, never as "asked for help", no alert, and the overview's
+    attention list says "said they are not OK at 10:26". A later answer clears it."""
+    from care import overview
+    from core.identity.db_context import workspace_connection
+    fam = families["a"]
+    p = await _setup(client, fam)
+    now = dt.datetime(2026, 11, 25, 10, 0, tzinfo=UTC)
+    await cycle.run_workspace(p["jp"], now, rng=random.Random(1))
+    due = await cycle.due_checkin(p["jp"], p["device"], now + dt.timedelta(minutes=25), rng=random.Random(1))
+    # The model's sentence would replace the summary; "Said they are not OK" is kept for the overview.
+    conv.use_model(conv.FakeModel(json_reply={"wellbeing": "poor", "needs_help": False, "summary": "Said they felt unwell today."}))
+    out = await cycle.record_answer(p["jp"], p["device"], due["id"], "I am not OK, but I do not need help.", via="button",
+                                    now=now + dt.timedelta(minutes=26))
+    assert out["asked_for_help"] is False, out
+    assert out["answer_summary"].startswith("Said they are not OK and do not want help."), out["answer_summary"]
+    assert "asked for help" not in out["answer_summary"]
+    async with workspace_connection(p["jp"]) as conn:
+        assert await conn.fetchval("SELECT count(*) FROM care_alerts WHERE person_id = $1", __import__("uuid").UUID(p["id"])) == 0
+        view = await overview.build(conn, now + dt.timedelta(minutes=30))
+    mine = [x for x in view["attention"] if x["person_id"] == p["id"]]
+    assert mine and "said they are not OK at 10:26" in mine[0]["reasons"], view["attention"]
+    # A later "fine thanks" clears it.
+    await cycle.run_workspace(p["jp"], now + dt.timedelta(minutes=27), rng=random.Random(2))
+    due2 = await cycle.due_checkin(p["jp"], p["device"], now + dt.timedelta(minutes=50), rng=random.Random(2))
+    conv.use_model(conv.FakeModel(json_reply={"wellbeing": "good", "needs_help": False, "summary": "Said they were fine."}))
+    await cycle.record_answer(p["jp"], p["device"], due2["id"], "fine thanks", now=now + dt.timedelta(minutes=51))
+    async with workspace_connection(p["jp"]) as conn:
+        view = await overview.build(conn, now + dt.timedelta(minutes=55))
+    assert not any(r.startswith("said they are not OK") for x in view["attention"] if x["person_id"] == p["id"] for r in x["reasons"])
+
+
 async def test_a_red_flag_phrase_in_an_answer_asks_first_then_escalates(client, families):
     fam = families["a"]
     p = await _setup(client, fam)
