@@ -14,7 +14,7 @@ level or so behind that.
 | App | Targets | Status |
 |---|---|---|
 | Watch (`watch/app/build.gradle.kts`) | `targetSdk = 35`, `compileSdk = 35` | Met for Wear OS as known at the time of writing. |
-| Phone (Expo SDK 52, React Native 0.76) | Expo 52's default: target 34, compile 35 | **Gap.** Below the phone bar Google set from 31 August 2025 (API 35). Closes by setting `targetSdkVersion` 35 through `expo-build-properties` (it arrives with the "My health" change, PR #269) and checking the screens on an Android 15 emulator, because API 35 draws apps edge to edge. If Play Console asks for a higher level by then, the closer is the Expo SDK upgrade that brings it. |
+| Phone (Expo SDK 52, React Native 0.76) | `targetSdkVersion` 35, `compileSdkVersion` 35, through `expo-build-properties` in `mobile/app.json` | Met for the phone bar Google set from 31 August 2025 (API 35). Android 15 draws an app that targets 35 edge to edge, so every screen keeps clear of the status and navigation bars (`mobile/src/shell/SafeFrame.tsx`), and the family app journey runs on an Android 15 emulator in the native checks as well as on Android 14. If Play Console asks for a higher level later, the closer is the Expo SDK upgrade that brings it. |
 
 ## 64-bit
 
