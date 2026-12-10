@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { alertStatusWords, severityWords } from '@/lib/words';
 import { OUTCOME_WORDS, type AccessNotes, type Alert, type AlertOutcome, type Person } from '@/lib/types';
-import { alertWords, circleWords, isSampleAlert, reachWords, timeAgo, whereabouts } from '@/lib/view';
+import { alertWords, circleWords, isSampleAlert, reachWords, seenOnWatchWords, timeAgo, whereabouts } from '@/lib/view';
 
 export function AlertCard({ alert, personName, person, onAcknowledge, onArrived, onResolve, onAccessNotes, busy }: {
   alert: Alert; personName: string; busy: boolean; person?: Person | null;
@@ -19,6 +19,7 @@ export function AlertCard({ alert, personName, person, onAcknowledge, onArrived,
   const [resolution, setResolution] = useState('');
   const followUpDue = alert.status === 'acknowledged' && alert.follow_up_due_at ? new Date(alert.follow_up_due_at) : null;
   const where = alert.severity !== 'notice' ? whereabouts(alert, person) : null;
+  const seen = seenOnWatchWords(alert);
   return (
     <article className="card" data-testid={`alert-${alert.id}`} aria-label={`${alertWords(alert)}, ${personName}, ${severityWords(alert.severity)}, ${alertStatusWords(alert.status)}`}>
       <div className="row">
@@ -35,6 +36,7 @@ export function AlertCard({ alert, personName, person, onAcknowledge, onArrived,
           ))}
         </ul>
       ) : null}
+      {seen ? <p className="muted" data-testid="seen-on-watch" style={{ margin: '6px 0' }}>{seen}</p> : null}
       {where ? (
         <p data-testid="whereabouts" style={{ margin: '6px 0' }}>
           <strong>Where:</strong> {where.line}

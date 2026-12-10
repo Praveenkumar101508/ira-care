@@ -100,6 +100,9 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = about) { about = false }
                 BackHandler(enabled = bloodOxygen) { deps.spo2.cancel(); bloodOxygen = false }
                 BackHandler(enabled = testServer) { testServer = false }
+                // Back on the unpair screen keeps the watch paired and returns home, as "Keep paired" does;
+                // without it Back closed IRA altogether.
+                BackHandler(enabled = unpairing) { unpairing = false }
                 when {
                     about -> AboutScreen(onBack = { about = false })
                     // Never over a fall countdown or a Help request: those always come first.
@@ -121,6 +124,7 @@ class MainActivity : ComponentActivity() {
                         onTalk = { CareForegroundService.send(this, CareForegroundService.ACTION_TALK) },
                         onNotOk = { CareForegroundService.send(this, CareForegroundService.ACTION_NOT_OK) },
                         sosSinceMillis = status.sosSinceMillis,
+                        onSosShown = { deps.sosShown(it) },
                         talking = status.talking,
                         activityLine = status.activityLine,
                         caption = status.caption,
@@ -250,7 +254,9 @@ class MainActivity : ComponentActivity() {
             Text(text, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             Spacer(Modifier.height(WatchTokens.Gap))
-            BigButton(label = "Keep paired", description = "Keep paired. Nothing changes.", colour = WatchTokens.Ok, onClick = onKeep)
+            BigButton(label = "Keep paired", description = "Keep paired. Nothing changes.", colour = WatchTokens.Ok,
+                // Logged like "confirmed" below, so a journey whose unpair went home says which button was pressed.
+                onClick = { android.util.Log.i("IraUnpair", "kept"); onKeep() })
             if (check is Unpairing.Check.Allowed) {
                 Spacer(Modifier.height(WatchTokens.Gap))
                 BigButton(
@@ -392,8 +398,12 @@ fun HomeScreen(
     caption: String? = null,
     onNotOk: () -> Unit = {},
     sosSinceMillis: Long? = null,
+    onSosShown: (SosState) -> Unit = {},
 ) {
     val mainLine = FaceText.main(fallCountdown, sos.text(), question, lastAnswer, visit.text(), online)
+    // G1: the server's state is on the face now (a fall countdown would be drawn instead): say so once.
+    val sosOnFace = fallCountdown == null && sos.serverName() != null && mainLine == sos.text()
+    LaunchedEffect(sos, sosOnFace) { if (sosOnFace) onSosShown(sos) }
     val sosOpen = sos !is SosState.Idle && sos !is SosState.Closed
     WatchScreen {
         when {

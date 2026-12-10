@@ -173,6 +173,35 @@ async def test_the_wrist_sees_received_then_the_responders_name_then_arrival_the
     assert state["state"] == "closed" and state["alert_id"] == alert_id
 
 
+async def test_the_watch_says_what_it_drew_and_the_dashboard_sees_when(client, families):
+    """G1: the SOS screen reports each state it drew; the first time is kept in the alert's details
+    for the dashboard ("Seen on the watch 16:07"). A repeat keeps the first time; another person's
+    watch cannot mark this alert; an unknown state is refused."""
+    fam = families["a"]
+    p = await _setup(client, fam)
+    alert_id = (await client.post(f"{C}/devices/me/help", json={"via": "button"}, headers=p["h"])).json()["id"]
+    r = await client.post(f"{C}/devices/me/sos/seen", json={"alert_id": alert_id, "state": "received"}, headers=p["h"])
+    assert r.status_code == 200, r.text
+    first = r.json()["seen_on_watch"]["received"]
+    r = await client.post(f"{C}/devices/me/sos/seen", json={"alert_id": alert_id, "state": "received"}, headers=p["h"])
+    assert r.json()["seen_on_watch"]["received"] == first, "a re-sent report keeps the first time"
+    client.act_as(fam, "member", "member")
+    await client.post(f"{C}/alerts/{alert_id}/acknowledge", json={"kind": "on_my_way"})
+    r = await client.post(f"{C}/devices/me/sos/seen", json={"alert_id": alert_id, "state": "on_the_way"}, headers=p["h"])
+    assert set(r.json()["seen_on_watch"]) == {"received", "on_the_way"}
+    alert = next(a for a in (await client.get(f"{C}/alerts", params={"person_id": p["id"], "open_only": "false"})).json()["alerts"]
+                 if a["id"] == alert_id)
+    assert set(alert["details"]["seen_on_watch"]) == {"received", "on_the_way"}, "the dashboard reads it from the alert"
+    assert (await client.post(f"{C}/devices/me/sos/seen", json={"alert_id": alert_id, "state": "asking"},
+                              headers=p["h"])).status_code == 422
+    assert (await client.post(f"{C}/devices/me/sos/seen", json={"alert_id": alert_id, "state": "received"})).status_code in (401, 403)
+    other = await _setup(client, fam)
+    r = await client.post(f"{C}/devices/me/sos/seen", json={"alert_id": alert_id, "state": "arrived"}, headers=other["h"])
+    assert r.status_code == 404, "another person's watch cannot mark this alert"
+    r = await client.post(f"{C}/devices/me/sos/seen", json={"alert_id": str(uuid.uuid4()), "state": "arrived"}, headers=p["h"])
+    assert r.status_code == 404
+
+
 async def test_the_stream_pushes_each_change_to_the_watch(client, families):
     fam = families["a"]
     p = await _setup(client, fam)
