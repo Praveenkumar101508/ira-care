@@ -194,3 +194,23 @@ def test_a_name_that_starts_with_an_article_reads_naturally_after_your(kind, nam
     text = rules.question_text(rules.QuestionChoice(kind, "medication_due", subject=name), "Praveen", rng=random.Random(0))
     assert text.endswith(expected), text
     assert "your the" not in text.lower()
+
+
+def test_the_watch_not_ok_words_are_not_read_as_asking_for_help():
+    # G7: the watch's Not OK button sends these words (watch NotOk.WORDS).
+    r = rules.summarise_answer("wellbeing", "I am not OK, but I do not need help.")
+    assert r.summary == "Said they are not OK and do not want help."
+    assert not r.asked_for_help and rules.NOT_OK_SIGNAL in r.signals
+    # Any other "help" still counts, and the safety question's reader is unchanged.
+    assert rules.summarise_answer("wellbeing", "I am not ok, please help me").asked_for_help
+    assert rules.summarise_answer("wellbeing", "I don't need help, but please call help").asked_for_help
+    assert rules.read_safety_answer("I am not OK, but I do not need help.") == "help"
+    # Said in words, with no mention of help.
+    assert rules.summarise_answer("mood", "I'm not ok today").summary.startswith("Said they are not OK.")
+
+
+def test_the_overview_not_ok_reason_uses_the_person_s_time_zone():
+    from care import overview
+    when = dt.datetime(2026, 7, 1, 15, 5, tzinfo=dt.timezone.utc)
+    assert overview.not_ok_reason(when, "Europe/London") == "said they are not OK at 16:05"
+    assert overview.not_ok_reason(when, None) == "said they are not OK at 15:05"
