@@ -26,6 +26,5 @@ Everything else is built. These are the steps only the owner can do. Details are
 9. **Closed test** (personal accounts only): at least 12 testers opted in for 14 days in a row, then
    apply for production. `PLAY_RELEASE.md` §6.
 
-Open items on the build side, not the owner's: the phone app's target API level (`PLAY_REQUIREMENTS.md`),
-the Arm build of the server images (`SERVER_HOSTING.md`), and the 48 dp question for the watch's smaller
-buttons if review raises it.
+Open items on the build side, not the owner's: the Arm build of the server images (`SERVER_HOSTING.md`),
+and the 48 dp question for the watch's smaller buttons if review raises it.
