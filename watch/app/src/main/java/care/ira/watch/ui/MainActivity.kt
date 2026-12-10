@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,6 +79,8 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // What happened, never who: the emulator journey reads this when a screen closes by itself.
+        android.util.Log.i("IraMain", "created restored=${savedInstanceState != null}")
         val deps = CareDependencies.get(this)
         if (HomePolicy.backDoesNothing(BuildConfig.PLATFORM)) {
             onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -91,8 +94,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 val status by deps.statusFlow().collectAsStateWithLifecycle()
-                var unpairing by remember { mutableStateOf(false) }
-                var about by remember { mutableStateOf(false) }
+                // Saved across a recreation of the activity: the unpair warning closed by itself in the emulator
+                // journey with neither button pressed (job 148846284675), as a plain remember would after one.
+                var unpairing by rememberSaveable { mutableStateOf(false) }
+                var about by rememberSaveable { mutableStateOf(false) }
                 var bloodOxygen by remember { mutableStateOf(false) }
                 // Debug builds only: the test server's address (src/debug TestServer). Null in release.
                 var testServer by remember { mutableStateOf(false) }
@@ -109,7 +114,10 @@ class MainActivity : ComponentActivity() {
                     bloodOxygen && status.fallCountdown == null && (status.sos is SosState.Idle || status.sos is SosState.Closed) ->
                         BloodOxygenScreen(deps, onBack = { deps.spo2.cancel(); bloodOxygen = false })
                     testServer && !status.paired && addressScreen != null -> addressScreen { testServer = false }
-                    !status.paired -> { unpairing = false; PairingScreen(deps, onTestServer = if (addressScreen != null) ({ testServer = true }) else null) }
+                    !status.paired -> {
+                        if (unpairing) android.util.Log.i("IraUnpair", "closed: the watch is not paired")
+                        unpairing = false
+                        PairingScreen(deps, onTestServer = if (addressScreen != null) ({ testServer = true }) else null) }
                     !status.permissionGranted -> PermissionScreen(deps)
                     unpairing -> UnpairScreen(deps, status, onKeep = { unpairing = false })
                     else -> HomeScreen(

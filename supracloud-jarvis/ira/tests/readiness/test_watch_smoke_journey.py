@@ -1029,3 +1029,15 @@ def test_talk_retries_checks_the_microphone_and_says_why():
     assert "TalkWords.notHeard(result.why)" in service
     manifest = (ROOT / "watch/app/src/main/AndroidManifest.xml").read_text()
     assert "android.speech.action.RECOGNIZE_SPEECH" in manifest and ".voice.SpeechScreenActivity" in manifest
+
+
+def test_the_watch_log_leaves_out_the_journeys_own_uiautomator_lines(smoke):
+    """Job 148846284675: the tail of the watch's log was all uiautomator start-ups, hiding why the unpair
+    warning closed. Those lines are left out; the app's and the activity manager's are kept."""
+    noise = "12-10 03:27:33.030  9195  9195 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<"
+    assert smoke.uiautomator_noise(noise)
+    assert smoke.uiautomator_noise("12-10 03:27:34.207  9195  9195 D AndroidRuntime: Shutting down VM")
+    # Negative controls: a crash of the app and the app's own lines stay.
+    assert not smoke.uiautomator_noise("12-10 03:27:35.000  4242  4242 E AndroidRuntime: FATAL EXCEPTION: main")
+    assert not smoke.uiautomator_noise("12-10 03:27:35.100  4242  4242 I IraMain: created restored=true")
+    assert not smoke.uiautomator_noise("12-10 03:27:35.200  4242  4242 I IraUnpair: closed: the watch is not paired")

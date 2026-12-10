@@ -749,6 +749,16 @@ def face_text(countdown: int | None, sos_text: str | None, question: str | None,
     return "All well"
 
 
+#: The runtime's lines for each uiautomator dump the journey itself takes; they filled the whole tail of the
+#: watch's log in job 148846284675 and hid the lines that said why a screen closed.
+UIAUTOMATOR_NOISE = ("RuntimeInit uid 2000", "Using default boot image", "Leaving lock profiling enabled",
+                     "uiautomator.Launcher", "Shutting down VM")
+
+
+def uiautomator_noise(line: str) -> bool:
+    return "AndroidRuntime" in line and any(k in line for k in UIAUTOMATOR_NOISE)
+
+
 def unpair_refusal(urgent_pending: int, sos_state: str | None, countdown: int | None) -> str | None:
     """Unpairing.check: why unpairing is refused now, or None when it is allowed."""
     if countdown is not None:
@@ -3205,8 +3215,8 @@ class Smoke:
     def watch_log(self, lines: int = 600, keep: int = 40) -> list[str]:
         """The watch app's and the activity manager's recent log lines (what moved the screen)."""
         out = self.adb("logcat", "-d", "-t", str(lines), timeout=60, check=False)
-        words = ("care.ira", "MainActivity", "ActivityTaskManager", "IraOutbox", "IraUnpair", "Unpair", "AndroidRuntime")
-        return [ln.strip()[:240] for ln in out.splitlines() if any(k in ln for k in words)][-keep:]
+        words = ("care.ira", "MainActivity", "ActivityTaskManager", "IraOutbox", "IraUnpair", "IraMain", "Unpair", "AndroidRuntime")
+        return [ln.strip()[:240] for ln in out.splitlines() if any(k in ln for k in words) and not uiautomator_noise(ln)][-keep:]
 
     def journey_buttons(self) -> None:
         """Every button of the paired watch that no other group presses, each for its visible result: About
