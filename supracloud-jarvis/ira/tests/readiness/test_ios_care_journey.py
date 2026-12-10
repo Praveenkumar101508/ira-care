@@ -146,14 +146,25 @@ def _sign_in_screen(password_text):
 HOME = [{"resource-id": "tab-home", "text": "Home"}]
 
 
-def test_a_sign_in_tap_that_did_not_take_is_tried_once_more(j):
-    # Run 46150368809: both fields filled, the tap did not take.
+def test_a_sign_in_tap_that_did_not_take_is_tried_once_more_with_both_fields_typed_key_by_key(j):
+    # Run 46150368809: both fields filled, the tap did not take. Run 48483132933: both fields showed their
+    # text but the app sent no sign-in, so both are typed again one key at a time before the second tap.
     filled = _sign_in_screen("•" * 20)
-    jr = _sign_in_journey(j, [filled, filled, filled, filled, HOME])
+    jr = _sign_in_journey(j, [filled] * 5 + [HOME])
     assert jr.sign_in(LOGIN, "family") is True
+    assert len(jr.ran) == 4, "typed username, typed password, first tap, then the retry"
     retry = jr.ran[-1]
-    assert {"tap": "sign-in", "up": True} in retry
-    assert {"type": ["password", LOGIN["password"]], "slow": True} not in retry
+    assert retry[:3] == [{"type": ["username", LOGIN["email"]], "slow": True},
+                         {"type": ["password", LOGIN["password"]], "slow": True},
+                         {"tap": "sign-in", "up": True}]
+
+
+def test_the_sign_in_buttons_enabled_state_is_read_from_the_hierarchy(j):
+    tree = {"attributes": {}, "children": [
+        {"attributes": {"resource-id": "sign-in", "text": "Sign in", "enabled": False}, "children": []},
+        {"attributes": {"resource-id": "open-join", "text": "I have an invitation link"}, "children": []}]}
+    nodes = j.nodes_from_hierarchy(tree)
+    assert j.find_id(nodes, "sign-in")["enabled"] == "false" and j.find_id(nodes, "open-join")["enabled"] == "true"
 
 
 def test_a_password_that_did_not_land_is_typed_again_before_sign_in(j):
@@ -184,6 +195,7 @@ def test_a_sign_in_that_never_takes_still_fails(j):
 def _tapper(j, screens, monkeypatch):
     """A journey object with the simulator replaced: each tap moves to the next screen in `screens`."""
     obj = object.__new__(j.Journey)
+    obj.MIN_TAB_WAIT = 0.0
     state = {"screen": [], "taps": 0}
 
     def run(steps):
@@ -203,6 +215,16 @@ def test_a_tab_tap_the_app_ignored_is_tapped_again_and_recorded(j, monkeypatch):
     nodes, taps = obj.tap_until("tab-plan", lambda n: j.find_id(n, "medication-card") is not None, 3.0)
     assert j.find_id(nodes, "medication-card") is not None
     assert taps == [{"flow_ok": True, "shown": False}, {"flow_ok": True, "shown": True}] and state["taps"] == 2
+
+
+def test_a_tap_that_used_up_the_whole_budget_is_still_made_a_second_time(j, monkeypatch):
+    # Run 48457546460: one slow Maestro tap outlasted the deadline, and the ignored tap was never repeated.
+    status = [{"resource-id": "tab-plan"}]
+    plan = [{"resource-id": "medication-card"}]
+    obj, state = _tapper(j, [status, plan], monkeypatch)
+    nodes, taps = obj.tap_until("tab-plan", lambda n: j.find_id(n, "medication-card") is not None, 0.0)
+    assert j.find_id(nodes, "medication-card") is not None and state["taps"] == 2
+    assert j.Journey.MIN_TAB_WAIT >= 10
 
 
 def test_negative_control_a_screen_that_never_comes_still_fails_after_three_taps(j, monkeypatch):
@@ -230,3 +252,18 @@ def test_a_screen_read_that_hangs_is_an_empty_screen_not_a_crash(j, monkeypatch)
         raise j.subprocess.TimeoutExpired(["maestro", "hierarchy"], 120)
     obj.maestro = hang
     assert obj.nodes() == []
+
+
+def test_a_failed_sign_in_reports_the_servers_sign_in_requests_without_secrets(j):
+    log = "\n".join([
+        'INFO:     127.0.0.1:50110 - "GET /health HTTP/1.1" 200 OK',
+        'INFO:     127.0.0.1:50111 - "POST /auth/cloud/login HTTP/1.1" 404 Not Found',
+        'INFO:     127.0.0.1:50111 - "POST /auth/token?username=x&password=y HTTP/1.1" 429 Too Many Requests',
+        'INFO:     127.0.0.1:50112 - "GET /api/v1/care/people HTTP/1.1" 200 OK',
+    ])
+    seen = j.auth_requests(log)
+    assert seen == ["POST /auth/cloud/login 404", "POST /auth/token 429"]
+    assert not any("password" in s or "?" in s for s in seen)
+    assert j.auth_requests("") == []
+    many = "\n".join(f'"POST /auth/token HTTP/1.1" {200 + i}' for i in range(10))
+    assert len(j.auth_requests(many)) == 6
