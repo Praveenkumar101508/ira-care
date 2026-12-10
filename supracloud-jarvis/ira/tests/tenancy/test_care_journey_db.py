@@ -375,6 +375,10 @@ async def _steps_4_to_22(client, watch, net, fam, pid, h, device, jp, daughter, 
     wrist = (await watch.get(f"{C}/devices/me/sos", headers=h)).json()
     assert (wrist["state"], wrist["alert_id"], wrist["responder_name"]) == ("asking", fall["id"], None), \
         f"step 12: the wrist is asking Edith whether she is OK; nobody is sent yet: {wrist}"
+    overview = (await client.get(f"{C}/overview")).json()
+    asking = [r for x in overview["attention"] if x["person_name"] == "Edith" for r in x["reasons"]]
+    assert any(r.startswith("IRA is asking whether they are all right after a possible fall: no answer yet, help goes out in")
+               for r in asking), f"step 12: the overview shows the countdown before anyone is told (G3): {asking}"
     quiet = await escalation.run_workspace(jp, fell_at + dt.timedelta(seconds=20), provider=Recording(), push_provider=FakePush())
     assert quiet.promoted == 0, "step 12: inside the countdown nothing escalates"
 
