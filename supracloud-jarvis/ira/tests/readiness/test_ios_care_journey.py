@@ -230,3 +230,18 @@ def test_a_screen_read_that_hangs_is_an_empty_screen_not_a_crash(j, monkeypatch)
         raise j.subprocess.TimeoutExpired(["maestro", "hierarchy"], 120)
     obj.maestro = hang
     assert obj.nodes() == []
+
+
+def test_a_failed_sign_in_reports_the_servers_sign_in_requests_without_secrets(j):
+    log = "\n".join([
+        'INFO:     127.0.0.1:50110 - "GET /health HTTP/1.1" 200 OK',
+        'INFO:     127.0.0.1:50111 - "POST /auth/cloud/login HTTP/1.1" 404 Not Found',
+        'INFO:     127.0.0.1:50111 - "POST /auth/token?username=x&password=y HTTP/1.1" 429 Too Many Requests',
+        'INFO:     127.0.0.1:50112 - "GET /api/v1/care/people HTTP/1.1" 200 OK',
+    ])
+    seen = j.auth_requests(log)
+    assert seen == ["POST /auth/cloud/login 404", "POST /auth/token 429"]
+    assert not any("password" in s or "?" in s for s in seen)
+    assert j.auth_requests("") == []
+    many = "\n".join(f'"POST /auth/token HTTP/1.1" {200 + i}' for i in range(10))
+    assert len(j.auth_requests(many)) == 6

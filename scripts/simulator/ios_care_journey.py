@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shlex
 import signal
 import subprocess
@@ -50,6 +51,17 @@ STORAGE_WORDS = ("ira-storage", "SecureStore", "-34018", "errSecMissingEntitleme
 
 
 # ── pure parts ───────────────────────────────────────────────────────────────
+
+ACCESS_LINE = re.compile(r'"(GET|POST|PUT|PATCH|DELETE) ([^ ?"]+)[^"]*" (\d{3})')
+
+
+def auth_requests(api_log: str, last: int = 6) -> list[str]:
+    """The care server's last sign-in requests, as "METHOD path status" (uvicorn's access lines in api.log).
+    Path and status only: no query string, no body, so no token or password can reach the result.
+    A failed sign-in then shows whether the tap reached the server at all, and what it answered."""
+    out = [f"{m.group(1)} {m.group(2)} {m.group(3)}" for m in ACCESS_LINE.finditer(api_log) if "/auth" in m.group(2)]
+    return out[-last:]
+
 
 def password_missing(node: dict | None) -> bool:
     """The password field after typing still shows nothing but its placeholder (or is not found).
@@ -280,6 +292,17 @@ class Journey:
                 time.sleep(2)
         return False
 
+    def auth_seen(self) -> list[str]:
+        """What the care server logged for sign-in (run 48466311725: two taps on Sign in, both fields filled,
+        the app stayed on the sign-in screen; was the request ever made, and what was the answer?)."""
+        out = getattr(self, "out", None)
+        if out is None:
+            return []
+        try:
+            return auth_requests((out / "api.log").read_text(errors="replace"))
+        except OSError as e:
+            return [f"api.log unreadable: {e.__class__.__name__}"]
+
     def stop_api(self) -> None:
         if self.api_proc is not None:
             os.killpg(self.api_proc.pid, signal.SIGTERM)
@@ -361,7 +384,8 @@ class Journey:
             self.run([{"tap": ws}])
             nodes = self.wait_for(lambda n: find_id(n, "tab-home") is not None, self.a.ui_timeout)
         signed_in = ok and find_id(nodes, "tab-home") is not None
-        extra = {} if signed_in else {"screen": [{k: x[k] for k in ("resource-id", "text") if x.get(k)} for x in nodes][:40]}
+        extra = {} if signed_in else {"screen": [{k: x[k] for k in ("resource-id", "text") if x.get(k)} for x in nodes][:40],
+                                      "server_auth_requests": self.auth_seen()}
         return self.step(f"{label}_signed_in", signed_in, t0, screenshot=self.shot(f"{label}_home"), **extra)
 
     def sign_out(self) -> list[dict]:
