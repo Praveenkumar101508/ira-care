@@ -257,12 +257,17 @@ class MainActivity : ComponentActivity() {
         var message by remember { mutableStateOf("") }
         var busy by remember { mutableStateOf(false) }
         val check = Unpairing.check(status.urgentPending, status.sos, status.fallCountdown)
+        // The count of readings waiting is read once, when the screen opens: readings go every few seconds,
+        // and with the live count the "readings not yet sent" sentence came and went, moving both buttons up
+        // and down a line under the person's finger (emulator journey job 149442726926: two taps on Unpair,
+        // neither reached it).
+        val unsent = remember { status.queued }
         // Scrolls: on a small round face the warning (longer when readings are waiting) can push the
         // Unpair button to the very edge, where a tap meant for it is lost or lands on Keep paired.
         WatchScreen {
             val text = when (check) {
                 is Unpairing.Check.Refused -> check.reason
-                Unpairing.Check.Allowed -> message.ifEmpty { Unpairing.warning(status.queued) }
+                Unpairing.Check.Allowed -> message.ifEmpty { Unpairing.warning(unsent) }
             }
             Text(text, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
