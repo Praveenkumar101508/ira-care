@@ -228,22 +228,26 @@ class Journey:
         return nodes
 
     #: How many times a tab is tapped when the screen it opens has not appeared.
+    MIN_TAB_WAIT = 20.0
     TAB_TAPS = 3
 
     def tap_until(self, rid: str, shown, seconds: float) -> tuple[list[dict], list[dict]]:
         """Taps `rid` until `shown(nodes)`, at most TAB_TAPS times within `seconds`; each tap recorded.
         Run 46364490066: Maestro reported the Plan tab tapped, but the app stayed on Status for 145 s
         (the simulator was loaded: the screen before took 95 s). A tap the app never acted on is tapped
-        again; what the screen must then show is checked as before."""
+        again; what the screen must then show is checked as before.
+        Run 48457546460: the one Maestro tap itself took most of the budget, the deadline passed, and the tap
+        the app ignored was never made again. So a tap is always made at least twice before giving up, and
+        each is given at least MIN_TAB_WAIT seconds to show its screen."""
         deadline = time.time() + seconds
         taps: list[dict] = []
         nodes: list[dict] = []
         for k in range(self.TAB_TAPS):
             ok = self.run([{"tap": rid}])
             left = deadline - time.time()
-            nodes = self.wait_for(shown, max(0.0, left / (self.TAB_TAPS - k)))
+            nodes = self.wait_for(shown, max(self.MIN_TAB_WAIT, left / (self.TAB_TAPS - k)))
             taps.append({"flow_ok": ok, "shown": bool(shown(nodes))})
-            if shown(nodes) or time.time() >= deadline:
+            if shown(nodes) or (time.time() >= deadline and k >= 1):
                 break
         return nodes, taps
 

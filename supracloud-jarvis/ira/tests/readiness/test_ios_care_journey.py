@@ -184,6 +184,7 @@ def test_a_sign_in_that_never_takes_still_fails(j):
 def _tapper(j, screens, monkeypatch):
     """A journey object with the simulator replaced: each tap moves to the next screen in `screens`."""
     obj = object.__new__(j.Journey)
+    obj.MIN_TAB_WAIT = 0.0
     state = {"screen": [], "taps": 0}
 
     def run(steps):
@@ -203,6 +204,16 @@ def test_a_tab_tap_the_app_ignored_is_tapped_again_and_recorded(j, monkeypatch):
     nodes, taps = obj.tap_until("tab-plan", lambda n: j.find_id(n, "medication-card") is not None, 3.0)
     assert j.find_id(nodes, "medication-card") is not None
     assert taps == [{"flow_ok": True, "shown": False}, {"flow_ok": True, "shown": True}] and state["taps"] == 2
+
+
+def test_a_tap_that_used_up_the_whole_budget_is_still_made_a_second_time(j, monkeypatch):
+    # Run 48457546460: one slow Maestro tap outlasted the deadline, and the ignored tap was never repeated.
+    status = [{"resource-id": "tab-plan"}]
+    plan = [{"resource-id": "medication-card"}]
+    obj, state = _tapper(j, [status, plan], monkeypatch)
+    nodes, taps = obj.tap_until("tab-plan", lambda n: j.find_id(n, "medication-card") is not None, 0.0)
+    assert j.find_id(nodes, "medication-card") is not None and state["taps"] == 2
+    assert j.Journey.MIN_TAB_WAIT >= 10
 
 
 def test_negative_control_a_screen_that_never_comes_still_fails_after_three_taps(j, monkeypatch):
