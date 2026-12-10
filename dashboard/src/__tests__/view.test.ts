@@ -1,5 +1,5 @@
 import type { Alert, Checkin, Reading } from '@/lib/types';
-import { visitWindowProblem, alertWords, byDay, checkinCounts, isSampleAlert, isSampleDevice, isSampleReading, polyline, realWatchesFirst, series, sortAlerts, timeAgo, watchWords, worstOpenAlert } from '@/lib/view';
+import { visitWindowProblem, alertWords, byDay, checkinCounts, isSampleAlert, isSampleDevice, isSampleReading, polyline, realWatchesFirst, seenOnWatchWords, series, sortAlerts, timeAgo, watchWords, worstOpenAlert } from '@/lib/view';
 
 const base: Alert = {
   id: 'a', person_id: 'p1', kind: 'low_battery', severity: 'notice', status: 'open', opened_at: '2026-11-21T10:00:00Z',
@@ -174,4 +174,11 @@ test('an alert the server marks as sample is a sample alert, as is one whose det
   expect(isSampleAlert({ ...base, sample: true })).toBe(true);
   expect(isSampleAlert({ ...base, details: { sample: true } })).toBe(true);
   expect(isSampleAlert({ ...base, sample: false })).toBe(false);
+});
+
+test('the watch states it drew are listed in order with their times (G1)', () => {
+  const details = { seen_on_watch: { on_the_way: '2026-12-10T16:09:00+00:00', received: '2026-12-10T16:07:30+00:00', asking: 'x' } };
+  expect(seenOnWatchWords({ details }, 'UTC')).toBe('Seen on the watch: help request received 16:07 · on the way 16:09');
+  expect(seenOnWatchWords({ details: {} }, 'UTC')).toBeNull();
+  expect(seenOnWatchWords({ details: { seen_on_watch: { arrived: 'not a time' } } }, 'UTC')).toBeNull();
 });

@@ -485,6 +485,17 @@ async def device_sos(d: tuple[Principal, dict] = Depends(require_device)):
     return await sos.current_for_device(principal, device)
 
 
+@router.post("/devices/me/sos/seen")
+async def device_sos_seen(body: schemas.SosSeen, d: tuple[Principal, dict] = Depends(require_device)):
+    """The watch's SOS screen drew this state ("Sravani is on the way"): kept, first time only, for the
+    dashboard's "Seen on the watch 16:07" (G1)."""
+    principal, device = d
+    seen = await sos.mark_seen(principal, device, body.alert_id, body.state)
+    if seen is None:
+        raise _not_found("No help request with that id for this watch.")
+    return {"alert_id": str(body.alert_id), "seen_on_watch": seen}
+
+
 @router.get("/devices/me/sos/stream")
 async def device_sos_stream(d: tuple[Principal, dict] = Depends(require_device)):
     """The same state, pushed: one JSON line now and one on every change, the
