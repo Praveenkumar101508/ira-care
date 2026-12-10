@@ -82,7 +82,8 @@ def nodes_from_hierarchy(tree: dict) -> list[dict]:
         label = a.get("accessibilityText") or ""
         text = a.get("text") or a.get("title") or a.get("value") or label
         node = {"text": text, "content-desc": label, "resource-id": a.get("resource-id") or a.get("identifier") or "",
-                "selected": str(a.get("selected", "false")).lower(), "bounds": a.get("bounds", "")}
+                "selected": str(a.get("selected", "false")).lower(), "bounds": a.get("bounds", ""),
+                "enabled": str(a.get("enabled", "true")).lower()}
         if any(node[k] for k in ("text", "content-desc", "resource-id")):
             out.append(node)
         for c in n.get("children") or []:
@@ -371,14 +372,18 @@ class Journey:
             # The sheet came later than the flow's own optional tap waited for.
             self.answer_password_sheet(nodes)
             nodes = self.wait_for(lambda n: find_id(n, "tab-home") is not None or find_id(n, ws) is not None, self.a.ui_timeout)
+        first_tap_enabled = None
         if find_id(nodes, "tab-home") is None and find_id(nodes, ws) is None and find_id(nodes, "sign-in") is not None:
-            # Still on the sign-in screen: once, the password again if it did not land (run 46142872577:
-            # the field still read "Password"; typing clears it first, one key at a time here), then
-            # Sign in again (run 46150368809: both fields filled, the tap did not take).
-            retry: list[dict] = []
-            if password_missing(find_id(nodes, "password")):
-                retry.append({"type": ["password", login["password"]], "slow": True})
-            retry += [{"tap": "sign-in", "up": True}, {"dismiss_text": "Not Now"}]
+            # Still on the sign-in screen: once, both fields again, one key at a time, then Sign in again.
+            # Run 46142872577: the password field still read "Password". Run 46150368809: both fields filled,
+            # the tap did not take. Run 48483132933: both fields showed their text, yet the server got no
+            # sign-in from the app: Sign in stays disabled until the app's own state holds both values
+            # (LoginScreen), and text set without the change event leaves it empty. Typing key by key
+            # sends a change for every character.
+            first_tap_enabled = (find_id(nodes, "sign-in") or {}).get("enabled")
+            retry: list[dict] = [{"type": ["username", login["email"]], "slow": True},
+                                 {"type": ["password", login["password"]], "slow": True},
+                                 {"tap": "sign-in", "up": True}, {"dismiss_text": "Not Now"}]
             ok = self.run(retry)
             nodes = self.wait_for(lambda n: find_id(n, "tab-home") is not None or find_id(n, ws) is not None, self.a.ui_timeout)
             if has_text(nodes, "Save Password?"):
@@ -389,7 +394,9 @@ class Journey:
             nodes = self.wait_for(lambda n: find_id(n, "tab-home") is not None, self.a.ui_timeout)
         signed_in = ok and find_id(nodes, "tab-home") is not None
         extra = {} if signed_in else {"screen": [{k: x[k] for k in ("resource-id", "text") if x.get(k)} for x in nodes][:40],
-                                      "server_auth_requests": self.auth_seen()}
+                                      "server_auth_requests": self.auth_seen(),
+                                      "sign_in_enabled": {"after_first_tap": first_tap_enabled,
+                                                          "at_the_end": (find_id(nodes, "sign-in") or {}).get("enabled")}}
         return self.step(f"{label}_signed_in", signed_in, t0, screenshot=self.shot(f"{label}_home"), **extra)
 
     def sign_out(self) -> list[dict]:

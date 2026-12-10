@@ -146,14 +146,25 @@ def _sign_in_screen(password_text):
 HOME = [{"resource-id": "tab-home", "text": "Home"}]
 
 
-def test_a_sign_in_tap_that_did_not_take_is_tried_once_more(j):
-    # Run 46150368809: both fields filled, the tap did not take.
+def test_a_sign_in_tap_that_did_not_take_is_tried_once_more_with_both_fields_typed_key_by_key(j):
+    # Run 46150368809: both fields filled, the tap did not take. Run 48483132933: both fields showed their
+    # text but the app sent no sign-in, so both are typed again one key at a time before the second tap.
     filled = _sign_in_screen("•" * 20)
-    jr = _sign_in_journey(j, [filled, filled, filled, filled, HOME])
+    jr = _sign_in_journey(j, [filled] * 5 + [HOME])
     assert jr.sign_in(LOGIN, "family") is True
+    assert len(jr.ran) == 4, "typed username, typed password, first tap, then the retry"
     retry = jr.ran[-1]
-    assert {"tap": "sign-in", "up": True} in retry
-    assert {"type": ["password", LOGIN["password"]], "slow": True} not in retry
+    assert retry[:3] == [{"type": ["username", LOGIN["email"]], "slow": True},
+                         {"type": ["password", LOGIN["password"]], "slow": True},
+                         {"tap": "sign-in", "up": True}]
+
+
+def test_the_sign_in_buttons_enabled_state_is_read_from_the_hierarchy(j):
+    tree = {"attributes": {}, "children": [
+        {"attributes": {"resource-id": "sign-in", "text": "Sign in", "enabled": False}, "children": []},
+        {"attributes": {"resource-id": "open-join", "text": "I have an invitation link"}, "children": []}]}
+    nodes = j.nodes_from_hierarchy(tree)
+    assert j.find_id(nodes, "sign-in")["enabled"] == "false" and j.find_id(nodes, "open-join")["enabled"] == "true"
 
 
 def test_a_password_that_did_not_land_is_typed_again_before_sign_in(j):
