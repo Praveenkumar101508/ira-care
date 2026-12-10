@@ -385,3 +385,46 @@ def test_a_press_may_promise_a_selection_and_a_press_that_changed_nothing_is_tri
     assert '("mode-light", "selected:mode-light", "stay")' in family and '("mode-system", "selected:mode-system",' in family
     loop = text[text.index("def press_everything("):text.index("def install_voice(")]
     assert "taps" in loop and "for taps in (1, 2):" in loop
+
+
+# --------------------------------------------------------------------------- D-142, My health reads Health Connect
+
+def _health_screen(**overrides):
+    p = _phone()
+    nodes = [{"resource-id": f"care.ira.family:id/health-tile-{k}", "text": ""} for k in p.SAMPLE]
+    nodes += [{"resource-id": "", "text": v} for v in p.SAMPLE.values()]
+    nodes += [{"resource-id": "care.ira.family:id/spo2-note", "text": "A wellness reading, not for medical use."}]
+    for k, v in overrides.items():
+        nodes = [n for n in nodes if n["text"] != p.SAMPLE[k]] + ([{"resource-id": "", "text": v}] if v else [])
+    return p, nodes
+
+
+def test_my_health_is_read_only_when_every_sample_reading_is_shown():
+    p, nodes = _health_screen()
+    assert p.health_tile_problems(nodes) == []
+    # Negative controls: a reading missing or wrong, the store or the permission screen shown, no SpO2 note.
+    p, nodes = _health_screen(steps="—")
+    assert p.health_tile_problems(nodes) == ["steps: '4,321 steps' not shown"]
+    p, nodes = _health_screen(spo2="96 %")
+    assert p.health_tile_problems(nodes) == ["spo2: '97 %' not shown"]
+    assert "health-ask shown" in p.health_tile_problems(nodes + [{"resource-id": "x:id/health-ask"}])
+    assert "health-no-store shown" in p.health_tile_problems(nodes + [{"resource-id": "x:id/health-no-store"}])
+    p, nodes = _health_screen()
+    assert p.health_tile_problems([n for n in nodes if "spo2-note" not in n["resource-id"]]) == ["no blood oxygen wellness note"]
+
+
+def test_the_health_connect_writer_writes_the_sample_the_journey_expects():
+    p = _phone()
+    kt = (ROOT / "scripts/emulator/hc-writer/src/main/java/care/ira/testdata/healthconnect/WriteActivity.kt").read_text(encoding="utf-8")
+    manifest = (ROOT / "scripts/emulator/hc-writer/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+    assert "count = 4321" in kt and "HeartRateRecord.Sample(end.minusSeconds(30), 72)" in kt
+    assert "beatsPerMinute = 58" in kt and "Percentage(97.0)" in kt
+    assert "end.minus(7, ChronoUnit.HOURS)" in kt and "end.minusSeconds(30 * 60)" in kt
+    for kind in p.HC_KINDS:
+        assert f"android.permission.health.WRITE_{kind}" in manifest
+    assert "READ_" not in manifest
+    # The family app asks for read access to the same kinds, and for nothing it could write with.
+    app = (ROOT / "mobile/app.json").read_text(encoding="utf-8")
+    for kind in p.HC_KINDS:
+        assert f"android.permission.health.READ_{kind}" in app
+    assert "android.permission.health.WRITE_" not in app
