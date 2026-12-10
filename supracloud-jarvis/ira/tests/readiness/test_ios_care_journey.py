@@ -267,3 +267,29 @@ def test_a_failed_sign_in_reports_the_servers_sign_in_requests_without_secrets(j
     assert j.auth_requests("") == []
     many = "\n".join(f'"POST /auth/token HTTP/1.1" {200 + i}' for i in range(10))
     assert len(j.auth_requests(many)) == 6
+
+
+def test_a_field_is_tapped_at_its_end_before_it_is_cleared(j):
+    # Run 48506196253: the cursor landed mid-text, eraseText kept what followed it, and the username became
+    # "praveen@example.com.com.com". A second tap at the field's right-hand end comes before eraseText.
+    assert j.end_of({"bounds": "[20,300][370,344]"}) == "358,322"
+    assert j.end_of({"bounds": ""}) is None and j.end_of(None) is None and j.end_of({"bounds": "[0,0][10,10]"}) is None
+    import yaml
+    steps = yaml.safe_load_all(j.flow([{"type": ["username", "a@example.com"], "end": "358,322"}]))
+    cmds = list(steps)[1]
+    keys = [next(iter(c)) if isinstance(c, dict) else c for c in cmds]
+    taps = [c["tapOn"] for c in cmds if isinstance(c, dict) and "tapOn" in c]
+    assert {"point": "358,322"} in taps
+    assert keys.index("eraseText") > max(i for i, c in enumerate(cmds) if isinstance(c, dict) and c.get("tapOn") == {"point": "358,322"})
+    # without a known place the flow is as before: no point tap
+    plain = list(yaml.safe_load_all(j.flow([{"type": ["username", "a@example.com"]}])))[1]
+    assert not any(isinstance(c, dict) and "point" in (c.get("tapOn") or {}) for c in plain)
+
+
+def test_sign_in_passes_each_fields_end_point(j):
+    filled = [{"resource-id": "sign-in", "text": "Sign in"},
+              {"resource-id": "username", "text": LOGIN["email"], "bounds": "[20,300][370,344]"},
+              {"resource-id": "password", "text": "•" * 20, "bounds": "[20,360][370,404]"}]
+    jr = _sign_in_journey(j, [filled] * 4 + [HOME])
+    assert jr.sign_in(LOGIN, "family") is True
+    assert jr.ran[0][0]["end"] == "358,322" and jr.ran[1][0]["end"] == "358,382"
