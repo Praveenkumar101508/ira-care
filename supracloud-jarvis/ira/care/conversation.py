@@ -1051,7 +1051,9 @@ def merge(keyword: rules.AnswerReading, structured: Optional[StructuredAnswer], 
     # The keyword summary already says yes or no about a meal or a dose; the
     # model's sentence is used for the open questions, when it adds something.
     informative = len(s.summary.split()) >= 3 and s.summary.strip().lower().rstrip(".") not in ("answered the question", "gave an answer")
+    # "Said they are not OK" stays as the rules wrote it: the overview looks for it (G7).
     if (structured is not None and s.summary and kind not in ("meal", "medication") and informative
+            and rules.NOT_OK_SIGNAL not in keyword.signals
             and not _quotes_the_person(s.summary, text) and no_diagnosis_words(s.summary)):
         base = s.summary.strip().rstrip(".") + "."
         summary = base if not signals else f"{base} ({'; '.join(signals)})"
