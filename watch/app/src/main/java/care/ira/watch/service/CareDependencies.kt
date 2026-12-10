@@ -19,6 +19,7 @@ import care.ira.watch.outbox.SosState
 import care.ira.watch.outbox.SosWords
 import care.ira.watch.outbox.VisitState
 import care.ira.watch.outbox.UrgentEvent
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -56,6 +57,8 @@ data class WatchStatus(
     val sos: SosState = SosState.Idle,
     /** When the open Help request or fall started, for "Help sent at 16:05" on the wrist; null while idle. */
     val sosSinceMillis: Long? = null,
+    /** The server's id for the SOS shown, for "seen on the watch" (G1); null while nothing is open. */
+    val sosAlertId: String? = null,
     /** A carer's visit, as the server reports it (109). */
     val visit: VisitState = VisitState.None,
     val queued: Int = 0,
@@ -207,10 +210,29 @@ class CareDependencies private constructor(context: Context) {
         }
         val visit = dto.visit?.let { VisitState.fromServer(it.state, it.carerName, it.plannedStart) } ?: status.value.visit
         val arrivedNow = visit is VisitState.Here && status.value.visit !is VisitState.Here
-        if (next != current || visit != status.value.visit) status.value = status.value.withSos(next, clock.nowMillis()).copy(visit = visit)
+        val alertId = if (fromServer != null) dto.alertId ?: status.value.sosAlertId else status.value.sosAlertId.takeIf { next != SosState.Idle }
+        if (next != current || visit != status.value.visit || alertId != status.value.sosAlertId) {
+            status.value = status.value.withSos(next, clock.nowMillis()).copy(visit = visit, sosAlertId = alertId)
+        }
         // The news changed (on the way, arrived, closed): two soft taps, so it is not missed with the wrist down.
         if (SosWords.vibrates(current, next) && profile.vibration) haptics.pattern(Haptics.GENTLE)
         if (arrivedNow) onCarerArrived(dto.visit?.visitId)
+    }
+
+    private val seenReports = care.ira.watch.outbox.SosSeenReports()
+    private val background = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+
+    /**
+     * The face has drawn this SOS state (G1): tell the server once, off the main thread, so the dashboard
+     * can say "Seen on the watch 16:07". Never changes what the wrist shows; a failure is tried again later.
+     */
+    fun sosShown(state: SosState) {
+        val alertId = status.value.sosAlertId ?: return
+        if (!seenReports.claim(alertId, state)) return
+        val name = state.serverName() ?: return
+        background.launch {
+            if (api.sosSeen(alertId, name) !is ApiOutcome.Ok) seenReports.release(alertId, state)
+        }
     }
 
     /** A carer has just arrived: the service vibrates the wrist, then the server is told the person saw it. */
@@ -222,7 +244,9 @@ class CareDependencies private constructor(context: Context) {
         if (event.kind == Outbox.KIND_HELP) {
             val state = runCatching { json.parseToJsonElement(responseBody).jsonObject["sos"]?.jsonObject }.getOrNull()
             val name = (state?.get("responder_name") as? JsonPrimitive)?.content
-            applyServerSos(SosStateDto(state = (state?.get("state") as? JsonPrimitive)?.content ?: "received", responderName = name))
+            val alertId = (state?.get("alert_id") as? JsonPrimitive)?.takeIf { it.isString }?.content
+            applyServerSos(SosStateDto(state = (state?.get("state") as? JsonPrimitive)?.content ?: "received", alertId = alertId,
+                                       responderName = name))
         }
     }
 
