@@ -269,6 +269,60 @@ def test_a_failed_sign_in_reports_the_servers_sign_in_requests_without_secrets(j
     assert len(j.auth_requests(many)) == 6
 
 
+def _driver_journey(j, codes):
+    from types import SimpleNamespace
+    jr = object.__new__(j.Journey)
+    jr.a = SimpleNamespace(maestro="maestro", udid="U1")
+    jr.calls = []
+
+    def fake_run(cmd, **kw):
+        jr.calls.append(cmd)
+        code = codes.pop(0)
+        if code is None:
+            raise j.subprocess.TimeoutExpired(cmd, 1)
+        return SimpleNamespace(returncode=code, stdout="", stderr="")
+    return jr, fake_run
+
+
+def test_the_driver_is_installed_once_and_again_only_after_a_failed_command(j, monkeypatch):
+    # Run 48506189391: every Maestro command reinstalled the iOS driver (4370 s journey, 87 s for one launch).
+    jr, fake = _driver_journey(j, [0, 0, 1, 0, None, 0])
+    monkeypatch.setattr(j.subprocess, "run", fake)
+    jr.maestro("test", "a.yaml")
+    jr.maestro("hierarchy")
+    jr.maestro("test", "b.yaml")          # fails
+    jr.maestro("hierarchy")               # so this one reinstalls
+    with pytest.raises(j.subprocess.TimeoutExpired):
+        jr.maestro("hierarchy")           # hangs
+    jr.maestro("test", "c.yaml")          # so this one reinstalls
+    kept = ["--no-reinstall-driver" in c for c in jr.calls]
+    assert kept == [False, True, True, False, True, False]
+    # The flag goes after the command, and the flow file stays last.
+    assert jr.calls[2] == ["maestro", "--device", "U1", "test", "--no-reinstall-driver", "b.yaml"]
+    assert jr.maestro_calls == 6
+
+
+def test_each_step_records_how_much_of_it_was_maestro(j, monkeypatch):
+    jr, fake = _driver_journey(j, [0, 0, 0])
+    monkeypatch.setattr(j.subprocess, "run", fake)
+    jr.steps = []
+    jr.maestro("test", "a.yaml")
+    jr.maestro("hierarchy")
+    jr.step("first", True, j.time.time())
+    jr.maestro("hierarchy")
+    jr.step("second", True, j.time.time())
+    assert [s["maestro"]["commands"] for s in jr.steps] == [2, 1]
+    assert all(s["maestro"]["seconds"] >= 0 for s in jr.steps)
+
+
+def test_the_app_is_built_once_signed_to_run_locally_with_an_unsigned_fallback():
+    wf = (ROOT / ".github/workflows/ios-simulator.yml").read_text(encoding="utf-8")
+    assert wf.count("xcodebuild -workspace") == 2           # the signed build and its unsigned fallback only
+    assert "CODE_SIGN_IDENTITY=-" in wf and "CODE_SIGNING_ALLOWED=NO" in wf
+    assert "Sign the app to run locally" not in wf
+    assert 'MAESTRO_CLI_NO_ANALYTICS: "1"' in wf
+
+
 def test_a_field_is_tapped_at_its_end_before_it_is_cleared(j):
     # Run 48506196253: the cursor landed mid-text, eraseText kept what followed it, and the username became
     # "praveen@example.com.com.com". A second tap at the field's right-hand end comes before eraseText.
