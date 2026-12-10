@@ -8,8 +8,8 @@ export interface Membership { id: string; person_id: string; person_name: string
 /** The home cards each experience has, in their default order. The person reorders them in Settings. */
 export const HOME_CARDS: Record<Experience, { key: string; title: string }[]> = {
   wearer: [
-    { key: 'help', title: 'Help' }, { key: 'next_visit', title: 'Next visit' }, { key: 'reminders', title: 'Reminders' },
-    { key: 'talk', title: 'Talk to IRA' }, { key: 'sharing', title: 'Who sees what' },
+    { key: 'help', title: 'Help' }, { key: 'health', title: 'My health' }, { key: 'next_visit', title: 'Next visit' },
+    { key: 'reminders', title: 'Reminders' }, { key: 'talk', title: 'Talk to IRA' }, { key: 'sharing', title: 'Who sees what' },
   ],
   family: [
     { key: 'alerts', title: 'Alerts' }, { key: 'person', title: 'The person' }, { key: 'updates', title: 'Updates' },

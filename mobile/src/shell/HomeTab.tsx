@@ -20,7 +20,7 @@ export interface HomeData {
 }
 
 export interface HomeActions {
-  onHelp: () => void; onTalk: () => void; onAlerts: () => void; onCare: () => void; onSettings: () => void;
+  onHelp: () => void; onTalk: () => void; onHealth?: () => void; onAlerts: () => void; onCare: () => void; onSettings: () => void;
   onSwitchPerson: (p: Person) => void; onOnMyWay: (a: Alert) => void; onArrive: (v: Visit) => void; onDepart: (v: Visit) => void;
   onReminder: (r: Reminder, action: 'confirm' | 'snooze' | 'skip') => void;
   /** Ask IRA to check in on the selected person now; absent when nobody is selected. */
@@ -85,6 +85,9 @@ export function HomeTab({ d, a }: { d: HomeData; a: HomeActions }) {
               <Pressable onPress={() => a.onReminder(r, 'confirm')} accessibilityRole="button" accessibilityLabel={`Done: ${r.text}`} style={[styles.small, { borderColor: c.border }]}><Text style={{ color: c.ok }}>Done</Text></Pressable>
               <Pressable onPress={() => a.onReminder(r, 'snooze')} accessibilityRole="button" accessibilityLabel={`Later: ${r.text}`} style={[styles.small, { borderColor: c.border }]}><Text style={{ color: c.notice }}>Later</Text></Pressable>
             </View>))}</Card>); }
+      case 'health': return a.onHealth ? (<Card key={key} testID="card-health"><Text style={[styles.h, { color: c.text }]}>My health</Text>
+        <Body>Your steps, heart rate, sleep and blood oxygen from Health Connect, and what your family can see.</Body>
+        <BigButton label="My health" color={c.notice} testID="home-health" onPress={a.onHealth} /></Card>) : null;
       case 'talk': return (<Card key={key} testID="card-talk"><Text style={[styles.h, { color: c.text }]}>Talk to IRA</Text><Body>Say anything: company, a reminder, what is on today.</Body>
         <BigButton label="Talk to IRA" color={c.notice} testID="home-talk" onPress={a.onTalk} /></Card>);
       case 'sharing': return (<Card key={key} testID="card-sharing"><Text style={[styles.h, { color: c.text }]}>Who sees what</Text>
