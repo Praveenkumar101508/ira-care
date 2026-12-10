@@ -43,7 +43,12 @@ import care.ira.watch.voice.Speaker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-data class DeviceState(val battery: Int?, val onWrist: Boolean?, val permission: Boolean?, val appVersion: String)
+data class DeviceState(
+    val battery: Int?, val onWrist: Boolean?, val permission: Boolean?, val appVersion: String,
+    /** G2, G4, G5: urgent events waiting, the microphone permission, Talk's last failure and when (ISO). */
+    val outboxPending: Int? = null, val microphone: Boolean? = null,
+    val talkLastError: String? = null, val talkLastErrorAt: String? = null,
+)
 
 /** What the watch is showing right now, for the screen. */
 data class WatchStatus(
@@ -169,8 +174,22 @@ class CareDependencies private constructor(context: Context) {
 
     @Volatile var lastOnWrist: Boolean? = null
 
+    /** Talk's last failure (TalkFailure.code) and when, kept until the next sync reports it (G4). */
+    @Volatile private var talkFailure: Pair<String, Long>? = null
+
+    /** Talk could not hear the person: remember why, for the dashboard. */
+    fun recordTalkFailure(why: care.ira.watch.voice.NotHeard) {
+        care.ira.watch.voice.TalkFailure.code(why)?.let { talkFailure = it to clock.nowMillis() }
+    }
+
+    private fun microphoneAllowed(): Boolean = appContext.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+
     fun deviceState(): DeviceState {
-        return DeviceState(batteryPercent(), lastOnWrist, sensors.backgroundPermissionGranted(), BuildConfig.VERSION_NAME)
+        val failure = talkFailure
+        return DeviceState(batteryPercent(), lastOnWrist, sensors.backgroundPermissionGranted(), BuildConfig.VERSION_NAME,
+            outboxPending = outbox.size(), microphone = microphoneAllowed(),
+            talkLastError = failure?.first, talkLastErrorAt = failure?.second?.let { java.time.Instant.ofEpochMilli(it).toString() })
     }
 
     /** The battery level: the battery property where the device supports it, else the system's last

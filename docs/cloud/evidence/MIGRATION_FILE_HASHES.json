@@ -636,6 +636,11 @@
    "sha256": "60eb99f80454fd2ffb7b786311335fb62d28d6e29326ac614d5e47fa9fadc6d5",
    "status": "applied"
   },
+  "126_care_device_health_report.sql": {
+   "migration_number": 126,
+   "sha256": "335eb81ecdc60304d7c41149acc377990ac7451c68742d359b8edbbf1aa19793",
+   "status": "applied"
+  },
   "init.sql": {
    "migration_number": null,
    "sha256": "a807ea435090483285c04ba3081fc30afa8e6ec93f053933c38ad08f4e226f26",

@@ -1,5 +1,5 @@
 import type { Alert, Checkin, Reading } from '@/lib/types';
-import { visitWindowProblem, alertWords, byDay, checkinCounts, isSampleAlert, isSampleDevice, isSampleReading, polyline, realWatchesFirst, series, sortAlerts, timeAgo, watchWords, worstOpenAlert } from '@/lib/view';
+import { visitWindowProblem, alertWords, byDay, checkinCounts, isSampleAlert, isSampleDevice, isSampleReading, polyline, realWatchesFirst, series, watchNotes, sortAlerts, timeAgo, watchWords, worstOpenAlert } from '@/lib/view';
 
 const base: Alert = {
   id: 'a', person_id: 'p1', kind: 'low_battery', severity: 'notice', status: 'open', opened_at: '2026-11-21T10:00:00Z',
@@ -174,4 +174,16 @@ test('an alert the server marks as sample is a sample alert, as is one whose det
   expect(isSampleAlert({ ...base, sample: true })).toBe(true);
   expect(isSampleAlert({ ...base, details: { sample: true } })).toBe(true);
   expect(isSampleAlert({ ...base, sample: false })).toBe(false);
+});
+
+test('the watch card says what the wrist knows (G2, G4, G5)', () => {
+  expect(watchNotes({}, 'UTC')).toEqual([]);
+  expect(watchNotes({ outbox_pending: 1, microphone_permission: false, talk_last_error: 'microphone_permission_off',
+    talk_last_error_at: '2026-12-10T16:05:00Z' }, 'UTC')).toEqual([
+    '1 urgent event waiting on the watch to be sent',
+    'microphone permission OFF (Talk cannot hear)',
+    'Talk last failed at 16:05: microphone permission off',
+  ]);
+  expect(watchNotes({ outbox_pending: 0, microphone_permission: true, talk_last_error: 'something_new' }, 'UTC'))
+    .toEqual(['Talk last failed: an unexpected error']);
 });

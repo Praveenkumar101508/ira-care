@@ -17,7 +17,7 @@ import type {
   AccessEntry, Alert, Checkin, CircleMember, ConsentList, Device, HomeUpdate, InvitationOut, Medication, Memory, MedicationEvent, Person, PersonStatus, Reminder, Report, Routine, SafetySettings, SearchResponse, Transcript, Visit, VisitOutcome, CommunicationProfile, Permissions, CarePlan,
 } from '@/lib/types';
 import { VISIT_OUTCOME_WORDS } from '@/lib/types';
-import { VISIT_WORDS, alertWords, byDay, checkinCounts, circleWords, freshness, headline, isSampleDevice, isSampleReading, realWatchesFirst, series, sortAlerts, timeAgo, timeline, visitLine, watchWords, wristState, visitWindowProblem } from '@/lib/view';
+import { VISIT_WORDS, alertWords, byDay, checkinCounts, circleWords, freshness, headline, isSampleDevice, isSampleReading, realWatchesFirst, series, sortAlerts, timeAgo, timeline, visitLine, watchNotes, watchWords, wristState, visitWindowProblem } from '@/lib/view';
 import { EMPTY, deviceStatusWords, reportWords, alertStatusWords, checkinKindWords, checkinStatusWords, confirmedViaWords, consentWords, doseWords, freshnessWords, grantedByWords, personStatusWords, readingWords, roleWords, routineWords, severityWords, sourceWords, timezoneWords } from '@/lib/words';
 import { LiveGate, REFRESH_MS, REFUSED_STATUSES, liveWords, settleAll, type LiveStatus } from '@/lib/live';
 
@@ -192,7 +192,7 @@ export default function PersonPage() {
       <p data-testid="headline" style={{ fontSize: 18, margin: '0 0 8px' }}>{headline(status, visits.find((v) => v.status === 'arrived') ?? visits.filter((v) => (v.status === 'planned' || v.status === 'late') && new Date(v.planned_end) > new Date()).sort((x, y) => x.planned_start.localeCompare(y.planned_start))[0] ?? null, clock,
         { dataStale: liveNow.state !== 'live', monitoringPaused: ops ? ops.monitoring_paused : true, deliveryProblem: ops ? !!ops.delivery?.delivery_problem : true })}</p>
       <div className="card row">
-        <span><strong>Watch:</strong> {device ? `${watchWords(device)}, synced ${timeAgo(device.last_sync_at)}${device.background_sensor_permission === false ? ', sensor permission OFF' : ''}` : 'none paired'}{watches.length > 1 ? <span className="muted"> · {watches.length} watches paired, see below</span> : null}</span>
+        <span><strong>Watch:</strong> {device ? `${watchWords(device)}, synced ${timeAgo(device.last_sync_at)}${device.background_sensor_permission === false ? ', sensor permission OFF' : ''}${watchNotes(device).map((x) => `, ${x}`).join('')}` : 'none paired'}{watches.length > 1 ? <span className="muted"> · {watches.length} watches paired, see below</span> : null}</span>
         <span><strong>Check-ins (last 200):</strong> {counts.answered} answered, {counts.missed} missed, {counts.skippedQuiet} at night</span>
         <span><strong>Open alerts:</strong> {status.open_alerts.length}</span>
       </div>
@@ -208,7 +208,7 @@ export default function PersonPage() {
               <div key={d.id} data-testid={isSampleDevice(d) ? 'sample-watch' : 'real-watch'} style={{ marginBottom: 6 }}>
                 {isSampleDevice(d) ? <span className="pill grey">Sample watch</span> : <span className="pill ok">{d.model || 'Watch'}</span>}{' '}
                 {`${deviceStatusWords(d.status)}, battery ${d.battery_percent ?? '?'} %, ${wristState(d).words}`}
-                <div className="muted">Last sync {timeAgo(d.last_sync_at)}{d.background_sensor_permission === false ? ' · sensor permission OFF' : ''}{isSampleDevice(d) ? ' · seeded sample data, not a real watch' : ''}</div>
+                <div className="muted">Last sync {timeAgo(d.last_sync_at)}{d.background_sensor_permission === false ? ' · sensor permission OFF' : ''}{watchNotes(d).map((x) => ` · ${x}`).join('')}{isSampleDevice(d) ? ' · seeded sample data, not a real watch' : ''}</div>
               </div>))}
           </div>
           <div className="card"><strong>Latest readings</strong>
