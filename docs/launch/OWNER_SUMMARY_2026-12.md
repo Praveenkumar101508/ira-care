@@ -110,5 +110,5 @@ emulator and iOS included: all 17 checks passed. Problems found on the way are r
 - **Blood oxygen:** needs Samsung's SDK and partner approval.
 - **"Hey IRA" wake word:** waits for a wake-word model we may use commercially.
 - **iPhone and Apple Watch:** not started (Android first).
-- **Watch screen details:** secondary buttons are 44 dp, no ambient mode yet, and Back is not yet checked on
+- **Watch screen details:** secondary buttons are 44 dp, and Back is not yet checked on
   every screen.

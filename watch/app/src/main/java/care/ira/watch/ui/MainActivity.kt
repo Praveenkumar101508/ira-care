@@ -27,6 +27,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -491,9 +493,26 @@ private fun FaceScreen(
     }
 }
 
+/**
+ * Keeps the screen awake while a screen that needs an answer is up: the fall countdown, a Help request, a
+ * check-in question and a reminder. The watch otherwise dims to the watch face after a few seconds, and
+ * the wearer would not see "Did you fall? Help in 25 s" or who is coming (Play's Wear OS quality
+ * guidance asks the same of a screen that stays up during an ongoing activity). Cleared when the screen
+ * goes, so the home face dims as usual and the battery is not spent on it.
+ */
+@Composable
+private fun KeepAwake() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+}
+
 /** A fall countdown: the question with its seconds, I'm OK as the tallest button, Help under it, both on screen. */
 @Composable
 private fun FallScreen(mainLine: String, secondsLeft: Int, caption: String?, onOk: () -> Unit, onHelp: () -> Unit) {
+    KeepAwake()
     // No separate big number: the main line already says "Help in N s", and a 72 sp number above it
     // pushed I'm OK and Help off a 1.2" face. Both buttons are on screen for the whole countdown.
     MainLine(mainLine)
@@ -511,6 +530,7 @@ private fun SosScreen(
     mainLine: String, sos: SosState, sinceMillis: Long?, caption: String?, online: Boolean,
     onOk: () -> Unit, onHelp: () -> Unit, onTalk: () -> Unit, talking: Boolean,
 ) {
+    KeepAwake()
     MainLine(mainLine)
     Spacer(Modifier.height(WatchTokens.Gap))
     // I'm OK never cancels a Help request (OkWithoutQuestion): it answers a question, or says thank you.
@@ -530,6 +550,7 @@ private fun SosScreen(
 /** A check-in question, read aloud by the service: I'm OK, or Not OK, which first asks whether help is wanted. */
 @Composable
 private fun QuestionScreen(mainLine: String, caption: String?, listening: Boolean, onOk: () -> Unit, onNotOk: () -> Unit, onHelp: () -> Unit) {
+    KeepAwake()
     var asking by remember(mainLine) { mutableStateOf(false) }
     if (asking) {
         Text(NotOk.ASK, fontSize = WatchTokens.TextTitle, textAlign = TextAlign.Center, color = WatchTokens.Text,
@@ -558,6 +579,7 @@ private fun QuestionScreen(mainLine: String, caption: String?, listening: Boolea
 /** A reminder: its own buttons in place of I'm OK (ReminderButtons). Help stays below. */
 @Composable
 private fun ReminderScreen(mainLine: String, caption: String?, choices: List<ReminderChoice>, onChoice: (ReminderChoice) -> Unit, onHelp: () -> Unit) {
+    KeepAwake()
     MainLine(mainLine)
     Spacer(Modifier.height(WatchTokens.Gap))
     choices.forEachIndexed { i, choice ->
