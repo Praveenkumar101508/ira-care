@@ -105,9 +105,17 @@ jobs:
       - name: Install the OCR tools the scanned-PDF test needs
         # The runner image lists third-party apt repositories; one answering 403 (run 45980167244:
         # packages.microsoft.com) must not stop the job. Ubuntu's own lists carry both tools.
+        # Three tries, the update and the install together, and the error shown when the last one fails:
+        # run 48511788225 had an update that failed quietly, then "Unable to locate package poppler-utils".
         run: |
-          sudo apt-get update -qq -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0 >/dev/null || sudo apt-get update -qq >/dev/null || true
-          sudo apt-get install -y -q poppler-utils tesseract-ocr >/dev/null
+          ok=0
+          for i in 1 2 3; do
+            { sudo apt-get update -qq -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0 >/tmp/apt.log 2>&1 \
+                || sudo apt-get update -qq >>/tmp/apt.log 2>&1 || true; } \
+              && sudo apt-get install -y -q poppler-utils tesseract-ocr >>/tmp/apt.log 2>&1 && { ok=1; break; }
+            echo "apt try $i failed"; sleep $((i * 15))
+          done
+          [ "$ok" = 1 ] || { tail -40 /tmp/apt.log; exit 1; }
       # -ra names every skip in the log, so a test that stops running is visible.
       - name: Run the suite (database tests skip here; they run in backend-database)
         run: python -m pytest -q -ra -p no:cacheprovider tests
