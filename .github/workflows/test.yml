@@ -458,6 +458,42 @@ jobs:
           path: sbom-out/
           retention-days: 30
 
+  images-arm64:
+    name: Container images build (arm64)
+    needs: detect
+    # The same three images on an Arm runner, so the stack can run on a free Arm host (Oracle
+    # Always Free, docs/evidence/COMPUTE_RESOURCES.md). Every package in requirements-api.lock
+    # has an aarch64 wheel whose hash the lock already names; nothing is compiled. The
+    # licence inventory and SBOMs stay on the x86 job: same packages, same versions.
+    if: (needs.detect.outputs.backend == 'true' || needs.detect.outputs.dashboard_changed == 'true') && needs.detect.outputs.already_tested != 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the three images for arm64
+        run: |
+          for i in api dashboard backup; do docker build -f "deploy/Dockerfile.$i" -t "ira-care/$i:arm64" .; done
+          for i in api dashboard backup; do a=$(docker image inspect -f '{{.Architecture}}' "ira-care/$i:arm64"); echo "$i: $a"; test "$a" = arm64; done
+      - name: The API image runs as a non-root user, carries its migrations and loads the care server
+        run: |
+          uid=$(docker run --rm --entrypoint id ira-care/api:arm64 -u); echo "API user id: $uid"; test "$uid" != "0"
+          n=$(docker run --rm --entrypoint sh ira-care/api:arm64 -c 'ls "$IRA_MIGRATIONS_DIR"/*.sql | wc -l'); echo "migrations: $n"; test "$n" -gt 100
+          docker run --rm --network none -e IRA_SECRET_KEY=ci-placeholder -e IRA_ADMIN_PASSWORD=ci-placeholder \
+            -e POSTGRES_PASSWORD=ci-placeholder -e REDIS_PASSWORD=ci-placeholder \
+            --entrypoint python ira-care/api:arm64 -c "import care.server, care.worker, care.scheduler as s, care.accessnotes, core.connectors.care_access_notes; s.build_scheduler(s.CARE_JOBS)"
+      - name: The backup image can encrypt and dump; each image carries its notices
+        run: |
+          docker run --rm --network none --entrypoint sh ira-care/backup:arm64 -c 'openssl version && pg_dump --version && curl --version && test -x /usr/local/bin/backup.sh && test -x /usr/local/bin/restore.sh && test -x /usr/local/bin/offsite.sh'
+          for i in api dashboard backup; do
+            docker run --rm --network none --entrypoint cat "ira-care/$i:arm64" /usr/share/doc/ira-care/THIRD_PARTY_NOTICES.txt | cmp - "docs/legal/notices/$i-image.txt"
+          done
+      - name: The dashboard image starts and answers
+        run: |
+          docker run -d --name dash -p 3000:3000 ira-care/dashboard:arm64
+          for t in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:3000/login && break; sleep 2; done
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/login); echo "dashboard answered $code"; docker rm -f dash
+          test "$code" = 200
+
   dashboard:
     name: Carer dashboard (Next.js)
     needs: detect
