@@ -681,9 +681,14 @@ class PhoneSmoke:
             else:
                 after = before
                 out = {"changed": False, "expected_seen": False, "crash": None, "ok": False, "ids_after": screen_ids(before)[:12]}
-            rows.append({"control": rid, "found": found, "taps": taps, **out, "words": visible_text(after)[:5]})
+            row = {"control": rid, "found": found, "taps": taps, **out, "words": visible_text(after)[:5]}
             if not out["ok"]:
                 self.shot(f"{who}_press_{rid}")
+                # The app names a listening failure in the log (src/voice/voice.ts), never the words heard:
+                # kept with the row so a failed Speak says which error it was (PR #275, Android 15).
+                log = self.adb("logcat", "-d", "-t", "400", timeout=60)
+                row["app_log"] = [ln[-200:] for ln in log.splitlines() if "IRA listening" in ln][-5:]
+            rows.append(row)
             if then == "home":
                 self.go_home()
                 self.tap_id("tab-home")

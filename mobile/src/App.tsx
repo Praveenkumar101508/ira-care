@@ -1,5 +1,7 @@
 import Constants from 'expo-constants';
 import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider, initialWindowMetrics, type Metrics } from 'react-native-safe-area-context';
+import { SafeFrame } from './shell/SafeFrame';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert as Dialog, Linking, View } from 'react-native';
 import { ApiError, CareClient } from './api/client';
@@ -46,7 +48,16 @@ export async function signOutOnServer(c: CareClient | null, timeoutMs = 3000): P
   }
 }
 
+/** Insets for every screen: from target API 35, Android 15 draws the app under the system bars. */
+// The provider draws nothing until it knows the bars' sizes: start from the system's own measurement,
+// or none (unit tests have no native side), so the first frame is never blank.
+const NO_METRICS: Metrics = { frame: { x: 0, y: 0, width: 0, height: 0 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
+
 export default function App() {
+  return <SafeAreaProvider initialMetrics={initialWindowMetrics ?? NO_METRICS}><Shell /></SafeAreaProvider>;
+}
+
+function Shell() {
   const [session, setSession] = useState<StoredSession | null | undefined>(undefined);
   const [joining, setJoining] = useState(false);
   const [pendingWorkspaces, setPendingWorkspaces] = useState<LoginResult | null>(null);
@@ -192,18 +203,18 @@ export default function App() {
 
   if (session === undefined) return null;
   if (pendingWorkspaces) {
-    return <WorkspaceScreen workspaces={pendingWorkspaces.workspaces} onPick={(w) => { void finishLogin(pendingWorkspaces, w); }} />;
+    return <SafeFrame><WorkspaceScreen workspaces={pendingWorkspaces.workspaces} onPick={(w) => { void finishLogin(pendingWorkspaces, w); }} /></SafeFrame>;
   }
   if (!session && joining) {
     return (
-      <ThemeProvider appearance={appearance}><StatusBar style="auto" />
+      <ThemeProvider appearance={appearance}><StatusBar style="auto" /><SafeFrame>
         <JoinScreen baseUrl={DEFAULT_BASE_URL} onBack={() => setJoining(false)}
           onJoined={(j) => { void finishLogin({ baseUrl: DEFAULT_BASE_URL, accessToken: j.accessToken, refreshToken: j.refreshToken, username: j.username, workspaces: [] }, { id: j.workspaceId ?? '', name: 'Care team', role: 'member', slug: 'care-team', is_default: true, status: 'active' } as Workspace); }} />
-      </ThemeProvider>
+      </SafeFrame></ThemeProvider>
     );
   }
   probe(session ? tab : 'sign-in', { signedIn: Boolean(session) });
-  if (!session) return <ThemeProvider appearance={appearance}><StatusBar style="auto" /><LoginScreen defaultBaseUrl={DEFAULT_BASE_URL} onLoggedIn={onLoggedIn} onJoin={() => setJoining(true)} notice={signedOutBecause} /></ThemeProvider>;
+  if (!session) return <ThemeProvider appearance={appearance}><StatusBar style="auto" /><SafeFrame><LoginScreen defaultBaseUrl={DEFAULT_BASE_URL} onLoggedIn={onLoggedIn} onJoin={() => setJoining(true)} notice={signedOutBecause} /></SafeFrame></ThemeProvider>;
 
   const c = client.current!;
   const act = async (fn: () => Promise<unknown>) => { try { await fn(); await refresh(); await refreshPerson(); } catch (e) { setError(e instanceof ApiError ? e.message : 'Failed.'); } };
@@ -262,10 +273,10 @@ export default function App() {
   return (
     <ThemeProvider appearance={appearance}>
       <StatusBar style="auto" />
-      <View style={{ flex: 1 }}>
+      <SafeFrame bottom={Boolean(overlay)}>
         <View style={{ flex: 1 }}>{body}</View>
         {overlay ? null : <TabBar tab={tab} onTab={(t) => { setTab(t); }} alertCount={alertBadge(alerts.filter((x) => x.status !== 'resolved'), memberships)} />}
-      </View>
+      </SafeFrame>
     </ThemeProvider>
   );
 }
