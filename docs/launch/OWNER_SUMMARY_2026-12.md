@@ -26,7 +26,10 @@ except where it says the real Galaxy Watch 4.
 - **Wellness readings.** Heart rate, steps and whether the watch is worn, shared with the care circle.
 - **Keeps working without a connection.** Help waits on the watch and is sent once when the connection is
   back, also after a restart.
-- **Unpair**, after a warning, and never while a fall check or help request is open.
+- **Unpair**, after a warning, and never while a fall check or help request is open. The warning stays up
+  if the screen is recreated under it (#286).
+- **Stays awake when it matters.** The screen does not dim to the watch face during a fall countdown, a Help
+  request, a check-in question or a reminder; the home face dims as usual (#290).
 - **Blood oxygen** is built but switched off: it needs Samsung's SDK and Samsung's approval. Wherever it
   appears it is a wellness reading, not for medical use, and it drives no alert.
 
@@ -96,6 +99,38 @@ emulator and iOS included: all 17 checks passed. Problems found on the way are r
 - One iOS run on #273 typed a garbled username on a slow runner. The cause is not proven (most likely the
   simulator keyboard's AutoFill); the next run passed, and so did iOS on #269, #271 and #274. If it comes back, the
   journey's sign-in will be changed rather than re-run.
+
+## 3b. The checks of 10 December 2026
+
+Eleven pull requests merged today, each only after every check was green, iOS and the three watch emulator
+journeys included: #275 (phone app on Android 15), #287 (steady watch buttons), #285 (iOS journey sign-in retry),
+#288 (OCR tools install retried in CI), #284 (Gradle downloads retried through a mirror on Maven's 429), #280
+(the watch card shows urgent events waiting, the microphone permission and Talk's last failure), #283 (the phone
+emulator reads sample readings from Health Connect), #286 (the unpair warning survives a recreation of the
+activity, with the iOS field-clearing fix of #289) and #291 (the Wear OS journey's quiet-face step). Then #290
+(the watch stays awake during a fall countdown, a Help request, a question and a reminder) and #292 (the iOS check
+in 75 minutes instead of 106). #289 was closed
+without merging once #283 and #286 carried its commit. Problems found on the way, and what was done:
+
+| What went wrong | Why | What was done |
+|---|---|---|
+| iOS: "Wrong username or password" on the carer's or wearer's sign-in (runs 48517833259, 48534398876, 48537453883) | Clearing an iOS text field erased only up to the cursor, which sat mid-field, so the username became `praveen@example.com.com.com` | #289: the journey taps the end of the field before clearing. Every iOS run with the fix passed all three sign-ins (#283, #286, #290, #291) |
+| Wear OS journey: 785 s on "Help request received" with no Help or fall open, then the 80-minute limit (run 48522273383) | While the crash test had the watch offline, an alert of another kind (a heart rate outside the range, or a check-in with no answer) opened; the wrist shows those as "Help request received" too, and the quiet step resolved only Help and falls, once | #291: every kind the wrist shows as an SOS is resolved, at each look, and the step records which |
+| Phone (Android 15): three sign-ins failed on the "My health" screen (run 48535480377) | The new Health Connect step tapped Back where Back had been before three scrolls | #283: Back is scrolled to, and the home screen confirmed |
+| iOS: "The hosted runner lost communication with the server" during the build (job 149067817174) | GitHub's runner, not the code | The same commit passed on #286 |
+| Watch builds: Maven Central answered 429 three times in a row | A download limit on the shared runner address | #284: the second and third attempts go through Google's Maven mirror |
+| Backend tests: "Unable to locate package poppler-utils" | An apt mirror not yet updated | #288: the install is tried three times |
+| Watch journey: "On the move today" not shown after six rounds on a loaded runner (run 48511957138) | The walk fell just short | #280: three more rounds are played before the step fails |
+
+The iOS check itself is the slowest, about 106 minutes (run 48506189391): the journey 4370 s, the build 1112 s, a
+second signing build 385 s; each sign-in took 435 to 736 s and one "launch the app" command 87 s, because Maestro
+reinstalls its test driver before every command. #292 keeps the driver installed and builds the app once, signed to
+run locally from the start. Measured on its own run (job 149245482859, merged as f92a204): the whole job 75 min 23 s
+instead of about 106; the build 720 s instead of 1112 s plus 385 s of signing; the journey 3380 s instead of 4370 s,
+all 16 steps passed. The family sign-in took 326 s (was 736 s), the carer's 424 s (was 572 s), the appearance check
+208 s (was 493 s), the launch command 53 s (was 87 s). The wearer's sign-in took 700 s (was 435 s), so one slow
+sign-in remains, and that is now the next thing to measure: each step's record carries how many Maestro commands
+ran in it and for how long, so the next slow step names itself.
 
 ## 4. Still open
 
