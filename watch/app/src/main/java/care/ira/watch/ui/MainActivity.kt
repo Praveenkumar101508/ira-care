@@ -121,6 +121,7 @@ class MainActivity : ComponentActivity() {
                         onTalk = { CareForegroundService.send(this, CareForegroundService.ACTION_TALK) },
                         onNotOk = { CareForegroundService.send(this, CareForegroundService.ACTION_NOT_OK) },
                         sosSinceMillis = status.sosSinceMillis,
+                        onSosShown = { deps.sosShown(it) },
                         talking = status.talking,
                         activityLine = status.activityLine,
                         caption = status.caption,
@@ -392,8 +393,12 @@ fun HomeScreen(
     caption: String? = null,
     onNotOk: () -> Unit = {},
     sosSinceMillis: Long? = null,
+    onSosShown: (SosState) -> Unit = {},
 ) {
     val mainLine = FaceText.main(fallCountdown, sos.text(), question, lastAnswer, visit.text(), online)
+    // G1: the server's state is on the face now (a fall countdown would be drawn instead): say so once.
+    val sosOnFace = fallCountdown == null && sos.serverName() != null && mainLine == sos.text()
+    LaunchedEffect(sos, sosOnFace) { if (sosOnFace) onSosShown(sos) }
     val sosOpen = sos !is SosState.Idle && sos !is SosState.Closed
     WatchScreen {
         when {
