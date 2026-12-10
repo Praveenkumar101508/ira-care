@@ -136,7 +136,11 @@ run (a slower runner: a read of the family home took 55 to 85 s): the wearer's s
 carer's own 5. The records showed the next two leaks at once: iOS's "Save Password?" sheet coming up after the home
 screen (three commands, about 200 s, on two sign-ins) and a screen read twice at sign-out; #295 answers the sheet
 inside the sign-in command and reads once. The journey's seconds depend on the runner of the day (3380 s on #292,
-4155 s on #294), so commands are the fair measure.
+4155 s on #294), so commands are the fair measure. Measured on #295's first run (job 149392872208, the slowest
+runner yet: one screen read took 120 s and the sign-in command 105 to 136 s): the family sign-in 5 commands and
+385 s (was 8 and 543 s on #294), the wearer's 5 and 424 s (was 8 and 547 s), the carer's own 5. That run failed its
+Talk step with IRA's replies on screen in the screenshot: the one read of the screen did not answer within 120 s, the
+wait was over, and the script gave up; a read that does not answer is now read once more, deadline or not.
 
 ## 4. Still open
 

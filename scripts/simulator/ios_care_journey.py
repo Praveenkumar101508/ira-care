@@ -306,8 +306,17 @@ class Journey:
         so it is not read twice (every read is a Maestro command)."""
         deadline = time.time() + seconds
         nodes = self.nodes() if nodes is None else nodes
-        while not check(nodes) and time.time() < deadline:
-            time.sleep(3)
+        read_again = False
+        while not check(nodes):
+            if time.time() >= deadline:
+                # An empty screen is a read that did not answer, not what the app shows: job 149392872208 read
+                # the Talk screen once, the read hung for 120 s, the deadline had passed, and IRA's replies,
+                # on screen in the screenshot, were never seen. After an empty read one more is always made.
+                if nodes or read_again:
+                    break
+                read_again = True
+            else:
+                time.sleep(3)
             nodes = self.nodes()
         return nodes
 

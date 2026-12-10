@@ -458,3 +458,28 @@ def test_each_step_names_its_commands_and_their_seconds(j, monkeypatch):
     assert [e.split(" ")[0] for e in first] == ["test[tap,wait_visible]", "hierarchy"]
     assert [e.split(" ")[0] for e in second] == ["hierarchy"], "the record starts afresh at each step"
     assert all(e.endswith("s") for e in first + second)
+
+
+def test_a_wait_whose_only_read_did_not_answer_reads_once_more_after_the_deadline(j, monkeypatch):
+    """Job 149392872208: the Talk screen's one read hung for 120 s, the 60 s wait was over, and the replies on
+    screen were never seen. An empty screen (a read that did not answer) is read once more, deadline or not."""
+    monkeypatch.setattr(j.time, "sleep", lambda s: None)
+    obj = j.Journey.__new__(j.Journey)
+    screens = [[], [{"resource-id": "talk-ira-1", "text": "IRA: Mm."}]]
+    reads = []
+    obj.nodes = lambda: reads.append(1) or screens.pop(0)
+    nodes = obj.wait_for(lambda n: any(x["resource-id"].startswith("talk-ira-") for x in n), 0.0)
+    assert j.find_id(nodes, "talk-ira-1") is not None and len(reads) == 2
+
+
+def test_negative_control_a_screen_that_never_answers_is_read_twice_then_given_up(j, monkeypatch):
+    monkeypatch.setattr(j.time, "sleep", lambda s: None)
+    obj = j.Journey.__new__(j.Journey)
+    reads = []
+    obj.nodes = lambda: reads.append(1) or []
+    assert obj.wait_for(lambda n: bool(n), 0.0) == [] and len(reads) == 2
+    # A screen that answered but did not show the thing is not read again once the deadline has passed.
+    reads.clear()
+    obj.nodes = lambda: reads.append(1) or [{"resource-id": "wallpaper", "text": ""}]
+    assert obj.wait_for(lambda n: j.find_id(n, "talk-ira-1") is not None, 0.0) == [{"resource-id": "wallpaper", "text": ""}]
+    assert len(reads) == 1
