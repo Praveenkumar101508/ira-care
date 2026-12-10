@@ -251,7 +251,9 @@ class MainActivity : ComponentActivity() {
             Text(text, fontSize = WatchTokens.TextBody, textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             Spacer(Modifier.height(WatchTokens.Gap))
-            BigButton(label = "Keep paired", description = "Keep paired. Nothing changes.", colour = WatchTokens.Ok, onClick = onKeep)
+            BigButton(label = "Keep paired", description = "Keep paired. Nothing changes.", colour = WatchTokens.Ok,
+                // Logged like "confirmed" below, so a journey whose unpair went home says which button was pressed.
+                onClick = { android.util.Log.i("IraUnpair", "kept"); onKeep() })
             if (check is Unpairing.Check.Allowed) {
                 Spacer(Modifier.height(WatchTokens.Gap))
                 BigButton(
