@@ -157,7 +157,7 @@ def test_a_sign_in_tap_that_did_not_take_is_tried_once_more_with_both_fields_typ
     assert retry[:3] == [{"type": ["username", LOGIN["email"]], "slow": True},
                          {"type": ["password", LOGIN["password"]], "slow": True},
                          {"tap": "sign-in", "up": True}]
-    assert retry[-1] == {"wait_visible": "tab-home", "seconds": 0}, "the retry waits for home in the same command"
+    assert retry[-2:] == [{"wait_visible": "tab-home", "seconds": 0}, j.PASSWORD_SHEET], "the retry waits for home, then the sheet"
 
 
 def test_the_sign_in_buttons_enabled_state_is_read_from_the_hierarchy(j):
@@ -363,7 +363,7 @@ def test_a_clean_sign_in_is_two_commands_and_three_screen_reads(j):
     assert len(reads) == 3, "the form (which also answers the password sheet), both fields landed, home"
     assert jr.ran[0] == [{"type": ["username", LOGIN["email"]], "slow": False},
                          {"type": ["password", LOGIN["password"]], "slow": False}]
-    assert jr.ran[1][-2:] == [{"dismiss_text": "Not Now"}, {"wait_visible": "tab-home", "seconds": 0}]
+    assert jr.ran[1][-3:] == [{"dismiss_text": "Not Now"}, {"wait_visible": "tab-home", "seconds": 0}, j.PASSWORD_SHEET]
 
 
 def test_a_username_that_did_not_land_with_the_password_is_typed_again_on_its_own_key_by_key(j):
@@ -388,6 +388,35 @@ def test_negative_control_a_username_that_never_lands_fails_after_the_combined_a
 def test_a_wait_inside_a_flow_is_maestros_own_optional_wait_in_milliseconds(j):
     cmds = yaml.safe_load(j.flow([{"tap": "sign-in"}, {"wait_visible": "tab-home", "seconds": 45.0}]).split("---\n")[1])
     assert cmds[-1] == {"extendedWaitUntil": {"visible": {"id": "tab-home"}, "timeout": 45000, "optional": True}}
+
+
+def test_a_sheet_that_comes_after_the_screen_is_answered_inside_the_same_command(j):
+    # #294's iOS run (job 149323261049): "Save Password?" came after home; answering it cost three commands, about 200 s.
+    cmds = yaml.safe_load(j.flow([{"wait_visible": "tab-home", "seconds": 45.0}, j.PASSWORD_SHEET]).split("---\n")[1])
+    assert cmds[-2] == {"extendedWaitUntil": {"visible": {"text": "Save Password?"}, "timeout": 10000, "optional": True}}
+    assert cmds[-1] == {"runFlow": {"when": {"visible": {"text": "Save Password?"}}, "commands": [{"tapOn": {"text": "Not Now"}}]}}
+    assert yaml.safe_load(j.flow([{"dismiss_sheet": "Allow?", "button": "Don't Allow", "seconds": 2}]).split("---\n")[1])[0][
+        "extendedWaitUntil"]["timeout"] == 2000
+
+
+def test_sign_out_reads_the_screen_once_when_settings_is_already_there(j):
+    from types import SimpleNamespace
+    jr = object.__new__(j.Journey)
+    jr.a = SimpleNamespace(ui_timeout=45.0)
+    jr.ran, reads = [], []
+    settings = [{"resource-id": "tab-settings"}]
+    jr.nodes = lambda: reads.append(1) or settings
+    jr.run = lambda steps: jr.ran.append(steps) or True
+    jr.wait_for = lambda check, seconds, nodes=None: [{"resource-id": "sign-in"}]
+    jr.sign_out()
+    assert reads == [1], "the read that answers the password sheet is the look for the Settings tab"
+    assert not any({"tap_text": "Back"} in steps for steps in jr.ran)
+    # ...and a screen without it is backed out of and read again
+    jr.ran, reads[:] = [], []
+    screens = [[{"resource-id": "talk-input"}], settings]
+    jr.nodes = lambda: reads.append(1) or (screens.pop(0) if len(screens) > 1 else screens[0])
+    jr.sign_out()
+    assert reads == [1, 1] and jr.ran[0] == [{"tap_text": "Back"}]
 
 
 def test_sign_out_waits_for_the_sign_in_screen_inside_its_own_command(j):

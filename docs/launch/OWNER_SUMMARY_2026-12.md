@@ -131,8 +131,12 @@ all 16 steps passed. The family sign-in took 326 s (was 736 s), the carer's 424 
 208 s (was 493 s), the launch command 53 s (was 87 s). The wearer's sign-in took 700 s (was 435 s), so one slow
 sign-in remains. The follow-up cuts each sign-in from eight or more Maestro commands to five on a clean run (both
 fields typed in one command, the home screen waited for inside the sign-in command, no screen read twice), and each
-step's record now names every command with its seconds, so the next slow command names itself. Its measured time
-is recorded on that pull request.
+step's record now names every command with its seconds, so the next slow command names itself. Measured on #294's
+run (a slower runner: a read of the family home took 55 to 85 s): the wearer's sign-in 8 commands instead of 11, the
+carer's own 5. The records showed the next two leaks at once: iOS's "Save Password?" sheet coming up after the home
+screen (three commands, about 200 s, on two sign-ins) and a screen read twice at sign-out; #295 answers the sheet
+inside the sign-in command and reads once. The journey's seconds depend on the runner of the day (3380 s on #292,
+4155 s on #294), so commands are the fair measure.
 
 ## 4. Still open
 
