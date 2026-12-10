@@ -99,7 +99,7 @@ jobs:
           # bundled by emptying debuggableVariants, so no development server is needed. The release
           # policy is not changed anywhere (docs/evidence/emulator/PHONE_EMULATOR_SMOKE.md).
           bash ../scripts/emulator/android_bundle_debug.sh android/app/build.gradle
-          (cd android && ./gradlew assembleRelease assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon --console=plain)
+          (cd android && bash "$GITHUB_WORKSPACE/scripts/ci/gradle_retry.sh" assembleRelease assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon --console=plain)
           ls -l android/app/build/outputs/apk/release/ android/app/build/outputs/apk/debug/
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0

@@ -322,12 +322,12 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
       - name: Build and unit test both platforms (Wear OS, plain AOSP)
-        run: ./gradlew --no-daemon --console=plain assembleWearosDebug assembleAospDebug testWearosDebugUnitTest testAospDebugUnitTest
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/gradle_retry.sh" --no-daemon --console=plain assembleWearosDebug assembleAospDebug testWearosDebugUnitTest testAospDebugUnitTest
       - name: The AOSP flavour carries no Google service dependency
         working-directory: .
         run: bash scripts/ci/check_watch_aosp_deps.sh
       - name: Build both release APKs (what ships) and run the unit tests in the release variants
-        run: ./gradlew --no-daemon --console=plain assembleWearosRelease assembleAospRelease testWearosReleaseUnitTest testAospReleaseUnitTest
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/gradle_retry.sh" --no-daemon --console=plain assembleWearosRelease assembleAospRelease testWearosReleaseUnitTest testAospReleaseUnitTest
       - name: Release keeps its configured https server and refuses cleartext; only debug takes a test server
         working-directory: .
         run: python3 scripts/ci/check_watch_release_server.py
@@ -394,7 +394,7 @@ jobs:
         run: npx expo prebuild --platform android --no-install
       - name: Build the release APK (debug signing, arm64-v8a)
         working-directory: mobile/android
-        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/gradle_retry.sh" assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
       - name: Record the APK
         run: |
           apk=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
