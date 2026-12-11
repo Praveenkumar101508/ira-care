@@ -130,7 +130,7 @@ needs others.
 | `esp32/main/audio_board.c` | I2S0 capture from the SPH0645 while the Talk button is held, the upload with `context=talk`, the NDJSON answer read line by line and each sentence spoken through `/devices/me/speech` on I2S1; beeps when anything fails. A fall or help pattern starts the buzzer **and** the beeps at once, before anything is sent: the help and fall lines never wait for the network |
 | `esp32/main/hr_board.c` | the hub's reset/MFIO sequence, one read a second, one usable reading sent every `CONFIG_IRA_HR_UPLOAD_S` (60 s, the watch's default) |
 | `esp32/main/ota_board.c` | the hourly update check; with no verifier it logs the result and stops; the download into the other application slot, `esp_ota_end` (the image's Secure Boot V2 signature), `esp_ota_set_boot_partition` (anti-rollback) and the self-confirmation after a reboot compile, so wiring a verifier is the only change left |
-| `esp32/sdkconfig.release`, `esp32/partitions.csv` | the release profile (section "Two build profiles" below) and the two-slot partition table both profiles share |
+| `esp32/sdkconfig.release`, `esp32/partitions.txt` | the release profile (section "Two build profiles" below) and the two-slot partition table both profiles share |
 
 **The countdown is the server's, as on the watch.** The fall call opens an asking alert and the
 server escalates at its own deadline; the bench device never decides an escalation. With no

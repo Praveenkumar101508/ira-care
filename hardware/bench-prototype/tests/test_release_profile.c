@@ -73,7 +73,7 @@ int main(int argc, char **argv) {
     CHECK(!has_line(dev, "CONFIG_SECURE_FLASH_ENC_ENABLED=y"));
     /* both profiles share the OTA partition table */
     CHECK(has_line(dev, "CONFIG_PARTITION_TABLE_CUSTOM=y"));
-    CHECK(has_line(dev, "CONFIG_PARTITION_TABLE_CUSTOM_FILENAME=\"partitions.csv\""));
+    CHECK(has_line(dev, "CONFIG_PARTITION_TABLE_CUSTOM_FILENAME=\"partitions.txt\""));
     /* no address, pairing code or token in either profile */
     CHECK(strstr(dev, "CONFIG_IRA_BASE_URL=\"https") == NULL && strstr(rel, "CONFIG_IRA_BASE_URL=\"https") == NULL);
     CHECK(strstr(dev, "CONFIG_IRA_PAIRING_CODE=\"") == NULL && strstr(rel, "CONFIG_IRA_PAIRING_CODE=\"") == NULL);

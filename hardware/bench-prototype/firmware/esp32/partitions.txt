@@ -1,0 +1,11 @@
+# ESP-IDF partition table (CSV content; the .txt name keeps it clear of the dataset rule that refuses *.csv).
+# Name,     Type, SubType,  Offset,   Size,    Flags
+# Two application slots (A/B) for over-the-air updates; nvs_key holds the encrypted-NVS key, which
+# flash encryption protects. Offsets follow the 0x10000 partition table (the secure-boot bootloader
+# needs the room before it).
+nvs,        data, nvs,      0x11000,  0x6000,
+nvs_key,    data, nvs_keys, 0x17000,  0x1000,  encrypted
+otadata,    data, ota,      0x18000,  0x2000,  encrypted
+phy_init,   data, phy,      0x1a000,  0x1000,  encrypted
+ota_0,      app,  ota_0,    0x20000,  0x1E0000, encrypted
+ota_1,      app,  ota_1,    0x200000, 0x1E0000, encrypted

@@ -3143,7 +3143,7 @@ profiles: CI. Nothing has run on a sensor, a microphone, an amplifier or a modem
 
 **Where.** `hardware/bench-prototype/firmware/core/ira_audio.c`, `ira_ppg_max32664.c`, `ira_sha256.c`,
 `ira_ota.c`, `ira_modem_a76xx.c`; `firmware/esp32/main/audio_board.c`, `hr_board.c`, `ota_board.c`,
-`board.h`, `main.c`, `Kconfig.projbuild`; `firmware/esp32/sdkconfig.release`, `partitions.csv`;
+`board.h`, `main.c`, `Kconfig.projbuild`; `firmware/esp32/sdkconfig.release`, `partitions.txt`;
 `hardware/bench-prototype/tests/test_audio.c`, `test_ppg.c`, `test_ota.c`, `test_release_profile.c`;
 `.github/workflows/hardware-checks.yml`; `docs/hardware/BENCH_PROTOTYPE.md`, `TRL3_TEST_PROTOCOL.md`,
 `MCU_ROUTE.md`; `docs/security/SIGNING_KEYS.md`.
