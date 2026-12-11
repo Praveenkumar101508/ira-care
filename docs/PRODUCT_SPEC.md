@@ -41,7 +41,11 @@ contact details, in priority order for escalation.
 
 ## 3. The check-in cycle
 
-- Check-ins happen every 15 to 20 minutes, randomised, during waking hours.
+- Check-ins happen every 15 to 20 minutes, randomised, during waking hours. **Open (11 December
+  2026):** that is 45 to 60 a day, and `docs/compliance/INTENDED_PURPOSE.md` was drafted as "a few
+  times a day". The founders decide the default with the care organisations; the window is a
+  per-person setting (`checkin_min_minutes`, `checkin_max_minutes`, 5 to 240 minutes), so the
+  product does not force one answer.
 - **Quiet hours** (default 22:00 to 07:00, per person) have silent monitoring only: no
   voice, but sensors, wrist-on, battery and sync are still watched.
 - Each check-in is one short question drawn from the person's routine and recent answers

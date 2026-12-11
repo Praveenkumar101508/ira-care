@@ -75,3 +75,10 @@ def test_the_watch_settings_carry_the_range_and_the_upload_interval_with_default
     assert sos.watch_settings({}) == {"heart_rate_min": None, "heart_rate_max": None, "reading_upload_interval_s": 60}
     out = sos.watch_settings({"heart_rate_min": 45, "heart_rate_max": 130, "reading_upload_interval_s": 30})
     assert out == {"heart_rate_min": 45, "heart_rate_max": 130, "reading_upload_interval_s": 30}
+
+
+def test_a_locked_heart_rate_rule_tells_the_watch_there_is_no_range(monkeypatch):
+    # D-148: the watch must not upload "out of range" samples at once against a range that drives nothing.
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", "locked")
+    out = sos.watch_settings({"heart_rate_min": 45, "heart_rate_max": 130, "reading_upload_interval_s": 30})
+    assert out == {"heart_rate_min": None, "heart_rate_max": None, "reading_upload_interval_s": 30}

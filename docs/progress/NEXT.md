@@ -1,5 +1,12 @@
 # IRA CARE: next step
 
+**11 December 2026, after the audit (D-148):** no new features. Next for the owner, in order, is
+`docs/launch/OWNER_TODO.md` section 10: the Clinical Safety Officer's decision on the emergency layers, the check-in
+frequency, the adviser's decision on the heart-rate rule, the watch's model number, the eleven waiting physical
+rows, and deleting the seven reconciled branches. Next for the build: nothing until a decision or a physical
+result arrives; the report's open items that need no owner are listed in `AUDIT_RECONCILIATION_2026-12-11.md`
+section 9.
+
 **11 December 2026, the bench firmware (D-147):** audio, heart rate and the release profile are written and host-tested;
 nothing has run on parts. Next for the owner: the parts in `docs/hardware/BENCH_PROTOTYPE.md` rows 5, 10 and 11, then
 `docs/hardware/TRL3_TEST_PROTOCOL.md` section 7; the decision on the device's manifest verifier (libsodium component, or a

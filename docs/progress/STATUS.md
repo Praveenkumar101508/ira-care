@@ -3,6 +3,15 @@
 Updated at the start and end of every phase. If a session ends, this file and `NEXT.md`
 say where it stopped.
 
+**11 December 2026 (audit reconciliation, D-148):** the independent audit of 11 December is reconciled against main in
+`AUDIT_RECONCILIATION_2026-12-11.md`: its findings on the heart-rate rule, the log-only notification providers, the
+uncompiled Samsung SDK build and the two check-in frequencies are confirmed; the seven remaining branches are
+superseded (section 2); the only physical-device evidence is the owner's three rows of 8 December in
+`docs/evidence/device/FEATURE_TEST_2026-12.md` (SM-R870 as reported, unconfirmed). A pilot build can now lock the
+heart-rate rule off (`IRA_CARE_HEART_RATE_RULE=locked`); the default is unchanged. No tool name is tracked anywhere
+(`CONTRIBUTING.md`, `test_no_tool_names.py`). Verdicts: software demonstration GO; owner's watch tests conditional GO;
+resident pilot and commercial release NO-GO; custom watch deferred.
+
 **11 December 2026 (bench firmware, D-147):** the ESP32-S3 bench prototype records and plays audio (16 kHz PCM WAV to
 `/devices/me/listen`, IRA's voice from `/devices/me/speech`, beeps when the network or the server fails), reads heart rate
 from the MAX32664 hub with the SpO2 bytes never parsed, and has a release profile with Secure Boot V2, flash encryption,

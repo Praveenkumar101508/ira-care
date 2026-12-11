@@ -31,7 +31,7 @@ from core.identity.principal import Principal
 
 from . import staff as care_staff
 from . import search as care_search
-from . import activity, authz, audit, checkin_cycle, consent, health, history, onboarding, ops, personal, plans, push, reports, repository as repo, schemas, sos, visits, watch_codes
+from . import activity, authz, audit, checkin_cycle, consent, continuous, health, history, onboarding, ops, personal, plans, push, reports, repository as repo, schemas, sos, visits, watch_codes
 from .authz import ensure_can_act, ensure_can_manage, ensure_can_read
 
 # The two care routes anyone can call without signing in (the Twilio callback is the third,
@@ -325,17 +325,21 @@ async def get_settings(person_id: uuid.UUID, p: Principal = Depends(require_work
     settings = await repo.get_settings(p, person_id)
     if settings is None:
         raise _not_found("Person not found.")
-    return settings
+    return continuous.without_locked_range(settings)
 
 
 @router.put("/people/{person_id}/settings", dependencies=[Depends(person_guard)])
 async def put_settings(person_id: uuid.UUID, body: schemas.SafetySettings,
                        p: Principal = Depends(require_workspace_principal)):
     ensure_can_manage(p)
+    refusal = continuous.range_refusal(body.model_dump())
+    if refusal:
+        # D-148: a pilot build with the heart-rate rule locked takes no range from anyone.
+        raise HTTPException(status_code=422, detail=refusal)
     settings = await repo.put_settings(p, person_id, body.model_dump())
     if settings is None:
         raise _not_found("Person not found.")
-    return settings
+    return continuous.without_locked_range(settings)
 
 
 # ── Devices (family side) ────────────────────────────────────────────────────

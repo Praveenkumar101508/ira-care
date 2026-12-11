@@ -234,9 +234,11 @@ def watch_settings(settings: dict) -> dict:
     """What the watch holds so it can act before the server does: the carer's
     heart-rate range (an out-of-range sample is uploaded at once) and how often
     ordinary readings go up."""
+    from . import continuous
+    low, high = continuous.heart_rate_range(settings)
     return {
-        "heart_rate_min": settings.get("heart_rate_min"),
-        "heart_rate_max": settings.get("heart_rate_max"),
+        "heart_rate_min": low,
+        "heart_rate_max": high,
         "reading_upload_interval_s": int(settings.get("reading_upload_interval_s", 60)),
     }
 

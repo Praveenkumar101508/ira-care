@@ -59,3 +59,32 @@ def test_ops_assess_flags_a_stale_or_missing_job():
     assert r["monitoring_paused"] is True and r["jobs"]["care_monitoring"]["stale"] is True
     assert r["jobs"]["care_checkins"]["stale"] is False
     assert ops.assess({"care_checkins": None, "care_monitoring": now}, now)["monitoring_paused"] is True
+
+
+# ── The pilot lock (D-148) ───────────────────────────────────────────────────
+
+def test_the_lock_is_off_by_default_and_reads_only_the_word_locked(monkeypatch):
+    monkeypatch.delenv("IRA_CARE_HEART_RATE_RULE", raising=False)
+    assert continuous.heart_rate_rule_locked() is False
+    assert continuous.heart_rate_range(S) == (45, 130)
+    assert continuous.without_locked_range(dict(S)) == S and continuous.range_refusal(S) is None
+    for word in ("carer", "", "  LOCKED ", "off"):
+        monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", word)
+        assert continuous.heart_rate_rule_locked() is (word.strip().lower() == "locked"), word
+
+
+def test_a_locked_rule_takes_no_range_and_a_stored_range_drives_nothing(monkeypatch):
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", "locked")
+    breach_readings = [_hr(70, 0), _hr(160, 60), _hr(165, 180)]
+    assert continuous.confirmed_outside_range(breach_readings, S) is None, "a stored range is ignored"
+    assert continuous.heart_rate_range(S) == (None, None)
+    shown = continuous.without_locked_range(dict(S))
+    assert shown["heart_rate_min"] is None and shown["heart_rate_max"] is None
+    assert shown["heart_rate_confirm_readings"] == 2, "only the range is hidden"
+    assert continuous.without_locked_range({}) == {}
+    assert continuous.range_refusal({"heart_rate_min": 45}) == continuous.LOCKED_MESSAGE
+    assert continuous.range_refusal({"heart_rate_max": 130}) == continuous.LOCKED_MESSAGE
+    assert continuous.range_refusal({"heart_rate_min": None, "heart_rate_max": None, "ack_wait_minutes": 5}) is None
+    assert "locked" in continuous.LOCKED_MESSAGE and "IRA_CARE_HEART_RATE_RULE" in continuous.LOCKED_MESSAGE
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", "carer")
+    assert continuous.confirmed_outside_range(breach_readings, S) is not None, "the default behaviour is unchanged"

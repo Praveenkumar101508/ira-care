@@ -16,7 +16,10 @@ parts is in `AI_REGULATION.md`.
 IRA CARE is a companion and alerting service for an adult who lives alone and the family
 and carers who look after them. Through a watch the person wears, it:
 
-1. asks short, friendly questions a few times a day and listens for the answer;
+1. asks short, friendly questions through the day and listens for the answer (how often is a
+   founders' decision still open: `docs/PRODUCT_SPEC.md` says every 15 to 20 minutes while awake,
+   which is 45 to 60 a day; an earlier draft of this statement said a few times a day; the pilot
+   setting is per person, `checkin_min_minutes` and `checkin_max_minutes`, 5 to 240 minutes);
 2. notices three kinds of event: no answer together with no movement; a heart-rate
    reading that stays outside a range a carer set; and a hard impact followed by stillness
    (a suspected fall); and the person asking for help by button or by voice;
@@ -47,7 +50,7 @@ chooses (the deployment guide places it on one machine in a UK region).
 
 - It does not diagnose, treat, monitor a disease or a physiological process for a medical
   purpose, or give medical advice. The heart-rate range is the carer's own setting with no
-  built-in threshold; alerts describe what was observed in plain words; a filter removes
+  built-in threshold, and a pilot build can lock it off until the adviser's decision (D-148); alerts describe what was observed in plain words; a filter removes
   diagnosis words from every message and every model reply.
 - It does not contact emergency services. It tells the people in the care circle, and at
   the last tier shows them "call 999 now".

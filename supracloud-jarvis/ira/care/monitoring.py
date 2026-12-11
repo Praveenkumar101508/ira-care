@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from typing import Iterable, Mapping, Optional, Sequence
 
 from . import checkins as rules
+from . import continuous
 
 SOS = "sos"
 URGENT = "urgent"
@@ -86,7 +87,7 @@ def evaluate_missed_checkin(
             f"(movement count {moved:g}, floor {floor}).",
             {"movement": moved, "floor": floor, "window_s": int(window.total_seconds())}, checkin["id"]))
     hr = _latest(readings, "heart_rate")
-    lo, hi = settings.get("heart_rate_min"), settings.get("heart_rate_max")
+    lo, hi = continuous.heart_rate_range(settings)
     if hr is not None and (lo is not None or hi is not None) and (now - hr["recorded_at"]) <= window * 2:
         value = float(hr["value"])
         if (lo is not None and value < lo) or (hi is not None and value > hi):
