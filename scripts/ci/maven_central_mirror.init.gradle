@@ -2,18 +2,37 @@
 // Central (repo.maven.apache.org, also what mavenCentral() is) is pointed at Google's public mirror of it
 // instead, which serves the same artifacts (run 48474200847: three tries 90 s apart all got HTTP 429 for one
 // jar). Gradle still checks every artifact against the verification metadata or lockfiles a project keeps.
+//
+// The Gradle plugin portal (plugins.gradle.org/m2, gradlePluginPortal()) is Maven Central in disguise for
+// everything it does not host itself: it answers with a redirect to repo.maven.apache.org, so a build whose
+// plugin classpath lists only the portal still gets Central's HTTP 429 through it, and the rewrite above
+// never sees Central's address (runs 48783501705 and 48798624212, 11 December 2026: the React Native
+// settings plugin's classpath, kotlin-stdlib, gson, guava and javapoet, failed through the portal on every
+// try). So a portal repository is pointed at the mirror too, and the portal itself is added again after it,
+// so a plugin that only the portal hosts is still found: Gradle asks the repositories in order and moves on
+// from a mirror that does not have an artifact.
 def MIRROR = "https://maven-central.storage-download.googleapis.com/maven2/"
-def central = { r ->
-    if (r instanceof MavenArtifactRepository && r.url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
-        r.url = MIRROR
+def CENTRAL = "https://repo.maven.apache.org/maven2"
+def PORTAL = "https://plugins.gradle.org/m2"
+def FALLBACK = "gradlePluginPortalAfterTheMirror"
+def central = { RepositoryHandler handler ->
+    handler.all { r ->
+        if (!(r instanceof MavenArtifactRepository) || r.name == FALLBACK) return
+        def url = r.url.toString()
+        if (url.startsWith(CENTRAL)) {
+            r.url = MIRROR
+        } else if (url.startsWith(PORTAL)) {
+            r.url = MIRROR
+            handler.maven { m -> m.name = FALLBACK; m.url = PORTAL }
+        }
     }
 }
 beforeSettings { s ->
-    s.pluginManagement.repositories.all(central)
-    s.dependencyResolutionManagement.repositories.all(central)
-    s.buildscript.repositories.all(central)
+    central(s.pluginManagement.repositories)
+    central(s.dependencyResolutionManagement.repositories)
+    central(s.buildscript.repositories)
 }
 allprojects { p ->
-    p.buildscript.repositories.all(central)
-    p.repositories.all(central)
+    central(p.buildscript.repositories)
+    central(p.repositories)
 }

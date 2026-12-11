@@ -40,6 +40,11 @@ def test_the_tries_after_a_refusal_read_maven_central_through_the_mirror(tmp_pat
     init = (ROOT / "scripts" / "ci" / "maven_central_mirror.init.gradle").read_text(encoding="utf-8")
     assert "https://maven-central.storage-download.googleapis.com/maven2/" in init
     assert "https://repo.maven.apache.org/maven2" in init
+    # The plugin portal redirects to Maven Central for what it does not host, so it is mirrored too, with the
+    # portal itself kept after the mirror for the plugins only it has (runs 48783501705 and 48798624212).
+    assert "https://plugins.gradle.org/m2" in init
+    assert init.index("startsWith(CENTRAL)") < init.index("startsWith(PORTAL)")
+    assert "m.url = PORTAL" in init and "r.name == FALLBACK" in init
 
 
 def test_a_code_error_fails_at_once(tmp_path):

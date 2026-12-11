@@ -214,8 +214,18 @@ HTTP 429 to the runner while several Gradle jobs resolved dependencies at once; 
 `phone-emulator` and `Family app Android build` in the same run. The session's GitHub App token has no `actions: write`
 permission, so the one permitted re-run of the failed job was refused (HTTP 403 on both re-run endpoints). Rather than
 push an empty commit, which the repository forbids, this report was completed with the CI outcomes above and pushed as a
-real change; the checks run again on that head. If the rate limit recurs, the founder can re-run the failed job from the
-Actions tab, which costs nothing.
+real change; the checks run again on that head.
+
+**Second CI run (head `359a8b1`).** `phone-emulator-android15` failed the same way, which made the rate limit a reproducible
+weakness rather than a one-off: the existing retry script switches Maven Central to a mirror from the second try, but
+the React Native settings plugin's classpath reaches Central **through the Gradle plugin portal's redirect**
+(`plugins.gradle.org/m2` answers 301 to `repo.maven.apache.org` for what it does not host), and the mirror rewrite never
+saw Central's address. Fix: `scripts/ci/maven_central_mirror.init.gradle` now points a portal repository at the mirror
+too and re-adds the portal after it for plugins only the portal hosts; proved on a probe build here (the portal entry
+becomes the mirror, the portal follows it, the artifact resolves) and in `test_gradle_retry.py`. In the same run
+`deployment-guide / Follow the single-machine deployment guide` failed at its first `docker compose up` because port 443
+was already in use on that GitHub-hosted VM before any of our containers started; the same job passed on the previous
+head and the only difference was this report. Not reproducible from the repository; nothing to fix in the guide.
 
 Watch Gradle, image builds and emulator journeys were not run in the container (no Android SDK, no staging stack);
 CI runs them. One backend test fails for want of DNS here. The phone guide, endurance tests and notification trial are
