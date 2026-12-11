@@ -1,0 +1,79 @@
+# TEMPLATE. This file is NOT a workflow of the public repository (it is not under .github/workflows).
+# It is for a separate PRIVATE repository that the founder creates and controls (D-152,
+# docs/security/SAMSUNG_SDK_STATUS.md "Restricted build procedure"). Copy it to
+# .github/workflows/samsung-sdk-build.yml in that private repository.
+#
+# Why a private repository, and not a secret in the public one:
+#   * Samsung's SDK is a proprietary library under a licence that does not allow it to be public. The public
+#     repository's history is permanent, so the library is never committed there.
+#   * A GitHub secret holds at most 48 KB, and the AAR (about 70 KB as listed on Samsung's download page, not
+#     measured by the project) does not fit; splitting it across secrets would still put a licensed file in a
+#     public repository's build.
+#   * Artifacts of a PUBLIC repository's runs can be downloaded by anyone signed in to GitHub. A debug APK that
+#     contains the SDK must not be published that way. In a private repository an artifact is visible only to its collaborators.
+#
+# What the private repository holds: sdk/samsung-health-sensor-api.aar (the file the founder downloaded after
+# accepting Samsung's terms) and sdk/AAR.sha256 (its SHA-256, one line). Nothing else.
+# What this builds: the DEBUG watch app, for the founder's own watch with Health Platform developer mode on.
+# It cannot build a release or anything for distribution: Samsung's partner approval is needed first
+# (watch/app/build.gradle.kts refuses a release with the SDK unless SAMSUNG_HEALTH_PARTNER_APPROVED=true).
+name: Samsung SDK debug build (private repository only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ira_care_commit:
+        description: "Full 40-character commit of the public IRA CARE repository to build"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Debug build with the Samsung Health Sensor SDK
+    # Two guards: the event says this repository is private, and the first step asks GitHub again.
+    if: ${{ github.event.repository.private == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Refuse anything but a private repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = "true" ] || { echo "this repository is not private; refusing"; exit 1; }
+          case "${{ inputs.ira_care_commit }}" in
+            [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+            *) echo "give the full 40-character commit"; exit 1 ;;
+          esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: private
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: Praveenkumar101508/ira-care
+          ref: ${{ inputs.ira_care_commit }}
+          path: ira-care
+      - name: The library is the file the founder downloaded
+        run: |
+          set -euo pipefail
+          cd private/sdk
+          sha256sum -c AAR.sha256
+          ls -l samsung-health-sensor-api.aar
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+      - name: Build the wearos debug APK with the SDK
+        working-directory: ira-care/watch
+        run: ./gradlew --no-daemon --console=plain assembleWearosDebug -PIRA_SAMSUNG_HEALTH_SDK_AAR="$GITHUB_WORKSPACE/private/sdk/samsung-health-sensor-api.aar"
+      - name: Keep the APK in this private repository only, for 3 days
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ira-watch-sdk-debug-apk
+          path: ira-care/watch/app/build/outputs/apk/wearos/debug/app-wearos-debug.apk
+          if-no-files-found: error
+          retention-days: 3
