@@ -137,6 +137,19 @@ class SafetySettings(BaseModel):
     off_wrist_alert_minutes: int = Field(30, ge=1, le=1440)
     battery_alert_percent: int = Field(15, ge=1, le=99)
     sync_alert_minutes: int = Field(30, ge=1, le=1440)
+    # Safety audit R1, R8, R17 (migration 127, D-154). "IRA is offline": nothing heard from the
+    # watch for this long is an alert of this severity, urgent by default so staff hear as well
+    # as family; `no_sync` above stays for a person whose offline limit is the longer one. When
+    # the watch reports again the alert is noted "back online" and a person closes it, unless
+    # `auto_resolve_offline`. Two battery levels: a warning notice, then the alert at the
+    # severity set here (urgent by default). A notice when the watch has said it has no network
+    # or no SIM for `connectivity_alert_minutes`.
+    offline_alert_minutes: int = Field(10, ge=1, le=1440)
+    offline_alert_severity: str = Field("urgent", pattern="^(notice|urgent)$")
+    auto_resolve_offline: bool = False
+    battery_warn_percent: int = Field(30, ge=1, le=99)
+    battery_alert_severity: str = Field("urgent", pattern="^(notice|urgent)$")
+    connectivity_alert_minutes: int = Field(30, ge=1, le=1440)
     missed_checkins_before_escalation: int = Field(3, ge=1, le=20)
     ack_wait_minutes: int = Field(5, ge=1, le=60)
     ask_first_wait_s: int = Field(60, ge=15, le=600)
@@ -281,6 +294,10 @@ class DeviceReport(BaseModel):
     talk_last_error: Optional[str] = Field(
         None, pattern="^(|microphone_permission_off|no_speech|recogniser_busy|recogniser_unavailable|network|other)$")
     talk_last_error_at: Optional[dt.datetime] = None
+    #: Safety audit R8, R17 (migration 127): on the charger; how it reaches the server; the SIM.
+    charging: Optional[bool] = None
+    network: Optional[str] = Field(None, pattern="^(cellular|wifi|none|unknown)$")
+    sim_state: Optional[str] = Field(None, pattern="^[a-z_]{1,24}$")
 
 
 class HealthReading(BaseModel):

@@ -47,7 +47,18 @@ page stops saying "All well" (REMEDIATION F4).
 
 ## 2. The worker stopped
 
-Symptom: `/health/jobs` fails; the dashboard says monitoring is paused.
+Symptom: `/health/jobs` fails; the dashboard says monitoring is paused; the on-call pager (or the
+log, when none is configured) has a page from the watchdog.
+
+The watchdog (D-154) is the `care_watchdog` job in the worker and, by default, the same pass every
+60 s inside the API process (`IRA_CARE_WATCHDOG_IN_API`), so the worker is watched by a process
+that is not the worker and nobody needs to have the dashboard open. It checks the heartbeats of
+the check-in and monitoring jobs, whether alert messages are getting out in every workspace, and
+the API's own 5xx rate; it pages through `IRA_CARE_ONCALL_WEBHOOK_URL` and texts
+`IRA_CARE_OPS_PHONE`, at most once every 15 minutes, and remembers that in the database
+(`job_runs`, job `care_ops_alert`) so a restart does not page again. With no phone set it says
+"no ops phone configured" in the record and pages the on-call provider alone; it never invents a
+number. If the page says "database unreachable", go to section 3 first.
 
 ```bash
 docker compose ps worker

@@ -50,3 +50,24 @@ def test_a_browser_watch_may_send_its_idempotency_key(monkeypatch):
     assert r.status_code == 200, r.text
     allowed = r.headers.get("access-control-allow-headers", "").lower()
     assert "x-idempotency-key" in allowed and "x-device-token" in allowed
+
+
+def test_the_server_counts_its_5xx_responses_and_runs_the_watchdog_by_default(monkeypatch):
+    """Safety audit R44 (D-154): the error-rate counter the watchdog pages on, and the
+    in-API watchdog setting."""
+    from starlette.testclient import TestClient
+
+    from care import ops, server
+    monkeypatch.setenv("IRA_CARE_ALLOWED_ORIGINS", "")
+    client = TestClient(server.create_care_app())
+    before = ops.error_counter.per_minute()
+    r = client.get("/api/v1/care/no-such-route")
+    assert r.status_code == 404 and ops.error_counter.per_minute() == before, "a 404 is not an error of ours"
+    # No database here: /health answers 503, and that is counted.
+    r = client.get("/health")
+    assert r.status_code == 503
+    assert ops.error_counter.per_minute() == before + 1
+    monkeypatch.delenv("IRA_CARE_WATCHDOG_IN_API", raising=False)
+    assert server.watchdog_in_api() is True
+    monkeypatch.setenv("IRA_CARE_WATCHDOG_IN_API", "false")
+    assert server.watchdog_in_api() is False

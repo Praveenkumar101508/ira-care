@@ -3,7 +3,7 @@
     python -m care.worker
 
 Runs `care/scheduler.py`'s scheduler (care jobs only) with the jobs `IRA_WORKER_JOBS` names
-(the deployment sets the four care jobs), against the same database and
+(the deployment sets the five care jobs), against the same database and
 Redis as the server. Each pass writes a heartbeat (care/ops.py); the server's
 /health/jobs and the dashboard banner say when it stops.
 """
@@ -16,7 +16,7 @@ import signal
 
 logger = logging.getLogger("ira.care.worker")
 
-os.environ.setdefault("IRA_WORKER_JOBS", "care_checkins,care_monitoring,care_reports,care_retention")
+os.environ.setdefault("IRA_WORKER_JOBS", "care_checkins,care_monitoring,care_reports,care_retention,care_watchdog")
 
 
 async def _main() -> int:

@@ -330,9 +330,8 @@ async def health(principal: Principal, now: Optional[dt.datetime] = None) -> dic
         "delivery": delivery,
         "providers": {"messages": provider_words(providers.provider_from_env()),
                       "monitoring_centre": provider_words(providers.monitoring_centre_from_env())},
-        # There is no request counter in the service yet (api/middleware/request_context.py logs each
-        # request; nothing adds them up). Said plainly rather than guessed.
-        "error_rates": {"measured": False, "why": "The service logs every request but does not add them up yet."},
+        # This API process counts its own 5xx responses (care/server.py, care/ops.py, D-154).
+        "error_rates": ops.error_counter.status(now),
         "care_teams_read": teams_read, "organisations": len(orgs),
     }
 

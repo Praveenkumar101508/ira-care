@@ -12,6 +12,12 @@ separate worker (`care/worker.py`) unless `IRA_CARE_JOBS_IN_API=true`.
 Browser origins come from `IRA_CARE_ALLOWED_ORIGINS` (comma separated); with
 none set, only same-origin calls work, which is how the reverse proxy serves
 the dashboard and the API from one host name.
+
+Safety audit R44 (D-154): `ErrorCountingMiddleware` counts this process's 5xx
+responses per minute (care/ops.py reports them and pages above
+`IRA_CARE_ERROR_RATE_ALERT_PER_MIN`), and with `IRA_CARE_WATCHDOG_IN_API`
+(default `true`) the server runs the watchdog pass every 60 s itself, so the
+worker is watched by a process that is not the worker, with no browser open.
 """
 from __future__ import annotations
 
@@ -35,6 +41,55 @@ def jobs_in_api() -> bool:
     return (os.getenv("IRA_CARE_JOBS_IN_API") or "false").strip().lower() in ("1", "true", "yes", "on")
 
 
+def watchdog_in_api() -> bool:
+    """`IRA_CARE_WATCHDOG_IN_API`: the API process runs the watchdog pass too (default on)."""
+    return (os.getenv("IRA_CARE_WATCHDOG_IN_API") or "true").strip().lower() in ("1", "true", "yes", "on")
+
+
+WATCHDOG_EVERY_S = 60
+
+
+async def watchdog_loop(every_s: int = WATCHDOG_EVERY_S) -> None:
+    """The watchdog pass every `every_s` seconds, with this process's error counter.
+    A failing pass is logged and the next one still runs."""
+    from care import ops
+    while True:
+        try:
+            await ops.watchdog_once(error_counter=ops.error_counter)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            logger.error("care watchdog (api) failed: %s", type(exc).__name__, exc_info=True)
+        await asyncio.sleep(every_s)
+
+
+class ErrorCountingMiddleware:
+    """Counts 5xx responses, and exceptions that escape a route (Starlette answers those
+    with a 500 from outside every middleware), in `care.ops.error_counter`."""
+
+    def __init__(self, app, counter=None) -> None:
+        from care import ops
+        self.app = app
+        self.counter = counter or ops.error_counter
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        counter = self.counter
+
+        async def counting_send(message) -> None:
+            if message["type"] == "http.response.start":
+                counter.record(int(message.get("status", 0)))
+            await send(message)
+
+        try:
+            await self.app(scope, receive, counting_send)
+        except Exception:
+            counter.record(500)
+            raise
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     from utils.db import close_pool, init_pool
@@ -52,9 +107,15 @@ async def lifespan(app: FastAPI):
         logger.info("care server: jobs in this process: %s", sorted(j.id for j in scheduler.get_jobs()))
     else:
         logger.info("care server: jobs run in the worker (IRA_CARE_JOBS_IN_API is off)")
+    watchdog = None
+    if watchdog_in_api():
+        watchdog = asyncio.get_running_loop().create_task(watchdog_loop())
+        logger.info("care server: watchdog pass every %s s in this process", WATCHDOG_EVERY_S)
     try:
         yield
     finally:
+        if watchdog is not None:
+            watchdog.cancel()
         if scheduler is not None:
             scheduler.shutdown(wait=False)
         await close_redis()
@@ -123,6 +184,8 @@ def create_care_app() -> FastAPI:
     # Outermost: an oversized body is refused before anything reads it (care/body_limit.py).
     from care.body_limit import BodySizeLimitMiddleware
     app.add_middleware(BodySizeLimitMiddleware)
+    # Outside that too, so a refusal there is counted as well.
+    app.add_middleware(ErrorCountingMiddleware)
     return app
 
 

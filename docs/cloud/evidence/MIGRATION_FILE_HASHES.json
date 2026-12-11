@@ -641,6 +641,11 @@
    "sha256": "335eb81ecdc60304d7c41149acc377990ac7451c68742d359b8edbbf1aa19793",
    "status": "applied"
   },
+  "127_care_offline_alerts.sql": {
+   "migration_number": 127,
+   "sha256": "52f141825843a036db36016ce4a3b598dd49c78494ea34b56c2388a4c0aad465",
+   "status": "applied"
+  },
   "init.sql": {
    "migration_number": null,
    "sha256": "a807ea435090483285c04ba3081fc30afa8e6ec93f053933c38ad08f4e226f26",

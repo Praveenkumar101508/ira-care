@@ -135,8 +135,12 @@ async def test_night_rules_off_wrist_is_a_notice_and_no_movement_is_nothing(clie
     await repo.record_report(jp, device, {"readings": [{"kind": "on_wrist", "value": 0, "unit": "", "recorded_at": night}],
                                           "battery_percent": 60, "on_wrist": False, "background_sensor_permission": True})
     async with workspace_connection(jp) as conn:
-        # The device's last sync is the real clock; pin it to the scenario's clock.
+        # The device's last sync is the real clock; pin it to the scenario's clock. That pin also
+        # makes the watch look silent for the 70 minutes below, which since the safety audit (R1,
+        # D-154) is an urgent `watch_offline` alert at the default 10 minutes; this test is about the
+        # night rules on a watch that is heard from, so its offline limit is set long here.
         await conn.execute("UPDATE care_devices SET last_sync_at = $2 WHERE id = $1", device["id"], night)
+        await conn.execute("UPDATE care_safety_settings SET offline_alert_minutes = 120 WHERE person_id = $1", device["person_id"])
     out = await escalation.run_workspace(jp, night + dt.timedelta(minutes=30))
     kinds = [o["kind"] for o in out.opened]
     assert "off_wrist_night" not in kinds, "half an hour off the wrist at night is normal"
@@ -179,7 +183,10 @@ async def test_the_morning_check_runs_when_nothing_has_moved_by_wake_time(client
     assert out.morning_checks == 0
 
 
-async def test_the_operations_check_notices_when_the_jobs_stop(client, families, pool):
+async def test_the_operations_check_notices_when_the_jobs_stop(client, families, pool, monkeypatch):
+    # The text below goes to the operations phone; with none configured nothing is texted (R44,
+    # D-154: the placeholder number is never dialled), so this test sets one.
+    monkeypatch.setenv("IRA_CARE_OPS_PHONE", "+440000000001")
     fam = families["a"]
     await _setup(client, fam)
     ops.reset_alert_memory()

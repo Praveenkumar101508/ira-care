@@ -294,6 +294,8 @@ _SETTINGS_FIELDS = (
     "fall_detection_enabled", "fall_countdown_s", "fall_impact_g", "fall_still_seconds", "fall_still_threshold_g",
     "reading_upload_interval_s", "follow_up_minutes", "follow_up_grace_minutes", "visit_late_minutes",
     "hydration_every_minutes",
+    "offline_alert_minutes", "offline_alert_severity", "auto_resolve_offline", "battery_warn_percent",
+    "battery_alert_severity", "connectivity_alert_minutes",
 )
 
 
@@ -480,19 +482,60 @@ async def record_report(principal: Principal, device: dict, report: dict, *, sou
                    microphone_permission = COALESCE($7, microphone_permission),
                    talk_last_error = COALESCE($8, talk_last_error),
                    talk_last_error_at = CASE WHEN $8::text IS NULL THEN talk_last_error_at
-                                             WHEN $8::text = '' THEN NULL ELSE COALESCE($9, NOW()) END
+                                             WHEN $8::text = '' THEN NULL ELSE COALESCE($9, NOW()) END,
+                   charging = COALESCE($10, charging),
+                   network = COALESCE($11, network),
+                   sim_state = COALESCE($12, sim_state),
+                   -- R17: when the watch first said it had no network or no SIM; cleared when it
+                   -- says otherwise; untouched when this report says nothing about either.
+                   connectivity_lost_at = CASE
+                       WHEN $11::text IS NULL AND $12::text IS NULL THEN connectivity_lost_at
+                       WHEN COALESCE($11, network) = 'none' OR COALESCE($12, sim_state) = 'absent'
+                            THEN COALESCE(connectivity_lost_at, $13)
+                       ELSE NULL END
              WHERE id = $1
             """,
             device["id"], report.get("battery_percent"), report.get("on_wrist"),
             report.get("background_sensor_permission"), report.get("app_version"),
             report.get("outbox_pending"), report.get("microphone_permission"),
-            report.get("talk_last_error"), report.get("talk_last_error_at"))
+            report.get("talk_last_error"), report.get("talk_last_error_at"),
+            report.get("charging"), report.get("network"), report.get("sim_state"), report.get("now") or _now())
+        # R1: the watch is back. An open "IRA is offline" alert is told so on its record; a
+        # person closes it, unless this person's settings say to resolve it automatically.
+        await note_watch_back_online(conn, device["person_id"], report.get("now") or _now())
         # Every batch is checked as it arrives, day and night (care/continuous.py).
         asked = await evaluate_arrivals(conn, device["person_id"], now=report.get("now"))
     out = {"accepted": len(readings), "stored": inserted}
     if asked is not None:
         out["safety_check"] = {"alert_id": str(asked["id"]), "kind": asked["kind"]}
     return out
+
+
+async def note_watch_back_online(conn, person_id, now: dt.datetime) -> int:
+    """Every open `watch_offline` alert for the person gets `details.back_online_at` and a
+    "watch back online" note, once. With `auto_resolve_offline` set for the person the alert is
+    resolved with the outcome written down; otherwise it stays for a person to close, so the
+    outage is looked at rather than disappearing because it ended. Returns the rows touched."""
+    auto = await conn.fetchval("SELECT auto_resolve_offline FROM care_safety_settings WHERE person_id = $1", person_id)
+    note = json.dumps({"back_online_at": now.isoformat(), "note": "watch back online",
+                       "auto_resolved": bool(auto)})
+    if auto:
+        rows = await conn.fetch(
+            """
+            UPDATE care_alerts SET details = details || $3::jsonb, status = 'resolved', resolved_at = $2,
+                   next_action_at = NULL,
+                   resolution = 'The watch reported again; resolved automatically (auto_resolve_offline is on for this person).'
+             WHERE person_id = $1 AND kind = 'watch_offline' AND status IN ('open', 'escalating', 'acknowledged')
+               AND NOT (details ? 'back_online_at') RETURNING id
+            """, person_id, now, note)
+    else:
+        rows = await conn.fetch(
+            """
+            UPDATE care_alerts SET details = details || $2::jsonb
+             WHERE person_id = $1 AND kind = 'watch_offline' AND status IN ('open', 'escalating', 'acknowledged')
+               AND NOT (details ? 'back_online_at') RETURNING id
+            """, person_id, note)
+    return len(rows)
 
 
 async def evaluate_arrivals(conn, person_id, *, now: Optional[dt.datetime] = None) -> Optional[dict]:

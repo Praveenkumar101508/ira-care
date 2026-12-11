@@ -16,6 +16,17 @@ else's alert, and two workers cannot send the same tier twice. An
 acknowledgement ("I'm on my way") sets `next_action_at` to NULL and the chain
 stops. A `notice` tells the tier-1 circle once and does not escalate.
 
+Safety audit R18 (D-154): after the people, `run_workspace` runs one workspace
+rule, `fleet_offline`: when at least `IRA_CARE_FLEET_OFFLINE_THRESHOLD` watches
+(default 3) already past their offline limit went quiet within
+`IRA_CARE_FLEET_OFFLINE_WINDOW_MINUTES` (default 15) of each other, ONE urgent
+alert is opened for the workspace. `care_alerts` needs a person, so it sits on
+the record of the person whose watch went quiet last, with `details.fleet` true
+and everyone affected named in `details.affected`; its text says it is about
+several watches. It escalates through that person's circle like any urgent
+alert, and a second is not opened while one is unresolved anywhere in the
+workspace. The sample watch of the demo seed is never counted.
+
 **The system never dials 999.** `care/providers.py` refuses emergency numbers
 before any provider is reached.
 """
@@ -116,6 +127,14 @@ def alert_text(person: dict, alert: dict, tier: int) -> tuple[str, str]:
             pass
     if alert["kind"] == "visit_late":
         return f"IRA CARE: a visit to {name} is late", f"{summary} Please check where the carer is."
+    if alert["kind"] == monitoring.FLEET_OFFLINE:
+        from . import location
+        body = (f"{summary} {name}'s watch is one of them. Please check the watches and the home's connection "
+                f"now, and tap 'I'm on my way' in the IRA CARE app so everyone knows who is looking. "
+                f"Alert: {location.alert_link(alert['id'])}")
+        if tier >= 3:
+            body += " Nobody has acknowledged this alert. If you cannot reach anyone, call 999 now."
+        return "IRA CARE alert: several watches are offline at once", body
     if alert["severity"] == monitoring.NOTICE:
         return f"IRA CARE: {name}'s watch needs attention", f"{summary} Please check the watch when you can."
     if alert["kind"] == "visit_missed":
@@ -314,7 +333,8 @@ async def evaluate_person(conn, person: dict, settings: dict, now: dt.datetime,
                 "SELECT max(recorded_at) FROM care_vitals WHERE person_id = $1 AND kind = 'on_wrist' AND value > 0",
                 person["id"])
             off_since = last_on or device.get("last_sync_at") or device.get("paired_at")
-        observations.extend(monitoring.evaluate_device(device, settings, person["timezone"], now, off_since))
+        observations.extend(monitoring.evaluate_device(device, settings, person["timezone"], now, off_since,
+                                                       person_name=person.get("display_name") or ""))
     for obs in observations:
         alert = await open_from_observation(conn, person["id"], obs, now)
         if alert is not None:
@@ -322,6 +342,47 @@ async def evaluate_person(conn, person: dict, settings: dict, now: dt.datetime,
             outcome.alerts_opened += 1
             outcome.opened.append({"kind": alert["kind"], "severity": alert["severity"], "id": alert["id"]})
     return opened
+
+
+async def evaluate_fleet(conn, now: dt.datetime, outcome: EscalationOutcome) -> Optional[dict]:
+    """The workspace rule (R18): several watches silent at once is one urgent alert.
+
+    A watch counts when it is paired, is not the demo seed's sample watch, its person is
+    active, and it is already past that person's own `offline_alert_minutes`. The time it
+    went quiet is its `last_sync_at`. Returns the alert opened, or None."""
+    from . import ops, sample_data
+    threshold, window = ops.fleet_offline_settings()
+    rows = await conn.fetch(
+        """
+        SELECT d.person_id, p.display_name, d.last_sync_at
+          FROM care_devices d
+          JOIN care_people p ON p.id = d.person_id AND p.status = 'active'
+          JOIN care_safety_settings s ON s.person_id = d.person_id
+         WHERE d.status = 'paired' AND d.app_version <> $1 AND d.last_sync_at IS NOT NULL
+           AND d.last_sync_at <= $2::timestamptz - make_interval(mins => s.offline_alert_minutes)
+        """, sample_data.SAMPLE_APP_VERSION, now)
+    if len(rows) < threshold:
+        return None
+    cluster = monitoring.fleet_offline_cluster([r["last_sync_at"] for r in rows], threshold=threshold, window_minutes=window)
+    if cluster is None:
+        return None
+    affected = sorted((r for r in rows if r["last_sync_at"] in cluster), key=lambda r: r["last_sync_at"])
+    already = await conn.fetchval(
+        "SELECT id FROM care_alerts WHERE kind = $1 AND status IN ('asking', 'open', 'escalating', 'acknowledged')",
+        monitoring.FLEET_OFFLINE)
+    if already is not None:
+        return None
+    last = affected[-1]
+    obs = Observation(monitoring.FLEET_OFFLINE, monitoring.URGENT,
+                      monitoring.fleet_offline_summary([r["display_name"] for r in affected], window_minutes=window),
+                      {"fleet": True, "count": len(affected), "threshold": threshold, "window_minutes": window,
+                       "affected": [{"person_id": str(r["person_id"]), "display_name": r["display_name"],
+                                     "last_sync_at": r["last_sync_at"].isoformat()} for r in affected]})
+    alert = await open_from_observation(conn, last["person_id"], obs, now)
+    if alert is not None:
+        outcome.alerts_opened += 1
+        outcome.opened.append({"kind": alert["kind"], "severity": alert["severity"], "id": alert["id"]})
+    return alert
 
 
 async def run_workspace(principal: Principal, now: Optional[dt.datetime] = None, *,
@@ -343,6 +404,11 @@ async def run_workspace(principal: Principal, now: Optional[dt.datetime] = None,
             except Exception:  # noqa: BLE001
                 logger.exception("care monitoring: evaluation failed for a person")
                 outcome.errors += 1
+        try:
+            await evaluate_fleet(conn, now, outcome)
+        except Exception:  # noqa: BLE001
+            logger.exception("care monitoring: the fleet rule failed")
+            outcome.errors += 1
         await run_due_escalations(conn, principal, now, provider=provider, centre=centre, outcome=outcome,
                                   push_provider=push_provider, email_provider=email_provider)
     # The chain's decisions are committed: now send what it queued, outside that
@@ -405,5 +471,5 @@ def tier_for_role(role: str) -> int:
     return {"family": 1, "carer": 1, "clinician": 1, "care_organisation": 2}.get(role, 1)
 
 
-__all__ = ["run_once", "run_workspace", "run_due_escalations", "evaluate_person", "open_from_observation",
+__all__ = ["run_once", "run_workspace", "run_due_escalations", "evaluate_person", "evaluate_fleet", "open_from_observation",
            "alert_text", "EscalationOutcome", "CALL_999_FLAG", "tier_for_role"]

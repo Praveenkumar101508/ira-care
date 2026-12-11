@@ -18,6 +18,10 @@ export const ALERT_WORDS: Record<string, string> = {
   watch_unpaired: 'Watch unpaired from the wrist',
   off_wrist_night: 'Watch off the wrist overnight',
   concerning_phrase: 'Said something that needs a check',
+  watch_offline: 'IRA is offline on the watch',
+  low_battery_warning: 'Watch battery getting low',
+  connectivity_failure: 'Watch has no network or no SIM',
+  fleet_offline: 'Several watches offline at once',
 };
 
 export const alertWords = (a: Alert) => ALERT_WORDS[a.kind] ?? a.kind.replace(/_/g, ' ');

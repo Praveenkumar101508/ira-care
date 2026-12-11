@@ -81,7 +81,11 @@ cp .env.example .env
 | `IRA_CARE_MODEL_PRIMARY`, `IRA_CARE_MODEL_SECONDARY` | The chain: the chosen model, then the second. `docs/MODEL_CHOICE.md` says why these two. The `ollama-pull` service pulls them on first start. | `gemma4:e4b`, `gemma4:e2b` |
 | `IRA_CARE_MODEL_KEEP_ALIVE`, `IRA_CARE_MODEL_NUM_CTX`, `IRA_CARE_MODEL_THREADS` | How long Ollama keeps the model loaded after a turn (the worker's `care_model_warm` job touches it every ten minutes, so it never unloads while the worker runs), the context window a turn is given, and the thread count (unset: Ollama's choice). Round 4, D-069. | `30m`, `1024`, unset |
 | `IRA_CARE_INSTANT_ACK` | The short line the rules speak at once ("I see, Praveen.") while the model composes the reply (D-070). `off` to silence it. | `on` |
-| `IRA_CARE_OPS_PHONE` | Who is told when the care jobs stop. Log-only until an SMS provider is configured. | your on-call number |
+| `IRA_CARE_OPS_PHONE` | Who is texted when the care jobs stop, alert messages are not getting out, or the API's error rate is high (D-154). Log-only until an SMS provider is configured. **Unset means nobody is texted**: the page goes to the on-call provider below alone and the record says "no ops phone configured". No number is ever invented. | your on-call number |
+| `IRA_CARE_ONCALL_WEBHOOK_URL`, `IRA_CARE_ONCALL_SECRET` | The on-call pager (D-154): a signed HTTPS request per page from the watchdog, with an idempotency key so one condition opens one incident. On only when both are set and the address is `https://`; otherwise log-only. No paging service is contracted: this is the interface one would plug into. | empty until you have one |
+| `IRA_CARE_WATCHDOG_IN_API` | The API process runs the watchdog pass every 60 s itself (D-154), so the worker is watched by a process that is not the worker and no browser needs to be open. The worker runs the same pass as its `care_watchdog` job. | `true` |
+| `IRA_CARE_ERROR_RATE_ALERT_PER_MIN` | 5xx responses in one minute, counted by the API process, at or above which the watchdog pages. | `10` |
+| `IRA_CARE_FLEET_OFFLINE_THRESHOLD`, `IRA_CARE_FLEET_OFFLINE_WINDOW_MINUTES` | Several watches in one workspace going quiet together (R18, D-154): this many watches, already past their own offline limit, that went quiet within this many minutes of each other open one urgent `fleet_offline` alert for the workspace (threshold floor 2). | `3`, `15` |
 | `IRA_CARE_SMS_PROVIDER` | `log` or `twilio`. The adapter never dials emergency numbers. | `log` until you have keys |
 | `IRA_CARE_PUSH_PROVIDER` | `log` or `expo`. Care alerts and reports are pushed only to the phones registered by the members of that person's circle (`care_push_tokens`), never to every phone the server knows. Expo's push service is free; `IRA_CARE_EXPO_ACCESS_TOKEN` is optional (Expo's "enhanced security" setting). | `expo` once the family app is installed on phones |
 | `IRA_MAIL_TRANSPORT` | `null`, `console` or `smtp`. Sign-up confirmations and invitations go this way. With `smtp`, also set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`. | `null` until you have a mail account |
@@ -95,8 +99,12 @@ cp .env.example .env
 | `IRA_CARE_PUBLIC_BASE_URL`, `IRA_CARE_CALLBACK_SECRET` | The public `https://` address and a random secret for provider callbacks (Twilio, the monitoring centre). Without them, states stay "accepted". | `https://<domain>`; a random value |
 | `OFFSITE_S3_ENDPOINT`, `OFFSITE_S3_BUCKET`, `OFFSITE_S3_REGION`, `OFFSITE_S3_ACCESS_KEY`, `OFFSITE_S3_SECRET_KEY` | Off-site copies of the nightly backup in an S3-compatible bucket (`deploy/offsite.sh`). Only the already-encrypted file leaves the machine. Give the key write access, not delete, and set the bucket's own lifecycle rule for how long copies are kept. | empty until you have a bucket |
 
-The compose file also fixes `IRA_EDITION=cloud`, the four care jobs for the worker and the
-database host names; those are not meant to be changed.
+The compose file also fixes `IRA_EDITION=cloud`, the five care jobs for the worker (the four
+of round 13 and the watchdog) and the database host names; those are not meant to be changed.
+
+Per-person offline and battery limits are not environment variables: they are safety settings on
+the person's page (`offline_alert_minutes`, default 10, urgent; `battery_warn_percent`, default 30;
+`battery_alert_percent`, default 15, urgent; `connectivity_alert_minutes`, default 30), migration 127.
 
 ## 4. Start
 
