@@ -72,6 +72,30 @@ with other package versions; it is kept as the historical benchmark.
 - **The check-in answers.** The safety of a check-in does not rest on recognition being right:
   an unclear answer is read as unclear and never as OK (requirement C-1; `test_care_safety_answers`).
 
+## Used by the care server (D-146), 11 December 2026
+
+`POST /devices/me/listen` (`care/listen.py`) runs this recogniser (`small`, int8, the product's
+settings, `max_seconds=15`) for a watch that cannot recognise speech itself. Measured here on the
+4-CPU shared container, model already loaded, with clips made by IRA's own voice (Kokoro, D-141,
+24 kHz, resampled by the product decoder) and by numpy; no third-party recording:
+
+| Clip | Heard | Length | Time | Read by the rules as |
+| --- | --- | --- | --- | --- |
+| 2 s of silence | nothing | 2.0 s | 7.1 s including the model load; 2.1 s warm | no answer |
+| 2 s of a 440 Hz tone | nothing | 2.0 s | 2.1 s | no answer |
+| "Yes, I have taken them." | "Yes, I have taken them." | 2.3 s | 2.5 s | medication: yes |
+| "I'm not sure, I might have forgotten." | "I'm not sure I might have forgotten." | 2.9 s | 2.6 s | medication: unclear |
+| "Yes, I'm fine." | "Yes, I'm fine." | 1.9 s | 2.3 s | safety: ok |
+| "I'm OK." | "I'm okay." | 1.6 s | 2.4 s | safety: ok |
+| "Not yet." | "Not yet." | 1.5 s | 2.1 s | medication: later |
+| "Help me, I've fallen." | "Help me I've fallen." | 2.1 s | 2.4 s | safety: help; asked_for_help |
+
+Seven synthetic clips are a check that the plumbing works, not an accuracy measurement: the
+figures above (4.16 % and 6.93 %) stand. The last row shows a limit of the typed-word rules that
+the route inherits unchanged: to a medication question, "Help me I've fallen" reads as a dose taken
+("I've" is a confirmation word) as well as a call for help, which is raised. That is how typed words
+have always been read; changing it is a safety-rule change for the clinical safety officer.
+
 ## Older speakers (F8.c): the plan as written before the run
 
 Mozilla Common Voice (CC0) records self-reported age bands including sixties, seventies and

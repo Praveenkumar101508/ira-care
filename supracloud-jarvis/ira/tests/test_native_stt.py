@@ -69,19 +69,21 @@ def _wav(seconds: float = 1.0, rate: int = 22_050, hz: float = 440.0) -> bytes:
 
 @pytest.fixture
 def fresh_stt(monkeypatch):
-    """voice.stt with an empty model cache, restored afterwards."""
-    import voice.stt as stt
-    monkeypatch.setattr(stt, "_whisper_model", None)
-    monkeypatch.setattr(stt, "_whisper_loaded", False)
-    return stt
+    """The model module (voice/whisper_model.py, shared by voice.stt and care.listen) with an
+    empty model cache, restored afterwards. voice.stt re-exports every name used here."""
+    import voice.whisper_model as wm
+    monkeypatch.setattr(wm, "_whisper_model", None)
+    monkeypatch.setattr(wm, "_whisper_loaded", False)
+    return wm
 
 
 # ── 1. A missing engine is the server's problem, not the audio's ─────────────
 
 def test_transcribe_raises_unavailable_without_faster_whisper(fresh_stt, monkeypatch):
+    import voice.stt as stt
     monkeypatch.setattr(fresh_stt, "WhisperModel", None)
     with pytest.raises(fresh_stt.STTUnavailable):
-        fresh_stt.transcribe_audio_bytes(_wav())
+        stt.transcribe_audio_bytes(_wav())
 
 
 def test_route_answers_503_when_the_engine_is_unavailable(monkeypatch):

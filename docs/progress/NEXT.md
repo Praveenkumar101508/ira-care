@@ -3,8 +3,8 @@
 **10 December 2026, the track:** the founders chose the non-medical track (D-144). `docs/compliance/BORDERLINE_FEATURES.md`
 lists the features for the founders to decide with the regulatory adviser; `docs/compliance/AI_REGULATION.md` lists what
 AI regulation applies, with every unread statement marked [TO CONFIRM]. Pilot builds say "Trial, not for sale"
-(`IRA_PILOT_BUILD=1`, `version.py --pilot`, `NEXT_PUBLIC_IRA_PILOT_BUILD=1`). Next in order: the microcontroller watch
-route, the server's `/devices/me/listen`, then the bench firmware's audio, heart rate and secure updates.
+(`IRA_PILOT_BUILD=1`, `version.py --pilot`, `NEXT_PUBLIC_IRA_PILOT_BUILD=1`). The microcontroller watch route (D-145) and the
+server's speech route (D-146) are done; next: the bench firmware's audio, heart rate and secure updates.
 
 **Closure of 6 December 2026:** `docs/progress/CLOSURE_REPORT_2026-12-06.md` is the latest record (what was fixed,
 what the two authorised Kaggle jobs found, the owner's checklist). **Round 13 closed on 2 December 2026.** What was done, the measures (expanded scope and the original

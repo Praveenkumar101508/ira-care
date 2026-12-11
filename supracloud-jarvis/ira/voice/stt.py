@@ -52,14 +52,17 @@ switch_off_vendor_telemetry()
 # /api/v1/voice/transcribe) and CI must import this module without them, so import
 # both softly; the heavy work fails gracefully if a dep is genuinely missing.
 #
-# faster-whisper is loaded through voice/whisper_engine.py, which puts IRA's own decoder
-# (voice/audio_decode.py) where faster-whisper expects PyAV's. PyAV is not installed: its
-# wheels bundle FFmpeg built with GPL encoders (docs/security/LICENCES.md).
-try:
-    from voice.whisper_engine import load_faster_whisper
-    WhisperModel = load_faster_whisper().WhisperModel
-except Exception:  # pragma: no cover - only where faster-whisper isn't installed
-    WhisperModel = None
+# The model itself (the pinned checkpoints, the thread-safe cache, the one `transcribe` call) is in
+# voice/whisper_model.py, shared with the care server's `care.listen` (D-146), which must not import
+# this module: it reaches `reasoning` for the hardware-profile default below. The names are the same.
+from voice.whisper_model import (  # noqa: F401 - re-exported: lipsync.py and the tests use them from here
+    _VAD_MIN_SILENCE_MS, _VAD_MIN_SPEECH_MS, DEFAULT_CPU_WHISPER, LOW_RESOURCE_WHISPER, WHISPER_ARTEFACTS,
+    STTUnavailable, WhisperModel, _load_model, _transcribe_sync, _whisper_source, stt_engine_installed,
+)
+
+#: Below this many usable CPUs ``small`` measured ~6.4 s per short utterance.
+_MIN_CPUS_FOR_DEFAULT = 4
+
 
 try:
     from livekit import rtc
@@ -85,48 +88,12 @@ LIVEKIT_SAMPLE_RATE = 48_000
 WHISPER_SAMPLE_RATE = 16_000
 DOWNSAMPLE_RATIO = LIVEKIT_SAMPLE_RATE // WHISPER_SAMPLE_RATE  # = 3
 
-# VAD tuning — a larger min-silence waits longer before treating a pause as the end
-# of speech, so accented / half-finished utterances aren't clipped mid-sentence.
-_VAD_MIN_SILENCE_MS = int(os.getenv("WHISPER_VAD_MIN_SILENCE_MS", "700"))
-_VAD_MIN_SPEECH_MS = int(os.getenv("WHISPER_VAD_MIN_SPEECH_MS", "200"))
-
-
-class STTUnavailable(RuntimeError):
-    """Local STT cannot run on this host: faster-whisper is not installed, the
-    requested checkpoint is not pinned, or the model failed to load.
-
-    A server-side condition, so the HTTP route answers 503. It used to surface
-    as 422 "Could not decode or transcribe the audio" with retryable=false —
-    telling the browser its recording was bad when the engine was missing.
-    """
-
 
 #: ``AudioTooLong`` (the recording is over the caller's limit) and ``UnsupportedAudio``
 #: (not WAV this server decodes) come from voice/audio_decode.py and are re-exported here,
 #: where the routes have always imported them from.
 __all__ = ["AudioTooLong", "STTUnavailable", "UnsupportedAudio", "transcribe_audio_bytes"]
 
-
-#: Every checkpoint ``WHISPER_MODEL`` may name, mapped to its pin in
-#: ``core/models/artefacts.py``. Anything else is refused rather than fetched.
-WHISPER_ARTEFACTS: dict[str, str] = {
-    "base": "whisper_base",
-    "small": "whisper_small",
-    "distil-large-v3": "whisper_distil_large_v3",   # English-only
-    "large-v3": "whisper_large_v3",                 # multilingual; slow on CPU
-}
-
-#: CPU default, and the lighter choice for weak machines. See the module
-#: docstring for the measurements behind both.
-DEFAULT_CPU_WHISPER = "small"
-LOW_RESOURCE_WHISPER = "base"
-#: Below this many usable CPUs ``small`` measured ~6.4 s per short utterance.
-_MIN_CPUS_FOR_DEFAULT = 4
-
-
-def stt_engine_installed() -> bool:
-    """True when faster-whisper imported, i.e. transcription can be attempted."""
-    return WhisperModel is not None
 
 
 def _usable_cpus() -> int:
@@ -164,86 +131,6 @@ def resolve_whisper_model(env=None, cpus: int | None = None) -> str:
     return DEFAULT_CPU_WHISPER
 
 
-def _whisper_source(name: str) -> tuple[str, str | None]:
-    """``(repository or local path, revision)`` for a checkpoint name.
-
-    A local directory (an air-gapped, pre-converted model) is loaded as-is: it
-    is not fetched, so there is nothing to pin. Every other name must be pinned.
-    """
-    if os.path.isdir(name):
-        return name, None
-    key = WHISPER_ARTEFACTS.get(name)
-    if key is None:
-        raise STTUnavailable(
-            f"WHISPER_MODEL={name!r} is not a pinned checkpoint. IRA loads only "
-            f"{sorted(WHISPER_ARTEFACTS)} (or a local model directory); to add "
-            f"one, pin it in core/models/artefacts.py and allowlist it (MOD-02).")
-    from core.models.artefacts import UnpinnedArtefact, identifier_for, revision_for
-    try:
-        return identifier_for(key), revision_for(key)
-    except UnpinnedArtefact as exc:
-        raise STTUnavailable(str(exc)) from exc
-
-
-# Fix #124: thread-safe Whisper model cache — same double-checked locking pattern
-# as _load_kokoro in tts.py, preventing duplicate model loads on concurrent calls.
-# Fix #129: model download errors are caught and re-raised with a descriptive
-# message so operators know to check disk space and network connectivity rather
-# than seeing a bare exception from the Hugging Face downloader.
-_whisper_model: WhisperModel | None = None
-_whisper_loaded: bool = False
-_whisper_lock = threading.Lock()
-
-
-def _load_model(model_size: str, device: str, compute_type: str) -> WhisperModel:
-    """Load and cache the Whisper model (Fix #124: thread-safe, Fix #129: clear errors).
-
-    Raises ``STTUnavailable`` (a RuntimeError) when faster-whisper is missing, the
-    name is not pinned, or the load failed.
-    """
-    global _whisper_model, _whisper_loaded
-    if WhisperModel is None:
-        raise STTUnavailable("faster-whisper is not installed — pip install -r requirements.txt")
-    if _whisper_loaded:             # Fast path
-        if _whisper_model is None:
-            raise STTUnavailable(
-                f"Whisper {model_size} is unavailable — check startup logs for the download error."
-            )
-        return _whisper_model
-    with _whisper_lock:
-        if _whisper_loaded:         # Race guard
-            if _whisper_model is None:
-                raise STTUnavailable(
-                    f"Whisper {model_size} is unavailable — check startup logs for the download error."
-                )
-            return _whisper_model
-        # Refusing an unpinned name is a configuration error, not a load attempt:
-        # raised before `_whisper_loaded` is set, so fixing the env and retrying
-        # does not need a restart.
-        source, revision = _whisper_source(model_size)
-        logger.info(f"Loading Whisper {model_size} ({source}@{revision or 'local'}) "
-                    f"on {device} ({compute_type})...")
-        try:
-            _whisper_model = WhisperModel(
-                source, device=device, compute_type=compute_type, revision=revision)
-            logger.info("Whisper model loaded.")
-        except Exception as e:
-            # Fix #129: surface download/init errors with actionable context so the
-            # operator knows what to fix (disk space, network, CUDA availability).
-            logger.error(
-                f"Whisper {model_size} failed to load: {type(e).__name__}. "
-                f"Ensure network access is available for the initial model download "
-                f"and that the host has sufficient disk space (~3 GB for large-v3)."
-            )
-            _whisper_model = None
-        finally:
-            _whisper_loaded = True
-        if _whisper_model is None:
-            raise STTUnavailable(
-                f"Whisper {model_size} is unavailable — see above error for details."
-            )
-        return _whisper_model
-
 
 def _downsample(audio_bytes: bytes) -> np.ndarray:
     """Convert 48kHz int16 PCM bytes to 16kHz float32 array for Whisper.
@@ -263,32 +150,6 @@ def _downsample(audio_bytes: bytes) -> np.ndarray:
         logger.warning("scipy not installed; using aliasing-prone decimation. Add scipy to requirements.")
         return pcm[::DOWNSAMPLE_RATIO]
 
-
-def _transcribe_sync(
-    audio: np.ndarray,
-    model: WhisperModel,
-    language: str | None,
-) -> tuple[str, str, float]:
-    """
-    Run Whisper transcription synchronously (called from thread pool).
-    Returns: (transcript, detected_lang, confidence)
-    """
-    segments, info = model.transcribe(
-        audio,
-        language=language,           # None = auto-detect (multilingual)
-        beam_size=5,
-        vad_filter=True,             # Skip silent segments
-        # Tuned so brief pauses / trailing-off don't clip the utterance mid-sentence.
-        vad_parameters={
-            "min_silence_duration_ms": _VAD_MIN_SILENCE_MS,
-            "min_speech_duration_ms": _VAD_MIN_SPEECH_MS,
-        },
-        word_timestamps=False,
-    )
-    transcript = " ".join(seg.text.strip() for seg in segments).strip()
-    detected_lang = normalise_lang(info.language)
-    confidence = float(info.language_probability)
-    return transcript, detected_lang, confidence
 
 
 # ── Sovereign HTTP transcription (no LiveKit) ───────────────────────────────────

@@ -140,8 +140,10 @@ def test_the_whisper_loader_is_covered():
     found = {str(p.relative_to(IRA_ROOT)) for p, node in _calls()
              if getattr(node.func, "id", None) == "WhisperModel"
              or getattr(node.func, "attr", None) == "WhisperModel"}
-    assert "voice/stt.py" in found, (
-        "voice/stt.py no longer constructs WhisperModel where this suite can "
+    # The loader moved from voice/stt.py to voice/whisper_model.py on 11 December 2026 (D-146), so that
+    # the care server can share it without importing voice/stt.py; this suite followed it.
+    assert "voice/whisper_model.py" in found, (
+        "voice/whisper_model.py no longer constructs WhisperModel where this suite can "
         "see it. If the loader moved, follow it; an unseen fetch is unpinned "
         "until proven otherwise.")
 

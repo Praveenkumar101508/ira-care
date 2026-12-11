@@ -19,6 +19,7 @@ daily life. That is high risk on its face.
 | Heart rate, steps, movement, worn, battery | Watch | The three event rules; reports | Staff; family under the health-data consent | Per-person retention (12 months default) |
 | Check-in questions and answers | Watch | Knowing how the person is | Summaries to all; words under transcript consent | Per-person retention |
 | What the person says to IRA (transcripts) | Watch, phone | Conversation; memory | Under transcript consent | Per-person retention |
+| Short recordings for speech recognition (a watch with no recogniser of its own, D-146) | Watch, when the operator has switched the server's recogniser on | Turning the person's words into text, on the care server only | Nobody: held in memory while recognised, then dropped; never stored, sent on or logged (only its length and whether words were heard) | None; the words become a transcript as above |
 | Rolling daily summary | Derived | IRA's memory | Staff and members (summaries only) | Per-person retention |
 | Location at an SOS | Watch, once | Responders know where to go | Circle and staff on that alert | With the alert |
 | Alerts, attempts, acknowledgements | System | The record of what happened | Circle and staff | Per-person retention once resolved |
@@ -72,19 +73,26 @@ have happened. The DPO's sign-off, and whether to consult the ICO, are for the o
 
 ## 8. Speech recognition (requirement C-13.d, 25 November 2026)
 
-Speech is turned into text by the recogniser of the device the person speaks to. IRA CARE never
-receives, stores or sends audio; only the recognised text reaches IRA, the same as if it were typed.
+Speech is turned into text by the recogniser of the device the person speaks to, where the device
+has one. A watch with no recogniser (the microcontroller route, `docs/hardware/MCU_ROUTE.md`) may
+send one short recording to the care server, which recognises it in memory with the recogniser IRA
+already runs (faster-whisper through `voice/whisper_model.py`, D-146) and hands the words to the same code as typed
+words. In every case only the recognised text reaches the conversation and the check-in rules; IRA
+CARE never stores audio, never sends it to another service, and never logs it.
 
 | Where | Recogniser | Where the audio may be processed | What IRA receives |
 | --- | --- | --- | --- |
 | Watch (`watch/app/src/main/java/care/ira/watch/voice/Listener.kt`) | Android's `SpeechRecognizer`, asked to prefer on-device recognition (`EXTRA_PREFER_OFFLINE`) | On the watch where the platform has an offline model; otherwise the platform's recognition service, which may be a cloud service of the watch's maker or Google, under their terms. The preference is a request, not a guarantee | One utterance's text |
 | Phone (`mobile/src/voice/voice.ts`) | The phone's own recogniser through `expo-speech-recognition` (Apple's Speech framework on iPhone, Google's on Android) | On the device or on Apple's or Google's servers, under their terms; the app does not force on-device recognition | One utterance's text |
-| Care server | None: the care deployment exposes no audio route (`tests/care/test_care_server.py`) | — | — |
+| Care server (`supracloud-jarvis/ira/care/listen.py`, `POST /devices/me/listen`, D-146) | IRA's own faster-whisper `small`, pinned (`docs/ai/speech/RESULTS.md`), only when the operator sets `IRA_CARE_LISTEN=1`; otherwise the route answers 503 and no audio is accepted | On the care server, in memory, one recording at a time; at most 15 s and 1,000,000 bytes; never written to disk or the database, never sent anywhere; the log holds the length in seconds and whether words were heard, never the words or the audio (`tests/care/test_care_listen.py`) | The words, as if typed |
 
 Measures:
 
 - The microphone is used only while the person is answering or has pressed Speak; one utterance
   at a time; no wake word; no recording kept.
+- A recording sent to the care server is dropped the moment it has been recognised. Silence, or
+  words the recogniser cannot make out, is no answer: never a yes to a dose, never an OK to a help
+  check (the same rules as typed words, `care/checkin_cycle.py`).
 - The permission prompts say that the phone or watch does the listening.
 - What the person says is a transcript under the transcript consent (section 2); the
   recogniser's own processing is outside IRA CARE's control.

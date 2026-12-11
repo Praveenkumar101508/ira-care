@@ -556,6 +556,77 @@ async def app_voice(request: Request, body: schemas.Say, p: Principal = Depends(
     return await _say(body)
 
 
+LISTEN_LIMIT = VOICE_LIMIT   # a recording costs seconds of CPU: rationed the same way
+
+
+@router.post("/devices/me/listen")
+@limiter.limit(LISTEN_LIMIT)
+async def device_listen(request: Request, d: tuple[Principal, dict] = Depends(require_device),
+                        context: Optional[str] = Query(None, pattern=r"^(talk|answer)$"),
+                        checkin_id: Optional[uuid.UUID] = Query(None),
+                        key: Optional[str] = Header(default=None, alias=sos.IDEMPOTENCY_HEADER)):
+    """A watch with no recogniser of its own sends one short recording (16 kHz mono 16-bit PCM WAV,
+    at most 15 s and 1,000,000 bytes) and gets the words back (D-146).
+
+    Without `context`: `{"text", "language", "duration_s"}`. With `context=answer` and a
+    `checkin_id`, the words answer that check-in through the same `record_answer` as typed words
+    (via "voice"): only a clear yes counts as a dose taken, only a clear OK ends a help check, and
+    nothing heard is no answer at all (`"answer": null`, the check-in stays open). With
+    `context=talk` the words go to IRA as from the watch's Talk button, streamed as NDJSON: first
+    what was heard, then each sentence, then `done`. The recording is never stored or logged.
+    """
+    from fastapi.responses import StreamingResponse
+    from . import listen, talk
+    principal, device = d
+    if context == "answer" and checkin_id is None:
+        raise HTTPException(status_code=422, detail="context=answer needs a checkin_id.")
+    declared = request.headers.get("content-length")
+    if declared is not None and declared.isdigit():
+        try:
+            listen.check_size(int(declared))
+        except listen.TooBig as exc:
+            raise HTTPException(status_code=413, detail=str(exc))
+    if not listen.available():
+        raise HTTPException(status_code=503, detail=listen.LISTEN_OFF)
+    blob = await request.body()
+    try:
+        heard = await listen.hear(blob)
+    except listen.TooBig as exc:
+        raise HTTPException(status_code=413, detail=str(exc))
+    except listen.TooLong as exc:
+        raise HTTPException(status_code=413, detail=str(exc))
+    except listen.NotWav as exc:
+        raise HTTPException(status_code=415, detail=str(exc))
+    except listen.NotSetUp:
+        raise HTTPException(status_code=503, detail=listen.LISTEN_OFF)
+    except Exception as exc:  # noqa: BLE001 - say so in words; the type only, never the audio
+        logger.warning("listen failed: %s", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Speech recognition could not run just now. Try again.")
+    del blob   # held only while it was recognised
+    if context == "talk":
+        async def lines():
+            yield heard.as_dict()
+            if not heard.text:
+                yield {"sentence": listen.NOTHING_HEARD}
+                yield {"done": True, "action": None, "source": "rules", "needs_help": False, "heard": False}
+                return
+            async for item in talk.exchange(principal, device["person_id"], heard.text, source="watch"):
+                yield item
+        return StreamingResponse(talk.ndjson(lines()), media_type="application/x-ndjson",
+                                 headers={"Cache-Control": "no-store"})
+    if context == "answer":
+        async def work():
+            if not heard.text:
+                # Silence or nothing the recogniser could make out is no answer: never a yes, never an OK.
+                return {**heard.as_dict(), "answer": None}
+            row = await checkin_cycle.record_answer(principal, device, checkin_id, heard.text, via="voice")
+            if row is None:
+                raise _not_found("No open check-in with that id.")
+            return {**heard.as_dict(), "answer": row}
+        return await _idempotent(principal, device, key, "listen_answer", 200, work)
+    return heard.as_dict()
+
+
 @router.post("/devices/me/fall", status_code=201)
 async def device_fall_started(body: schemas.FallStart, d: tuple[Principal, dict] = Depends(require_device),
                               key: Optional[str] = Header(default=None, alias=sos.IDEMPOTENCY_HEADER)):
