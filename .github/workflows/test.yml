@@ -446,7 +446,12 @@ jobs:
             --entrypoint python ira-care/api:ci -c "import care.server, care.worker, care.scheduler as s, care.accessnotes, core.connectors.care_access_notes; s.build_scheduler(s.CARE_JOBS)"
       - name: The API image leaves out what it never imports (.dockerignore, scripts/security/api_image_reach.py)
         run: |
-          docker run --rm --network none --entrypoint python ira-care/api:ci -c "import os, sys; gone = ['tests', 'docs', 'armory', 'channels', 'cognition', 'commands', 'editions', 'interview', 'research', 'skills', 'main.py', 'owner_profile.py', 'router.py', 'actions', 'agents', 'coding', 'cortex_bridge.py', 'reasoning', 'subagents', 'tasks', 'trust', 'voice', 'worker']; left = [g for g in gone if os.path.exists('/app/' + g)]; sys.exit(f'still in the image: {left}' if left else 0)"
+          docker run --rm --network none --entrypoint python ira-care/api:ci -c "import os, sys; gone = ['tests', 'docs', 'armory', 'channels', 'cognition', 'commands', 'editions', 'interview', 'research', 'skills', 'main.py', 'owner_profile.py', 'router.py', 'actions', 'agents', 'coding', 'cortex_bridge.py', 'reasoning', 'subagents', 'tasks', 'trust', 'worker', 'voice/Dockerfile', 'voice/requirements.txt', 'voice/omnivoice_sidecar.requirements.txt', 'voice/wakeword.requirements.txt']; left = [g for g in gone if os.path.exists('/app/' + g)]; sys.exit(f'still in the image: {left}' if left else 0)"
+      - name: The voice package ships for care.listen (D-146), and care.listen imports without voice.stt or reasoning
+        run: |
+          docker run --rm --network none -e IRA_SECRET_KEY=ci-placeholder -e IRA_ADMIN_PASSWORD=ci-placeholder \
+            -e POSTGRES_PASSWORD=ci-placeholder -e REDIS_PASSWORD=ci-placeholder \
+            --entrypoint python ira-care/api:ci -c "import sys, care.listen, voice.whisper_model as w; assert w.stt_engine_installed(), 'faster-whisper did not import in the image'; assert 'voice.stt' not in sys.modules and 'reasoning' not in sys.modules; print('care.listen ok; engine installed:', w.stt_engine_installed())"
       - name: What the images contain, against the licence policy (docs/security/sbom/)
         run: |
           mkdir -p sbom-out
