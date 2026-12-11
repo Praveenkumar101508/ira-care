@@ -1,5 +1,5 @@
 {
- "head": "/tmp/claude-0/-home-user-ira-care/0fbe86cf-8253-5335-9081-13dfd1db7178/scratchpad/cand_v2_calibrated.json",
+ "head": "scratch/cand_v2_calibrated.json",
  "threshold": 0.26,
  "sets": [
   "round12_holdout_i"

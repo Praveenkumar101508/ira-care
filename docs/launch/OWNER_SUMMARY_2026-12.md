@@ -80,7 +80,7 @@ These are not passes until you report them.
 ## 3. The checks of 9 December 2026
 
 Every pull request is now merged only when every check is green, the emulators and iOS included
-(CLAUDE.md, "Merging"). Earlier today some pull requests were merged with a red or unfinished check; each
+(CONTRIBUTING.md, "Merging"). Earlier today some pull requests were merged with a red or unfinished check; each
 was re-checked:
 
 | Merged earlier with | What it was | Result now |

@@ -6,7 +6,7 @@
 
 Every file is pinned: the Hugging Face revision and the PyPI release are fixed, and each file's
 SHA-256 is checked before it is kept. A file that does not match is deleted and the script fails.
-Nothing here is committed to the repository (the model is 325 MB; CLAUDE.md keeps weights out).
+Nothing here is committed to the repository (the model is 325 MB; CONTRIBUTING.md keeps weights out).
 
 | File | From | Licence |
 |---|---|---|
