@@ -17,7 +17,7 @@ import time
 
 import pytest
 
-pytest.importorskip("asyncpg")
+asyncpg = pytest.importorskip("asyncpg")
 pytest.importorskip("httpx")
 
 if not os.getenv("IRA_TEST_DATABASE_DSN") or not os.getenv("IRA_TEST_ADMIN_DSN"):
@@ -103,6 +103,14 @@ async def _to_tier_3(family, centre, monkeypatch):
         monkeypatch.setenv(k, v)
     jp = sim._device_principal(family)
     alert = await _help(family)
+    # The passes below span two simulated hours in which the watch is never heard from, which since
+    # the safety audit (R1, D-154) would also raise an urgent `watch_offline` alert and send it to the
+    # centre; this test is about the help alert alone, so the person's offline limit is set long.
+    admin = await asyncpg.connect(os.environ["IRA_TEST_ADMIN_DSN"])
+    try:
+        await admin.execute("UPDATE care_safety_settings SET offline_alert_minutes = 1440 WHERE person_id = $1", family.person_id)
+    finally:
+        await admin.close()
     now = dt.datetime.now(UTC)
     for _ in range(4):
         await escalation.run_workspace(jp, now, provider=Recording(), centre=centre)

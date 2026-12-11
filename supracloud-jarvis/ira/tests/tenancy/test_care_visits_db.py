@@ -83,6 +83,10 @@ async def test_no_arrival_means_late_then_missed_with_an_extra_checkin_each_time
     r = await client.put(f"{C}/people/{p['id']}/settings", json=body)
     assert r.status_code == 200 and r.json()["visit_late_minutes"] == 20, r.text
     body["visit_late_minutes"] = 15
+    # The passes below run up to 25 minutes after the watch's last report, which since the safety
+    # audit (R1, D-154) would also raise an urgent `watch_offline` alert to the same phone; this test
+    # is about the visit rule alone, so the person's offline limit is set long.
+    body["offline_alert_minutes"] = 120
     assert (await client.put(f"{C}/people/{p['id']}/settings", json=body)).json()["visit_late_minutes"] == 15
     start = dt.datetime.now(UTC) - dt.timedelta(minutes=5)   # the window opened five minutes ago
     v = await _plan(client, fam, p, start)
