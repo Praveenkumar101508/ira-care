@@ -19,7 +19,8 @@ import java.time.Instant
  * approval it works only with Health Platform developer mode on (docs/security/SAMSUNG_HEALTH_SENSOR_SDK.md).
  *
  * This file is compiled only in that build, so CI does not compile it; the SDK names here follow
- * Samsung's published guide and are checked on the owner's Galaxy Watch 4 (OWNER_TODO).
+ * Samsung's published guide (as read on 11 December 2026 from search digests, not from the pages
+ * themselves) and have NOT been compiled against the AAR. See docs/security/SAMSUNG_SDK_STATUS.md.
  */
 object Spo2Meters {
     fun create(context: Context): Spo2Meter = SamsungSpo2Meter(context.applicationContext)
@@ -56,7 +57,7 @@ private class SamsungSpo2Meter(private val context: Context) : Spo2Meter {
                         override fun onFlushCompleted() {}
                         override fun onError(error: HealthTracker.TrackerError) {
                             Log.i(TAG, "spo2 tracker_error=$error")
-                            finish(if (error == HealthTracker.TrackerError.PERMISSION_ERROR) Spo2Result.NotAvailable else Spo2Result.TryAgain("error"))
+                            finish(if (isPermanent(error.name)) Spo2Result.NotAvailable else Spo2Result.TryAgain("error"))
                         }
                     })
                 } catch (e: RuntimeException) {
@@ -98,5 +99,12 @@ private class SamsungSpo2Meter(private val context: Context) : Spo2Meter {
         service = null
     }
 
-    private companion object { const val TAG = "IraSpo2" }
+    private companion object {
+        const val TAG = "IraSpo2"
+
+        /** Errors that retrying cannot fix: the permission is missing, or Samsung's policy refuses this package and
+         *  signing certificate (SDK_POLICY_ERROR: not registered, partner approval or developer mode missing).
+         *  Compared by name so a constant the AAR does not have cannot break the build. */
+        fun isPermanent(name: String) = name == "PERMISSION_ERROR" || name == "SDK_POLICY_ERROR"
+    }
 }

@@ -19,6 +19,7 @@ class BloodOxygenTest {
         assertNull(BloodOxygen.fromStatus(BloodOxygen.STATUS_CALCULATING, 0, at))
         assertEquals(Spo2Result.TryAgain("moving"), BloodOxygen.fromStatus(BloodOxygen.STATUS_DEVICE_MOVING, 0, at))
         assertEquals(Spo2Result.TryAgain("low_signal"), BloodOxygen.fromStatus(BloodOxygen.STATUS_LOW_SIGNAL, 0, at))
+        assertEquals(Spo2Result.TryAgain("timeout"), BloodOxygen.fromStatus(BloodOxygen.STATUS_TIMEOUT, 0, at))
         assertEquals(Spo2Result.TryAgain("status_-9"), BloodOxygen.fromStatus(-9, 0, at))
         assertNull(BloodOxygen.fromStatus(1, 0, at))
     }
