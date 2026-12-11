@@ -100,7 +100,9 @@ The Samsung Health Sensor SDK needs the owner's Samsung developer account to dow
 library and a partner approval for the SpO2 sensor. Task F builds behind a build flag that is off
 until the library is present. When the owner has the library: put the `.aar` in the place the
 Task F pull request names (never commit it if its licence forbids redistribution) and set the
-flag on.
+flag on. The on-wrist check is row D19 of `docs/device/GALAXY_WATCH4_TEST_GUIDE.md`. The partner
+application text is drafted on `docs/security/SAMSUNG_HEALTH_SENSOR_SDK.md` (its last section) for
+you to submit; nothing is submitted by the build.
 
 ## 8. The guided test items only a wrist or a phone can prove (Task 4)
 
