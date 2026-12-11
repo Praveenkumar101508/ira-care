@@ -3021,3 +3021,72 @@ down costs nothing and keeps the choice honest.
 **Where.** `docs/hardware/MCU_ROUTE.md`, `docs/hardware/RIPCORD_BRIEF.md`,
 `docs/hardware/EVT_DVT_PVT_ROADMAP.md`, `docs/hardware/BLUEPRINT.md`, `docs/hardware/BENCH_PROTOTYPE.md`,
 `docs/hardware/REFERENCE_WATCH_PROBE.md`, `docs/hardware/ODM_SPECIFICATION.md`, `docs/os/ARCHITECTURE.md`.
+
+## D-146 The care server turns a short recording into words for a watch with no recogniser of its own, with the recogniser IRA already runs and audio in memory only (11 December 2026)
+
+**Context.** Every route that reads what the person said takes text: the Wear OS watch and the phone
+recognise speech with their platforms' engines. The microcontroller route (D-145) has no recogniser,
+so `docs/hardware/MCU_ROUTE.md` named a gap: a route that accepts audio and returns the words. IRA
+already has a measured recogniser (`voice/stt.py`: faster-whisper `small`, pinned, CPU int8; 4.16 %
+word error rate on read speech and 6.93 % on speakers of 60 and over, `docs/ai/speech/RESULTS.md`)
+and its own WAV decoder with no PyAV (`voice/audio_decode.py`, D-083). The DPIA said the care server
+exposed no audio route.
+
+**Decision.**
+- `POST /devices/me/listen` (`care/listen.py`, `care/routes.py`): the device token like every other
+  `/devices/me` route; one recording per request, 16 kHz mono 16-bit PCM WAV (any PCM WAV the decoder
+  reads is resampled; compressed formats are refused in words, because no decoder for them is in the
+  image); at most 15 s (413) and 1,000,000 bytes (413, checked against Content-Length before the body
+  is read); rate-limited like IRA's voice (`VOICE_LIMIT`, 60 a minute per address). It answers
+  `{text, language, duration_s}` and nothing else: the recogniser's language probability is not a
+  confidence in the words and nothing in IRA CARE uses it.
+- **The recogniser is reused, not added.** The model-level half of `voice/stt.py` (the pinned
+  checkpoints, the thread-safe cache, the one `transcribe` call with the product's settings) moved to
+  `voice/whisper_model.py`, which `voice/stt.py` re-exports unchanged and `care/listen.py` imports with
+  the product decoder (`voice/audio_decode.py`). The care server never imports `voice/stt.py`, which
+  reaches the full server's `reasoning` package; the `voice` package now ships in the care image (its
+  code only, `.dockerignore`) and `tests/readiness/test_api_image_scope.py` holds the image to exactly
+  those four voice modules. No new package in any lock file and no model that is not pinned.
+- **The words take the same path as typed words.** `context=answer` with a `checkin_id` calls
+  `checkin_cycle.record_answer` with the words and `via="voice"`, exactly as the watch's answer route
+  does: only a clear yes counts as a dose taken, only a clear OK ends a help check, and nothing heard
+  is no answer at all (the check-in stays open, `"answer": null`). `context=talk` streams
+  `talk.exchange` as from the Talk button, after a first line saying what was heard; nothing heard
+  gets the watch's own line, "I didn't catch that. Press Talk and try again.", and IRA is not asked.
+  No safety rule changes.
+- **Audio in memory only.** The recording is dropped once recognised; nothing is written to disk or
+  the database and no outside service is called, whatever `IRA_ALLOW_EXTERNAL_API` says. The log holds
+  the length in seconds and whether words were heard, never the words or the audio. One recording is
+  recognised at a time; the next waits.
+- **Off until the operator switches it on.** `IRA_CARE_LISTEN=1` on a care server whose image has
+  faster-whisper and the pinned model (`WHISPER_MODEL`, default `small`). Otherwise the route answers
+  503 in words, like IRA's voice without its files (D-141). Switching it on is a deployment decision
+  recorded in the DPIA (section 8), not a code change.
+- **Tests make their own audio.** Silence and a tone from numpy; spoken sentences from IRA's own voice
+  (Kokoro, D-141) when its files are on the machine, else skipped. No third-party recording and no
+  committed audio file (`.wav` is refused by `scripts/ci/check_staged_files.py`); the licence register
+  records this.
+
+**Why.** The server already had the recogniser, its decoder, its measurements and its licence review;
+a second one would have been a new dependency and a second thing to measure. Routing the words through
+the existing answer and talk code means the safety rules are tested once and hold for every client.
+Holding audio only in memory keeps the DPIA's promise in substance: IRA CARE stores no audio and sends
+none anywhere.
+
+**What was measured.** With the model loaded, a 2 s clip takes about 2.1 to 2.6 s on the shared 4-CPU
+container; the first call adds the model load (7.1 s here, with the weights already fetched). IRA's own
+voice saying "Yes, I have taken them." came back word for word and read as a dose taken; "I'm not sure,
+I might have forgotten." read as unclear; silence and a tone read as nothing. A limit of the typed-word
+rules is inherited unchanged and recorded in `docs/ai/speech/RESULTS.md`: to a medication question,
+"Help me I've fallen" reads as a dose taken as well as a call for help (which is raised). Changing that
+is a safety-rule change for the clinical safety officer, not this decision.
+
+**Not decided here.** Whether a pilot deployment switches the route on; the firmware's codec and upload
+path over the modem (`docs/hardware/MCU_ROUTE.md` section 4); any change to the answer rules.
+
+**Where.** `supracloud-jarvis/ira/care/listen.py`, `supracloud-jarvis/ira/care/routes.py`,
+`supracloud-jarvis/ira/voice/whisper_model.py`, `supracloud-jarvis/ira/voice/stt.py`, `.dockerignore`,
+`supracloud-jarvis/ira/tests/care/test_care_listen.py`, `docs/compliance/DPIA.md`,
+`docs/compliance/CLINICAL_SAFETY_CASE.md` (H23, H24), `docs/security/THREAT_MODEL.md` (T44),
+`docs/security/LICENCES.md`, `docs/ai/speech/RESULTS.md`, `docs/hardware/MCU_ROUTE.md`,
+`docs/design/WATCH_DASHBOARD_PARITY.md`, `docs/ai/MODEL_WEIGHTS.md`.

@@ -89,8 +89,8 @@ button, the motor and the battery, and differ in the compute, the display and wh
 
 ### 3.2 In our cloud
 
-Everything that reads words or decides anything: speech to text (prompt 3 adds
-/devices/me/listen, which does not exist yet); the conversation and its safety floor
+Everything that reads words or decides anything: speech to text (POST /devices/me/listen, D-146: the
+watch sends a short recording and gets the words back); the conversation and its safety floor
 (`care/conversation.py`: keyword rules first, the model only adds caution); IRA's voice
 (/devices/me/speech, Kokoro); the check-in cycle, the heart-rate range rule, escalation and the
 care circle. None of this changes between routes: the watch app and the MCU firmware are two clients
@@ -109,6 +109,7 @@ All device routes need the `X-Device-Token` header (`require_device` in
 | `GET /devices/me` | no | yes: fall settings, heart-rate range, cadence, SOS state |
 | `GET /devices/me/sos`, /sos/stream, `POST /sos/seen` | no | /sos by polling; the stream holds a connection open, which costs a modem's standby current and is for the SoC route |
 | `GET /devices/me/checkins/due`, `POST .../answer`, /repeated, /missed | no | yes: the answer is **text**, so speech recognition must happen first (below) |
+| `POST /devices/me/listen` | no | yes (D-146): one recording, 16 kHz mono 16-bit PCM WAV, at most 15 s and 1,000,000 bytes; the words come back, or go straight to Talk or to a check-in answer with `context` |
 | `POST /devices/me/talk` | no | yes, after speech recognition: it takes text |
 | `POST /devices/me/speech` | no | yes: IRA's line as audio |
 | `POST /devices/me/report`, /activity | no | yes: heart rate, steps, battery, on-wrist |
@@ -116,10 +117,13 @@ All device routes need the `X-Device-Token` header (`require_device` in
 | `POST /devices/me/health` | no | **no**: wellness readings from a phone's Health Connect (D-142), not a watch route |
 | `POST /devices/me/unpair` | no | yes |
 
-**Missing: audio upload.** Every route that reads what the person said takes text; on the SoC and
-Wear OS routes the watch itself recognises speech. An MCU has no recogniser, so the server needs a
-route that accepts audio and returns the words: `POST /devices/me/listen`, prompt 3, with the same
-device token, a size limit, a rate limit and the DPIA's speech-recogniser rules.
+**Audio upload: closed (D-146, 11 December 2026).** Every other route that reads what the person
+said takes text; on the SoC and Wear OS routes the watch itself recognises speech. An MCU has no
+recogniser, so the server now has `POST /devices/me/listen` (`care/listen.py`): the same device
+token, a 15 s and 1,000,000-byte limit, the voice route's rate limit, the recogniser IRA already
+measured (`docs/ai/speech/RESULTS.md`), audio held in memory only, and the words handed to the same
+code as typed words. It is off until the operator sets `IRA_CARE_LISTEN=1`. What the firmware
+still has to do: record 16 kHz mono 16-bit PCM, cap at 15 s, and send it whole (section 4).
 
 ### 3.4 The display question
 
@@ -140,7 +144,8 @@ A check-in answer of 5 seconds at 16 kHz, 16-bit mono is 160 KB raw (**arithmeti
 modem posts bodies of at most 4,096 bytes through its own HTTP stack (`core/ira_modem_a76xx.c`), so
 audio needs either a compressed codec on the MCU and chunked uploads, or the MCU's own TLS stack over
 the modem's data connection. Which, and the codec (Opus or a simpler ADPCM), is a design-house
-decision; the server side is prompt 3's.
+decision; the server side is done (D-146) and takes plain PCM WAV, so no decoder is needed on the
+server whichever the firmware sends it as, once decoded to PCM.
 
 ## 5. Power budget (estimate)
 

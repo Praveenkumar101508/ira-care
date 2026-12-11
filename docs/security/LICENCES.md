@@ -211,6 +211,16 @@ every exception, that the SBOMs and notices are exactly what the inventories ren
 notices list every distributed package, and the CI wiring. Each of those tests has a negative
 control.
 
+## Audio used by the tests (11 December 2026)
+
+The speech-route tests (`supracloud-jarvis/ira/tests/care/test_care_listen.py`, D-146) use no
+third-party recording. Every clip is made in the test run: silence and a 440 Hz tone from numpy,
+and spoken sentences from IRA's own voice (Kokoro-82M, Apache 2.0, D-141) when its files are on the
+machine; those tests are skipped otherwise. No audio file is committed (`.wav` and `.flac` are
+refused by `scripts/ci/check_staged_files.py`). The recogniser the route runs, and its weights, are
+already in this register (faster-whisper, MIT; the pinned `Systran/faster-whisper-small` weights,
+`docs/ai/MODEL_WEIGHTS.md`).
+
 ## What is not covered
 
 - **The phone app's native code.** The npm tree is checked, but the Android build of the phone

@@ -3,6 +3,11 @@
 Updated at the start and end of every phase. If a session ends, this file and `NEXT.md`
 say where it stopped.
 
+**11 December 2026:** the care server can turn a short recording into words for a watch with no recogniser of its own
+(`POST /devices/me/listen`, `care/listen.py`, D-146): the recogniser IRA already runs, audio in memory only, the words handed
+to the same code as typed words, off until the operator sets `IRA_CARE_LISTEN=1`. The microcontroller route and the
+design-house brief are written (D-145, not sent).
+
 **10 December 2026:** IRA CARE is on the non-medical track by the founders' decision (D-144). The heart-rate research
 page is refused in the commercial edition, pilot builds carry "Trial, not for sale", and the heart-rate range is described
 as set by a carer with no built-in range. The borderline features and the AI regulation inventory are drafts for the
