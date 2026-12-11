@@ -20,6 +20,7 @@ import { VISIT_OUTCOME_WORDS } from '@/lib/types';
 import { VISIT_WORDS, alertWords, byDay, checkinCounts, circleWords, freshness, headline, isSampleDevice, isSampleReading, realWatchesFirst, series, sortAlerts, timeAgo, timeline, visitLine, watchNotes, watchWords, wristState, visitWindowProblem } from '@/lib/view';
 import { EMPTY, deviceStatusWords, reportWords, alertStatusWords, checkinKindWords, checkinStatusWords, confirmedViaWords, consentWords, doseWords, freshnessWords, grantedByWords, personStatusWords, readingWords, roleWords, routineWords, severityWords, sourceWords, timezoneWords } from '@/lib/words';
 import { LiveGate, REFRESH_MS, REFUSED_STATUSES, liveWords, settleAll, type LiveStatus } from '@/lib/live';
+import { HEART_RATE_LOCKED_WORDS, heartRateRuleLocked } from '@/lib/heartRateRule';
 
 /** What was looked at, in a reader's words; who looked, in their role's words rather than a raw identifier. */
 const ACCESS_WORDS: Record<string, string> = { vitals: 'readings', checkins: 'check-ins', medication: 'medication', transcripts: 'transcripts', access_notes: 'entry instructions', reports: 'reports', memory: 'what IRA remembers', alerts: 'alerts' };
@@ -348,7 +349,8 @@ export default function PersonPage() {
               </div>
             );
           })}
-          {settings ? <div className="card"><strong>Range set for this person</strong><div className="muted">Heart rate {settings.heart_rate_min ?? 'not set'} to {settings.heart_rate_max ?? 'not set'}. Set by a carer for this person; there is no built-in range.</div></div> : null}
+          {settings && heartRateRuleLocked(settings) ? <div className="card" data-testid="heart-rate-locked"><strong>Heart-rate range</strong><div className="muted">{HEART_RATE_LOCKED_WORDS}</div></div> : null}
+          {settings && !heartRateRuleLocked(settings) ? <div className="card"><strong>Range set for this person</strong><div className="muted">Heart rate {settings.heart_rate_min ?? 'not set'} to {settings.heart_rate_max ?? 'not set'}. Set by a carer for this person; there is no built-in range.</div></div> : null}
           {api ? <ActivityTrend api={api} personId={id} /> : null}
           {api ? <NotMeasured api={api} /> : null}
         </div>
@@ -641,23 +643,26 @@ function InviteForm({ onInvite }: { onInvite: (b: { email: string; display_name:
 
 function SettingsForm({ settings, manage, onSave }: { settings: SafetySettings; manage: boolean; onSave: (s: SafetySettings) => Promise<void> }) {
   const [s, setS] = useState<SafetySettings>(settings);
+  const rangeLocked = heartRateRuleLocked(settings);
   const num = (k: keyof SafetySettings, nullable = false) => (
     <input type="number" aria-label={String(k).replace(/_/g, ' ')} value={(s[k] as number | null) ?? ''} disabled={!manage}
       onChange={(e) => setS({ ...s, [k]: e.target.value === '' ? (nullable ? null : 0) : Number(e.target.value) })} style={{ width: 90 }} />
   );
   return (
-    <form className="card" onSubmit={(e) => { e.preventDefault(); void onSave(s); }}>
-      <p className="muted">Set by a carer for this person. An empty heart-rate bound means no heart-rate rule; there is no built-in range.</p>
+    <form className="card" onSubmit={(e) => { e.preventDefault(); const { heart_rate_rule: _locked, ...rest } = s; void onSave(rest as SafetySettings); }}>
+      {rangeLocked
+        ? <p className="muted" data-testid="settings-range-locked">{HEART_RATE_LOCKED_WORDS}</p>
+        : <p className="muted">Set by a carer for this person. An empty heart-rate bound means no heart-rate rule; there is no built-in range.</p>}
       <table><tbody>
         <tr><td>Quiet hours</td><td><input type="time" aria-label="Quiet hours start" value={s.quiet_start.slice(0, 5)} disabled={!manage} onChange={(e) => setS({ ...s, quiet_start: e.target.value })} /> to <input type="time" aria-label="Quiet hours end" value={s.quiet_end.slice(0, 5)} disabled={!manage} onChange={(e) => setS({ ...s, quiet_end: e.target.value })} /></td></tr>
         <tr><td>Check-in every (minutes)</td><td>{num('checkin_min_minutes')} to {num('checkin_max_minutes')}</td></tr>
         <tr><td>Repeat after (s) / check sensors after (s)</td><td>{num('repeat_after_s')} / {num('sensor_check_after_s')}</td></tr>
-        <tr><td>Heart rate range (bpm)</td><td>{num('heart_rate_min', true)} to {num('heart_rate_max', true)}</td></tr>
+        {rangeLocked ? null : <tr><td>Heart rate range (bpm)</td><td>{num('heart_rate_min', true)} to {num('heart_rate_max', true)}</td></tr>}
         <tr><td>No movement window (s) / movement floor</td><td>{num('no_movement_window_s')} / {num('movement_floor_steps')}</td></tr>
         <tr><td>Off wrist alert (min) / battery alert (%) / no sync alert (min)</td><td>{num('off_wrist_alert_minutes')} / {num('battery_alert_percent')} / {num('sync_alert_minutes')}</td></tr>
         <tr><td>Missed check-ins before escalation / wait for acknowledgement (min)</td><td>{num('missed_checkins_before_escalation')} / {num('ack_wait_minutes')}</td></tr>
         <tr><td>&quot;Are you OK?&quot; waits (s) before an SOS</td><td>{num('ask_first_wait_s')}</td></tr>
-        <tr><td>Heart rate counts as outside the range after (readings in a row) over at least (s)</td><td>{num('heart_rate_confirm_readings')} / {num('heart_rate_confirm_seconds')}</td></tr>
+        {rangeLocked ? null : <tr><td>Heart rate counts as outside the range after (readings in a row) over at least (s)</td><td>{num('heart_rate_confirm_readings')} / {num('heart_rate_confirm_seconds')}</td></tr>}
         <tr><td>Watch off the wrist at night: notice after (min)</td><td>{num('night_off_wrist_minutes')}</td></tr>
         <tr><td>Fall detection (the watch asks first, then an SOS with location)</td><td>
           <label><input type="checkbox" checked={s.fall_detection_enabled} disabled={!manage} onChange={(e) => setS({ ...s, fall_detection_enabled: e.target.checked })} /> on for this person</label>

@@ -63,14 +63,71 @@ def test_ops_assess_flags_a_stale_or_missing_job():
 
 # ── The pilot lock (D-148) ───────────────────────────────────────────────────
 
-def test_the_lock_is_off_by_default_and_reads_only_the_word_locked(monkeypatch):
-    monkeypatch.delenv("IRA_CARE_HEART_RATE_RULE", raising=False)
+def _clean_env(monkeypatch):
+    for name in ("IRA_CARE_HEART_RATE_RULE", "IRA_CARE_DEPLOYMENT", "IRA_CARE_HEART_RATE_RULE_DECISION"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_the_lock_is_off_by_default_in_a_standard_deployment(monkeypatch):
+    # D-149: today's behaviour is unchanged when nothing is configured, or when the word is `carer`.
+    _clean_env(monkeypatch)
     assert continuous.heart_rate_rule_locked() is False
     assert continuous.heart_rate_range(S) == (45, 130)
-    assert continuous.without_locked_range(dict(S)) == S and continuous.range_refusal(S) is None
-    for word in ("carer", "", "  LOCKED ", "off"):
+    assert continuous.without_locked_range(dict(S)) == S, "an unlocked response is exactly what it was"
+    assert continuous.range_refusal(S) is None
+    for word in ("carer", "", "  CARER "):
         monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", word)
-        assert continuous.heart_rate_rule_locked() is (word.strip().lower() == "locked"), word
+        assert continuous.heart_rate_rule_locked() is False, word
+    monkeypatch.setenv("IRA_CARE_DEPLOYMENT", "standard")
+    assert continuous.heart_rate_rule_locked() is False
+
+
+def test_an_unrecognised_rule_value_locks_rather_than_runs(monkeypatch):
+    # D-149: a typo must not silently run an unreviewed physiological rule.
+    _clean_env(monkeypatch)
+    for word in ("  LOCKED ", "locked", "lokced", "off", "false", "disabled", "0", "carer;"):
+        monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", word)
+        assert continuous.heart_rate_rule_locked() is True, word
+
+
+def test_a_pilot_deployment_starts_locked_unless_a_recorded_decision_unlocks_it(monkeypatch):
+    # D-149: the pilot cannot start with the rule running by accident.
+    _clean_env(monkeypatch)
+    monkeypatch.setenv("IRA_CARE_DEPLOYMENT", "pilot")
+    state = continuous.heart_rate_rule_state()
+    assert state.locked and "not set" in state.reason, "pilot with nothing set"
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", "carer")
+    state = continuous.heart_rate_rule_state()
+    assert state.locked and "IRA_CARE_HEART_RATE_RULE_DECISION" in state.reason, "carer alone is not enough"
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE_DECISION", "   ")
+    assert continuous.heart_rate_rule_locked() is True, "a blank decision is no decision"
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE_DECISION", "D-999")
+    state = continuous.heart_rate_rule_state()
+    assert state.locked is False and "D-999" in state.reason and state.mode == "carer"
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", "locked")
+    assert continuous.heart_rate_rule_locked() is True, "locked beats a decision"
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", "lokced")
+    assert continuous.heart_rate_rule_locked() is True
+
+
+def test_an_unreadable_deployment_name_is_treated_as_a_pilot(monkeypatch):
+    # An unknown IRA_CARE_DEPLOYMENT is not "standard": it fails to the safe side.
+    _clean_env(monkeypatch)
+    for name in ("PILOT", "pilot ", "trial", "care-home-pilot", "prod?"):
+        monkeypatch.setenv("IRA_CARE_DEPLOYMENT", name)
+        monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", "carer")
+        assert continuous.heart_rate_rule_locked() is True, name
+
+
+def test_a_locked_state_is_reported_once_and_never_raises(monkeypatch, caplog):
+    _clean_env(monkeypatch)
+    continuous._warned.clear()
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", "lokced")
+    with caplog.at_level("WARNING", logger="ira.care.continuous"):
+        for _ in range(3):
+            continuous.heart_rate_rule_state()
+    assert len([r for r in caplog.records if "failing safe" in r.getMessage()]) == 1
+    assert continuous.heart_rate_rule_state().reason.startswith("unrecognised")
 
 
 def test_a_locked_rule_takes_no_range_and_a_stored_range_drives_nothing(monkeypatch):
@@ -80,6 +137,7 @@ def test_a_locked_rule_takes_no_range_and_a_stored_range_drives_nothing(monkeypa
     assert continuous.heart_rate_range(S) == (None, None)
     shown = continuous.without_locked_range(dict(S))
     assert shown["heart_rate_min"] is None and shown["heart_rate_max"] is None
+    assert shown["heart_rate_rule"] == "locked", "the screen is told why the range is gone"
     assert shown["heart_rate_confirm_readings"] == 2, "only the range is hidden"
     assert continuous.without_locked_range({}) == {}
     assert continuous.range_refusal({"heart_rate_min": 45}) == continuous.LOCKED_MESSAGE

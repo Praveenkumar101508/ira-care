@@ -29,6 +29,11 @@ x-care-env: &care-env
   IRA_CARE_CLASSIFIER: ${IRA_CARE_CLASSIFIER:-off}
   IRA_CARE_EMERGENCY_JUDGE: ${IRA_CARE_EMERGENCY_JUDGE:-off}
   IRA_CARE_OPS_PHONE: ${IRA_CARE_OPS_PHONE:-}
+  # The pilot lock on the heart-rate rule (D-148, D-149). Both the server and the worker read it: the worker
+  # runs the monitoring that would act on a stored range. Empty means "not set", which a pilot reads as locked.
+  IRA_CARE_DEPLOYMENT: ${IRA_CARE_DEPLOYMENT:-}
+  IRA_CARE_HEART_RATE_RULE: ${IRA_CARE_HEART_RATE_RULE:-}
+  IRA_CARE_HEART_RATE_RULE_DECISION: ${IRA_CARE_HEART_RATE_RULE_DECISION:-}
   IRA_CLOUD_REGISTRATION_ENABLED: ${IRA_CLOUD_REGISTRATION_ENABLED:-false}
   IRA_MAIL_TRANSPORT: ${IRA_MAIL_TRANSPORT:-null}
   IRA_PAYMENT_PROVIDER: ${IRA_PAYMENT_PROVIDER:-}
