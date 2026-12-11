@@ -189,7 +189,7 @@ export function wristState(device: { on_wrist?: boolean | null; last_sync_at?: s
 
 /** What the record knows about the system around the person: whether the monitoring jobs run,
  *  whether alert messages are getting out, and whether this page's own data is current. */
-export interface SystemHealth { monitoringPaused?: boolean; deliveryProblem?: boolean; dataStale?: boolean }
+export interface SystemHealth { monitoringPaused?: boolean; deliveryProblem?: boolean; dataStale?: boolean; healthUnknown?: boolean }
 
 /** The headline of a person's record: one line a coordinator reads first. "All well" only when
  *  nothing is open, nothing is being asked, the watch is recently synced and known to be worn, AND
@@ -219,6 +219,31 @@ export function headline(status: { open_alerts: { severity: string; status: stri
   return parts.length ? 'All well: ' + parts.join(', ') : 'All well';
 }
 
+
+/** What one person's card on the overview says. "All well" only when nothing is open, nothing needs a look, no watch
+ *  is stale, AND the system can vouch for it (this page loaded, monitoring running, alert messages getting out).
+ *  Anything else is named: a card that cannot confirm says so, it never defaults to "All well". */
+export interface CardStatus { pill: 'ok' | 'urgent' | 'grey'; words: string }
+export function cardStatus(
+  personId: string,
+  ov: { attention: { person_id: string; reasons: string[] }[]; stale_watches: { person_id: string; reasons: string[] }[] } | null,
+  health: SystemHealth,
+): CardStatus {
+  const reasons: string[] = [];
+  if (ov) {
+    for (const a of ov.attention) if (a.person_id === personId) reasons.push(...a.reasons);
+    for (const w of ov.stale_watches) if (w.person_id === personId) reasons.push(...w.reasons.map((r) => `watch: ${r}`));
+  }
+  if (reasons.length) return { pill: 'urgent', words: 'Needs a look: ' + reasons.join('; ') };
+  const cannot: string[] = [];
+  if (!ov) cannot.push('the overview has not loaded');
+  if (health.dataStale) cannot.push('this page could not be refreshed');
+  if (health.monitoringPaused) cannot.push('monitoring is paused');
+  if (health.deliveryProblem) cannot.push('alert messages are not getting out');
+  if (health.healthUnknown) cannot.push('the system health could not be checked');
+  if (cannot.length) return { pill: 'grey', words: 'Cannot confirm all is well: ' + cannot.join(', ') };
+  return { pill: 'ok', words: 'All well' };
+}
 
 /** The escalation tier in words a reader understands: who in the circle is being reached. */
 export function circleWords(tier: number): string {
