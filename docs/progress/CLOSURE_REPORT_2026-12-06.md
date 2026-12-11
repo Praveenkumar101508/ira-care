@@ -183,4 +183,4 @@ balance itself cannot be read through the API. No push was refused.
    `docs/progress/RESOURCE_REQUESTS.md`.
 7. Keep a working payment method on GitHub so the free runners keep running (the two-day stop of 21 to 23 November).
 8. Commits are unsigned, so GitHub shows them as unverified. A signing key on the owner's account would sign future ones;
-   authorship stays as CLAUDE.md requires.
+   authorship stays as CONTRIBUTING.md requires.

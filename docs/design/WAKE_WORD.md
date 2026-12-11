@@ -34,7 +34,7 @@ licences allow commercial use:
 - **Positive examples** ("Hey IRA" said many ways): generated with IRA's own Kokoro voices (Apache 2.0, D-109),
   at several speeds and pitches, mixed with room noise. No voice with a non-commercial licence.
 - **Negative examples** (speech, noise and music that are not the wake word): only sets whose licences allow
-  commercial use, each recorded in `docs/datasets/LICENCES.md` before it is used. None are committed (CLAUDE.md).
+  commercial use, each recorded in `docs/datasets/LICENCES.md` before it is used. None are committed (CONTRIBUTING.md).
 - Training on free compute only (the Kaggle budget rules of the earlier work apply), with the training notebook
   and the resulting model's licence written down in `docs/ai/`.
 
