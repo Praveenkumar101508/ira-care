@@ -5,7 +5,7 @@ say where it stopped.
 
 **11 December 2026 (final completion programme, D-149 to D-153):** every engineering, documentation and
 validation-preparation task that could be finished without a founder, a device, spend or an approval is done and
-reported in `CLOSURE_REPORT_2026-12-11.md`. The heart-rate pilot lock fails safe and reaches the containers (D-149); a
+reported in `CLOSURE_REPORT_2026-12-11.md`; merged to `main` as `d77b4c3` (pull request 304, squash). The heart-rate pilot lock fails safe and reaches the containers (D-149); a
 bounded, off-by-default notification trial exists (D-150); endurance is three tests judged separately (D-151); the
 Samsung sensor SDK facts, code corrections and restricted private build are recorded without accepting any terms
 (D-152); the overview never says "All well" for a person the system cannot vouch for (D-153, found by the usability

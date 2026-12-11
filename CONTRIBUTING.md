@@ -6,8 +6,12 @@
   No tool's name appears in a file or folder name either. A footer a tool adds is removed by hand before the
   commit; the pull request footer workflow removes one that reaches a description, and the readiness test
   `test_no_tool_names.py` fails the build if such a name is tracked.
-- **Author:** Praveen Kamineti, with the GitHub no-reply address
-  (`214716371+Praveenkumar101508@users.noreply.github.com`). No personal email address in any commit.
+- **Author:** a named member of the team, with that person's GitHub no-reply address: Praveen Kamineti
+  (`214716371+Praveenkumar101508@users.noreply.github.com`), Sravani Perni
+  (`60149412+sravaniperni@users.noreply.github.com`) or Uday Kumar Dandaveni
+  (`91680711+UdayKumar08@users.noreply.github.com`). The owner decides who is recorded as the author of a piece
+  of work (11 December 2026: the safety audit is Sravani Perni's, its fixes are Uday Kumar Dandaveni's). No
+  personal email address in any commit.
 - **Branches** are named after the work: `feat/ira-…`, `fix/ira-…`, `test/ira-…`, `docs/ira-…`, `feature/…`.
 - **Data:** raw datasets, dataset archives and processed arrays are never committed (`docs/datasets/LICENCES.md`,
   `scripts/ci/check_staged_files.py`).
