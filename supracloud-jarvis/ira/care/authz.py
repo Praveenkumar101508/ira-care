@@ -163,6 +163,14 @@ ACTIONS: dict[str, tuple[str, tuple[str, ...]]] = {
 _LEVEL = {"read": can_read, "act": can_act, "manage": can_manage}
 
 
+def research_mode_available() -> bool:
+    """The heart-rate research page and route (D-086) are for care managers on the private edition only.
+    The commercial (cloud) edition never has them (D-144: the non-medical track keeps research
+    estimators out of the version that is sold), whatever the caller's role."""
+    from core.editions import is_cloud
+    return not is_cloud()
+
+
 def permissions_for(principal: Principal, *, coordinator: bool = False) -> dict:
     """What this caller may do, for the dashboard to show only the actions that will work.
     The server still checks every request: hiding a button is a courtesy, not the control."""
@@ -177,5 +185,6 @@ def permissions_for(principal: Principal, *, coordinator: bool = False) -> dict:
         "who": staff["who"] if staff else "This account has no role in this workspace.",
         "sees_everyone": can_manage(principal) or coordinator,
         "can_read": can_read(principal), "can_act": can_act(principal), "can_manage": can_manage(principal),
-        "actions": {name: _LEVEL[level](principal) for name, (level, _) in ACTIONS.items()},
+        "actions": {name: _LEVEL[level](principal) and (name != "run_heart_research" or research_mode_available())
+                    for name, (level, _) in ACTIONS.items()},
     }

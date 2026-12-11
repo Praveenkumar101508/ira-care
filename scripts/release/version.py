@@ -39,12 +39,15 @@ def code(version: str) -> int:
     return major * 10000 + minor * 100 + patch
 
 
-def apply_expo(app_json: pathlib.Path, version: str, server: str | None) -> dict:
-    """Sets expo.version and expo.android.versionCode, and, for a release, the care server address."""
+def apply_expo(app_json: pathlib.Path, version: str, server: str | None, pilot: bool = False) -> dict:
+    """Sets expo.version and expo.android.versionCode, and, for a release, the care server address.
+    A pilot build (--pilot) carries expo.extra.pilotBuild = true, which the app shows as "Trial, not for
+    sale" in Settings (D-144); any other build has it false."""
     data = json.loads(app_json.read_text(encoding="utf-8"))
     expo = data["expo"]
     expo["version"] = version
     expo.setdefault("android", {})["versionCode"] = code(version)
+    expo.setdefault("extra", {})["pilotBuild"] = bool(pilot)
     if server is not None:
         if not server.startswith("https://"):
             raise ValueError("a release talks to its care server over https only")
@@ -68,6 +71,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--apply-expo", type=pathlib.Path)
     ap.add_argument("--server")
+    ap.add_argument("--pilot", action="store_true", help="a pilot build: the app says 'Trial, not for sale'")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args(argv)
     if a.check:
@@ -77,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if problems else 0
     v = read()
     if a.apply_expo:
-        apply_expo(a.apply_expo, v, a.server)
+        apply_expo(a.apply_expo, v, a.server, pilot=a.pilot)
     print(v, code(v))
     return 0
 

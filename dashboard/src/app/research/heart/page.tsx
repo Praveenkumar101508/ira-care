@@ -51,7 +51,7 @@ export default function ResearchHeartPage() {
       <ResearchBanner />
       {error ? <p className="error" role="alert">{error}</p> : null}
       {perms && !may(perms, 'run_heart_research') ? (
-        <p data-testid="research-not-allowed">Only a care manager can open the research tools.</p>
+        <p data-testid="research-not-allowed">The research tools are for care managers on the private edition; they are not part of the edition that is sold, and this account cannot open them.</p>
       ) : null}
       {perms && may(perms, 'run_heart_research') ? (
         <div className="card">

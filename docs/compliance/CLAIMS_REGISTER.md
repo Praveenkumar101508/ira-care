@@ -2,8 +2,10 @@
 
 **DRAFT FOR REVIEW BY A QUALIFIED PERSON.** Every claim the product makes, in its own words,
 with the evidence behind it and how far that evidence goes. Nothing here has been assessed by
-a regulator, a notified body or a Clinical Safety Officer. The product is not a medical device
-and makes no diagnostic or treatment claim (`INTENDED_PURPOSE.md`).
+a regulator, a notified body or a Clinical Safety Officer. The founders chose the non-medical track
+(D-144 in `docs/DECISIONS.md`); the product makes no diagnostic or treatment claim
+(`INTENDED_PURPOSE.md`), and the features nearest the medical-device line are listed with their
+options in `BORDERLINE_FEATURES.md`, for the founders to decide with the regulatory adviser.
 
 Evidence levels:
 
@@ -21,7 +23,7 @@ there without a row here, or if a row here disagrees with its status there.
 
 | key | Claim (product words) | Evidence | Level |
 |---|---|---|---|
-| heart_rate | Measured by the watch's optical sensor; a trend for carers, checked against a range a carer or clinician sets; not a diagnosis | `care/continuous.py` rules and `test_care_continuous_db.py` (two readings in a row, ask first); estimator accuracy on PPG-DaLiA in `docs/ai/` | software-tested; accuracy on the IRA watch and on older adults **unmeasured** |
+| heart_rate | Measured by the watch's optical sensor; a trend for carers, checked against a range set by a carer for this person; there is no built-in range, and it is not a diagnosis | `care/continuous.py` rules and `test_care_continuous_db.py` (two readings in a row, ask first); estimator accuracy on PPG-DaLiA in `docs/ai/` | software-tested; accuracy on the IRA watch and on older adults **unmeasured** |
 | steps | Counted by the watch | the watch platform's counter; stored and shown as sent | software-tested (transport only) |
 | movement | From the watch's motion sensor; used with check-ins to notice no answer and no movement | `care/monitoring.py::evaluate_missed_checkin`, `test_care_escalation_db.py` | software-tested; sensitivity in real homes **unmeasured** |
 | on_wrist | Reported by the watch | the platform's off-body sensor; off-wrist suppresses fall alerts (`FallDetector.kt`) | software-tested (transport only) |

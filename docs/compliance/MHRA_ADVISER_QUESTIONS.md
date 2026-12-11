@@ -3,6 +3,12 @@
 **DRAFT FOR REVIEW BY A QUALIFIED PERSON.** The build cannot decide these; it can only put
 them accurately. The adviser's answers decide what may be said and sold.
 
+**The track is decided.** The founders chose the non-medical track on 10 December 2026 (D-144 in
+`docs/DECISIONS.md`). The adviser is not asked to choose the track; they are asked to confirm it and
+to say what must change to keep IRA CARE outside the medical-device definition. Question 1 is
+worded to that end; every other question stands. The features closest to the line are listed, with
+options, in `BORDERLINE_FEATURES.md`; please answer the "Decision" line of each.
+
 ## The product, in one paragraph
 
 A watch app, server, phone app and dashboard that check in with a person who lives alone,
@@ -13,9 +19,12 @@ it), and never contacts emergency services. See `INTENDED_PURPOSE.md`.
 
 ## Qualification
 
-1. With the intended purpose as written, is IRA CARE a medical device under the UK MDR 2002
-   (as amended), or outside it as a well-being, safety or telecare product? What in the
-   wording or the function would move it across the line?
+1. The founders have chosen the non-medical track (D-144). With the intended purpose as
+   written, what must change in IRA CARE's wording or function to keep it outside the
+   medical-device definition in the UK MDR 2002 (as amended), as a well-being, safety or
+   telecare product? Please go through `BORDERLINE_FEATURES.md` feature by feature: which
+   may stay as they are, which need rewording, which need a change of behaviour, and which
+   must go.
 2. The heart-rate rule compares readings with a range the carer sets, with no built-in
    threshold, and only opens a question to the person. Is "a reading outside the range your
    carer set" monitoring of a physiological process for a medical purpose?
@@ -48,7 +57,8 @@ it), and never contacts emergency services. See `INTENDED_PURPOSE.md`.
 
 9. What must the product avoid saying or doing to stay outside? Specifically: may the
    dashboard show a heart-rate chart; may a report say "3 readings outside the range"; may a
-   carer who is a clinician set the range?
+   carer who is a health professional set the range (the "clinician" circle role,
+   `BORDERLINE_FEATURES.md` section 3)?
 10. Does the DCB0129 / DCB0160 expectation apply when the deployer is an NHS or social care
     body, even if the product is not a device?
 

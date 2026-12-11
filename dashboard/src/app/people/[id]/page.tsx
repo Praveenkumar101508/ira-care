@@ -348,7 +348,7 @@ export default function PersonPage() {
               </div>
             );
           })}
-          {settings ? <div className="card"><strong>Range set for this person</strong><div className="muted">Heart rate {settings.heart_rate_min ?? 'not set'} to {settings.heart_rate_max ?? 'not set'}. Set by a carer or clinician; there is no built-in range.</div></div> : null}
+          {settings ? <div className="card"><strong>Range set for this person</strong><div className="muted">Heart rate {settings.heart_rate_min ?? 'not set'} to {settings.heart_rate_max ?? 'not set'}. Set by a carer for this person; there is no built-in range.</div></div> : null}
           {api ? <ActivityTrend api={api} personId={id} /> : null}
           {api ? <NotMeasured api={api} /> : null}
         </div>
@@ -647,7 +647,7 @@ function SettingsForm({ settings, manage, onSave }: { settings: SafetySettings; 
   );
   return (
     <form className="card" onSubmit={(e) => { e.preventDefault(); void onSave(s); }}>
-      <p className="muted">Set per person by a carer or clinician. An empty heart-rate bound means no heart-rate rule; there is no built-in range.</p>
+      <p className="muted">Set by a carer for this person. An empty heart-rate bound means no heart-rate rule; there is no built-in range.</p>
       <table><tbody>
         <tr><td>Quiet hours</td><td><input type="time" aria-label="Quiet hours start" value={s.quiet_start.slice(0, 5)} disabled={!manage} onChange={(e) => setS({ ...s, quiet_start: e.target.value })} /> to <input type="time" aria-label="Quiet hours end" value={s.quiet_end.slice(0, 5)} disabled={!manage} onChange={(e) => setS({ ...s, quiet_end: e.target.value })} /></td></tr>
         <tr><td>Check-in every (minutes)</td><td>{num('checkin_min_minutes')} to {num('checkin_max_minutes')}</td></tr>

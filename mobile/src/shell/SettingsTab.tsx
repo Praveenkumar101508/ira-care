@@ -5,6 +5,7 @@ import { BUILT_IN_IMAGES, WALLPAPER_COLOURS, moveCard, orderCards, type Appearan
 import { HOME_CARDS, type Experience } from '../model/experience';
 import { deviceSummary, timeAgo } from '../model/format';
 import { LicencesView } from '../screens/LicencesScreen';
+import { PILOT_LABEL } from '../pilotBuild';
 import { BigButton, Body, Card, Muted, Screen, useColors } from '../ui';
 
 export type SettingsSection = 'appearance' | 'accessibility' | 'notifications' | 'contacts' | 'privacy' | 'watch' | 'account' | 'licences';
@@ -24,6 +25,8 @@ export interface SettingsProps {
   person?: Person; device?: Device; circle: CircleMember[]; consents: ConsentList | null;
   pushRegistered: boolean | null; pushNote?: string | null; onRegisterPush: () => void;
   username: string; server: string; onSignOut: () => void; onPairWatch: () => void; onOpenCare: () => void;
+  /** A pilot build shows "Trial, not for sale" at the top of Settings and under the account (D-144). */
+  pilotBuild?: boolean;
   onPickPhoto: () => Promise<string | null>;
 }
 
@@ -39,6 +42,7 @@ export function SettingsTab(p: SettingsProps) {
     return (
       <Screen title="Settings">
         <ScrollView>
+          {p.pilotBuild ? <Card><Text testID="pilot-label" style={[styles.h, { color: c.text }]}>{PILOT_LABEL}</Text><Muted>This is a trial version of IRA CARE for a supervised pilot. It is not sold.</Muted></Card> : null}
           {SECTIONS.map((s) => (
             <Pressable key={s.key} testID={`settings-${s.key}`} accessibilityRole="button" onPress={() => setSection(s.key)}>
               <Card><Text style={[styles.h, { color: c.text }]}>{s.title}</Text><Muted>{s.words}</Muted></Card>
@@ -192,6 +196,7 @@ export function SettingsTab(p: SettingsProps) {
               <Text style={[styles.h, { color: c.text }]}>Signed in</Text>
               <Body>{p.username}</Body>
               <Muted>{p.server}</Muted>
+              {p.pilotBuild ? <Text testID="pilot-label-account" style={[styles.h, { color: c.text }]}>{PILOT_LABEL}</Text> : null}
               <Muted>You use the app as: {p.experience === 'wearer' ? 'the person wearing the watch' : p.experience === 'carer' ? 'a carer' : 'family'}.</Muted>
               <BigButton label="Sign out" color={c.muted} testID="sign-out" onPress={p.onSignOut} />
             </Card>

@@ -93,7 +93,8 @@
       "careApiBaseUrl": "http://10.0.2.2:8000",
       "eas": {
         "projectId": "set-when-the-owner-creates-the-project"
-      }
+      },
+      "pilotBuild": false
     },
     "privacy": "unlisted"
   }

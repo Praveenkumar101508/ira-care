@@ -17,6 +17,8 @@ DOCS = [
     "docs/compliance/INTENDED_PURPOSE.md",
     "docs/compliance/DPIA.md",
     "docs/compliance/MHRA_ADVISER_QUESTIONS.md",
+    "docs/compliance/BORDERLINE_FEATURES.md",
+    "docs/compliance/AI_REGULATION.md",
     "docs/ops/HOSTING_PROPOSAL.md",
     "docs/hardware/SENSOR_EVALUATION_PLAN.md",
     "docs/hardware/ODM_SPECIFICATION.md",

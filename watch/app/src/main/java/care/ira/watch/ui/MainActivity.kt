@@ -78,6 +78,9 @@ import kotlinx.coroutines.withContext
  * matters now: a fall countdown, a Help request and who is coming, a question, a reminder, or
  * "All well" with I'm OK, Help and Talk. From home, About shows the open-source licences.
  */
+/** What a pilot build says under About (BuildConfig.PILOT_BUILD, D-144); the phone app and the dashboard say the same. */
+const val PILOT_LABEL = "Trial, not for sale"
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -334,6 +337,10 @@ class MainActivity : ComponentActivity() {
         val text = remember { runCatching { Notices.read { assets.open(it) } }.getOrElse { "The notices could not be read: ${it.message}" } }
         val paragraphs = remember(text) { Notices.paragraphs(text) }
         LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = WatchTokens.EdgePadding)) {
+            if (BuildConfig.PILOT_BUILD) {
+                // A pilot build is marked as a trial here, where the build's own notices are (D-144).
+                item { Text(PILOT_LABEL, fontSize = WatchTokens.TextTitle, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
+            }
             item {
                 Text("Open-source licences", fontSize = WatchTokens.TextTitle, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().semantics { heading() })

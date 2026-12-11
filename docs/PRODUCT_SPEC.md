@@ -61,7 +61,7 @@ There are no built-in medical thresholds and no diagnosis words anywhere in the 
 | --- | --- | --- |
 | No answer to a check-in | After the repeat and the sensor check | Missed check-in; escalate after 3 in a row |
 | No answer and no movement | Movement below the person's floor during the check | Escalate now |
-| Heart rate outside the carer-set range | Range set by a carer or clinician; absent range means no heart-rate rule | Escalate now |
+| Heart rate outside the carer-set range | Range set by a carer for this person; there is no built-in range, and an absent range means no heart-rate rule | Escalate now |
 | Watch off the wrist during the day | 30 minutes by default | Alert the carer |
 | Battery low | Under 15 % by default | Alert the carer |
 | Background sensor permission turned off | Reported by the watch | Alert the carer |

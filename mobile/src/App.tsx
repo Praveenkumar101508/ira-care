@@ -23,6 +23,7 @@ import { makeHealthConnect } from './health/healthConnect';
 import { MyHealthScreen } from './screens/MyHealthScreen';
 import { HomeTab } from './shell/HomeTab';
 import { SettingsTab, pickPhoto } from './shell/SettingsTab';
+import { pilotBuild } from './pilotBuild';
 import { TabBar } from './shell/TabBar';
 import { serverAppearanceApplies } from './model/appearanceSync';
 import { clearAppearance, loadAppearance, loadSession, saveAppearance, saveSession, type StoredSession } from './storage';
@@ -257,7 +258,7 @@ function Shell() {
       onCall999={() => { void Linking.openURL('tel:999'); }}
       onAccessNotes={(al) => c.accessNotes(al.id)} />
   ) : (
-    <SettingsTab appearance={appearance} onAppearance={changeAppearance} experience={experience} person={person} device={status?.devices[0]}
+    <SettingsTab appearance={appearance} onAppearance={changeAppearance} experience={experience} person={person} device={status?.devices[0]} pilotBuild={pilotBuild(Constants.expoConfig?.extra)}
       circle={circle} consents={consents} pushRegistered={pushRegistered} pushNote={pushNote}
       onRegisterPush={() => {
         setPushNote('Registering…');

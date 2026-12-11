@@ -142,7 +142,7 @@ The onboarding steps exist in the software; the time each takes has never been m
 | E1 | Create the organisation, staff accounts and roles | Yes (the 22-step journey, `docs/demo/CARE_JOURNEY_22.md`) | **Not known**; measure in a pilot |
 | E2 | Add each person, their care circle in priority order, routines, medication times, care plan and visits | Yes | **Not known** |
 | E3 | Record consent (transcripts, location, activity sharing) | Yes | **Not known**; likely longer where capacity or a legal representative is involved (Assumption) |
-| E4 | Set safe ranges (heart rate) and quiet hours, by a carer or clinician | Yes | **Not known** |
+| E4 | Set safe ranges (heart rate) and quiet hours, by a carer for the person | Yes | **Not known** |
 | E5 | Pair the watch with a short code; walk the family through the background sensor permission | Yes in software; never done on a physical watch | **Not known** |
 | E6 | Train provider staff to acknowledge tier-2 alerts and use the dashboard | No training material exists | **Not known** |
 | E7 | Ongoing: charge the watch daily, keep it worn, respond to "watch off" and "battery low" notices | Alerts exist; battery life unmeasured | **Not known** |

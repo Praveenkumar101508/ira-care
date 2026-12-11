@@ -80,6 +80,6 @@ or the tool used. No commit trailer that credits a co-author or a generating too
 
 1. No diagnosis words and no medical advice anywhere in the product: alerts describe what
    was observed ("no answer and no movement for 3 minutes"), not what it means.
-2. Safe ranges are set per person by a carer or clinician. There are no built-in medical
-   thresholds.
+2. Safe ranges are set per person by a carer for that person. There is no built-in range and
+   no built-in medical threshold (D-144).
 3. Wording for the person is short, warm, one question at a time.

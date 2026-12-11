@@ -34,6 +34,7 @@ The pilot does not test a medical claim. IRA CARE makes none (`INTENDED_PURPOSE.
 | Ethics review, if the operator or a partner treats the pilot as research | Operator | — |
 | A live SMS and call provider configured and tested end to end with test numbers | Operator | G3.e |
 | Signed builds of the watch and phone apps installed from a controlled channel | Owner | D1b.c |
+| Every pilot build carries the label "Trial, not for sale" (watch: built with `IRA_PILOT_BUILD=1`; phone app: `scripts/release/version.py --pilot`; dashboard: `NEXT_PUBLIC_IRA_PILOT_BUILD=1`), and the regulatory adviser has confirmed the non-medical track (D-144) or said what must change first | Owner | D-144 |
 | A monitored deployment in a UK region with backups and the runbooks in `docs/ops/RUNBOOKS.md` rehearsed | Operator | G1.e, G4.d |
 | Every participant's usual safeguards stay in place (existing alarm, carers' visits); IRA CARE is added, never substituted | Operator | — |
 
