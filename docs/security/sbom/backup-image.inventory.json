@@ -4,7 +4,7 @@
   "bundled_native_libraries": {},
   "dockerfile": "deploy/Dockerfile.backup",
   "linked_os_libraries": {
-    "icu-libs@78.1-r0": {
+    "icu-libs@78.3-r0": {
       "declared": "ICU",
       "licence": "ICU",
       "linked_by": [
@@ -13,7 +13,7 @@
       "name": "icu-libs",
       "source": "Alpine's package licence field (apk L:), read in the image",
       "status": "allowed",
-      "version": "78.1-r0"
+      "version": "78.3-r0"
     },
     "krb5-libs@1.22.3-r0": {
       "declared": "MIT",
@@ -26,7 +26,7 @@
       "status": "allowed",
       "version": "1.22.3-r0"
     },
-    "libcrypto3@3.5.9-r0": {
+    "libcrypto3@3.5.10-r0": {
       "declared": "Apache-2.0",
       "licence": "Apache-2.0",
       "linked_by": [
@@ -35,9 +35,9 @@
       "name": "libcrypto3",
       "source": "Alpine's package licence field (apk L:), read in the image",
       "status": "allowed",
-      "version": "3.5.9-r0"
+      "version": "3.5.10-r0"
     },
-    "libedit@20260508.3.1-r1": {
+    "libedit@20260512.3.1-r0": {
       "declared": "BSD-3-Clause",
       "licence": "BSD-3-Clause",
       "linked_by": [
@@ -46,9 +46,9 @@
       "name": "libedit",
       "source": "Alpine's package licence field (apk L:), read in the image",
       "status": "allowed",
-      "version": "20260508.3.1-r1"
+      "version": "20260512.3.1-r0"
     },
-    "libgcc@15.2.0-r5": {
+    "libgcc@15.2.0-r9": {
       "declared": "GPL-3.0-or-later WITH GCC-exception-3.1",
       "licence": "GPL-3.0-or-later WITH GCC-exception-3.1",
       "linked_by": [
@@ -57,7 +57,7 @@
       "name": "libgcc",
       "source": "GCC runtime library: GPL-3.0-or-later with the GCC Runtime Library Exception 3.1 (upstream licence); Alpine's field says GPL-2.0-or-later AND LGPL-2.1-or-later for the whole gcc source package",
       "status": "allowed",
-      "version": "15.2.0-r5"
+      "version": "15.2.0-r9"
     },
     "libldap@2.6.15-r0": {
       "declared": "OLDAP-2.8",
@@ -70,7 +70,7 @@
       "status": "allowed",
       "version": "2.6.15-r0"
     },
-    "libssl3@3.5.9-r0": {
+    "libssl3@3.5.10-r0": {
       "declared": "Apache-2.0",
       "licence": "Apache-2.0",
       "linked_by": [
@@ -79,9 +79,9 @@
       "name": "libssl3",
       "source": "Alpine's package licence field (apk L:), read in the image",
       "status": "allowed",
-      "version": "3.5.9-r0"
+      "version": "3.5.10-r0"
     },
-    "libstdc++@15.2.0-r5": {
+    "libstdc++@15.2.0-r9": {
       "declared": "GPL-3.0-or-later WITH GCC-exception-3.1",
       "licence": "GPL-3.0-or-later WITH GCC-exception-3.1",
       "linked_by": [
@@ -90,9 +90,9 @@
       "name": "libstdc++",
       "source": "GCC runtime library: GPL-3.0-or-later with the GCC Runtime Library Exception 3.1 (upstream licence); Alpine's field says GPL-2.0-or-later AND LGPL-2.1-or-later for the whole gcc source package",
       "status": "allowed",
-      "version": "15.2.0-r5"
+      "version": "15.2.0-r9"
     },
-    "libuuid@2.42.3-r1": {
+    "libuuid@2.42.4-r3": {
       "declared": "BSD-3-Clause",
       "licence": "BSD-3-Clause",
       "linked_by": [
@@ -101,9 +101,9 @@
       "name": "libuuid",
       "source": "Alpine's package licence field (apk L:), read in the image",
       "status": "allowed",
-      "version": "2.42.3-r1"
+      "version": "2.42.4-r3"
     },
-    "libxml2@2.13.9-r2": {
+    "libxml2@2.13.9-r5": {
       "declared": "MIT",
       "licence": "MIT",
       "linked_by": [
@@ -112,7 +112,7 @@
       "name": "libxml2",
       "source": "Alpine's package licence field (apk L:), read in the image",
       "status": "allowed",
-      "version": "2.13.9-r2"
+      "version": "2.13.9-r5"
     },
     "libxslt@1.1.43-r4": {
       "declared": "X11",
@@ -125,16 +125,16 @@
       "status": "allowed",
       "version": "1.1.43-r4"
     },
-    "llvm21-libs@21.1.8-r1": {
+    "llvm22-libs@22.1.8-r1": {
       "declared": "Apache-2.0 WITH LLVM-exception",
       "licence": "Apache-2.0 WITH LLVM-exception",
       "linked_by": [
         "PostgreSQL (base image, built from source)"
       ],
-      "name": "llvm21-libs",
-      "source": "Alpine's package licence field (apk L:), read in the image (Apache-2.0); LLVM's own licence carries the LLVM exception",
+      "name": "llvm22-libs",
+      "source": "Alpine's package licence field (apk L:), read in postgres:16-alpine (Alpine 3.25.0, llvm22-libs 22.1.8-r1) on 9 December 2026 (Apache-2.0); LLVM's own licence carries the LLVM exception",
       "status": "allowed",
-      "version": "21.1.8-r1"
+      "version": "22.1.8-r1"
     },
     "lz4-libs@1.10.0-r1": {
       "declared": "BSD-2-Clause",
@@ -147,7 +147,7 @@
       "status": "allowed",
       "version": "1.10.0-r1"
     },
-    "musl@1.2.6-r3": {
+    "musl@1.2.6-r7": {
       "declared": "MIT",
       "licence": "MIT",
       "linked_by": [
@@ -156,7 +156,7 @@
       "name": "musl",
       "source": "Alpine's package licence field (apk L:), read in the image",
       "status": "allowed",
-      "version": "1.2.6-r3"
+      "version": "1.2.6-r7"
     },
     "zlib@1.4-r0": {
       "declared": "Zlib",
@@ -169,7 +169,7 @@
       "status": "allowed",
       "version": "1.4-r0"
     },
-    "zstd-libs@1.5.7-r2": {
+    "zstd-libs@1.6.0-r1": {
       "declared": "BSD-3-Clause OR GPL-2.0-or-later",
       "licence": "BSD-3-Clause OR GPL-2.0-or-later",
       "linked_by": [
@@ -178,24 +178,24 @@
       "name": "zstd-libs",
       "source": "Alpine's package licence field (apk L:), read in the image; the BSD option is taken",
       "status": "allowed",
-      "version": "1.5.7-r2"
+      "version": "1.6.0-r1"
     }
   },
   "model_files": {},
-  "note": "Snapshot of the base image postgres:16-alpine only (25 November 2026): the Dockerfile's apk add openssl curl could not run in the build sandbox, so those packages and the three scripts it copies are absent. CI scans the real image on every build.",
+  "note": "Scanned in CI from the built image (tests run 48750070722, 11 December 2026): the Dockerfile's apk add openssl curl included. Refreshed from the images job's log because the build machine can neither run apk nor fetch CI artifacts.",
   "npm": {},
-  "operating_system": "alpine 3.24.4",
+  "operating_system": "alpine 3.25.0",
   "os_packages": {
-    ".postgresql-rundeps@20261118.213249": {
+    ".postgresql-rundeps@20261208.012156": {
       "copyright": [],
       "gpl_named_in_copyright_file": false,
       "kind": "apk",
       "licences": [],
       "linked_by": [],
       "origin": "base image",
-      "version": "20261118.213249"
+      "version": "20261208.012156"
     },
-    "alpine-baselayout-data@3.7.2-r1": {
+    "alpine-baselayout-data@3.8.0-r0": {
       "copyright": [],
       "gpl_named_in_copyright_file": true,
       "kind": "apk",
@@ -204,9 +204,9 @@
       ],
       "linked_by": [],
       "origin": "base image",
-      "version": "3.7.2-r1"
+      "version": "3.8.0-r0"
     },
-    "alpine-baselayout@3.7.2-r1": {
+    "alpine-baselayout@3.8.0-r0": {
       "copyright": [],
       "gpl_named_in_copyright_file": true,
       "kind": "apk",
@@ -215,7 +215,7 @@
       ],
       "linked_by": [],
       "origin": "base image",
-      "version": "3.7.2-r1"
+      "version": "3.8.0-r0"
     },
     "alpine-keys@2.6-r0": {
       "copyright": [],
@@ -228,7 +228,7 @@
       "origin": "base image",
       "version": "2.6-r0"
     },
-    "alpine-release@3.24.4-r0": {
+    "alpine-release@3.25.0-r0": {
       "copyright": [],
       "gpl_named_in_copyright_file": false,
       "kind": "apk",
@@ -237,9 +237,9 @@
       ],
       "linked_by": [],
       "origin": "base image",
-      "version": "3.24.4-r0"
+      "version": "3.25.0-r0"
     },
-    "apk-tools@3.0.9-r0": {
+    "apk-tools@3.0.11-r0": {
       "copyright": [],
       "gpl_named_in_copyright_file": true,
       "kind": "apk",
@@ -248,9 +248,9 @@
       ],
       "linked_by": [],
       "origin": "base image",
-      "version": "3.0.9-r0"
+      "version": "3.0.11-r0"
     },
-    "bash@5.3.9-r1": {
+    "bash@5.3.9-r2": {
       "copyright": [],
       "gpl_named_in_copyright_file": true,
       "kind": "apk",
@@ -259,9 +259,20 @@
       ],
       "linked_by": [],
       "origin": "base image",
-      "version": "5.3.9-r1"
+      "version": "5.3.9-r2"
     },
-    "busybox-binsh@1.37.0-r31": {
+    "brotli-libs@1.2.1-r0": {
+      "copyright": [],
+      "gpl_named_in_copyright_file": false,
+      "kind": "apk",
+      "licences": [
+        "MIT"
+      ],
+      "linked_by": [],
+      "origin": "added by the Dockerfile",
+      "version": "1.2.1-r0"
+    },
+    "busybox-binsh@1.38.0-r9": {
       "copyright": [],
       "gpl_named_in_copyright_file": true,
       "kind": "apk",
@@ -270,9 +281,9 @@
       ],
       "linked_by": [],
       "origin": "base image",
-      "version": "1.37.0-r31"
+      "version": "1.38.0-r9"
     },
-    "busybox@1.37.0-r31": {
+    "busybox@1.38.0-r9": {
       "copyright": [],
       "gpl_named_in_copyright_file": true,
       "kind": "apk",
@@ -281,7 +292,18 @@
       ],
       "linked_by": [],
       "origin": "base image",
-      "version": "1.37.0-r31"
+      "version": "1.38.0-r9"
+    },
+    "c-ares@1.34.9-r0": {
+      "copyright": [],
+      "gpl_named_in_copyright_file": false,
+      "kind": "apk",
+      "licences": [
+        "MIT"
+      ],
+      "linked_by": [],
+      "origin": "added by the Dockerfile",
+      "version": "1.34.9-r0"
     },
     "ca-certificates-bundle@20261020-r0": {
       "copyright": [],
@@ -294,6 +316,17 @@
       "origin": "base image",
       "version": "20261020-r0"
     },
+    "curl@8.23.0-r0": {
+      "copyright": [],
+      "gpl_named_in_copyright_file": false,
+      "kind": "apk",
+      "licences": [
+        "curl"
+      ],
+      "linked_by": [],
+      "origin": "added by the Dockerfile",
+      "version": "8.23.0-r0"
+    },
     "gdbm@1.26-r0": {
       "copyright": [],
       "gpl_named_in_copyright_file": true,
@@ -305,7 +338,7 @@
       "origin": "base image",
       "version": "1.26-r0"
     },
-    "icu-data-full@78.1-r0": {
+    "icu-data-full@78.3-r0": {
       "copyright": [],
       "gpl_named_in_copyright_file": false,
       "kind": "apk",
@@ -314,9 +347,9 @@
       ],
       "linked_by": [],
       "origin": "base image",
-      "version": "78.1-r0"
+      "version": "78.3-r0"
     },
-    "icu-libs@78.1-r0": {
+    "icu-libs@78.3-r0": {
       "copyright": [],
       "gpl_named_in_copyright_file": false,
       "kind": "apk",
@@ -327,7 +360,7 @@
         "PostgreSQL (base image, built from source)"
       ],
       "origin": "base image",
-      "version": "78.1-r0"
+      "version": "78.3-r0"
     },
     "keyutils-libs@1.6.3-r4": {
       "copyright": [],
@@ -364,7 +397,7 @@
       "origin": "base image",
       "version": "1.22.3-r0"
     },
-    "libapk@3.0.9-r0": {
+    "libapk@3.0.11-r0": {
       "copyright": [],
       "gpl_named_in_copyright_file": true,
       "kind": "apk",
@@ -373,7 +406,7 @@
       ],
       "linked_by": [],
       "origin": "base image",
-      "version": "3.0.9-r0"
+      "version": "3.0.11-r0"
     },
     "libcom_err@1.47.4-r0": {
       "copyright": [],
@@ -386,7 +419,7 @@
       "origin": "base image",
       "version": "1.47.4-r0"
     },
-    "libcrypto3@3.5.9-r0": {
+    "libcrypto3@3.5.10-r0": {
       "copyright": [],
       "gpl_named_in_copyright_file": false,
       "kind": "apk",
@@ -397,9 +430,20 @@
         "PostgreSQL (base image, built from source)"
       ],
       "origin": "base image",
-      "version": "3.5.9-r0"
+      "version": "3.5.10-r0"
     },
-    "libedit@20260508.3.1-r1": {
+    "libcurl@8.23.0-r0": {
+      "copyright": [],
+      "gpl_named_in_copyright_file": false,
+      "kind": "apk",
+      "licences": [
+        "curl"
+      ],
+      "linked_by": [],
+      "origin": "added by the Dockerfile",
+      "version": "8.23.0-r0"
+    },
+    "libedit@20260512.3.1-r0": {
       "copyright": [],
       "gpl_named_in_copyright_file": false,
       "kind": "apk",
@@ -410,9 +454,9 @@
         "PostgreSQL (base image, built from source)"
       ],
       "origin": "base image",
-      "version": "20260508.3.1-r1"
+      "version": "20260512.3.1-r0"
     },
-    "libffi@3.5.2-r1": {
+    "libffi@3.8.2-r1": {
       "copyright": [],
       "gpl_named_in_copyright_file": false,
       "kind": "apk",
@@ -421,9 +465,9 @@
       ],
       "linked_by": [],
       "origin": "base image",
-      "version": "3.5.2-r1"
+      "version": "3.8.2-r1"
     },
-    "libgcc@15.2.0-r5": {
+    "libgcc@15.2.0-r9": {
       "copyright": [],
       "gpl_named_in_copyright_file": true,
       "kind": "apk",
@@ -434,7 +478,18 @@
         "PostgreSQL (base image, built from source)"
       ],
       "origin": "base image",
-      "version": "15.2.0-r5"
+      "version": "15.2.0-r9"
+    },
+    "libidn2@2.3.8-r0": {
+      "copyright": [],
+      "gpl_named_in_copyright_file": true,
+      "kind": "apk",
+      "licences": [
+        "GPL-2.0-or-later OR LGPL-3.0-or-later"
+      ],
+      "linked_by": [],
+      "origin": "added by the Dockerfile",
+      "version": "2.3.8-r0"
     },
     "libldap@2.6.15-r0": {
       "copyright": [],
@@ -449,7 +504,7 @@
       "origin": "base image",
       "version": "2.6.15-r0"
     },
-    "libncursesw@6.6_p20260516-r0": {
+    "libncursesw@6.6_p20261114-r0": {
       "copyright": [],
       "gpl_named_in_copyright_file": false,
       "kind": "apk",
@@ -458,7 +513,18 @@
       ],
       "linked_by": [],
       "origin": "base image",
-      "version": "6.6_p20260516-r0"
+      "version": "6.6_p20261114-r0"
+    },
+    "libpsl@0.21.5-r3": {
+      "copyright": [],
+      "gpl_named_in_copyright_file": false,
+      "kind": "apk",
+      "licences": [
+        "MIT"
+      ],
+      "linked_by": [],
+      "origin": "added by the Dockerfile",
+      "version": "0.21.5-r3"
     },
     "libsasl@2.1.28-r9": {
       "copyright": [],
@@ -471,7 +537,7 @@
       "origin": "base image",
       "version": "2.1.28-r9"
     },
-    "libssl3@3.5.9-r0": {
+    "libssl3@3.5.10-r0": {
       "copyright": [],
       "gpl_named_in_copyright_file": false,
       "kind": "apk",
@@ -482,9 +548,9 @@
         "PostgreSQL (base image, built from source)"
       ],
       "origin": "base image",
-      "version": "3.5.9-r0"
+      "version": "3.5.10-r0"
     },
-    "libstdc++@15.2.0-r5": {
+    "libstdc++@15.2.0-r9": {
       "copyright": [],
       "gpl_named_in_copyright_file": true,
       "kind": "apk",
@@ -495,9 +561,20 @@
         "PostgreSQL (base image, built from source)"
       ],
       "origin": "base image",
-      "version": "15.2.0-r5"
+      "version": "15.2.0-r9"
     },
-    "libuuid@2.42.3-r1": {
+    "libunistring@1.4.2-r0": {
+      "copyright": [],
+      "gpl_named_in_copyright_file": true,
+      "kind": "apk",
+      "licences": [
+        "GPL-2.0-or-later OR LGPL-3.0-or-later"
+      ],
+      "linked_by": [],
+      "origin": "added by the Dockerfile",
+      "version": "1.4.2-r0"
+    },
+    "libuuid@2.42.4-r3": {
       "copyright": [],
       "gpl_named_in_copyright_file": false,
       "kind": "apk",
@@ -508,7 +585,7 @@
         "PostgreSQL (base image, built from source)"
       ],
       "origin": "base image",
-      "version": "2.42.3-r1"
+      "version": "2.42.4-r3"
     },
     "libverto@0.3.2-r2": {
       "copyright": [],
@@ -521,7 +598,7 @@
       "origin": "base image",
       "version": "0.3.2-r2"
     },
-    "libxml2@2.13.9-r2": {
+    "libxml2@2.13.9-r5": {
       "copyright": [],
       "gpl_named_in_copyright_file": false,
       "kind": "apk",
@@ -532,7 +609,7 @@
         "PostgreSQL (base image, built from source)"
       ],
       "origin": "base image",
-      "version": "2.13.9-r2"
+      "version": "2.13.9-r5"
     },
     "libxslt@1.1.43-r4": {
       "copyright": [],
@@ -547,7 +624,7 @@
       "origin": "base image",
       "version": "1.1.43-r4"
     },
-    "llvm21-libs@21.1.8-r1": {
+    "llvm22-libs@22.1.8-r1": {
       "copyright": [],
       "gpl_named_in_copyright_file": false,
       "kind": "apk",
@@ -558,7 +635,7 @@
         "PostgreSQL (base image, built from source)"
       ],
       "origin": "base image",
-      "version": "21.1.8-r1"
+      "version": "22.1.8-r1"
     },
     "lz4-libs@1.10.0-r1": {
       "copyright": [],
@@ -573,7 +650,7 @@
       "origin": "base image",
       "version": "1.10.0-r1"
     },
-    "musl-utils@1.2.6-r3": {
+    "musl-utils@1.2.6-r7": {
       "copyright": [],
       "gpl_named_in_copyright_file": false,
       "kind": "apk",
@@ -582,9 +659,9 @@
       ],
       "linked_by": [],
       "origin": "base image",
-      "version": "1.2.6-r3"
+      "version": "1.2.6-r7"
     },
-    "musl@1.2.6-r3": {
+    "musl@1.2.6-r7": {
       "copyright": [],
       "gpl_named_in_copyright_file": false,
       "kind": "apk",
@@ -595,9 +672,9 @@
         "PostgreSQL (base image, built from source)"
       ],
       "origin": "base image",
-      "version": "1.2.6-r3"
+      "version": "1.2.6-r7"
     },
-    "ncurses-terminfo-base@6.6_p20260516-r0": {
+    "ncurses-terminfo-base@6.6_p20261114-r0": {
       "copyright": [],
       "gpl_named_in_copyright_file": false,
       "kind": "apk",
@@ -606,7 +683,18 @@
       ],
       "linked_by": [],
       "origin": "base image",
-      "version": "6.6_p20260516-r0"
+      "version": "6.6_p20261114-r0"
+    },
+    "nghttp2-libs@1.71.0-r0": {
+      "copyright": [],
+      "gpl_named_in_copyright_file": false,
+      "kind": "apk",
+      "licences": [
+        "MIT"
+      ],
+      "linked_by": [],
+      "origin": "added by the Dockerfile",
+      "version": "1.71.0-r0"
     },
     "nss_wrapper@1.1.12-r1": {
       "copyright": [],
@@ -619,6 +707,17 @@
       "origin": "base image",
       "version": "1.1.12-r1"
     },
+    "openssl@3.5.10-r0": {
+      "copyright": [],
+      "gpl_named_in_copyright_file": false,
+      "kind": "apk",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "linked_by": [],
+      "origin": "added by the Dockerfile",
+      "version": "3.5.10-r0"
+    },
     "readline@8.3.3-r1": {
       "copyright": [],
       "gpl_named_in_copyright_file": true,
@@ -630,7 +729,7 @@
       "origin": "base image",
       "version": "8.3.3-r1"
     },
-    "scanelf@1.3.9-r1": {
+    "scanelf@1.3.11-r0": {
       "copyright": [],
       "gpl_named_in_copyright_file": true,
       "kind": "apk",
@@ -639,9 +738,9 @@
       ],
       "linked_by": [],
       "origin": "base image",
-      "version": "1.3.9-r1"
+      "version": "1.3.11-r0"
     },
-    "ssl_client@1.37.0-r31": {
+    "ssl_client@1.38.0-r9": {
       "copyright": [],
       "gpl_named_in_copyright_file": true,
       "kind": "apk",
@@ -650,7 +749,7 @@
       ],
       "linked_by": [],
       "origin": "base image",
-      "version": "1.37.0-r31"
+      "version": "1.38.0-r9"
     },
     "tzdata@2026f-r0": {
       "copyright": [],
@@ -663,7 +762,7 @@
       "origin": "base image",
       "version": "2026f-r0"
     },
-    "xz-libs@5.8.4-r0": {
+    "xz-libs@5.8.5-r0": {
       "copyright": [],
       "gpl_named_in_copyright_file": true,
       "kind": "apk",
@@ -672,7 +771,7 @@
       ],
       "linked_by": [],
       "origin": "base image",
-      "version": "5.8.4-r0"
+      "version": "5.8.5-r0"
     },
     "zlib@1.4-r0": {
       "copyright": [],
@@ -687,7 +786,7 @@
       "origin": "base image",
       "version": "1.4-r0"
     },
-    "zstd-libs@1.5.7-r2": {
+    "zstd-libs@1.6.0-r1": {
       "copyright": [],
       "gpl_named_in_copyright_file": false,
       "kind": "apk",
@@ -698,9 +797,9 @@
         "PostgreSQL (base image, built from source)"
       ],
       "origin": "base image",
-      "version": "1.5.7-r2"
+      "version": "1.6.0-r1"
     },
-    "zstd@1.5.7-r2": {
+    "zstd@1.6.0-r1": {
       "copyright": [],
       "gpl_named_in_copyright_file": false,
       "kind": "apk",
@@ -709,7 +808,7 @@
       ],
       "linked_by": [],
       "origin": "base image",
-      "version": "1.5.7-r2"
+      "version": "1.6.0-r1"
     }
   },
   "other_binaries": [

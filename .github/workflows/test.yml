@@ -458,6 +458,11 @@ jobs:
           python3 scripts/supply_chain.py image api ira-care/api:ci --base python:3.12-slim --check --out sbom-out/api-image.inventory.json
           python3 scripts/supply_chain.py image dashboard ira-care/dashboard:ci --base node:22-alpine --check --out sbom-out/dashboard-image.inventory.json
           python3 scripts/supply_chain.py image backup ira-care/backup:ci --base postgres:16-alpine --check --out sbom-out/backup-image.inventory.json
+      - name: The backup image's fresh inventory, in the log (the committed snapshot is refreshed from here when the build machine cannot run apk or fetch artifacts)
+        run: |
+          echo "::group::backup-image.inventory.json"
+          cat sbom-out/backup-image.inventory.json
+          echo "::endgroup::"
       - name: Full CycloneDX SBOMs of the images (syft, pinned by checksum)
         run: |
           v=1.18.1; sum=066c251652221e4d44fcc4d115ce3df33a91769da38c830a8533199db2f65aab

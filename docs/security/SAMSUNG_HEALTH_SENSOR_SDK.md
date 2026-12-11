@@ -67,6 +67,7 @@ steps below are the usual ones; check them against Samsung's guide.
 4. Keep the arm still, resting on a table, for about 30 seconds.
 5. Compare the value with Samsung Health's own blood oxygen measurement, taken straight after.
 6. Write both values and the times in `docs/evidence/device/` (no clinical claim; the numbers as seen).
+   This is row D19 of `docs/device/GALAXY_WATCH4_TEST_GUIDE.md`; the results template has its entry.
 
 ## Partner application (draft for the owner to submit; not submitted)
 

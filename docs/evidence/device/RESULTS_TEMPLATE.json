@@ -170,6 +170,34 @@
       "attachments": []
     },
     {
+      "id": "D18",
+      "item": "Fall detection replay (no falling, nothing dropped)",
+      "requirements": [
+        "C-5.b"
+      ],
+      "result": "not run",
+      "notes": "",
+      "attachments": []
+    },
+    {
+      "id": "D19",
+      "item": "Blood oxygen on demand (SDK build only)",
+      "requirements": [],
+      "result": "not run",
+      "notes": "",
+      "attachments": []
+    },
+    {
+      "id": "D20",
+      "item": "24 hours unplugged under a set workload",
+      "requirements": [
+        "D1.j"
+      ],
+      "result": "not run",
+      "notes": "",
+      "attachments": []
+    },
+    {
       "id": "D17",
       "item": "Unpair",
       "requirements": [
