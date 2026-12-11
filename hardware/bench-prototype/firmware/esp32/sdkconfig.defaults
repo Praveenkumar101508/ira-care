@@ -1,4 +1,11 @@
+# The development profile: the USB serial console on, nothing burnt into the chip. The release
+# profile is sdkconfig.release, applied on top (SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.release").
 CONFIG_IDF_TARGET="esp32s3"
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
 CONFIG_FREERTOS_HZ=1000
 CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+# Two application slots for signed over-the-air updates, and a key partition for encrypted NVS.
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.txt"
+CONFIG_PARTITION_TABLE_OFFSET=0x10000

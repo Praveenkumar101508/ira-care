@@ -25,6 +25,8 @@ founders making the keys below.
 | OS OTA package key | A/B OTA packages | `ota_from_target_files` | As the platform keys | Both founders |
 | OTA release manifest key | The server's signed OTA manifest (`care/ota.py`) | `IRA_OTA_MANIFEST_KEY` (base64 Ed25519 seed) in the server's environment (`deploy/.env`, never committed) | The server's secret store; an encrypted offline copy | Operator, under the founders |
 | Device-policy instruction key | Deployment administrators' instructions to one watch (`care/devicepolicy.py`, D-085): open a 15-minute maintenance window, restore restrictions, factory reset | `IRA_DEVICE_POLICY_KEY` (base64 of a P-256 private scalar) in the server's environment (`deploy/.env`, never committed); made by `scripts/deployment_admin.py keygen` | The server's secret store; an encrypted offline copy. Separate from the OTA manifest key, so a leak of one cannot vouch for the other | Operator, under the founders |
+| Bench firmware Secure Boot V2 signing key (RSA-3072, ESP32-S3) | The bench prototype's release image and bootloader (`hardware/bench-prototype/firmware/esp32/sdkconfig.release`) | ESP-IDF's build, from the file `CONFIG_SECURE_BOOT_SIGNING_KEY` names: `secure_boot_signing_key.pem` in the firmware's `esp32/` directory, which `.gitignore` refuses (`*.pem`); CI makes a throwaway key for its own build and deletes it | As the watch key; the digest of its public key is burnt into a board's eFuses by the owner, once, irreversibly (`docs/hardware/TRL3_TEST_PROTOCOL.md` section 7) | Both founders |
+| Bench firmware flash-encryption key | Nothing signed: encrypts a board's flash | Generated **on the chip** on first boot in release mode and never readable; no file exists | The chip | Nobody; a board whose flash key is lost is re-flashed only with the signing key |
 | Server keys (`IRA_SECRET_KEY` and others) | Sign-in tokens, connector sealing | `deploy/.env` | `docs/ops/RUNBOOKS.md` §5 | Operator |
 | Backup encryption key | Off-site backups | `deploy/.env` (`backup.sh`, `restore.sh`) | `docs/ops/RUNBOOKS.md` | Operator, with an offline copy held by the founders |
 
@@ -52,7 +54,11 @@ test-keys image must never reach a real person's watch.
    derives it), which the watch pins. The device-policy instruction key is made the same way
    with `python3 -m scripts.deployment_admin keygen`, which prints the private value for the
    secret store and the public key the watch build pins.
-5. Record each key's fingerprint (`keytool -list -v`, `openssl pkey -pubout | sha256sum`) in the
+5. Bench firmware: `espsecure.py generate_signing_key --version 2 --scheme rsa3072
+   secure_boot_signing_key.pem` on the founder-controlled machine, encrypted at rest, never in the
+   repository (`*.pem` is ignored; `hardware/bench-prototype/tests/test_release_profile.c` checks the
+   rule). CI's key is a throwaway made in the runner for one build; it signs nothing anyone flashes.
+6. Record each key's fingerprint (`keytool -list -v`, `openssl pkey -pubout | sha256sum`) in the
    founders' key register: name, fingerprint, created, by whom, where its backups are. Record the
    fingerprint only, never the key.
 

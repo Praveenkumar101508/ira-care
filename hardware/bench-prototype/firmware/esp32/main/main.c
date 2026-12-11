@@ -2,9 +2,13 @@
  * I2C, a SIMCom A7670E LTE Cat-1 module on a UART, an SOS button and a buzzer. Everything the
  * device decides is in ../../core and tested on the host (tests/); this file only moves bytes.
  *
- * Serial output (USB): "imu,<ms>,<ax>,<ay>,<az>,<gx>,<gy>,<gz>" per 50 Hz row when IRA_STREAM_IMU is
- * on, "rate,<hz>,<max gap ms>,<gaps over 40 ms>" every 60 s, and "event,..." lines for falls, button
- * presses and sends. No personal data is printed; the device token never is. */
+ * Audio (audio_board.c), heart rate (hr_board.c) and signed updates (ota_board.c) are in their own
+ * files, sharing the modem through board.h.
+ *
+ * Serial output (USB, development profile only): "imu,<ms>,<ax>,<ay>,<az>,<gx>,<gy>,<gz>" per 50 Hz
+ * row when IRA_STREAM_IMU is on, "rate,<hz>,<max gap ms>,<gaps over 40 ms>" every 60 s, and
+ * "event,..." lines for falls, button presses and sends. No personal data is printed; the device
+ * token never is, nor a recording. The release profile has no console at all. */
 #include <stdio.h>
 #include <string.h>
 
@@ -20,6 +24,9 @@
 #include "nvs.h"
 #include "nvs_flash.h"
 
+#include <stdarg.h>
+
+#include "board.h"
 #include "ira_device.h"
 #include "ira_fall_model.h"
 #include "ira_modem_a76xx.h"
@@ -27,11 +34,26 @@
 #define MODEM_UART UART_NUM_1
 
 static i2c_master_dev_handle_t s_imu;
-static char s_token[96];
+char g_token[96];
+#define s_token g_token
 static ira_device_t s_device;
-static SemaphoreHandle_t s_lock; /* guards s_device; never held during a network call */
+static SemaphoreHandle_t s_lock;       /* guards s_device; never held during a network call */
+static SemaphoreHandle_t s_modem_lock; /* one UART: the sender, audio, heart rate and OTA take turns */
 
 static int64_t now_ms(void) { return esp_timer_get_time() / 1000; }
+int64_t board_now_ms(void) { return now_ms(); }
+void board_modem_lock(void) { xSemaphoreTake(s_modem_lock, portMAX_DELAY); }
+void board_modem_unlock(void) { xSemaphoreGive(s_modem_lock); }
+
+/* The console line. The release profile has no console (CONFIG_ESP_CONSOLE_NONE): printf goes
+ * nowhere, and nothing here is ever a token or a recording. */
+void board_log(const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    vprintf(fmt, ap);
+    va_end(ap);
+    putchar('\n');
+}
 
 /* ---- I2C ---- */
 static int i2c_read(void *ctx, uint8_t addr, uint8_t reg, uint8_t *data, int len) {
@@ -62,13 +84,26 @@ static int uart_read_line(void *ctx, char *buf, size_t cap, int timeout_ms) {
     }
     return -1;
 }
-static const ira_at_io_t s_at = {uart_write, uart_read_line, NULL};
+int board_uart_read_bytes(void *ctx, uint8_t *buf, size_t n, int timeout_ms) {
+    (void)ctx;
+    size_t got = 0;
+    const int64_t deadline = now_ms() + timeout_ms;
+    while (got < n && now_ms() < deadline) {
+        const int r = uart_read_bytes(MODEM_UART, buf + got, n - got, pdMS_TO_TICKS(20));
+        if (r > 0) got += (size_t)r;
+    }
+    return got == n ? (int)n : -1;
+}
+const ira_at_io_t g_at = {uart_write, uart_read_line, NULL};
+#define s_at g_at
 
 static int post(void *ctx, const char *path, const char *key, const char *body) {
     (void)ctx;
     int status = 0;
     if (!CONFIG_IRA_BASE_URL[0]) return 0;
+    board_modem_lock();
     const ira_modem_result_t r = ira_a76xx_post(&s_at, CONFIG_IRA_BASE_URL, path, s_token, key, body, &status, NULL, 0);
+    board_modem_unlock();
     printf("event,send,%s,%s,modem=%d,status=%d\n", path, key, (int)r, status);
     return r == IRA_MODEM_OK ? status : 0;
 }
@@ -93,9 +128,12 @@ static void sender_task(void *arg) {
 /* ---- buzzer and stream ---- */
 /* The buzzer runs in its own task so a pattern never delays a sample. */
 static QueueHandle_t s_buzz_q;
+/* The buzzer and the amplifier's beeps both start at once: a fall or help line never waits for the
+ * network (the spoken version, if any, comes after). */
 static void buzz(void *ctx, int pattern) {
     (void)ctx;
     xQueueSend(s_buzz_q, &pattern, 0);
+    board_beep(pattern);
 }
 static void buzzer_task(void *arg) {
     (void)arg;
@@ -192,10 +230,14 @@ void app_main(void) {
     ira_device_config_t cfg = {.post = post, .buzz = buzz, .stream = stream, .boot = next_boot()};
     snprintf(cfg.device_id, sizeof cfg.device_id, "bench%02x%02x%02x", mac[3], mac[4], mac[5]);
     s_lock = xSemaphoreCreateMutex();
+    s_modem_lock = xSemaphoreCreateMutex();
     s_buzz_q = xQueueCreate(4, sizeof(int));
     ira_device_init(&s_device, &cfg, ira_fall_probability);
     xTaskCreate(sender_task, "ira_send", 8192, NULL, 4, NULL);
     xTaskCreate(buzzer_task, "ira_buzz", 2048, NULL, 3, NULL);
+    audio_start();
+    hr_start(bus);
+    ota_start();
 
     int64_t next_rate = now_ms() + 60000;
     bool was_down = false;

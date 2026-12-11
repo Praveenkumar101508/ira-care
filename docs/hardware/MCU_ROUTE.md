@@ -140,12 +140,14 @@ can drop or shrink it.
 
 ## 4. Audio on a Cat-1 modem
 
-A check-in answer of 5 seconds at 16 kHz, 16-bit mono is 160 KB raw (**arithmetic**). The bench's
-modem posts bodies of at most 4,096 bytes through its own HTTP stack (`core/ira_modem_a76xx.c`), so
-audio needs either a compressed codec on the MCU and chunked uploads, or the MCU's own TLS stack over
-the modem's data connection. Which, and the codec (Opus or a simpler ADPCM), is a design-house
-decision; the server side is done (D-146) and takes plain PCM WAV, so no decoder is needed on the
-server whichever the firmware sends it as, once decoded to PCM.
+A check-in answer of 5 seconds at 16 kHz, 16-bit mono is 160 KB raw; the 15-second maximum the
+server accepts is 480,044 bytes as a WAV (**arithmetic**). The bench firmware now sends exactly
+that: `core/ira_audio.c` holds the recording to 15 seconds in the buffer itself and
+`core/ira_modem_a76xx.c` posts a binary body of up to 1,000,000 bytes through the module's own HTTP
+stack, with IRA's voice read back in chunks (11 December 2026, host-tested, **BENCH-CHECK** on the
+module: its HTTPDATA limit, its response buffer, and the UART rate, since 480 KB takes about 42 s at
+115200 baud and about 5 s at 921600). A compressed codec (Opus or ADPCM) would cut the airtime and
+is still a design-house decision; the server accepts only PCM WAV today (D-146).
 
 ## 5. Power budget (estimate)
 
@@ -181,17 +183,19 @@ A clause of a standard that was not read at its source is marked **[TO CONFIRM]*
 
 | Control | What it means on an MCU | PSTI (`BLUEPRINT.md` 8.7) | Radio equipment cybersecurity (`BLUEPRINT.md` 8.1) |
 | --- | --- | --- | --- |
-| Secure boot | the boot ROM runs only firmware signed with our key; the public key hash is burned into one-time fuses on the production line. The ESP32-S3 offers this (Espressif calls it Secure Boot V2) **[TO CONFIRM: the Espressif documentation was not read from the build environment]**; the bench's `sdkconfig.defaults` does not enable it | supports the update and integrity expectations of ETSI EN 303 645 (deemed compliance) **[TO CONFIRM: provision numbers]** | EN 18031-1 security of the network-connected device **[TO CONFIRM: clause]** |
-| Flash encryption | the firmware and the stored device token are encrypted at rest with a per-device key in fuses; the bench stores the token in plain non-volatile storage today | protects the per-device credential (no universal default password: the device token is unique per pairing already) | EN 18031-1 **[TO CONFIRM]** |
-| Signed firmware updates over the air, with rollback protection | the watch fetches a manifest from /devices/me/os-update, which already signs manifests and refuses a lower rollback index on the server (`care/ota.py`, threat model T27); the MCU verifies the signature and keeps its own monotonic version in fuses or protected storage | "publish the minimum security-update period" needs an update path that works; a Statement of Compliance names it | EN 18031-1 update mechanism **[TO CONFIRM]** |
+| Secure boot | the boot ROM runs only firmware signed with our key; the public key hash is burned into one-time fuses on the production line. The ESP32-S3 offers this (Espressif calls it Secure Boot V2) **[TO CONFIRM: the Espressif documentation was not read from the build environment]**. **Configured** in the bench's release profile (`firmware/esp32/sdkconfig.release`: `SECURE_BOOT_V2_ENABLED`, signed binaries, RSA-3072) and built in CI against a throwaway key; the development profile does not enable it; **no eFuse has been burnt**, that is the owner's step (`TRL3_TEST_PROTOCOL.md` section 7) | supports the update and integrity expectations of ETSI EN 303 645 (deemed compliance) **[TO CONFIRM: provision numbers]** | EN 18031-1 security of the network-connected device **[TO CONFIRM: clause]** |
+| Flash encryption | the firmware and the stored device token are encrypted at rest with a per-device key in fuses. **Configured** in the release profile (`SECURE_FLASH_ENC_ENABLED`, release mode, secure download mode only, `NVS_ENCRYPTION` so the device token sits in encrypted NVS with its key in the `nvs_key` partition); the development profile stores the token in plain NVS, which is the bench's state | protects the per-device credential (no universal default password: the device token is unique per pairing already) | EN 18031-1 **[TO CONFIRM]** |
+| Signed firmware updates over the air, with rollback protection | the watch fetches a manifest from /devices/me/os-update, which already signs manifests and refuses a lower rollback index on the server (`care/ota.py`, threat model T27). **On the MCU** (`core/ira_ota.c`, `esp32/main/ota_board.c`): the manifest is checked over its exact bytes through a verifier callback, then device id, expiry, never a lower rollback index, size and https; the image's SHA-256 is checked as it downloads into the other slot; the bootloader checks the image's own Secure Boot V2 signature and the anti-rollback eFuse (`BOOTLOADER_APP_ANTI_ROLLBACK`), and a new image must confirm itself or rolls back. **Open: the manifest verifier.** The server signs with Ed25519, which ESP-IDF's mbedTLS does not provide; the board wires no verifier and the check fails closed (nothing is ever applied). The two ways out are a component outside ESP-IDF (libsodium from Espressif's component registry: **a new dependency, the owner decides**) or a second, P-256 ECDSA signature on the server's manifest (a backend change, outside this prompt). Until one is chosen the MCU's updates are signed-image-only, with the manifest unverified and therefore unused | "publish the minimum security-update period" needs an update path that works; a Statement of Compliance names it | EN 18031-1 update mechanism **[TO CONFIRM]** |
 | A unique identity per device | the device token is issued at pairing (/devices/pair, one-time code, 15-minute life, rate-limited; threat model T1) and revoked at unpair (T2); no shared key, no password, nothing printed on the box | Schedule 1: no universal default passwords | EN 18031-1 authentication **[TO CONFIRM]** |
-| Debug ports locked in production | the MCU's JTAG and the USB serial console are disabled by fuse on the line; the bench uses the USB serial console for its 50 Hz log, which a production unit must not expose | best practice under EN 303 645 **[TO CONFIRM: provision]** | EN 18031-1 **[TO CONFIRM]** |
+| Debug ports locked in production | the MCU's JTAG and the USB serial console are disabled by fuse on the line. The release profile has **no console and no logs** (`ESP_CONSOLE_NONE`, `LOG_DEFAULT_LEVEL_NONE`, the IMU stream off) and leaves JTAG disabled by secure boot (`SECURE_BOOT_ALLOW_JTAG` off); the development profile keeps the USB serial console for the 50 Hz log, which a production unit must not expose. `tests/test_release_profile.c` reads both files and fails if that changes | best practice under EN 303 645 **[TO CONFIRM: provision]** | EN 18031-1 **[TO CONFIRM]** |
 | Vulnerability disclosure | `SECURITY.md` at the repository root points at GitHub private vulnerability reporting with no stated timescales; PSTI wants a published way to report with acknowledgement and status timescales, so the policy must be rewritten before sale (owner's task, outside this route) | Schedule 1: report security issues, with timescales | ISO/IEC 29147 (deemed compliance) **[TO CONFIRM]** |
 | A stated support period | `SECURITY.md` says only that `main` receives fixes; PSTI wants a minimum period with an end date, as prominent as the price. The founders set the number; a watch sold for care should outlast its contract, and the modem's network sunset bounds it (2G and 3G switch-offs do not affect LTE Cat-1 bis or Cat-M) | Schedule 1: the minimum update period and its end date | — |
 | What the server already does | refuses to start with a published credential (T18); rate-limits the unauthenticated pairing routes; every device route needs the token | — | — |
 
-The bench firmware meets none of the first three today (no secure boot, no flash encryption, no
-updates); it is a bench. They are development-board exit criteria on the roadmap.
+The bench firmware **configures** the first three and the debug lock in its release profile (11
+December 2026) and CI builds that profile; nothing has been flashed or burnt, and the manifest
+verifier is the open item above. They remain development-board exit criteria on the roadmap: a
+board flashed with the release profile, its eFuses burnt by the owner, and a verifier wired.
 
 ## 7. What the Wear OS and AOSP work still gives us
 

@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -195,6 +196,19 @@ def render(it, spec, sha):
     return weights_h, vectors_h
 
 
+VECTOR_TOLERANCE = 1e-4
+_FLOAT = re.compile(r"(-?\d+(?:\.\d+)?(?:e-?\d+)?)f\b")
+
+
+def vectors_gap(old_text: str, new_text: str):
+    """The largest difference between the probabilities of two reference_vectors.h texts, or None
+    when they do not hold the same number of values."""
+    old, new = [float(v) for v in _FLOAT.findall(old_text)], [float(v) for v in _FLOAT.findall(new_text)]
+    if len(old) != len(new) or not old:
+        return None
+    return max(abs(x - y) for x, y in zip(old, new))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="write nothing; exit 1 if a file would change")
@@ -204,6 +218,18 @@ def main() -> int:
     changed = [p for p, text in ((OUT_WEIGHTS, weights_h), (OUT_VECTORS, vectors_h))
                if not p.exists() or p.read_text() != text]
     if a.check:
+        # The weights must match to the character. The reference probabilities come out of the TensorFlow
+        # Lite interpreter, whose hybrid int8 kernels round differently on different CPUs (the runner's
+        # changed between December 1st and 11th, 2026), so they are compared as numbers, within
+        # VECTOR_TOLERANCE, far below the 0.9 decision threshold's margin and the largest gap the
+        # tests already accept.
+        if OUT_VECTORS in changed and OUT_VECTORS.exists():
+            worst = vectors_gap(OUT_VECTORS.read_text(), vectors_h)
+            if worst is not None and worst <= VECTOR_TOLERANCE:
+                print(f"reference vectors differ by at most {worst:.3g} (within {VECTOR_TOLERANCE:g}): current")
+                changed.remove(OUT_VECTORS)
+            else:
+                print(f"reference vectors differ by {worst if worst is not None else 'a different count'}")
         for p in changed:
             print(f"out of date: {p.relative_to(ROOT)}")
         return 1 if changed else 0
