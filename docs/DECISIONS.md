@@ -2984,3 +2984,40 @@ person who lives alone, which a care and alerting service does without a medical
 `docs/compliance/BORDERLINE_FEATURES.md`, `docs/compliance/AI_REGULATION.md`, `docs/compliance/CLAIMS_REGISTER.md`,
 `supracloud-jarvis/ira/care/authz.py`, `watch/app/build.gradle.kts`, `mobile/src/pilotBuild.ts`,
 `dashboard/src/lib/pilotBuild.ts`.
+
+## D-145 A microcontroller route for the watch is added for the design-house conversation; it does not choose the route (11 December 2026)
+
+**Context.** On 10 December 2026 the founders spoke with a UK hardware design house that works mainly
+with microcontrollers, reuses parts of its existing designs, has not built a device this small on a
+smartwatch-class system-on-chip, and gave a rough figure of £100,000 to £150,000 for a custom watch.
+Every custom-watch document so far assumed the SoC route (a Qualcomm Snapdragon W5+ class chip running
+our own AOSP image). The bench prototype (Route B) already runs fall model v3 in C on an ESP32-S3
+with an LSM6DSOX motion sensor and a SIMCom A7670E modem, which is a microcontroller watch in embryo.
+
+**Decision.**
+- A second route is written up, the **MCU route**: a microcontroller watch with the sensors, the fall
+  model, the button, the offline queue and audio on the watch, and speech recognition, the
+  conversation, IRA's voice and the alert rules in our cloud (`docs/hardware/MCU_ROUTE.md`). A brief
+  for the design house, ready to send but **not sent**, is `docs/hardware/RIPCORD_BRIEF.md`; it asks
+  for a phased quotation with a feasibility study first. The roadmap carries MCU gates next to the
+  SoC ones with exit criteria (`docs/hardware/EVT_DVT_PVT_ROADMAP.md`), and `docs/hardware/BLUEPRINT.md`
+  says at the top which documents belong to which route.
+- **This decision does not choose the route.** The SoC route and its documents stay as they are. The
+  founders choose after the feasibility study, and record the choice here.
+- **No supplier is chosen.** The brief is addressed to the design house we spoke to because it asked
+  for one; sending it, and any contract, is the founders' act.
+- **No SpO2 in any hardware requirement**, on either route: the optical sensor is for heart rate only
+  (D-144, the non-medical track). The bench part that can read SpO2 stays a bench part, labelled
+  "heart rate only in IRA CARE".
+- The design house's rough figure is recorded as an **estimate, not a quotation**; every other number
+  in the new documents is measured in this repository, read from a named source, or marked estimate.
+
+**Why.** The design house can quote for what it builds; a brief in its terms gets a real number and a
+feasibility answer sooner than an SoC specification it cannot build. The MCU route also fits the
+non-medical track and the cloud-first architecture: the watch does less, the tested server does the
+rest, and the pilot can start on bought Android watches whichever route is chosen. Writing both routes
+down costs nothing and keeps the choice honest.
+
+**Where.** `docs/hardware/MCU_ROUTE.md`, `docs/hardware/RIPCORD_BRIEF.md`,
+`docs/hardware/EVT_DVT_PVT_ROADMAP.md`, `docs/hardware/BLUEPRINT.md`, `docs/hardware/BENCH_PROTOTYPE.md`,
+`docs/hardware/REFERENCE_WATCH_PROBE.md`, `docs/hardware/ODM_SPECIFICATION.md`, `docs/os/ARCHITECTURE.md`.

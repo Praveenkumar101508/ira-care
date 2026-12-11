@@ -37,7 +37,7 @@ writing, **to be checked against the live listing before ordering** (variants an
 | 2 | **ST LSM6DSOX** 6-axis IMU on a breakout with 3.3 V I2C, e.g. Adafruit LSM6DSOX 6 DoF (Adafruit 4438); alternative SparkFun Qwiic LSM6DSO | accelerometer (±16 g) and gyroscope (±2000 °/s) at 104 Hz; the firmware keeps one row per 20 ms for the 50 Hz model | 1 (+1 spare) | The Pi Hut; Pimoroni; Cool Components | |
 | 3 | **SIMCom A7670E** LTE Cat-1 module on a carrier board with a UART header and antenna, e.g. Waveshare A7670E Cat-1 board or HAT | sends the alerts over the mobile network; LTE Cat-1 bands listed by SIMCom for the A7670E include B1, B3, B7, B8 and B20, which cover the UK networks (confirm on SIMCom's current datasheet) | 1 | The Pi Hut (Waveshare range); Mouser UK (SIMCom modules); RS Components | |
 | 4 | **A UK data SIM** (nano), any network with LTE, a small monthly data allowance | the modem's connection; the test sends a few kilobytes a day | 1 | a UK mobile network's IoT or pay-as-you-go data SIM (owner's choice) | |
-| 5 | **PPG sensor: Maxim MAX30101 with the MAX32664 hub**, e.g. SparkFun Pulse Oximeter and Heart Rate Sensor (SEN-15219) | heart rate and SpO2 *at the bench only*, to learn the signal path; **not in the firmware yet** and not part of the TRL 3 pass | 1 | Cool Components; The Pi Hut; Mouser UK | |
+| 5 | **PPG sensor: Maxim MAX30101 with the MAX32664 hub**, e.g. SparkFun Pulse Oximeter and Heart Rate Sensor (SEN-15219) | heart rate *at the bench only*, to learn the signal path; the part can also read SpO2, which IRA CARE does not use: **heart rate only in IRA CARE** (D-144); **not in the firmware yet** and not part of the TRL 3 pass | 1 | Cool Components; The Pi Hut; Mouser UK | |
 | 6 | **Lithium-polymer cell, 3.7 V, about 1,200 mAh, with protection circuit** (e.g. Adafruit 258) and a **USB charger board** (e.g. Adafruit Micro-Lipo) | untethered wear for the daily-activity trials | 1 each | The Pi Hut; Pimoroni | |
 | 7 | **5 V boost or a USB power bank with at least 2 A output** | the A7670E draws short current peaks of up to about 2 A while transmitting; the cell alone through the dev board's regulator is not enough (confirm the peak on SIMCom's datasheet) | 1 | any UK electronics retailer | |
 | 8 | **SOS button**: a large momentary push button, 12 to 16 mm, normally open | the Help button (long press, 2 s) and "I'm OK" (short press during a fall check) | 1 | The Pi Hut; Pimoroni; RS Components | |
@@ -170,5 +170,6 @@ All host tests run with AddressSanitizer and UndefinedBehaviorSanitizer.
 
 - Battery life, size, water resistance, radio performance in a watch case, or any watch-form
   ergonomics.
-- Heart rate, SpO2, voice in or out (parts listed, firmware not written).
+- Heart rate, voice in or out (parts listed, firmware not written). SpO2 is not a requirement on any
+  route: heart rate only in IRA CARE (D-144).
 - Anything about older people: the TRL 3 falls are simulated onto a mat with a dummy.

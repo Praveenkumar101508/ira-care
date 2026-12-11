@@ -15,6 +15,24 @@ model), `COMPONENTS.md` (candidate parts), `SENSOR_HAL.md` (the sensor contract)
 blue PDFs, are listed in [`blueprint/README.md`](blueprint/README.md); `viewer_blueprint.html`
 shows the same watch as a 3D line drawing.
 
+## Two routes to the watch
+
+Since 11 December 2026 there are two hardware routes, and the founders choose between them
+(D-145 in `docs/DECISIONS.md`); neither is deleted by the other.
+
+- **The SoC route**, this document: a smartwatch-class system-on-chip running our own Android
+  (AOSP) image, with a full display and speech recognition on the watch. Its documents are this
+  blueprint, `COMPONENTS.md`, `SENSOR_HAL.md`, `ODM_SPECIFICATION.md`, `QUALCOMM_ENGAGEMENT.md`,
+  the SoC gates in `EVT_DVT_PVT_ROADMAP.md`, and `docs/os/ARCHITECTURE.md`.
+- **The MCU route**: a microcontroller watch with the voice and the rules in our cloud, which a
+  microcontroller design house can build. Its documents are `MCU_ROUTE.md`, `RIPCORD_BRIEF.md`,
+  the MCU gates in `EVT_DVT_PVT_ROADMAP.md`, and the bench that already runs the fall model on
+  an ESP32-S3, `BENCH_PROTOTYPE.md`.
+
+Both routes share the sensors, the radios, the Help button, the battery, the certification
+roadmap in section 8 and the server. On both, the optical sensor is for heart rate only: no
+hardware requirement asks for blood oxygen (D-144, the non-medical track).
+
 ## 1. Who wears it, and where
 
 An older adult who lives alone, at home and about, 24 hours a day, including in bed, at the
@@ -27,8 +45,8 @@ suspected fall, no answer together with no movement, a heart rate outside the ra
 set, a carer's visit that did not happen.
 
 The intended purpose of the whole service is written in `docs/compliance/INTENDED_PURPOSE.md`
-(a draft for a qualified reviewer). That document is what decides, in section 9 below, whether
-the watch is a consumer product or a medical device.
+(a draft for a qualified reviewer). The founders chose the non-medical track (D-144); section 8.8 says what the
+medical-device route would be if a medical purpose were ever claimed.
 
 ![Block diagram](block_diagram.svg)
 

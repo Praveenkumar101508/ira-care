@@ -36,7 +36,7 @@ organisations and families, not as a general consumer watch.
 | PMIC | Qualcomm PMW5100 | Fuel gauge; haptics driver; charge from the dock |
 | eSIM | Infineon OC1230 | GSMA SGP.22 v3; remote provisioning |
 | Motion | Bosch BMI270 | ±8 g at 50 Hz with FIFO; the bench criteria in `SENSOR_EVALUATION_PLAN.md` |
-| Optical HR | ams OSRAM AS7058 | Contact detection exposed as off-body; honest accuracy flags |
+| Optical HR | ams OSRAM AS7058 | Contact detection exposed as off-body; honest accuracy flags; heart rate only, no SpO2 (D-144) |
 | Barometer, skin temp | BMP585, TMP117 | Optional at EVT; footprints reserved |
 | Display | 1.39–1.43 inch round AMOLED, 466 × 466, touch | Readable at arm's length; always-on mode |
 | Battery | About 410 mAh curved Li-Po | UN 38.3 and IEC 62133-2 certified cell |
