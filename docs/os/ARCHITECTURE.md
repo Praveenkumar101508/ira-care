@@ -3,6 +3,11 @@
 Register items E1 (what is app, launcher, system image, firmware and production OS) and the
 architecture half of E6. Written 25 November 2026.
 
+This page describes the **SoC route** (our own Android image on a smartwatch-class chip). The
+microcontroller route, where the watch runs firmware and the voice and the rules run in our cloud,
+has no OS image at all: `docs/hardware/MCU_ROUTE.md`. The two routes and their documents are listed
+at the top of `docs/hardware/BLUEPRINT.md`.
+
 **Nothing on this page has been built into an image, booted, or run on a device.** IRA has a
 watch app that CI builds in two flavours, and, from this change, an AOSP product layer for a
 Cuttlefish virtual device (`os/`) that has never been built because no build host with the

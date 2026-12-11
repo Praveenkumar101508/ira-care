@@ -101,7 +101,7 @@ required row passed; a test not run is not a pass.
 | 7 | Auto-start after reboot | the probe started after the last boot | yes | monitoring must resume after a restart without anyone opening the app |
 | 8 | Background survival | 8 h of heartbeats with no gap over 5 minutes, unplugged, screen off | yes | IRA CARE runs as a foreground service all day |
 | 9 | Heart rate exposed to apps | readings above zero when worn | recorded, not required for the pilot | wellbeing trend only; never a fall or emergency signal |
-| 10 | SpO2 exposed to apps | any type found | recorded only | not used by IRA CARE today |
+| 10 | SpO2 exposed to apps | any type found | recorded only | not used by IRA CARE, and not a requirement on any hardware route: heart rate only (D-144) |
 | 11 | Battery over the 8 h test | recorded by hand | recorded; the pilot protocol sets the daily-charge rule | a watch that cannot last a waking day fails the pilot's charging-compliance aim in practice |
 
 A watch that passes is acceptable **for the pilot's technical needs**; it says nothing about
