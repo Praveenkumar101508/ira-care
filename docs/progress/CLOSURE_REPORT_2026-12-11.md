@@ -81,9 +81,9 @@ No other defect was reproduced. That is a statement about what was checked, list
 | Readiness and governance (`tests/readiness`) | 1148 | 0 | 39 | | after one fix (dataset name) |
 | Dashboard (vitest, 31 files) + `tsc --noEmit` | 217 | 0 | 0 | | includes 11 new tests |
 | Family app (jest, 29 suites) | 146 | 0 | 0 | | one worker did not exit cleanly after the run |
-| Watch Kotlin unit tests and both flavours | | | | **not run here** | no Android SDK; PR 304's native checks are the evidence for the two Kotlin edits |
-| Container image builds and scans | | | | not run here | PR 304's deployment checks |
-| Emulator and browser journeys, iOS simulator | | | | not run here | PR 304's workflows |
+| Watch Kotlin unit tests and both flavours | CI: **passed** (`Watch app (Wear OS and AOSP)`, head `a835fd1`) | | | not run in the container (no Android SDK) | the two Kotlin edits of D-152 compile and their tests pass |
+| Container image builds and scans | CI: **passed** (`Container images build`, amd64 and arm64; both deployment-guide runs) | | | not run in the container | |
+| Emulator and browser journeys, iOS simulator | CI: **passed** (AOSP, Wear OS and Wear OS simulated-sensor emulator journeys; family app on the phone emulator; iOS simulator build; backend unit and database jobs; dashboard; family app; gitleaks; readiness truth; dataset provenance) | CI: 1 (`phone-emulator-android15`) | | | the one failure was Maven Central answering HTTP 429 (rate limit) to the runner during Gradle dependency resolution, three attempts; the same family-app build passed in two other jobs of the same run, and this pull request changes nothing under `mobile/` (section 22) |
 | `open_items.py --check`, `check_docs_truth.py`, `reconcile_requirements.py --check`, `licence_check.py`, `check_advisory_gate.py`, `check_dependency_gates.py`, `reconcile_locks.py --check`, `check_staged_files.py --all` (2763 files) | all pass | | | | |
 | `pip-audit` (both locks), `npm audit` (dashboard 0; family app 37 dev-tooling advisories, none shipped) | | | | | section 2 of the assurance record |
 
@@ -208,6 +208,14 @@ CI results for the watch, images, emulators and simulators are the check runs of
 | Custom hardware development | **DEFER** | investment; Phases 1 to 3 first |
 
 ## 22. What was not done, and why
+
+**CI incident on head `a835fd1`.** 22 of 23 checks passed. `phone-emulator-android15` failed because Maven Central returned
+HTTP 429 to the runner while several Gradle jobs resolved dependencies at once; the identical build passed in
+`phone-emulator` and `Family app Android build` in the same run. The session's GitHub App token has no `actions: write`
+permission, so the one permitted re-run of the failed job was refused (HTTP 403 on both re-run endpoints). Rather than
+push an empty commit, which the repository forbids, this report was completed with the CI outcomes above and pushed as a
+real change; the checks run again on that head. If the rate limit recurs, the founder can re-run the failed job from the
+Actions tab, which costs nothing.
 
 Watch Gradle, image builds and emulator journeys were not run in the container (no Android SDK, no staging stack);
 CI runs them. One backend test fails for want of DNS here. The phone guide, endurance tests and notification trial are
