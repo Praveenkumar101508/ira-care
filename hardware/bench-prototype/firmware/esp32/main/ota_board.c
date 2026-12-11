@@ -18,6 +18,7 @@
 
 #include "board.h"
 #include "ira_ota.h"
+#include "ira_ppg_max32664.h"   /* ira_cclk_to_iso: the modem's clock for the manifest's expiry */
 
 #define OTA_CHECK_MS (60 * 60 * 1000)
 
