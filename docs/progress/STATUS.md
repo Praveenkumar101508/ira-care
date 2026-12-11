@@ -3,6 +3,13 @@
 Updated at the start and end of every phase. If a session ends, this file and `NEXT.md`
 say where it stopped.
 
+**11 December 2026 (bench firmware, D-147):** the ESP32-S3 bench prototype records and plays audio (16 kHz PCM WAV to
+`/devices/me/listen`, IRA's voice from `/devices/me/speech`, beeps when the network or the server fails), reads heart rate
+from the MAX32664 hub with the SpO2 bytes never parsed, and has a release profile with Secure Boot V2, flash encryption,
+anti-rollback, encrypted NVS and no console, built in CI for both profiles. Proved by compiling and by host tests under the
+sanitizers (audio 77, heart rate 38, updates 56, release profile 31 checks); nothing has run on hardware, no eFuse is burnt,
+and the manifest verifier on the device is an open decision (Ed25519 is not in ESP-IDF).
+
 **11 December 2026:** the care server can turn a short recording into words for a watch with no recogniser of its own
 (`POST /devices/me/listen`, `care/listen.py`, D-146): the recogniser IRA already runs, audio in memory only, the words handed
 to the same code as typed words, off until the operator sets `IRA_CARE_LISTEN=1`. The microcontroller route and the

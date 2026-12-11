@@ -1,5 +1,10 @@
 # IRA CARE: next step
 
+**11 December 2026, the bench firmware (D-147):** audio, heart rate and the release profile are written and host-tested;
+nothing has run on parts. Next for the owner: the parts in `docs/hardware/BENCH_PROTOTYPE.md` rows 5, 10 and 11, then
+`docs/hardware/TRL3_TEST_PROTOCOL.md` section 7; the decision on the device's manifest verifier (libsodium component, or a
+second P-256 signature on the server); the eFuse step, which only the owner takes.
+
 **10 December 2026, the track:** the founders chose the non-medical track (D-144). `docs/compliance/BORDERLINE_FEATURES.md`
 lists the features for the founders to decide with the regulatory adviser; `docs/compliance/AI_REGULATION.md` lists what
 AI regulation applies, with every unread statement marked [TO CONFIRM]. Pilot builds say "Trial, not for sale"

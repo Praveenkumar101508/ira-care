@@ -136,3 +136,44 @@ Filed under `docs/evidence/hardware/trl3_<route>_<date>/`:
 
 Once a passing run is filed, the TRL assessment (`docs/trl/TRL_ASSESSMENT.md`) moves the
 hardware row to TRL 3 citing that folder, and not before.
+
+## 7. After TRL 3: audio, heart rate and the release profile (route B, owner's steps)
+
+Written 11 December 2026. The firmware for the microphone, the amplifier, the heart-rate hub and
+signed updates exists and passes its host tests (`BENCH_PROTOTYPE.md` section 5), and **none of it has
+run on hardware**. These steps are not part of the TRL 3 pass; they are the next bench steps once the
+parts in rows 5, 10 and 11 arrive. The development profile is used throughout.
+
+| Step | What | Pass | Marked BENCH-CHECK in the code |
+| --- | --- | --- | --- |
+| 7.1 | Wire the microphone, amplifier and hub as `BENCH_PROTOTYPE.md` section 3 shows; power on | `event,audio,ok` and `event,hr,ok` in the log (`event,hr,missing` means the hub did not reach application mode: check RSTN/MFIO and the 1 s boot wait) | hub reset timings; the I2S pins |
+| 7.2 | Set the modem's UART to 921600 baud on both sides (`AT+IPR=921600`, then `baud_rate` in `main.c`) | the `event,modem,0` line still appears | the module's HTTPDATA size limit at a 480 KB body |
+| 7.3 | **Talk round trip:** on a test server with `IRA_CARE_LISTEN=1`, hold Talk, say "hello", release | `event,listen,<s>,modem=0,status=200`, then `event,speech,ok,…` and IRA's line from the speaker. Record the seconds from release to the first word | custom headers on a binary POST; the chunked HTTPREAD of a WAV |
+| 7.4 | **Nothing heard:** hold Talk in silence for 2 s | status 200 and six beeps; no line spoken | — |
+| 7.5 | **Server down:** point the firmware at a wrong port, hold Talk | five beeps within the modem's timeout; **the SOS button still buzzes at once** (press it during the wait) | — |
+| 7.6 | **No network:** antenna off, hold Talk | four beeps; the help and fall buzzer patterns unchanged | — |
+| 7.7 | **Heart rate:** finger on the sensor for 2 minutes | `event,hr_send,bpm=…,conf=…,modem=0,status=200` once a minute with a plausible rate; the dashboard's vitals show `heart_rate` only; the log never contains an SpO2 figure (`grep -i spo2` on the log is empty) | the hub command values |
+| 7.8 | **Update check:** leave the device an hour, or shorten `OTA_CHECK_MS` for the bench | `event,ota_check,status=200,result=2` (2 = no verifier: the check fails closed and nothing downloads) or `status=204`-style "no update" from the server | the modem's clock for the manifest's expiry |
+
+**The release profile and the eFuses (owner only, irreversible).** `sdkconfig.release` is built in CI
+and never flashed. Flashing a board with it burns, on first boot, the secure-boot key digest and the
+flash-encryption key into the chip's one-time eFuses: that board then runs only images signed with
+that key, and its flash can no longer be read or rewritten in clear. Before the owner does this, on
+one sacrificial dev board, not the bench unit:
+
+1. make the real signing key as `docs/security/SIGNING_KEYS.md` says (founder-controlled machine,
+   two encrypted offline copies, fingerprint in the key register);
+2. build the release profile with that key, `idf.py build` only;
+3. read Espressif's Secure Boot V2 and Flash Encryption guides for ESP-IDF 5.2 **at the source**
+   (not read from the build environment, so the exact flashing commands are not written here);
+   they describe `idf.py bootloader` plus `espefuse.py` for the key digest, and `idf.py
+   encrypted-flash` afterwards;
+4. record the board's serial, the key fingerprint and the date in the key register, and file the
+   console-free boot as evidence (the board must print nothing on USB).
+
+Until that day, every board in this repository's evidence is a development-profile board.
+
+**What stays untested until the steps above are run:** every number for audio and heart rate; the
+hub's protocol as written from the user guide; the module's limits on body size and response
+buffer; the real clock; and the manifest verifier, which does not exist on the device yet
+(`MCU_ROUTE.md` section 6).

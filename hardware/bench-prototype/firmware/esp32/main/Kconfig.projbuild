@@ -32,6 +32,38 @@ config IRA_PIN_BUTTON
 config IRA_PIN_BUZZER
     int "Buzzer pin"
     default 5
+config IRA_PIN_TALK
+    int "Talk button pin (to ground while held; records up to 15 s)"
+    default 6
+config IRA_PIN_MIC_BCLK
+    int "I2S microphone BCLK pin (SPH0645)"
+    default 15
+config IRA_PIN_MIC_LRCL
+    int "I2S microphone LRCL (word select) pin"
+    default 16
+config IRA_PIN_MIC_DOUT
+    int "I2S microphone DOUT pin (data into the ESP32-S3)"
+    default 7
+config IRA_PIN_AMP_BCLK
+    int "I2S amplifier BCLK pin (MAX98357A)"
+    default 12
+config IRA_PIN_AMP_LRC
+    int "I2S amplifier LRC (word select) pin"
+    default 13
+config IRA_PIN_AMP_DIN
+    int "I2S amplifier DIN pin (data out of the ESP32-S3)"
+    default 14
+config IRA_PIN_HUB_RSTN
+    int "MAX32664 hub RSTN pin"
+    default 10
+config IRA_PIN_HUB_MFIO
+    int "MAX32664 hub MFIO pin"
+    default 11
+config IRA_HR_UPLOAD_S
+    int "Seconds between heart-rate uploads (the watch's reading_upload_interval_s default is 60)"
+    default 60
+    range 10 3600
+
 config IRA_STREAM_IMU
     bool "Print every 50 Hz IMU row on the USB serial port (for the TRL 3 logs)"
     default y

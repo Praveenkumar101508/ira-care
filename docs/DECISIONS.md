@@ -3090,3 +3090,60 @@ path over the modem (`docs/hardware/MCU_ROUTE.md` section 4); any change to the 
 `docs/compliance/CLINICAL_SAFETY_CASE.md` (H23, H24), `docs/security/THREAT_MODEL.md` (T44),
 `docs/security/LICENCES.md`, `docs/ai/speech/RESULTS.md`, `docs/hardware/MCU_ROUTE.md`,
 `docs/design/WATCH_DASHBOARD_PARITY.md`, `docs/ai/MODEL_WEIGHTS.md`.
+
+## D-147 The bench firmware records and plays audio, reads heart rate only, and configures secure boot, flash encryption and signed updates; nothing is burnt and the manifest verifier is left open (11 December 2026)
+
+**Context.** The MCU route (D-145) puts speech recognition in the cloud (D-146) and asks the watch
+for audio in and out, heart rate from the optical sensor (heart rate only, D-144) and the PSTI
+controls in `MCU_ROUTE.md` section 6. The bench firmware had the motion, model, button and alert
+path and none of these. No parts beyond the IMU and modem are wired, so everything is proved by
+compiling in CI and by host tests under the sanitizers.
+
+**Decision.**
+- **Audio** (`core/ira_audio.c`, `esp32/main/audio_board.c`): I2S capture to 16 kHz mono 16-bit
+  PCM with the 15-second limit held by the buffer itself, so a recording can never be over the
+  server's cap; the WAV goes to `POST /devices/me/listen?context=talk`; the answer's sentences are
+  spoken through `/devices/me/speech`; when the modem or the server fails, or nothing was heard,
+  a beep pattern replaces IRA's line (4, 5 or 6 beeps). A fall or help pattern starts the buzzer
+  and the beeps at once, before anything is sent: the help and fall lines never wait for the network.
+  No codec: the server accepts PCM WAV only.
+- **Heart rate** (`core/ira_ppg_max32664.c`, `esp32/main/hr_board.c`): the MAX32664 hub's report is
+  parsed for heart rate, confidence and contact; **bytes 3 and 4, the SpO2 estimate, are never read**,
+  the reading struct has no field for them, and the tests check the same reading comes out whatever
+  those bytes hold. A reading is sent the way the watch sends heart rate (`POST /devices/me/report`,
+  `kind: heart_rate`), once a minute, only with contact, confidence at least 50 and a rate between
+  30 and 220 bpm. The thresholds are a bench starting point, marked BENCH-CHECK.
+- **Security**, with ESP-IDF's own features and no new library: a release profile
+  (`esp32/sdkconfig.release`) with Secure Boot V2 (RSA-3072, signed binaries), flash encryption in
+  release mode, secure download mode only, anti-rollback, encrypted NVS for the device token, no
+  console, no logs, JTAG off; the development profile is unchanged apart from the two-slot partition
+  table both share. CI builds both profiles, signing the release image with a throwaway key made in
+  the runner and deleted. **Nothing is flashed and no eFuse is burnt**: that is the owner's
+  irreversible step, written up in `TRL3_TEST_PROTOCOL.md` section 7. **Never commit a real signing
+  key**; `SIGNING_KEYS.md` has the new rows.
+- **Signed updates** (`core/ira_ota.c`, `esp32/main/ota_board.c`): the watch's manifest rules on the
+  device (exact bytes to the verifier, device id, expiry, never a lower rollback index, size, https,
+  SHA-256 as the image downloads), then ESP-IDF's own image signature and anti-rollback checks.
+  **The manifest verifier is not wired**: the server signs with Ed25519, which ESP-IDF's mbedTLS does
+  not provide. The device therefore fails closed (result "no verifier", nothing downloaded or
+  applied). The choice between libsodium from the component registry (a dependency outside ESP-IDF)
+  and a second P-256 signature on the server is the owner's; neither is made here.
+- **Stop-and-ask items, recorded and not acted on:** the libsodium dependency; burning eFuses;
+  buying parts; the UART rate change on the module (`AT+IPR`, a setting written to the module).
+
+**Why.** The microcontroller route is only credible if the bench firmware can do what the brief
+asks, and host tests under AddressSanitizer and UndefinedBehaviorSanitizer are the strongest
+evidence available without parts. Holding the 15-second cap in the buffer, parsing no SpO2 and
+failing closed without a verifier are rules the code enforces rather than rules a reviewer must
+remember. The eFuse step is irreversible, so it is written down and left to the owner.
+
+**Evidence.** Host tests: audio 77 of 77, heart rate 38 of 38, updates 56 of 56, release profile
+31 of 31 checks, with the earlier five suites unchanged (9 of 9 suites). ESP32-S3 build for both
+profiles: CI. Nothing has run on a sensor, a microphone, an amplifier or a modem.
+
+**Where.** `hardware/bench-prototype/firmware/core/ira_audio.c`, `ira_ppg_max32664.c`, `ira_sha256.c`,
+`ira_ota.c`, `ira_modem_a76xx.c`; `firmware/esp32/main/audio_board.c`, `hr_board.c`, `ota_board.c`,
+`board.h`, `main.c`, `Kconfig.projbuild`; `firmware/esp32/sdkconfig.release`, `partitions.csv`;
+`hardware/bench-prototype/tests/test_audio.c`, `test_ppg.c`, `test_ota.c`, `test_release_profile.c`;
+`.github/workflows/hardware-checks.yml`; `docs/hardware/BENCH_PROTOTYPE.md`, `TRL3_TEST_PROTOCOL.md`,
+`MCU_ROUTE.md`; `docs/security/SIGNING_KEYS.md`.

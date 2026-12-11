@@ -2,10 +2,14 @@
 #
 #   host-tests     the firmware core on the runner, with AddressSanitizer and UBSan: the fall model
 #                  against TensorFlow Lite, the watch's detection scenarios, the modem's AT
-#                  conversation against a scripted fake module, the IMU driver, the device end to end;
+#                  conversation against a scripted fake module, the IMU driver, the device end to end,
+#                  audio framing and the 15-second cap, the heart-rate hub parser (no SpO2), the signed
+#                  update manifest against a test key, and the release profile read from sdkconfig;
 #   model-export   the C weights still match the watch's shipped model (a change to the model on the
 #                  watch must be exported again, never left behind);
-#   esp32-build    the firmware compiles for the ESP32-S3 with ESP-IDF in Espressif's own image;
+#   esp32-build    the firmware compiles for the ESP32-S3 with ESP-IDF in Espressif's own image, in the
+#                  development profile and in the release profile (secure boot, flash encryption, no
+#                  console) signed with a throwaway key made in the runner; nothing is flashed;
 #   probe-app      the route A sensor probe (hardware/reference-probe, Android 8.1 and later) builds,
 #                  its unit tests pass, and its debug APK is kept as an artifact to side-load.
 # No hardware is needed for any of it; the bench run itself is docs/hardware/TRL3_TEST_PROTOCOL.md.
@@ -51,20 +55,64 @@ jobs:
           python -I hardware/bench-prototype/tools/export_fall_model.py --check
 
   esp32-build:
-    name: Bench firmware builds for the ESP32-S3
+    name: Bench firmware builds for the ESP32-S3 (${{ matrix.profile }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     container: espressif/idf:v5.2.2
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [development, release]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # The release profile signs the image (Secure Boot V2). The key it needs is generated here for
+      # this run only and thrown away with the runner: it is never the real key, which the owner
+      # keeps as docs/security/SIGNING_KEYS.md says, and never a file in the repository (*.pem is
+      # ignored). Nothing is flashed, so no eFuse is touched.
+      - name: Throwaway signing key for the release build
+        if: matrix.profile == 'release'
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          cd hardware/bench-prototype/firmware/esp32
+          espsecure.py generate_signing_key --version 2 --scheme rsa3072 secure_boot_signing_key.pem
+          git check-ignore -q secure_boot_signing_key.pem
       - name: idf.py build
         shell: bash
         run: |
           . "$IDF_PATH/export.sh"
           cd hardware/bench-prototype/firmware/esp32
-          idf.py set-target esp32s3
+          if [ "${{ matrix.profile }}" = release ]; then
+            idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.release" set-target esp32s3
+          else
+            idf.py set-target esp32s3
+          fi
           idf.py build
           python "$IDF_PATH/tools/idf_size.py" build/ira_bench_prototype.map | tail -20
+      - name: The release build is signed, has no console and the key is not in the tree
+        if: matrix.profile == 'release'
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          cd hardware/bench-prototype/firmware/esp32
+          grep -q '^CONFIG_SECURE_BOOT_V2_ENABLED=y' sdkconfig
+          grep -q '^CONFIG_SECURE_FLASH_ENC_ENABLED=y' sdkconfig
+          grep -q '^CONFIG_SECURE_FLASH_ENCRYPTION_MODE_RELEASE=y' sdkconfig
+          grep -q '^CONFIG_BOOTLOADER_APP_ANTI_ROLLBACK=y' sdkconfig
+          grep -q '^CONFIG_NVS_ENCRYPTION=y' sdkconfig
+          grep -q '^CONFIG_ESP_CONSOLE_NONE=y' sdkconfig
+          ! grep -q '^CONFIG_SECURE_BOOT_ALLOW_JTAG=y' sdkconfig
+          espsecure.py verify_signature --version 2 --keyfile secure_boot_signing_key.pem build/ira_bench_prototype.bin
+          rm -f secure_boot_signing_key.pem
+          test -z "$(git status --porcelain -- . | grep -v '^?? build/')"
+      - name: The development build keeps the console and burns nothing
+        if: matrix.profile == 'development'
+        shell: bash
+        run: |
+          cd hardware/bench-prototype/firmware/esp32
+          grep -q '^CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y' sdkconfig
+          ! grep -q '^CONFIG_SECURE_BOOT=y' sdkconfig
+          ! grep -q '^CONFIG_SECURE_FLASH_ENC_ENABLED=y' sdkconfig
 
   probe-app:
     name: Sensor probe app builds and its tests pass

@@ -1,0 +1,32 @@
+# The release profile for a device that leaves the bench (docs/hardware/MCU_ROUTE.md, section 6;
+# docs/security/SIGNING_KEYS.md). Applied on top of sdkconfig.defaults:
+#   idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.release" set-target esp32s3 build
+# The build only CONFIGURES secure boot and flash encryption. The eFuses burn on the first boot of a
+# board flashed with this profile, and that is the owner's step, on hardware, after the bench run
+# (TRL3_TEST_PROTOCOL.md). It cannot be undone, so no board is flashed with this profile by CI.
+#
+# Secure Boot V2 (RSA-3072, the scheme the ESP32-S3 supports). The signing key is a .pem file in this
+# directory, which .gitignore refuses: CI generates a throwaway key for its build, the owner keeps the
+# real one as SIGNING_KEYS.md says. Never commit a real signing key.
+CONFIG_SECURE_BOOT=y
+CONFIG_SECURE_BOOT_V2_ENABLED=y
+CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=y
+CONFIG_SECURE_BOOT_SIGNING_KEY="secure_boot_signing_key.pem"
+# Flash encryption in release mode: the key is generated on the chip and never readable; the UART
+# bootloader may neither encrypt nor decrypt. Only the secure download mode stays (recovery over a
+# signed, encrypted image), the plain ROM download mode is off.
+CONFIG_SECURE_FLASH_ENC_ENABLED=y
+CONFIG_SECURE_FLASH_ENCRYPTION_MODE_RELEASE=y
+CONFIG_SECURE_ENABLE_SECURE_ROM_DL_MODE=y
+# Anti-rollback: an image whose secure version is below the eFuse's never boots; a new image must
+# confirm itself (esp_ota_mark_app_valid_cancel_rollback) or the bootloader goes back.
+CONFIG_BOOTLOADER_APP_ANTI_ROLLBACK=y
+CONFIG_BOOTLOADER_APP_SECURE_VERSION=0
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+# The device token (the per-device credential from pairing) in encrypted NVS.
+CONFIG_NVS_ENCRYPTION=y
+# No console, no logs, no IMU stream: nothing on a wire a stranger can read. JTAG is disabled by
+# secure boot (CONFIG_SECURE_BOOT_ALLOW_JTAG stays off).
+CONFIG_ESP_CONSOLE_NONE=y
+CONFIG_LOG_DEFAULT_LEVEL_NONE=y
+CONFIG_IRA_STREAM_IMU=n
