@@ -87,6 +87,23 @@ DECLARED: dict[str, tuple[str, int, str]] = {
     # An empty dict is not the same as a disabled gate: the checks below still
     # run, and any package that acquires an advisory fails until it is declared
     # here with a reason.
+    #
+    # 11 December 2026: orjson, three advisories published after the 3 December
+    # audit (PYSEC-2026-4403 key-hash collision in loads(), -4405 released
+    # memoryview in loads(), -4406 nested-array overflow in dumps(); a fourth,
+    # -4404, affects 3.13.0 and not the locked 3.11.9). NO FIXED VERSION: the
+    # newest release on PyPI, 3.13.0, is affected by all four, so there is
+    # nothing to upgrade to. Where it comes from: langsmith (the tracing client)
+    # and langgraph's Postgres store, through langgraph-checkpoint-postgres.
+    # The care server (care/, worker/) does not import orjson and FastAPI here
+    # serialises with the standard library; langgraph is used only by the
+    # general IRA agents (agents/), not by any care route, and langsmith sends
+    # nothing unless tracing is configured (it is not, in deploy/). So no care
+    # request reaches these functions with an attacker's JSON. That is a
+    # reachability argument, not a fix: re-check on every orjson release and
+    # remove this entry the day a fixed version exists.
+    "orjson": ("3.11.9", 3, "no fixed release exists (3.13.0 is affected too); reached only through langsmith "
+               "tracing and langgraph's Postgres store, neither used by a care route; re-check each orjson release"),
 }
 
 #: Outside the lock, therefore outside this audit. Their advisory status is

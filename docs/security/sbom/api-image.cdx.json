@@ -552,7 +552,7 @@
       "version": "1.2.1"
     },
     {
-      "bom-ref": "pkg:pypi/filelock@4.2.4",
+      "bom-ref": "pkg:pypi/filelock@4.5.0",
       "copyright": "Copyright (c) 2025 Bern\u00e1t G\u00e1bor and contributors",
       "licenses": [
         {
@@ -570,9 +570,9 @@
           "value": "/usr/local/lib/python3.12/site-packages"
         }
       ],
-      "purl": "pkg:pypi/filelock@4.2.4",
+      "purl": "pkg:pypi/filelock@4.5.0",
       "type": "library",
-      "version": "4.2.4"
+      "version": "4.5.0"
     },
     {
       "bom-ref": "pkg:pypi/flatbuffers@25.12.19",
@@ -7748,7 +7748,7 @@
         "pkg:pypi/et-xmlfile@2.0.0",
         "pkg:pypi/fastapi@0.141.1",
         "pkg:pypi/faster-whisper@1.2.1",
-        "pkg:pypi/filelock@4.2.4",
+        "pkg:pypi/filelock@4.5.0",
         "pkg:pypi/flatbuffers@25.12.19",
         "pkg:pypi/fsspec@2026.7.0",
         "pkg:pypi/googleapis-common-protos@1.75.1",

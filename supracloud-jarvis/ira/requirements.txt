@@ -46,8 +46,10 @@ transformers==5.15.0            # P16-R2: pinned explicitly. Transitive via
                                  # 5.x and the disposition depends on the exact version, so it
                                  # must not float.
 scikit-learn==1.5.2             # Transitive dep of sentence-transformers — pinned to prevent silent upgrades
-filelock==4.2.4                 # Transitive via huggingface-hub and torch, pinned explicitly on
-                                 # 23 Oct 2026 for GHSA-v4x8-3wr5-3wq8 (high, fixed in 4.2.1). 4.0's
+filelock==4.5.0                 # Transitive via huggingface-hub and torch, pinned explicitly on
+                                 # 23 Oct 2026 for GHSA-v4x8-3wr5-3wq8 (high, fixed in 4.2.1) and raised
+                                 # to 4.5.0 on 11 Dec 2026: 4.2.4 carried 30 further advisories (CVE-2026-
+                                 # 1443xx, fixed in 4.2.12 and 4.3.0); 4.5.0 has none (pip-audit). 4.0's
                                  # one breaking change is SoftReadWriteLock, which neither uses.
 numpy==1.26.4
 torch==2.11.0+cpu ; sys_platform != "darwin"       # P16-R2: was 2.4.1+cpu, which had 23 advisories nobody could

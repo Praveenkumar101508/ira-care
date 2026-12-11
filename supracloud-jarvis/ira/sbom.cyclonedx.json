@@ -234,11 +234,11 @@
       "version": "6.0.11"
     },
     {
-      "bom-ref": "pkg:pypi/filelock@4.2.4",
+      "bom-ref": "pkg:pypi/filelock@4.5.0",
       "name": "filelock",
-      "purl": "pkg:pypi/filelock@4.2.4",
+      "purl": "pkg:pypi/filelock@4.5.0",
       "type": "library",
-      "version": "4.2.4"
+      "version": "4.5.0"
     },
     {
       "bom-ref": "pkg:pypi/flatbuffers@25.12.19",
@@ -1322,7 +1322,7 @@
       "ref": "pkg:pypi/feedparser@6.0.11"
     },
     {
-      "ref": "pkg:pypi/filelock@4.2.4"
+      "ref": "pkg:pypi/filelock@4.5.0"
     },
     {
       "ref": "pkg:pypi/flatbuffers@25.12.19"

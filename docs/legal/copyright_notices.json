@@ -2835,7 +2835,7 @@
       "Copyright (C) 2002-2008 Mark Pilgrim",
       "Copyright (C) 2004-2008 Mark Pilgrim. All rights reserved."
     ],
-    "filelock@4.2.4": [
+    "filelock@4.5.0": [
       "Copyright (c) 2025 Bernát Gábor and contributors"
     ],
     "flatbuffers@25.12.19": [
