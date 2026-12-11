@@ -31,7 +31,9 @@ MANUAL = {"emulator.yml": 80, "ios-simulator.yml": 150, "phone-emulator.yml": 60
           "dataset-provenance.yml": 30, "watch-device-test.yml": 340, "fall-umafall.yml": 40, "boot-animation.yml": 45,
           "os-layer.yml": 60,
           # judge-capacity.yml: 90, two model downloads (about 15 GB) and two load runs on a standard runner.
-          "judge-capacity.yml": 90}
+          "judge-capacity.yml": 90,
+          # notification-trial.yml: 15, a handful of texts and a 90-second delivery check; off unless a repository variable says so.
+          "notification-trial.yml": 15}
 PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
 
 

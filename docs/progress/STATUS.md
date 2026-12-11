@@ -3,6 +3,20 @@
 Updated at the start and end of every phase. If a session ends, this file and `NEXT.md`
 say where it stopped.
 
+**11 December 2026 (final completion programme, D-149 to D-153):** every engineering, documentation and
+validation-preparation task that could be finished without a founder, a device, spend or an approval is done and
+reported in `CLOSURE_REPORT_2026-12-11.md`. The heart-rate pilot lock fails safe and reaches the containers (D-149); a
+bounded, off-by-default notification trial exists (D-150); endurance is three tests judged separately (D-151); the
+Samsung sensor SDK facts, code corrections and restricted private build are recorded without accepting any terms
+(D-152); the overview never says "All well" for a person the system cannot vouch for (D-153, found by the usability
+audit). New: the Android-phone-first device guide (22 tests), the wearable compatibility matrix (no watch qualified),
+the three-band research proposal (analysis only), the specialist review pack, the signing readiness page, the security
+assurance record, the Ripcord roadmap inputs, the requirements reconciliation (120 outstanding rows classified; none
+moved) and the founder handover. Full backend suite 9906 passed, 1 environmental failure (no DNS here), 44 skipped of
+which 16 were cleared locally; dashboard 217 and family app 146 passed; watch and image checks are CI's. Verdicts in the
+closure report: engineering demonstration GO; founder device proof of concept CONDITIONAL GO; care-home demonstration
+CONDITIONAL GO; supervised pilot NO-GO; commercial deployment NO-GO; custom hardware DEFER.
+
 **11 December 2026 (audit reconciliation, D-148):** the independent audit of 11 December is reconciled against main in
 `AUDIT_RECONCILIATION_2026-12-11.md`: its findings on the heart-rate rule, the log-only notification providers, the
 uncompiled Samsung SDK build and the two check-in frequencies are confirmed; the seven remaining branches are

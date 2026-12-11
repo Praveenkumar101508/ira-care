@@ -40,6 +40,9 @@ object BloodOxygen {
     const val STATUS_MEASUREMENT_COMPLETED = 2
     const val STATUS_DEVICE_MOVING = -4
     const val STATUS_LOW_SIGNAL = -5
+    /** Samsung's own timeout status (read from a digest of Samsung's SDK guide, 11 December 2026; not yet
+     *  checked against the AAR). */
+    const val STATUS_TIMEOUT = -6
 
     const val NOTE = "A wellness reading, not for medical use."
 
@@ -56,6 +59,7 @@ object BloodOxygen {
             if (percent in 70..100) Spo2Result.Reading(percent, at) else Spo2Result.TryAgain("implausible")
         STATUS_DEVICE_MOVING -> Spo2Result.TryAgain("moving")
         STATUS_LOW_SIGNAL -> Spo2Result.TryAgain("low_signal")
+        STATUS_TIMEOUT -> Spo2Result.TryAgain("timeout")
         else -> if (status < 0) Spo2Result.TryAgain("status_$status") else null
     }
 

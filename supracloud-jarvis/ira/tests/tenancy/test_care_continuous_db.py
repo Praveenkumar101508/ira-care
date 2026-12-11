@@ -223,3 +223,47 @@ async def test_readings_record_their_source_and_a_watch_is_never_sample(client, 
     status = (await client.get(f"{C}/people/{p['id']}/status")).json()
     latest = [r for r in status["latest_readings"] if r["kind"] == "heart_rate"]
     assert latest and latest[0]["source"] == "simulator" and round(latest[0]["value"]) == 71
+
+
+# ── The pilot lock (D-148, D-149) against a real database ──────────────────────
+
+async def test_a_locked_heart_rate_rule_stops_the_rule_everywhere_and_keeps_the_stored_range(client, families, monkeypatch):
+    for name in ("IRA_CARE_DEPLOYMENT", "IRA_CARE_HEART_RATE_RULE", "IRA_CARE_HEART_RATE_RULE_DECISION"):
+        monkeypatch.delenv(name, raising=False)
+    fam = families["a"]
+    p = await _setup(client, fam)                       # a carer set 45-130 before the lock
+    jp, device = p["jp"], p["device"]
+    h = {"X-Device-Token": p["token"]}
+    assert (await client.get(f"{C}/devices/me", headers=h)).json()["readings"]["heart_rate_max"] == 130
+    monkeypatch.setenv("IRA_CARE_DEPLOYMENT", "pilot")                 # a pilot with nothing else set: locked
+    client.act_as(fam, "admin", "workspace_admin")
+    shown = (await client.get(f"{C}/people/{p['id']}/settings")).json()
+    assert shown["heart_rate_min"] is None and shown["heart_rate_max"] is None and shown["heart_rate_rule"] == "locked"
+    # The watch is told there is no range.
+    readings = (await client.get(f"{C}/devices/me", headers=h)).json()["readings"]
+    assert readings["heart_rate_min"] is None and readings["heart_rate_max"] is None
+    # A stored range triggers nothing, however far outside it the readings are.
+    night = dt.datetime(2026, 11, 21, 2, 0, tzinfo=UTC)
+    out = await repo.record_report(jp, device, _report([170, 175, 180], night, step_s=120))
+    assert "safety_check" not in out
+    alerts = (await client.get(f"{C}/alerts", params={"open_only": "false"})).json()["alerts"]
+    assert [a for a in alerts if a["kind"] == "heart_rate_outside_range"] == []
+    # A direct API request cannot set a range, by either bound, and gets the reason in words.
+    body = {k: v for k, v in shown.items() if k not in ("person_id", "tenant_id", "workspace_id", "set_by", "updated_at", "heart_rate_rule")}
+    for field, value in (("heart_rate_min", 50), ("heart_rate_max", 120)):
+        r = await client.put(f"{C}/people/{p['id']}/settings", json=dict(body, **{field: value}))
+        assert r.status_code == 422 and "locked" in r.text, (field, r.text)
+    # Saving the screen's own copy (no range) changes other settings and does not erase the stored range.
+    r = await client.put(f"{C}/people/{p['id']}/settings", json=dict(body, ack_wait_minutes=7))
+    assert r.status_code == 200 and r.json()["ack_wait_minutes"] == 7 and r.json()["heart_rate_min"] is None
+    async with workspace_connection(jp) as conn:
+        row = await conn.fetchrow("SELECT heart_rate_min, heart_rate_max FROM care_safety_settings WHERE person_id = $1", uuid.UUID(p["id"]))
+    assert (row["heart_rate_min"], row["heart_rate_max"]) == (45, 130)
+    # Help is unaffected by the lock.
+    r = await client.post(f"{C}/devices/me/help", headers=dict(h, **{"X-Idempotency-Key": "lock-help-0001"}), json={"via": "button"})
+    assert r.status_code == 201 and r.json()["kind"] == "help_requested", r.text
+    # Lifting the lock by a recorded decision restores today's behaviour, range included.
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", "carer")
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE_DECISION", "D-TEST")
+    again = (await client.get(f"{C}/people/{p['id']}/settings")).json()
+    assert (again["heart_rate_min"], again["heart_rate_max"]) == (45, 130) and "heart_rate_rule" not in again

@@ -101,6 +101,8 @@ export interface SafetySettings {
   ask_first_wait_s: number; heart_rate_confirm_readings: number; heart_rate_confirm_seconds: number;
   night_off_wrist_minutes: number; usual_wake_time: string; wake_grace_minutes: number; visit_late_minutes?: number; hydration_every_minutes?: number; reading_upload_interval_s?: number; follow_up_minutes?: number; follow_up_grace_minutes?: number;
   fall_detection_enabled: boolean; fall_countdown_s: number; fall_impact_g: number; fall_still_seconds: number; fall_still_threshold_g: number;
+  /** Present, and `locked`, only when the server's pilot build has switched the heart-rate rule off (D-149). */
+  heart_rate_rule?: 'locked';
 }
 export interface OpsStatus { monitoring_paused: boolean; stale_after_s: number; checked_at: string; jobs: Record<string, { last_run_at: string | null; age_s: number | null; stale: boolean }>;
   /** Alert messages still queued after five minutes, or reported failed in the last hour. */

@@ -1,0 +1,97 @@
+# A bounded notification trial (D-150, docs/ops/NOTIFICATION_TRIAL.md). Manual only, and OFF by default.
+#
+# Nothing here runs until the founder turns it on in repository settings (variable
+# IRA_NOTIFICATION_TRIAL_ENABLED = true) and presses "Run workflow". "dry-run" uses the log-only provider
+# and reserved numbers: it proves the gates and the ledger and can reach no phone. "real" sends at most
+# five fictional "TEST ONLY" texts to the founder-approved numbers in the repository secret
+# IRA_TRIAL_RECIPIENTS (a secret, because this repository and its logs are public), through the Twilio
+# account whose three settings the founder saved as secrets. It never places a call, never reads a care
+# record, refuses emergency numbers and any number not listed, and writes provider acceptance, delivery
+# status and human acknowledgement as three separate facts. Numbers print masked; no credential prints.
+# The separate watch-device-test.yml still refuses any messaging setting; this workflow does not touch it.
+name: notification trial (manual, off by default)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry-run (log only, reaches nobody) or real (sends the test texts)"
+        type: choice
+        options: ["dry-run", "real"]
+        default: "dry-run"
+      confirm:
+        description: "For real mode, type exactly: I AUTHORISE A REAL TEXT TO MY OWN TEST PHONES"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notification-trial
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  trial:
+    name: Notification trial
+    # Off by default: without the repository variable the job is skipped, not failed.
+    if: ${{ vars.IRA_NOTIFICATION_TRIAL_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # A GitHub Environment named notification-trial can require the founder's approval before this job starts.
+    environment: notification-trial
+    env:
+      MODE: ${{ inputs.mode }}
+      CONFIRM: ${{ inputs.confirm }}
+      IRA_CARE_TWILIO_ACCOUNT_SID: ${{ secrets.IRA_TRIAL_TWILIO_ACCOUNT_SID }}
+      IRA_CARE_TWILIO_AUTH_TOKEN: ${{ secrets.IRA_TRIAL_TWILIO_AUTH_TOKEN }}
+      IRA_CARE_TWILIO_FROM: ${{ secrets.IRA_TRIAL_TWILIO_FROM }}
+      TRIAL_RECIPIENTS: ${{ secrets.IRA_TRIAL_RECIPIENTS }}
+      TRIAL_AUTHORISED_BY: ${{ vars.IRA_TRIAL_AUTHORISED_BY }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install the one dependency
+        run: pip install -q httpx
+      - name: Check the authorisation (real mode only)
+        if: ${{ inputs.mode == 'real' }}
+        run: |
+          set -euo pipefail
+          [ "$CONFIRM" = "I AUTHORISE A REAL TEXT TO MY OWN TEST PHONES" ] || { echo "the confirmation phrase is wrong; nothing was sent"; exit 1; }
+          [ -n "${TRIAL_RECIPIENTS:-}" ] || { echo "the secret IRA_TRIAL_RECIPIENTS is not set"; exit 1; }
+          [ -n "${TRIAL_AUTHORISED_BY:-}" ] || { echo "the variable IRA_TRIAL_AUTHORISED_BY is not set"; exit 1; }
+          # The recipients are secrets: mask every number before anything can print one.
+          echo "$TRIAL_RECIPIENTS" | tr ',' '\n' | while read -r n; do [ -n "$n" ] && echo "::add-mask::$n"; done
+      - name: Run the trial
+        run: |
+          set -uo pipefail
+          if [ "$MODE" = "real" ]; then
+            export IRA_CARE_NOTIFICATION_TRIAL=authorised
+            export IRA_CARE_NOTIFICATION_TRIAL_AUTHORISED_BY="$TRIAL_AUTHORISED_BY"
+            export IRA_CARE_NOTIFICATION_TRIAL_RECIPIENTS="$TRIAL_RECIPIENTS"
+            export IRA_CARE_NOTIFICATION_TRIAL_UNTIL="$(date -u -d '+1 hour' '+%Y-%m-%dT%H:%M:%SZ')"
+            export IRA_CARE_NOTIFICATION_TRIAL_MAX_MESSAGES=3
+            export IRA_CARE_NOTIFICATION_TRIAL_MAX_RETRIES=1
+          else
+            unset IRA_CARE_TWILIO_ACCOUNT_SID IRA_CARE_TWILIO_AUTH_TOKEN IRA_CARE_TWILIO_FROM
+          fi
+          python3 scripts/ops/notification_trial.py --mode "$MODE" --out "$RUNNER_TEMP/report.json" | tee "$RUNNER_TEMP/summary.txt"
+          rc=${PIPESTATUS[0]}
+          {
+            echo "## Notification trial ($MODE)"
+            echo '```'
+            cat "$RUNNER_TEMP/summary.txt"
+            echo '```'
+            if [ "$MODE" = "real" ] && [ "$rc" = 0 ]; then
+              echo
+              echo "Human acknowledgement is **not recorded by this job**: ask each tester whether they saw the text,"
+              echo "then record yes or no, with the time, in docs/evidence/device/NOTIFICATION_TRIAL_RESULT.md."
+              echo "Until then the end-to-end result stays \"incomplete\"."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"

@@ -1,5 +1,7 @@
 # Things only the owner can do
 
+> **11 December 2026:** the consolidated, grouped list is now [`FOUNDER_HANDOVER.md`](FOUNDER_HANDOVER.md) (A zero cost, B consent or account, C specialist, D hardware, E funding, F deferred). This page keeps the detailed steps it points to; its section G says where each item went.
+
 Everything on this page needs Praveen's hands: the Galaxy Watch 4 on a wrist, the phone, an account, a
 secret or a payment. Nothing else waits for it. Each item says what to do, what to send back, and which
 piece of work it unblocks. Tick items off by editing this file in a pull request, or paste the results

@@ -52,6 +52,9 @@ FORBIDDEN_SUFFIXES = (
     ".safetensors", ".bin", ".pt", ".pth", ".ckpt", ".gguf", ".onnx", ".tflite", ".keras",
     # credentials
     ".env",
+    # a proprietary SDK library (the Samsung Health Sensor SDK is an .aar under Samsung's licence, never
+    # committed to this public repository) and built apps (an SDK-enabled APK is restricted, D-152)
+    ".aar", ".apk", ".aab",
 )
 
 #: Tracked files that match a forbidden pattern on purpose, and why.

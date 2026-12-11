@@ -3178,3 +3178,88 @@ is ignored, hidden and refused; the default path unchanged), `test_care_monitori
 `test_care_sos_rules.py`. Files: `care/continuous.py`, `care/monitoring.py`, `care/sos.py`, `care/reports.py`,
 `care/routes.py`; `deploy/.env.example`; `docs/compliance/BORDERLINE_FEATURES.md`, `PILOT_PROTOCOL.md`,
 `INTENDED_PURPOSE.md`, `CLINICAL_SAFETY_CASE.md` (H3).
+
+## D-149 The pilot lock on the heart-rate rule fails safe: a pilot starts locked, a typo locks, the lock reaches the containers, and the dashboard shows no range (11 December 2026)
+
+**Context.** The final completion programme asked that a pilot cannot accidentally start with the heart-rate rule
+enabled. Reading D-148 against the code and the deployment found three ways it could: `IRA_CARE_HEART_RATE_RULE`
+read only the exact word `locked`, so an unset or mistyped value in a pilot ran the rule; `deploy/docker-compose.yml`
+never forwarded the setting to the API or worker containers, so a value in `.env` had no effect; and a dashboard save
+of the other settings while locked wiped a stored range, while the form still offered range fields.
+
+**Decision.** `care/continuous.py` gains `IRA_CARE_DEPLOYMENT` and `IRA_CARE_HEART_RATE_RULE_DECISION`. A pilot
+deployment (any `IRA_CARE_DEPLOYMENT` other than empty or `standard`) is **locked unless** the rule is `carer` **and**
+a decision is named. In a standard deployment the default is unchanged (`carer` or empty runs the rule) and any other
+value locks, so a typo fails safe. One warning is logged per reason, never an exception. The compose file forwards the
+three settings (`test_pilot_lock_reaches_the_containers.py`). `PUT /people/{id}/settings` while locked keeps the stored
+range untouched and still refuses a range in the body (422). The settings answer carries `heart_rate_rule: "locked"`
+only when locked, so the unlocked response is byte-identical to before; the dashboard shows a "rule switched off" card
+in place of the range card and hides the range rows in the form. Help, SOS, falls, check-ins, off-wrist, battery and
+the readings themselves are untouched. No API can create an arbitrary alert kind.
+
+**Evidence.** `tests/care/test_care_continuous_rules.py`, `tests/tenancy/test_care_continuous_db.py` (the lock holds
+everywhere and keeps the stored range), `tests/readiness/test_pilot_lock_reaches_the_containers.py`,
+`dashboard/src/__tests__/heart_rate_lock.test.tsx`. Documents: `BORDERLINE_FEATURES.md` section 1, `PILOT_PROTOCOL.md`,
+`CLAIMS_REGISTER.md`.
+
+## D-150 A bounded notification trial: off by default, approved numbers only, three separate records (11 December 2026)
+
+**Context.** Live delivery (G3.e) needs a real provider, which needs the founders' account and spend. Engineering can
+prepare the test so that the first real text is bounded, authorised and recorded honestly.
+
+**Decision.** `care/notification_trial.py` and `scripts/ops/notification_trial.py` send SMS only (never a call, never
+an emergency number), only when `IRA_CARE_NOTIFICATION_TRIAL=authorised` with a named authoriser, a time limit of at
+most 24 hours and an explicit E.164 recipient list; at most 5 messages and 2 retries; a fixed "TEST ONLY" text. The
+ledger records **acceptance by the provider, delivery, and a human acknowledgement as three separate facts**; only all
+three make an end-to-end pass. The dry run uses the log-only provider and reserved numbers. The manual workflow
+`notification-trial.yml` is disabled by a repository variable, needs a protected environment, a confirmation phrase,
+and separate trial secrets; `watch-device-test.yml` still refuses every messaging secret. No account is created and no
+message is sent by this decision; `docs/ops/NOTIFICATION_TRIAL.md` gives the founders the minimum steps and the trial
+restrictions of the provider as read from its public pages, marked unverified where they are.
+
+**Evidence.** `tests/care/test_care_notification_trial.py` (16), `tests/readiness/test_manual_workflows.py`.
+
+## D-151 Endurance is three tests judged separately, never one claim assembled from short runs (11 December 2026)
+
+**Context.** The device guide's D20 asked for 24 hours of use while the test server runs at most 5 hours on the free
+runner. Two tests had been written as one.
+
+**Decision.** `docs/ops/ENDURANCE_TESTS.md` and `scripts/device/endurance_check.py` define **A** (24 hours on the wrist,
+local, with the debug diagnostics report: battery, kills, gaps), **B** (a connected engineering session of up to 5
+hours with the test server), and **C** (a continuous 24-hour connected run with uptime and gap criteria), each with its
+own pass line and evidence file. C is recorded as **blocked** on a free CI runner, with the hosting decision as its
+dependency; neither A nor B may be presented as C, and no hosting or CI limit is bypassed.
+
+**Evidence.** `tests/readiness/test_endurance_check.py`; `GALAXY_WATCH4_TEST_GUIDE.md` D20 now points here.
+
+## D-152 The Samsung Health Sensor SDK: documented facts, corrections by documentation only, and a restricted private build route (11 December 2026)
+
+**Context.** The SDK's library is proprietary and larger than a GitHub secret allows; the repository is public; the
+developer portal was unreachable from the build container, so every fact came from search digests and is labelled so.
+
+**Decision.** `docs/security/SAMSUNG_SDK_STATUS.md` records what the digests say (Galaxy Watch4 and later; on-demand
+blood oxygen only; status codes; permission changes by target level; developer mode for unregistered testing; partner
+approval to distribute). `Spo2Meters.kt` and `BloodOxygen.kt` are corrected to the documented status and error names
+(timeout, policy error, permission error) **without being compiled against the library**; the header says so. A build
+template under `deploy/restricted-build/` (not a workflow of this repository) refuses a public repository, verifies the
+library's hash and keeps artefacts for 3 days, for a founder-created private repository. `.gitignore` and the
+staged-files guard refuse `*.aar`, `*.apk` and `*.aab`. Nobody accepts Samsung's terms, downloads the library or submits
+the partner application on the founders' behalf; no approval is claimed; no continuous background blood oxygen is
+claimed; the claims register keeps `spo2` not claimed.
+
+**Evidence.** `tests/readiness/test_samsung_restricted_build.py`, `tests/readiness/test_check_staged_files.py`,
+`BloodOxygenTest.kt` (CI).
+
+## D-153 The overview never says "All well" for a person the system cannot vouch for (11 December 2026)
+
+**Context.** The usability audit (`docs/evaluation/USABILITY_AUDIT_2026-12-11.md`) found that the overview's person
+card showed a green "All well" whenever no alert was open, even with a stale watch, a paused monitor or failing alert
+messages. The person page already refused to (H20); the overview did not.
+
+**Decision.** One function, `dashboard/src/lib/view.ts::cardStatus`, decides the card: an open alert as before;
+"Needs a look" with the reasons when the person is in the overview's attention or stale-watch lists; "Cannot confirm"
+with the reason when the overview or the health check did not load, the page could not refresh, monitoring is paused
+or alert messages are not getting out; "All well" only when none applies. The overview reads `/care/ops/status`; a
+failure of that check only withholds "All well".
+
+**Evidence.** `dashboard/src/__tests__/overview_never_all_well.test.tsx` (7); H20 updated in `CLINICAL_SAFETY_CASE.md`.

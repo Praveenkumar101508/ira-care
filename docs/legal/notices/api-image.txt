@@ -145,7 +145,7 @@ faster-whisper 1.2.1
   Licence: MIT
   Copyright (c) 2023 SYSTRAN
 
-filelock 4.2.4
+filelock 4.5.0
   Licence: MIT
   Copyright (c) 2025 Bernát Gábor and contributors
 

@@ -65,6 +65,9 @@ def test_nothing_staged_passes(repo):
     "models/adapter_model.safetensors",
     "deploy/.env",
     "docs/private/notes.md",
+    "watch/libs/samsung-health-sensor-api.aar",
+    "artifacts/app-wearos-debug.apk",
+    "release/app.aab",
 ])
 def test_forbidden_paths_fail(repo, rel):
     _stage(repo, rel, "x\n")

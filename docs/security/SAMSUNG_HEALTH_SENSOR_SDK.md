@@ -1,6 +1,6 @@
 # Samsung Health Sensor SDK (blood oxygen on a Galaxy Watch)
 
-**Status: not in any build yet, and its terms are not yet checked.** This page says what the watch
+**Status: not in any build yet, and its terms are not yet checked.** The review of 11 December 2026 (documented facts with their sources, the code corrections made by documentation only, the restricted private build route and the exact founder dependency) is in [`SAMSUNG_SDK_STATUS.md`](SAMSUNG_SDK_STATUS.md) (D-152); this page keeps the original description and the partner application draft. This page says what the watch
 does with the SDK, how a build gets it, what still has to be checked, and the partner application
 text for the owner to submit. Decision: D-142.
 

@@ -7,27 +7,91 @@ no rule. Nothing here knows about the time of day: the night rules differ only
 in what happens next (ask first, then the escalation chain), and that is
 decided where the rule fires.
 
-`IRA_CARE_HEART_RATE_RULE` is the pilot lock (D-148). `carer`, the default, is
-today's behaviour: a carer may set a range and the rule runs. `locked` is for a
-pilot build until the regulatory adviser has ruled on the rule
+`IRA_CARE_HEART_RATE_RULE` is the pilot lock (D-148, hardened by D-149). `carer`, the
+default, is today's behaviour: a carer may set a range and the rule runs. `locked`
+is for a pilot build until the regulatory adviser has ruled on the rule
 (`docs/compliance/BORDERLINE_FEATURES.md` section 1): no range can be set, a
 range already stored drives nothing anywhere, and the watch is told there is
 none. The lock changes no other safety behaviour.
+
+Failing safe (D-149). The rule is unlocked only by an explicit, recognised
+setting:
+
+- `IRA_CARE_DEPLOYMENT=pilot` (or any value other than empty or `standard`,
+  which is read as a pilot) locks the rule unless BOTH
+  `IRA_CARE_HEART_RATE_RULE=carer` AND `IRA_CARE_HEART_RATE_RULE_DECISION=<the
+  recorded decision reference>` are set. A pilot that forgets the lock, or
+  mistypes it, starts locked.
+- Any other deployment keeps today's behaviour when the setting is absent or
+  `carer`, and `locked` locks it. A value that is neither (a typo such as
+  `lokced`) locks the rule rather than silently running it.
+
+`heart_rate_rule_state()` never raises and says why it decided what it did.
 """
 from __future__ import annotations
 
 import datetime as dt
+import logging
 import os
 from dataclasses import dataclass
 from typing import Mapping, Optional, Sequence
+
+logger = logging.getLogger("ira.care.continuous")
 
 LOCKED_MESSAGE = ("A heart-rate range cannot be set in this build: the heart-rate rule is locked until the "
                   "regulatory adviser's decision (IRA_CARE_HEART_RATE_RULE=locked).")
 
 
+RULE_ENV = "IRA_CARE_HEART_RATE_RULE"
+DEPLOYMENT_ENV = "IRA_CARE_DEPLOYMENT"
+DECISION_ENV = "IRA_CARE_HEART_RATE_RULE_DECISION"
+_STANDARD_DEPLOYMENTS = ("", "standard")
+_warned: set[str] = set()
+
+
+@dataclass(frozen=True)
+class RuleState:
+    """Whether the heart-rate rule is locked, and the reason, in words a log or a screen can show."""
+    locked: bool
+    reason: str
+
+    @property
+    def mode(self) -> str:
+        return "locked" if self.locked else "carer"
+
+
+def heart_rate_rule_state() -> RuleState:
+    """The one place the lock is decided (D-148, D-149). Never raises; an unreadable or unrecognised
+    configuration locks the rule."""
+    rule = (os.getenv(RULE_ENV) or "").strip().lower()
+    deployment = (os.getenv(DEPLOYMENT_ENV) or "").strip().lower()
+    decision = (os.getenv(DECISION_ENV) or "").strip()
+    pilot = deployment not in _STANDARD_DEPLOYMENTS
+    if rule == "locked":
+        state = RuleState(True, f"{RULE_ENV}=locked")
+    elif pilot:
+        if rule == "carer" and decision:
+            state = RuleState(False, f"pilot deployment with the rule unlocked by decision {decision}")
+        elif rule == "carer":
+            state = RuleState(True, f"pilot deployment: {RULE_ENV}=carer needs {DECISION_ENV} naming the "
+                                    "recorded decision, so the rule stays locked")
+        elif rule == "":
+            state = RuleState(True, f"pilot deployment with {RULE_ENV} not set: locked")
+        else:
+            state = RuleState(True, f"pilot deployment with an unrecognised {RULE_ENV} value: locked")
+    elif rule in ("", "carer"):
+        state = RuleState(False, "standard deployment: a carer may set a range (today's behaviour)")
+    else:
+        state = RuleState(True, f"unrecognised {RULE_ENV} value: locked rather than run unreviewed")
+    if state.locked and state.reason not in _warned and state.reason != f"{RULE_ENV}=locked":
+        _warned.add(state.reason)
+        logger.warning("heart-rate rule locked by failing safe: %s", state.reason)
+    return state
+
+
 def heart_rate_rule_locked() -> bool:
-    """True when this deployment is a pilot build with the heart-rate rule locked."""
-    return (os.getenv("IRA_CARE_HEART_RATE_RULE") or "carer").strip().lower() == "locked"
+    """True when the heart-rate rule is locked: a pilot build, or a configuration that failed safe."""
+    return heart_rate_rule_state().locked
 
 
 def heart_rate_range(settings: Mapping) -> tuple[Optional[int], Optional[int]]:
@@ -39,9 +103,10 @@ def heart_rate_range(settings: Mapping) -> tuple[Optional[int], Optional[int]]:
 
 def without_locked_range(settings: dict) -> dict:
     """A settings row as the API shows it: a stored range is hidden while the rule is locked, so no screen
-    shows a range that drives nothing."""
+    shows a range that drives nothing, and the row says why (`heart_rate_rule: "locked"`)."""
     if heart_rate_rule_locked() and settings:
-        return dict(settings, heart_rate_min=None, heart_rate_max=None)
+        # `heart_rate_rule` appears only while locked, so an unlocked response is exactly what it was before.
+        return dict(settings, heart_rate_min=None, heart_rate_max=None, heart_rate_rule="locked")
     return settings
 
 

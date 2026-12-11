@@ -1,12 +1,13 @@
 # IRA CARE: Status
 
-**What is built, how it is proved, and what is not** (updated 30 November 2026, round 11). Nothing
+**What is built, how it is proved, and what is not** (updated 11 December 2026, final completion programme). Nothing
 here is rounded up. The measures come from `scripts/completion_summary.py` over the requirements
 register (`docs/progress/requirements.json`). Further detail:
 
 - what each open item waits for: [docs/progress/OPEN_ITEMS.md](docs/progress/OPEN_ITEMS.md)
   (generated from the register);
-- the round's report: [docs/progress/ROUND11_REPORT.md](docs/progress/ROUND11_REPORT.md);
+- the closure report of the final completion programme: [docs/progress/CLOSURE_REPORT_2026-12-11.md](docs/progress/CLOSURE_REPORT_2026-12-11.md); what every outstanding requirement waits for: [docs/progress/REQUIREMENTS_RECONCILIATION_2026-12-11.md](docs/progress/REQUIREMENTS_RECONCILIATION_2026-12-11.md); what only the founders can do: [docs/launch/FOUNDER_HANDOVER.md](docs/launch/FOUNDER_HANDOVER.md);
+- the round-11 report: [docs/progress/ROUND11_REPORT.md](docs/progress/ROUND11_REPORT.md);
 - every decision: [docs/DECISIONS.md](docs/DECISIONS.md);
 - technology readiness per part, with the EU definitions and the gap to each next level:
   [docs/trl/TRL_ASSESSMENT.md](docs/trl/TRL_ASSESSMENT.md); the 12-month roadmap, evidence index
@@ -16,10 +17,10 @@ register (`docs/progress/requirements.json`). Further detail:
 
 | Measure | Now |
 | --- | --- |
-| Hardware-independent software implementation | 180 / 195, 92.3 % |
-| Hardware-independent software acceptance | 179 / 195, 91.8 % |
-| Software verification (integration evidence: database, browser, emulator, model evaluation, device) | 134 / 210, 63.8 % |
-| AI development (accepted) | 42 / 48, 87.5 % |
+| Hardware-independent software implementation | 184 / 200, 92.0 % |
+| Hardware-independent software acceptance | 183 / 200, 91.5 % |
+| Software verification (integration evidence: database, browser, emulator, model evaluation, device) | 143 / 215, 66.5 % |
+| AI development (accepted) | 44 / 51, 86.3 % |
 | OS development (accepted, hardware-independent) | 19 / 29, 65.5 % |
 | Hardware integration | 0 / 14 |
 | External and commercial readiness | 3 / 34, 8.8 % |

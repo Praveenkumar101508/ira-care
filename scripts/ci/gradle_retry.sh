@@ -6,6 +6,8 @@
 # Gradle's own retries for a download are also made longer: up to 6 tries, starting 2 s apart and doubling.
 # From the second try on, Maven Central is read through Google's public mirror of it
 # (maven_central_mirror.init.gradle): its HTTP 429 lasted through three tries 90 s apart (run 48474200847).
+# The plugin portal is read through the mirror too, since it only redirects to Maven Central for what it does
+# not host (runs 48783501705, 48798624212: the 429 came back through plugins.gradle.org on every try).
 set -uo pipefail
 attempts=3
 pause=${GRADLE_RETRY_PAUSE:-90}

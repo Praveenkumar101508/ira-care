@@ -25,6 +25,10 @@ nginx/certs/
 keystore.properties
 *.jks
 *.keystore
+# Proprietary SDK libraries and built apps are never committed (D-152, docs/security/SAMSUNG_SDK_STATUS.md).
+*.aar
+*.apk
+*.aab
 *.pk8
 *.pfx
 *.p8

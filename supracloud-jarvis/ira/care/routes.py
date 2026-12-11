@@ -336,7 +336,15 @@ async def put_settings(person_id: uuid.UUID, body: schemas.SafetySettings,
     if refusal:
         # D-148: a pilot build with the heart-rate rule locked takes no range from anyone.
         raise HTTPException(status_code=422, detail=refusal)
-    settings = await repo.put_settings(p, person_id, body.model_dump())
+    values = body.model_dump()
+    if continuous.heart_rate_rule_locked():
+        # D-149: the API hides a stored range while locked, so a screen saves "no range" back. Keep what is
+        # stored, so unlocking after the adviser's decision does not find a carer's range silently erased.
+        stored = await repo.get_settings(p, person_id)
+        if stored is not None:
+            values["heart_rate_min"] = stored.get("heart_rate_min")
+            values["heart_rate_max"] = stored.get("heart_rate_max")
+    settings = await repo.put_settings(p, person_id, values)
     if settings is None:
         raise _not_found("Person not found.")
     return continuous.without_locked_range(settings)

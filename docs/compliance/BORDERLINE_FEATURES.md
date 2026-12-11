@@ -37,9 +37,15 @@ a known heart condition, would be using it for a medical purpose.
    which the product has avoided so far).
 4. Remove: no heart-rate rule; the trend stays visible to carers (or is removed too, option 4b).
 
-**Pilot lock (D-148, 11 December 2026).** Until the decision, a pilot deployment can set
-`IRA_CARE_HEART_RATE_RULE=locked`: no range can be set, a stored range drives nothing and is hidden, and the
-watch is told there is none. The default, `carer`, is today's behaviour. The rule's code stays for the
+**Pilot lock (D-148, hardened by D-149, 11 December 2026).** Until the decision, the rule is locked: no range can
+be set (a request to set one is refused), a stored range drives nothing and is hidden, the watch is told there is
+none, the dashboard shows that the rule is switched off instead of a range form, and a save from the dashboard keeps
+a stored range untouched. In a **pilot deployment** (`IRA_CARE_DEPLOYMENT` set to anything but `standard`) the lock is
+**on unless** `IRA_CARE_HEART_RATE_RULE=carer` **and** `IRA_CARE_HEART_RATE_RULE_DECISION` names the recorded
+decision; a missing, mistyped or unreadable setting locks. In a standard deployment the default is unchanged (`carer`:
+today's behaviour), and any value other than `carer` or empty locks, so a typo fails safe. The three settings reach
+the containers (`deploy/docker-compose.yml`, checked by `test_pilot_lock_reaches_the_containers.py`). Help, SOS,
+falls, check-ins and the Blood oxygen and heart-rate readings themselves are untouched. The rule's code stays for the
 adviser to rule on.
 
 **Decision.** Founders to decide with the adviser.

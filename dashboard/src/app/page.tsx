@@ -5,7 +5,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { canManage, useApi } from '@/components/useApi';
 import { ApiError } from '@/lib/api';
 import type { Alert, Overview, Person } from '@/lib/types';
-import { alertWords, isSampleAlert, timeAgo, worstOpenAlert, reachWords } from '@/lib/view';
+import type { OpsStatus } from '@/lib/types';
+import { alertWords, cardStatus, isSampleAlert, timeAgo, worstOpenAlert, reachWords } from '@/lib/view';
 import { severityWords, timezoneWords } from '@/lib/words';
 
 /** The live overview: who needs attention now, visits due or overdue, alerts awaiting a response, stale watches. Refreshes every 30 seconds. */
@@ -15,6 +16,7 @@ export default function OverviewPage() {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [ov, setOv] = useState<Overview | null>(null);
   const [error, setError] = useState('');
+  const [ops, setOps] = useState<OpsStatus | null>(null);
   const [name, setName] = useState('');
   const [preferred, setPreferred] = useState('');
   const [at, setAt] = useState<Date | null>(null);
@@ -22,7 +24,9 @@ export default function OverviewPage() {
   const load = useCallback(async () => {
     if (!api) return;
     try { const [p, a, o] = await Promise.all([api.people(), api.alerts(true), api.overview()]); setPeople(p); setAlerts(a); setOv(o); setAt(new Date()); setError(''); }
-    catch (e) { if (e instanceof ApiError && e.status === 401) window.location.href = '/login'; else setError(e instanceof ApiError ? e.message : 'Could not load.'); }
+    catch (e) { if (e instanceof ApiError && e.status === 401) window.location.href = '/login'; else setError(e instanceof ApiError ? e.message : 'Could not load.'); return; }
+    // Whether the system can vouch for "All well". A check that fails in any way only withholds it.
+    try { setOps(await api.opsStatus()); } catch { setOps(null); }
   }, [api]);
 
   useEffect(() => { void load(); const t = setInterval(() => { void load(); }, 30_000); return () => clearInterval(t); }, [load]);
@@ -85,7 +89,12 @@ export default function OverviewPage() {
               <div className="muted">{p.display_name} · {timezoneWords(p.timezone)}</div>
               <div style={{ marginTop: 8 }}>
                 {worst ? <><span className={`pill ${worst.severity}`}>{severityWords(worst.severity)}</span> {alertWords(worst)} · {timeAgo(worst.opened_at)}</>
-                  : <span className="pill ok">All well</span>}
+                  : (() => {
+                    // Never "All well" unless the system can vouch for it: stale watches, reasons to look, a paused
+                    // monitor, undelivered messages, or a health check that failed all withhold it.
+                    const c = cardStatus(p.id, ov, { dataStale: Boolean(error), monitoringPaused: ops?.monitoring_paused, deliveryProblem: ops?.delivery?.delivery_problem, healthUnknown: ops === null });
+                    return <><span className={`pill ${c.pill}`} data-testid={`card-status-${p.id}`}>{c.pill === 'ok' ? 'All well' : c.pill === 'urgent' ? 'Needs a look' : 'Cannot confirm'}</span>{c.pill === 'ok' ? null : <> {c.words.replace(/^[^:]*: /, '')}</>}</>;
+                  })()}
               </div>
             </Link>
           );

@@ -238,7 +238,7 @@
       "lock": "requirements.lock",
       "resolved": true,
       "source": "pypi-json",
-      "version": "4.2.4"
+      "version": "4.5.0"
     },
     "flatbuffers": {
       "licence": "Apache 2.0",
