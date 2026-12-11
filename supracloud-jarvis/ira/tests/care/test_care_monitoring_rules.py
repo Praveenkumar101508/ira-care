@@ -131,3 +131,13 @@ def test_the_paid_adapter_is_off_unless_every_key_is_set():
 def test_circle_roles_map_to_tiers():
     assert escalation.tier_for_role("family") == 1 and escalation.tier_for_role("carer") == 1
     assert escalation.tier_for_role("care_organisation") == 2
+
+
+def test_a_locked_heart_rate_rule_judges_nothing_at_a_missed_checkin(monkeypatch):
+    # D-148: with the rule locked a stored range is as if unset; every other rule still runs.
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", "locked")
+    ranged = dict(SETTINGS, heart_rate_min=45, heart_rate_max=130)
+    readings = [_r("steps", 20, 1), _r("heart_rate", 150, 1)]
+    assert [o.kind for o in monitoring.evaluate_missed_checkin(CHECKIN, ranged, readings, None, [], NOW)] == []
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", "carer")
+    assert [o.kind for o in monitoring.evaluate_missed_checkin(CHECKIN, ranged, readings, None, [], NOW)] == ["heart_rate_outside_range"]

@@ -138,6 +138,30 @@ Needs the server with IRA's voice (D-141): the "watch device test server (manual
 5. Write down, in your own words: does IRA sound natural? Better or worse than before? Too fast or too slow?
 6. Attach `voice_log.txt` and your words to the Task E pull request.
 
+## 10. After the independent audit of 11 December 2026 (`docs/progress/AUDIT_RECONCILIATION_2026-12-11.md`)
+
+In this order; the first two need no hardware.
+
+1. **The Clinical Safety Officer's decision on the emergency language layers.** The shipped setting (keyword
+   rules plus the semantic check) caught 53 of 60 emergency turns and asked "are you all right?" on 26 of 60
+   ordinary turns in the fresh sets. The options and the decision form are
+   `docs/ai/review/REVIEW_PACK_EMERGENCY_INTELLIGENCE_2026-12-06.md` section 5. Nothing changes until it is signed.
+2. **The check-in frequency.** `docs/PRODUCT_SPEC.md` says every 15 to 20 minutes while awake (45 to 60 a day);
+   the intended-purpose draft said a few times a day. Decide the default with the care organisations and tell
+   the build; both documents now say the question is open.
+3. **The regulatory adviser's decision on the heart-rate rule** (`docs/compliance/BORDERLINE_FEATURES.md`
+   section 1). Until then a pilot deployment sets `IRA_CARE_HEART_RATE_RULE=locked` (D-148).
+4. **Your watch's model number and software.** Settings, About watch, Model number, Software: SM-R860 and SM-R870
+   are Bluetooth only; SM-R865 and SM-R875 have LTE. `docs/evidence/device/FEATURE_TEST_2026-12.md` records
+   your 8 December report as SM-R870; confirm it, and whether Wear OS is 4 or 5, so the physical results are
+   filed against the right device.
+5. **The rest of the 8 December results.** Three rows carry your report (pairing, Help, readings). The eleven
+   rows marked WAITING (owner) in the same file need your hands on the watch; section 8 above says how.
+6. **Delete the seven reconciled branches** (every unique change is in main or superseded; the list and the
+   reason for each is in the audit reconciliation, section 2): `docs/ira-owner-todo`, `feat/ira-judge-gpu`,
+   `fix/ira-call-rule-anchor`, `fix/ira-emergency-retry-timing`, `fix/ira-ios-clear-field`,
+   `fix/ira-phone-register-push-says-why`, `test/ira-recogniser-lifecycle`. The build cannot delete branches.
+
 ## Done
 
 Move finished items here with the date and where the evidence went.

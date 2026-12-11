@@ -37,6 +37,11 @@ a known heart condition, would be using it for a medical purpose.
    which the product has avoided so far).
 4. Remove: no heart-rate rule; the trend stays visible to carers (or is removed too, option 4b).
 
+**Pilot lock (D-148, 11 December 2026).** Until the decision, a pilot deployment can set
+`IRA_CARE_HEART_RATE_RULE=locked`: no range can be set, a stored range drives nothing and is hidden, and the
+watch is told there is none. The default, `carer`, is today's behaviour. The rule's code stays for the
+adviser to rule on.
+
 **Decision.** Founders to decide with the adviser.
 
 ## 2. Blood oxygen and the other wellness readings shared from the phone (D-142)

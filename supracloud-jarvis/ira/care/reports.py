@@ -25,6 +25,7 @@ from zoneinfo import ZoneInfo
 from core.identity.principal import Principal
 
 from . import checkins as rules
+from . import continuous
 from .monitoring import no_diagnosis_words
 
 logger = logging.getLogger("ira.care.reports")
@@ -167,8 +168,7 @@ def summarise_readings(readings: list, settings: Optional[dict]) -> dict:
     out: dict = {"heart_rate_readings": len(hr), "steps_total": round(steps), "on_wrist_readings": len(on_wrist)}
     if hr:
         out.update({"heart_rate_min": round(min(hr)), "heart_rate_max": round(max(hr)), "heart_rate_avg": round(sum(hr) / len(hr))})
-        lo = settings.get("heart_rate_min") if settings else None
-        hi = settings.get("heart_rate_max") if settings else None
+        lo, hi = continuous.heart_rate_range(settings) if settings else (None, None)
         if lo is None and hi is None:
             out["range"] = "no range set"
             out["outside_range"] = None

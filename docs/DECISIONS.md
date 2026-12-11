@@ -3147,3 +3147,34 @@ profiles: CI. Nothing has run on a sensor, a microphone, an amplifier or a modem
 `hardware/bench-prototype/tests/test_audio.c`, `test_ppg.c`, `test_ota.c`, `test_release_profile.c`;
 `.github/workflows/hardware-checks.yml`; `docs/hardware/BENCH_PROTOTYPE.md`, `TRL3_TEST_PROTOCOL.md`,
 `MCU_ROUTE.md`; `docs/security/SIGNING_KEYS.md`.
+
+## D-148 A pilot build can lock the heart-rate rule until the regulatory adviser rules; the default is unchanged (11 December 2026)
+
+**Context.** The independent audit of 11 December 2026 (`docs/progress/AUDIT_RECONCILIATION_2026-12-11.md`)
+found that `care/continuous.py` still checks heart-rate readings against a carer-set range and that the
+foreground watch service uploads an out-of-range sample at once, which can start the ask-first path and an
+SOS of kind `heart_rate_outside_range`. The rule is off until a carer sets a range (there is no built-in
+range, D-144), and it is section 1 of `docs/compliance/BORDERLINE_FEATURES.md` for the adviser. The audit
+asked for a controlled pilot configuration in which a physiological reading cannot raise an alert before
+the adviser has ruled, with the implementation kept.
+
+**Decision.** One server setting, `IRA_CARE_HEART_RATE_RULE`. `carer` (the default) is today's behaviour.
+`locked` is for a pilot build: `PUT /people/{id}/settings` refuses a body that carries `heart_rate_min` or
+`heart_rate_max` (422, with the reason in words); a range already stored drives nothing (`confirmed_outside_range`,
+the missed-check-in rule in `care/monitoring.py`, the report's "outside range" line); the API hides a stored
+range so no screen shows a number that does nothing; and the watch is told there is no range
+(`sos.watch_settings`), so it does not upload an "out of range" sample at once. No other safety behaviour
+changes: no-answer-and-no-movement, suspected falls, off-wrist, battery, sync and Help are as before. The
+lock is not switched on anywhere by this decision; a pilot deployment sets it in its `.env` and the pilot
+protocol's preconditions name it. Turning the rule back on, or changing what it does, follows the adviser's
+decision on section 1 of `BORDERLINE_FEATURES.md`.
+
+**Why not remove the rule, or lock it by default.** The founders have not decided section 1, and the stop
+rule for this build is that no feature is removed and no safety behaviour changes without them. Locking by
+default would silently change what a deployed server does with a range a carer had set.
+
+**Evidence.** `tests/care/test_care_continuous_rules.py` (the lock is off by default; locked, a stored range
+is ignored, hidden and refused; the default path unchanged), `test_care_monitoring_rules.py`,
+`test_care_sos_rules.py`. Files: `care/continuous.py`, `care/monitoring.py`, `care/sos.py`, `care/reports.py`,
+`care/routes.py`; `deploy/.env.example`; `docs/compliance/BORDERLINE_FEATURES.md`, `PILOT_PROTOCOL.md`,
+`INTENDED_PURPOSE.md`, `CLINICAL_SAFETY_CASE.md` (H3).
