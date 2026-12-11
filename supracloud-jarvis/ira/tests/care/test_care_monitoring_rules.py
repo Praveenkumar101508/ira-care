@@ -174,6 +174,21 @@ def test_a_watch_silent_past_the_offline_limit_is_an_urgent_alert_in_the_persons
     assert [o.kind for o in at_night] == ["watch_offline"]
 
 
+def test_the_demo_seeds_sample_watch_is_never_offline():
+    """The sample watch never reports (care/sample_data.py): silence from it is not a person
+    without IRA, so none of the silence rules fire for it; the battery rules still would."""
+    from care import sample_data
+    now = dt.datetime(2026, 3, 3, 11, 0, tzinfo=dt.timezone.utc)
+    settings = dict(SETTINGS, offline_alert_minutes=10, sync_alert_minutes=30, connectivity_alert_minutes=30)
+    device = {"status": "paired", "battery_percent": 82, "background_sensor_permission": True, "app_version": sample_data.SAMPLE_APP_VERSION,
+              "last_sync_at": now - dt.timedelta(hours=5), "connectivity_lost_at": now - dt.timedelta(hours=5),
+              "network": "none"}
+    assert monitoring.evaluate_device(device, settings, "Europe/London", now) == []
+    real = dict(device, app_version="1.4.0")
+    kinds = {o.kind for o in monitoring.evaluate_device(real, settings, "Europe/London", now)}
+    assert kinds == {monitoring.WATCH_OFFLINE, monitoring.CONNECTIVITY_FAILURE}
+
+
 def test_the_old_no_sync_notice_is_kept_but_not_raised_beside_the_offline_alert_for_the_same_silence():
     """One silent watch, one alert: `no_sync` (30 minutes, a notice) still exists for a person
     whose offline limit is longer than the sync limit, and is shadowed otherwise."""

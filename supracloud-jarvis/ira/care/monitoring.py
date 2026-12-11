@@ -25,7 +25,8 @@ thresholds, and an unset range is no rule at all.
 Safety audit R1, R8, R17, R18 (D-154): `watch_offline` is the "IRA is offline"
 alert, told to staff as well as family; `no_sync` is kept for people whose
 offline limit is longer than their sync limit and is not raised beside it for
-the same silence. A settings mapping without the migration-127 columns
+the same silence. The demo seed's sample watch (care/sample_data.py), which
+never reports, raises none of the silence rules. A settings mapping without the migration-127 columns
 (`offline_alert_minutes`, `battery_warn_percent`, `battery_alert_severity`,
 `connectivity_alert_minutes`) behaves as before 127; a stored row always has
 them, with their defaults (10 minutes urgent, 30 %, urgent, 30 minutes).
@@ -194,6 +195,12 @@ def evaluate_device(
         out.append(Observation("sensor_permission_off", NOTICE,
                                "The watch's background sensor permission is switched off, so readings "
                                "cannot be collected between check-ins.", {}))
+    from . import sample_data
+    if sample_data.is_sample_device(device):
+        # The demo seed's sample watch never reports: it is not a watch on anyone's wrist, and
+        # its alerts are "never a reason for attention" (care/overview.py). Silence from it is
+        # not "IRA offline"; the fleet rule leaves it out for the same reason.
+        return out
     last_sync = device.get("last_sync_at") or device.get("paired_at")
     if last_sync is not None:
         minutes = (now - last_sync).total_seconds() / 60

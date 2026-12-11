@@ -3282,7 +3282,9 @@ sync limit and is never raised beside it for the same silence. When the watch re
 neither while the watch reports `charging`. The report carries `network` and `sim_state`; no network or no SIM for
 `connectivity_alert_minutes` (30) is a notice. At least `IRA_CARE_FLEET_OFFLINE_THRESHOLD` (3) watches in one workspace
 going quiet within `IRA_CARE_FLEET_OFFLINE_WINDOW_MINUTES` (15) is one urgent `fleet_offline` alert, on the record of
-the person whose watch went quiet last (`care_alerts` needs a person), naming everyone affected. A `care_watchdog`
+the person whose watch went quiet last (`care_alerts` needs a person), naming everyone affected. The demo seed's sample
+watch, which never reports, raises none of the silence rules and is not counted by the fleet rule: it is not a watch
+on anyone's wrist, and the overview already treats a sample person's alerts as never a reason for attention. A `care_watchdog`
 job runs every 60 s in the worker and, by default, in the API process too (`IRA_CARE_WATCHDOG_IN_API`), checking job
 heartbeats, delivery in every workspace and the API's own 5xx rate (`IRA_CARE_ERROR_RATE_ALERT_PER_MIN`, 10); it pages
 through an `OnCallProvider` (log-only until `IRA_CARE_ONCALL_WEBHOOK_URL` and `IRA_CARE_ONCALL_SECRET` are set) and
