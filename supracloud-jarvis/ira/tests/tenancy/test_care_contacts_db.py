@@ -191,10 +191,12 @@ async def test_a_test_message_is_queued_when_due_opens_no_alert_and_is_confirmed
     assert r.json()["verified_at"] is not None
     rows = await _messages(p, m["id"])
     assert rows[0]["confirmed_at"] is not None
-    # Confirmed today: not due again until 30 days have passed.
-    out = await escalation.run_workspace(p["jp"], T0 + dt.timedelta(days=29), provider=prov)
+    # Confirmed now, on the route's own clock (not T0): not due again until 30 days after that
+    # confirmation. Counting from T0 here broke the test the day after it was written.
+    verified = dt.datetime.fromisoformat(r.json()["verified_at"].replace("Z", "+00:00"))
+    out = await escalation.run_workspace(p["jp"], verified + dt.timedelta(days=29), provider=prov)
     assert out.contact_tests == 0
-    out = await escalation.run_workspace(p["jp"], T0 + dt.timedelta(days=31), provider=prov)
+    out = await escalation.run_workspace(p["jp"], verified + dt.timedelta(days=31), provider=prov)
     assert out.contact_tests == 1
 
 
