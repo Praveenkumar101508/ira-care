@@ -93,7 +93,20 @@ export interface CircleMember {
    *  reason in words when three messages in a row could not be delivered. The code's hash is never sent. */
   verified_at?: string | null; last_test_alert_at?: string | null; consecutive_failures?: number; flagged_reason?: string | null;
 }
-export interface Consent { id: string; kind: string; granted: boolean; granted_by: string; granted_by_name: string; recorded_at: string; revoked_at: string | null }
+export interface Consent { id: string; kind: string; granted: boolean; granted_by: string; granted_by_name: string; recorded_at: string; revoked_at: string | null; authority?: string | null; authority_reference?: string }
+/** Who gave a consent, in law (D-157). */
+export type ConsentAuthority = 'person' | 'lasting_power_of_attorney' | 'court_deputy' | 'other_legal_representative';
+export interface ConsentRecordBody { kind: string; granted: boolean; granted_by: 'person' | 'legal_representative'; granted_by_name: string; authority?: ConsentAuthority; authority_reference?: string; note?: string }
+/** Who can see a person, in plain words (D-157): `GET /people/{id}/access-summary`. */
+export interface AccessSummary {
+  person: { id: string; display_name: string; preferred_name: string; status: string };
+  summary: string;
+  circle: { member_id: string; display_name: string; relationship: string; role: string; tier: number; active: boolean; account: string; words: string }[];
+  staff: { user_id: string; display_name: string; role: 'coordinator'; words: string }[];
+  staff_roles_words: string[];
+  monitoring_consent: { consent_id: string; current: boolean; granted_by: string; granted_by_name: string; authority: string | null; authority_reference: string; recorded_at: string; revoked_at: string | null } | null;
+  watch_paired: boolean;
+}
 export interface ConsentList { consents: Consent[]; effective: Record<string, boolean>; retention_months: number }
 export interface Transcript { id: string; checkin_id: string | null; speaker: 'person' | 'companion'; text: string; created_at: string }
 export interface SafetySettings {

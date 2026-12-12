@@ -22,7 +22,7 @@ if not DSN or not ADMIN_DSN:
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
 
-from tests.tenancy._care_fixtures import client, families, pool  # noqa: E402,F401
+from tests.tenancy._care_fixtures import consent_to_monitoring, client, families, pool  # noqa: E402,F401
 
 from care import ota  # noqa: E402
 
@@ -60,6 +60,7 @@ async def catalogue():
 async def _watch(client, fam) -> tuple[str, str]:
     client.act_as(fam, "admin", "workspace_admin")
     person = (await client.post(f"{C}/people", json={"display_name": "Test Person", "timezone": "UTC"})).json()
+    await consent_to_monitoring(client, person['id'])
     code = (await client.post(f"{C}/people/{person['id']}/devices", json={"platform": "wearos"})).json()["pairing_code"]
     paired = (await client.post(f"{C}/devices/pair", json={"pairing_code": code})).json()
     return paired["device_token"], str(paired.get("device_id") or paired.get("id") or "")

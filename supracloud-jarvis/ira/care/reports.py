@@ -43,6 +43,8 @@ ALERT_WORDS = {
     "connectivity_failure": "watch without network or SIM", "fleet_offline": "several watches offline at once",
     "fall_answered_ok": "possible fall, answered OK; check later", "inactivity": "no movement for too long",
     "watch_knock": "watch knocked while off the wrist",
+
+    "consent_withdrawn": "consent to monitoring withdrawn; check-ins paused",
 }
 VISIT_OUTCOME_WORDS = {"all_well": "all well", "concern_noted": "a concern was noted", "needed_help": "needed help",
                        "not_at_home": "not at home", "declined": "declined the visit", "other": "other"}

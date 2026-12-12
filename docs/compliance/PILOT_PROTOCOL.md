@@ -59,7 +59,11 @@ The pilot does not test a medical claim. IRA CARE makes none (`INTENDED_PURPOSE.
   consent, the speech recogniser of the watch or phone, retention, and withdrawal at any time with
   erasure (`core/privacy/erasure.py`).
 - The consent choices are recorded in the product's own consent records (`care/consent.py`), so
-  the software enforces them.
+  the software enforces them. Consent to monitoring is one of them, recorded with who in law gave
+  it (the person, an attorney under a health-and-welfare Lasting Power of Attorney, a court-appointed
+  deputy, another representative) and the document's reference; without a current record the
+  software refuses to pair a watch for the participant (D-157). Withdrawing it pauses monitoring
+  at the next pass and the circle is told. Recording is done with the participant present.
 - An easy-read information sheet. Consent is re-confirmed at each visit, not assumed.
 
 ## 5. Design

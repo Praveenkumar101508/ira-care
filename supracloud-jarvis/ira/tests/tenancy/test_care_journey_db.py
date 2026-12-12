@@ -29,7 +29,7 @@ ADMIN_DSN = os.getenv("IRA_TEST_ADMIN_DSN", "")
 if not DSN or not ADMIN_DSN:
     pytest.skip("IRA_TEST_DATABASE_DSN / IRA_TEST_ADMIN_DSN not set", allow_module_level=True)
 
-from tests.tenancy._care_fixtures import _principal, client, pool  # noqa: E402,F401
+from tests.tenancy._care_fixtures import consent_to_monitoring, _principal, client, pool  # noqa: E402,F401
 from tests.tenancy.test_care_delivery_db import Recording  # noqa: E402
 from tests.tenancy.test_care_push_db import FakePush  # noqa: E402
 
@@ -230,6 +230,7 @@ async def _journey(client, org, model, require_auth):  # noqa: C901 - one story,
     body["quiet_start"], body["quiet_end"] = "00:00", "00:00"   # no quiet hours: the wall clock does not decide this test
     body["fall_detection_enabled"] = True
     assert (await client.put(f"{C}/people/{pid}/settings", json=body)).status_code == 200
+    await consent_to_monitoring(client, pid)
     r = await client.post(f"{C}/people/{pid}/devices", json={"platform": "wearos"})
     assert r.status_code == 201, r.text
     net = Watch(client.app)

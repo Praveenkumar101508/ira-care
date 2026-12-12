@@ -30,7 +30,7 @@ if not DSN or not ADMIN_DSN:
 from cryptography.hazmat.primitives import hashes  # noqa: E402
 from cryptography.hazmat.primitives.asymmetric import ec  # noqa: E402
 
-from tests.tenancy._care_fixtures import _principal, client, families, pool  # noqa: E402,F401
+from tests.tenancy._care_fixtures import consent_to_monitoring, _principal, client, families, pool  # noqa: E402,F401
 
 from care import deviceadmin, devicepolicy  # noqa: E402
 from scripts import deployment_admin as operator  # noqa: E402
@@ -91,6 +91,7 @@ def act_as_admin(client, families, uid: uuid.UUID, *, auth_age: int = 0, amr=("p
 async def _watch(client, fam) -> tuple[str, str]:
     client.act_as(fam, "admin", "workspace_admin")
     person = (await client.post(f"{C}/people", json={"display_name": "Test Person", "timezone": "UTC"})).json()
+    await consent_to_monitoring(client, person['id'])
     code = (await client.post(f"{C}/people/{person['id']}/devices", json={"platform": "wearos"})).json()["pairing_code"]
     paired = (await client.post(f"{C}/devices/pair", json={"pairing_code": code})).json()
     return paired["device_token"], str(paired["id"])
@@ -332,6 +333,7 @@ async def test_only_a_paired_watch_collects_and_only_a_paired_watch_can_be_named
     fam = families["a"]
     client.act_as(fam, "admin", "workspace_admin")
     person = (await client.post(f"{C}/people", json={"display_name": "Test Person", "timezone": "UTC"})).json()
+    await consent_to_monitoring(client, person['id'])
     pending = (await client.post(f"{C}/people/{person['id']}/devices", json={"platform": "wearos"})).json()
     act_as_admin(client, families, await admins())
     assert (await client.post(ISSUE, json=_body(fam, pending["id"]))).status_code == 404

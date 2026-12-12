@@ -26,7 +26,7 @@ ADMIN_DSN = os.getenv("IRA_TEST_ADMIN_DSN", "")
 if not DSN or not ADMIN_DSN:
     pytest.skip("IRA_TEST_DATABASE_DSN / IRA_TEST_ADMIN_DSN not set", allow_module_level=True)
 
-from tests.tenancy._care_fixtures import add_wearer, client, families, pool  # noqa: E402,F401
+from tests.tenancy._care_fixtures import consent_to_monitoring, add_wearer, client, families, pool  # noqa: E402,F401
 
 from care import checkin_cycle as cycle  # noqa: E402
 from care import talk  # noqa: E402
@@ -119,6 +119,7 @@ async def test_an_answered_check_in_writes_nothing_to_the_general_memory_store(c
     import memory.store as store
     monkeypatch.setattr(store, "remember", spy)
     client.act_as(fam, "admin", "workspace_admin")
+    await consent_to_monitoring(client, p['id'])
     r = await client.post(f"{C}/people/{p['id']}/devices", json={"platform": "wearos"})
     h = {"X-Device-Token": (await client.post(f"{C}/devices/pair", json={"pairing_code": r.json()["pairing_code"]})).json()["device_token"]}
     assert (await client.post(f"{C}/people/{p['id']}/checkins/ask-now", json={"kind": "wellbeing"})).status_code in (200, 201)

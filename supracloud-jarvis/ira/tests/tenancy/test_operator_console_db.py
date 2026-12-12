@@ -22,7 +22,7 @@ ADMIN_DSN = os.getenv("IRA_TEST_ADMIN_DSN", "")
 if not DSN or not ADMIN_DSN:
     pytest.skip("IRA_TEST_DATABASE_DSN / IRA_TEST_ADMIN_DSN not set", allow_module_level=True)
 
-from tests.tenancy._care_fixtures import _principal, client, families, pool  # noqa: E402,F401
+from tests.tenancy._care_fixtures import consent_to_monitoring, _principal, client, families, pool  # noqa: E402,F401
 
 from care import operator  # noqa: E402
 from scripts import deployment_admin as operator_tool  # noqa: E402
@@ -80,6 +80,7 @@ async def _audit_rows(uid: uuid.UUID) -> list:
 async def _a_person_with_a_watch(client, fam) -> str:
     client.act_as(fam, "admin", "workspace_admin")
     person = (await client.post(f"{C}/people", json={"display_name": PERSON, "timezone": "UTC"})).json()
+    await consent_to_monitoring(client, person['id'])
     code = (await client.post(f"{C}/people/{person['id']}/devices", json={"platform": "wearos"})).json()["pairing_code"]
     r = await client.post(f"{C}/devices/pair", json={"pairing_code": code})
     assert r.status_code in (200, 201), r.text
@@ -254,6 +255,7 @@ async def test_the_fleet_counts_falls_and_false_alarms_per_watch_as_numbers_only
     client.act_as(fam, "admin", "workspace_admin")
     person = (await client.post(f"{C}/people", json={"display_name": PERSON, "timezone": "UTC"})).json()
     await client.post(f"{C}/people/{person['id']}/circle", json={"display_name": "Family Member", "role": "family", "user_id": str(fam["member"])})
+    await consent_to_monitoring(client, person["id"])
     code = (await client.post(f"{C}/people/{person['id']}/devices", json={"platform": "wearos"})).json()["pairing_code"]
     paired = (await client.post(f"{C}/devices/pair", json={"pairing_code": code})).json()
     h = {"X-Device-Token": paired["device_token"]}

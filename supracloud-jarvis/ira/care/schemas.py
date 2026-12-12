@@ -21,7 +21,12 @@ CONSENT_KINDS = ("transcripts_family", "transcripts_carer", "transcripts_organis
                  "activity_sharing",
                  # The person shares this kind of wellness reading with the circle (125, D-142).
                  "health_share_steps", "health_share_heart_rate", "health_share_resting_heart_rate",
-                 "health_share_sleep_minutes", "health_share_spo2", "health_share_active_minutes")
+                 "health_share_sleep_minutes", "health_share_spo2", "health_share_active_minutes",
+                 # The person agrees to be looked after by the watch at all (131, D-157): a watch is not
+                 # registered, claimed or paired without a current record of this kind.
+                 "monitoring")
+#: Who, in law, gave a consent (care/consent.py AUTHORITIES; 131).
+AUTHORITY = r"^(person|lasting_power_of_attorney|court_deputy|other_legal_representative)$"
 PLATFORMS = ("wearos", "watchos", "other")
 
 
@@ -412,6 +417,10 @@ class ConsentAtInvitation(BaseModel):
     granted: bool = True
     granted_by: str = Field("person", pattern=r"^(person|legal_representative)$")
     granted_by_name: str = Field("", max_length=80)
+    #: Who, in law, gave it (131): absent, it follows granted_by (care/consent.py default_authority).
+    authority: Optional[str] = Field(None, pattern=AUTHORITY)
+    #: The document's reference (an LPA registration number, a court order number); a reference only.
+    authority_reference: str = Field("", max_length=120)
 
     @field_validator("kind")
     @classmethod
@@ -419,6 +428,14 @@ class ConsentAtInvitation(BaseModel):
         if v not in CONSENT_KINDS:
             raise ValueError(f"kind must be one of {CONSENT_KINDS}")
         return v
+
+    @model_validator(mode="after")
+    def _authority_matches_granted_by(self):
+        from .consent import authority_conflict
+        why = authority_conflict(self.granted_by, self.authority)
+        if why:
+            raise ValueError(why)
+        return self
 
 
 class InvitationCreate(BaseModel):
@@ -739,6 +756,12 @@ class ConsentRecord(BaseModel):
     granted_by_name: str = Field("", max_length=80)
     retention_months: Optional[int] = Field(None, ge=1, le=120)
     note: str = Field("", max_length=1000)
+    #: Who, in law, gave it (131, D-157): the person, an attorney under a Lasting Power of Attorney, a
+    #: court-appointed deputy or another representative. Absent, it follows granted_by.
+    authority: Optional[str] = Field(None, pattern=AUTHORITY)
+    #: The document's reference (an LPA registration number, a court order number). A reference only:
+    #: no name, address or date of birth belongs here.
+    authority_reference: str = Field("", max_length=120)
 
     @field_validator("kind")
     @classmethod
@@ -746,6 +769,14 @@ class ConsentRecord(BaseModel):
         if v not in CONSENT_KINDS:
             raise ValueError(f"kind must be one of {CONSENT_KINDS}")
         return v
+
+    @model_validator(mode="after")
+    def _authority_matches_granted_by(self):
+        from .consent import authority_conflict
+        why = authority_conflict(self.granted_by, self.authority)
+        if why:
+            raise ValueError(why)
+        return self
 
 
 class CheckinAnswer(BaseModel):

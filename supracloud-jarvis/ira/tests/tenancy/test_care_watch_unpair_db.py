@@ -18,7 +18,7 @@ ADMIN_DSN = os.getenv("IRA_TEST_ADMIN_DSN", "")
 if not DSN or not ADMIN_DSN:
     pytest.skip("IRA_TEST_DATABASE_DSN / IRA_TEST_ADMIN_DSN not set", allow_module_level=True)
 
-from tests.tenancy._care_fixtures import client, families, pool  # noqa: E402,F401
+from tests.tenancy._care_fixtures import consent_to_monitoring, client, families, pool  # noqa: E402,F401
 
 C = "/api/v1/care"
 
@@ -26,6 +26,7 @@ C = "/api/v1/care"
 async def _paired(client, fam, name):
     client.act_as(fam, "admin", "workspace_admin")
     person = (await client.post(f"{C}/people", json={"display_name": name, "timezone": "UTC"})).json()
+    await consent_to_monitoring(client, person['id'])
     code = (await client.post(f"{C}/people/{person['id']}/devices", json={"platform": "wearos"})).json()["pairing_code"]
     paired = (await client.post(f"{C}/devices/pair", json={"pairing_code": code})).json()
     return person, paired
@@ -62,6 +63,7 @@ async def test_unpairing_on_the_wrist_ends_the_token_and_tells_the_circle(client
     assert not [a for a in others if a["kind"] == "watch_unpaired"]
 
     # Pairing again works with a fresh code, as before.
+    await consent_to_monitoring(client, person['id'])
     code = (await client.post(f"{C}/people/{person['id']}/devices", json={"platform": "wearos"})).json()["pairing_code"]
     again = await client.post(f"{C}/devices/pair", json={"pairing_code": code})
     assert again.status_code in (200, 201) and again.json()["device_token"] != paired["device_token"]

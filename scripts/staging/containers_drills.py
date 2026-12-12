@@ -31,6 +31,8 @@ import httpx
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE = "https://localhost"
+#: The fictional person's consent to monitoring (131, D-157): recorded before a watch is registered.
+MONITORING_CONSENT = {"kind": "monitoring", "granted": True, "granted_by": "person", "granted_by_name": "Fictional person"}
 
 
 def client() -> httpx.Client:
@@ -82,6 +84,7 @@ def drill_api(project: str, h: dict) -> dict:
     watches = []
     for i in range(5):
         p = c.post("/api/v1/care/people", headers=h, json={"display_name": f"Drill Watch {i} {uuid.uuid4().hex[:4]} (fictional)"}).json()
+        c.post(f"/api/v1/care/people/{p['id']}/consents", headers=h, json=MONITORING_CONSENT)
         d = c.post(f"/api/v1/care/people/{p['id']}/devices", headers=h, json={"platform": "wearos"}).json()
         tok = c.post("/api/v1/care/devices/pair", json={"pairing_code": d["pairing_code"]}).json()["device_token"]
         watches.append({"person": p["id"], "token": tok, "key": str(uuid.uuid4()), "attempts": 0, "answer": None, "errors": {}})

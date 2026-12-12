@@ -30,7 +30,7 @@ ADMIN_DSN = os.getenv("IRA_TEST_ADMIN_DSN", "")
 if not DSN or not ADMIN_DSN:
     pytest.skip("IRA_TEST_DATABASE_DSN / IRA_TEST_ADMIN_DSN not set", allow_module_level=True)
 
-from tests.tenancy._care_fixtures import client, families, pool  # noqa: E402,F401
+from tests.tenancy._care_fixtures import consent_to_monitoring, client, families, pool  # noqa: E402,F401
 
 from care import checkin_cycle, escalation, providers  # noqa: E402
 from care import repository as repo  # noqa: E402
@@ -88,6 +88,7 @@ async def test_the_api_says_try_again_when_the_database_is_down(client, families
     fam = families["a"]
     client.act_as(fam, "admin", "workspace_admin")
     person = (await client.post(f"{C}/people", json={"display_name": "Out Age", "timezone": "UTC"})).json()
+    await consent_to_monitoring(client, person['id'])
     code = (await client.post(f"{C}/people/{person['id']}/devices", json={"platform": "wearos"})).json()["pairing_code"]
     token = (await client.post(f"{C}/devices/pair", json={"pairing_code": code})).json()["device_token"]
     with database_down(monkeypatch):

@@ -2,6 +2,7 @@
 
 import { NotMeasured } from '@/components/NotMeasured';
 import { WatchCodeForm } from '@/components/WatchCodeForm';
+import { WhoCanSee } from '@/components/WhoCanSee';
 import { ActivityTrend } from '@/components/ActivityTrend';
 import { demoPagesEnabled } from '@/lib/demoPages';
 import { useParams, useSearchParams } from 'next/navigation';
@@ -14,11 +15,11 @@ import { CarePlanSection } from '@/components/CarePlan';
 import { may } from '@/lib/carePlan';
 import { ApiError, type Reading } from '@/lib/api';
 import type {
-  AccessEntry, Alert, Checkin, CircleMember, ConsentList, Device, HomeUpdate, InvitationOut, Medication, Memory, MedicationEvent, Person, PersonStatus, Reminder, Report, Routine, SafetySettings, SearchResponse, Transcript, Visit, VisitOutcome, CommunicationProfile, Permissions, CarePlan,
+  AccessEntry, AccessSummary, Alert, Checkin, CircleMember, ConsentAuthority, ConsentList, Device, HomeUpdate, InvitationOut, Medication, Memory, MedicationEvent, Person, PersonStatus, Reminder, Report, Routine, SafetySettings, SearchResponse, Transcript, Visit, VisitOutcome, CommunicationProfile, Permissions, CarePlan,
 } from '@/lib/types';
 import { VISIT_OUTCOME_WORDS } from '@/lib/types';
 import { VISIT_WORDS, alertWords, byDay, checkinCounts, circleWords, contactWords, freshness, headline, isSampleDevice, isSampleReading, realWatchesFirst, series, sortAlerts, timeAgo, timeline, visitLine, watchNotes, watchWords, wristState, visitWindowProblem } from '@/lib/view';
-import { EMPTY, deviceStatusWords, reportWords, alertStatusWords, checkinKindWords, checkinStatusWords, confirmedViaWords, consentWords, doseWords, freshnessWords, grantedByWords, personStatusWords, readingWords, roleWords, routineWords, severityWords, sourceWords, timezoneWords } from '@/lib/words';
+import { EMPTY, deviceStatusWords, reportWords, alertStatusWords, checkinKindWords, checkinStatusWords, confirmedViaWords, authorityWords, consentWords, doseWords, freshnessWords, personStatusWords, readingWords, roleWords, routineWords, severityWords, sourceWords, timezoneWords } from '@/lib/words';
 import { LiveGate, REFRESH_MS, REFUSED_STATUSES, liveWords, settleAll, type LiveStatus } from '@/lib/live';
 import { HEART_RATE_LOCKED_WORDS, heartRateRuleLocked } from '@/lib/heartRateRule';
 
@@ -64,6 +65,7 @@ export default function PersonPage() {
   const [mayChangeMemory, setMayChangeMemory] = useState(true);
   const [transcripts, setTranscripts] = useState<Transcript[] | 'refused' | null>(null);
   const [access, setAccess] = useState<AccessEntry[]>([]);
+  const [accessSummary, setAccessSummary] = useState<AccessSummary | null>(null);
   const [reports, setReports] = useState<Report[]>([]);
   const [visits, setVisits] = useState<Visit[]>([]);
   const [carePlan, setCarePlan] = useState<CarePlan | null>(null);
@@ -90,7 +92,7 @@ export default function PersonPage() {
     gate.current.next();
     setStatus(null); setAlerts([]); setCheckins({ checkins: [], answers_included: false }); setVitals([]); setRoutines([]);
     setMeds([]); setMedEvents([]); setCircle([]); setSettings(null); setConsents(null); setMemory([]); setTranscripts(null);
-    setAccess([]); setReports([]); setVisits([]); setCarePlan(null); setPlanHistory([]); setProfile(null); setReminders([]); setEntry(null); setFound(null);
+    setAccess([]); setAccessSummary(null); setReports([]); setVisits([]); setCarePlan(null); setPlanHistory([]); setProfile(null); setReminders([]); setEntry(null); setFound(null);
     setPairing(null); setError(''); setPartial([]); setLive({ lastOk: null, failures: 0 }); refusedRef.current = false;
   }, [id]);
 
@@ -112,7 +114,7 @@ export default function PersonPage() {
         medications: () => api.medications(id), medicationEvents: () => api.medicationEvents(id), circle: () => api.circle(id),
         settings: () => api.settings(id), consents: () => api.consents(id), visits: () => api.visits(id),
         ...(tab === 'ira' || tab === 'overview' ? { memory: () => api.memory(id), profile: () => api.profile(id), reminders: () => api.reminders(id) } : {}),
-        ...(tab === 'access' && manage ? { access: () => api.accessLog(id) } : {}),
+        ...(tab === 'access' && manage ? { access: () => api.accessLog(id), accessSummary: () => api.accessSummary(id) } : {}),
         ...(tab === 'reports' ? { reports: () => api.reports(id) } : {}),
         ...(tab === 'plan' ? { plan: () => api.carePlan(id), planHistory: () => api.carePlanHistory(id) } : {}),
       });
@@ -121,7 +123,7 @@ export default function PersonPage() {
       if (v.medications) setMeds(v.medications); if (v.medicationEvents) setMedEvents(v.medicationEvents); if (v.circle) setCircle(v.circle);
       if (v.settings) setSettings(v.settings); if (v.consents) setConsents(v.consents); if (v.visits) setVisits(v.visits);
       if (v.memory) { setMemory(v.memory.memory); setMayChangeMemory(v.memory.may_change); } if (v.profile) setProfile(v.profile); if (v.reminders) setReminders(v.reminders);
-      if (v.access) setAccess(v.access); if (v.reports) setReports(v.reports);
+      if (v.access) setAccess(v.access); if (v.accessSummary) setAccessSummary(v.accessSummary); if (v.reports) setReports(v.reports);
       if (tab === 'plan' && 'plan' in v) setCarePlan(v.plan ?? null); if (v.planHistory) setPlanHistory(v.planHistory);
       // Transcripts are shown on the IRA tab only, so they are asked for there only: a refused
       // request on every other tab would be noise in the access log and on the screen.
@@ -450,7 +452,7 @@ export default function PersonPage() {
           </ul>
           {consents.consents.length === 0 ? <p className="muted">{EMPTY.consents}</p> : null}
           <table><thead><tr><th>What</th><th>Decision</th><th>By</th><th>When</th></tr></thead><tbody>
-            {consents.consents.map((c) => <tr key={c.id}><td>{consentWords(c.kind)}</td><td>{c.granted ? 'given' : 'declined'}{c.revoked_at ? ' (withdrawn)' : ''}</td><td>{grantedByWords(c.granted_by)} {c.granted_by_name}</td><td className="muted">{timeAgo(c.recorded_at)}</td></tr>)}
+            {consents.consents.map((c) => <tr key={c.id}><td>{consentWords(c.kind)}</td><td>{c.granted ? 'given' : 'declined'}{c.revoked_at ? ' (withdrawn)' : ''}</td><td>{authorityWords(c)} {c.granted_by_name}</td><td className="muted">{timeAgo(c.recorded_at)}</td></tr>)}
           </tbody></table>
           <p className="muted">Consents are recorded from the family app or by an administrator with the person present.</p>
         </div>
@@ -520,6 +522,12 @@ export default function PersonPage() {
         </div>
       )}
 
+      {tab === 'access' && manage && (
+        <WhoCanSee summary={accessSummary} manage={manage} busy={busy}
+          onRemoveMember={async (memberId) => { await api!.removeMember(memberId); await load(); }}
+          onWithdrawConsent={async (consentId) => { await api!.revokeConsent(consentId); await load(); }}
+          onRecordConsent={async (b) => { await api!.recordConsent(id, b); await load(); }} />
+      )}
       {tab === 'access' && manage && (
         <div className="card">
           <p className="muted">Every view of this person&apos;s health data or transcripts.</p>
@@ -609,16 +617,17 @@ const CONSENT_CHOICES: { kind: string; label: string }[] = [
   { kind: 'activity_sharing', label: "The watch may share its activity estimate (minutes active or still, from the motion sensor)" },
 ];
 
-function InviteForm({ onInvite }: { onInvite: (b: { email: string; display_name: string; relationship: string; role: string; tier: number; phone: string; consents: { kind: string; granted: boolean; granted_by: string; granted_by_name: string }[] }) => Promise<InvitationOut> }) {
+function InviteForm({ onInvite }: { onInvite: (b: { email: string; display_name: string; relationship: string; role: string; tier: number; phone: string; consents: { kind: string; granted: boolean; granted_by: string; granted_by_name: string; authority?: ConsentAuthority; authority_reference?: string }[] }) => Promise<InvitationOut> }) {
   const [email, setEmail] = useState(''); const [name, setName] = useState(''); const [rel, setRel] = useState('');
   const [role, setRole] = useState('family'); const [phone, setPhone] = useState('');
   const [given, setGiven] = useState<Record<string, boolean>>({});
-  const [by, setBy] = useState<'person' | 'legal_representative'>('person'); const [byName, setByName] = useState('');
+  const [authority, setAuthority] = useState<ConsentAuthority>('person'); const [byName, setByName] = useState(''); const [reference, setReference] = useState('');
+  const by = authority === 'person' ? 'person' : 'legal_representative';
   const [out, setOut] = useState<InvitationOut | null>(null); const [err, setErr] = useState('');
   return (
     <form className="card" style={{ marginTop: 10 }} onSubmit={(e) => {
       e.preventDefault(); setErr('');
-      const consents = CONSENT_CHOICES.filter((c) => given[c.kind]).map((c) => ({ kind: c.kind, granted: true, granted_by: by, granted_by_name: byName }));
+      const consents = CONSENT_CHOICES.filter((c) => given[c.kind]).map((c) => ({ kind: c.kind, granted: true, granted_by: by, granted_by_name: byName, authority, authority_reference: authority === 'person' ? '' : reference }));
       onInvite({ email, display_name: name, relationship: rel, role, tier: 1, phone, consents }).then((o) => { setOut(o); setEmail(''); }).catch((x) => setErr(x instanceof Error ? x.message : 'Could not invite.'));
     }}>
       <strong>Invite by link</strong>
@@ -632,8 +641,11 @@ function InviteForm({ onInvite }: { onInvite: (b: { email: string; display_name:
       <div style={{ marginTop: 8 }}>
         <span className="muted">Consent given now, for this person&apos;s role:</span>
         {CONSENT_CHOICES.map((c) => <label key={c.kind} style={{ display: 'block' }}><input type="checkbox" checked={!!given[c.kind]} onChange={(e) => setGiven({ ...given, [c.kind]: e.target.checked })} /> {c.label}</label>)}
-        <label>Given by <select value={by} onChange={(e) => setBy(e.target.value as 'person' | 'legal_representative')}><option value="person">the person</option><option value="legal_representative">their legal representative</option></select></label>{' '}
+        <label>Given by <select aria-label="Who gave the consent" value={authority} onChange={(e) => setAuthority(e.target.value as ConsentAuthority)}>
+          <option value="person">the person</option><option value="lasting_power_of_attorney">their attorney under a Lasting Power of Attorney</option>
+          <option value="court_deputy">their court-appointed deputy</option><option value="other_legal_representative">another legal representative</option></select></label>{' '}
         <input placeholder="their name" value={byName} onChange={(e) => setByName(e.target.value)} style={{ width: 160 }} />
+        {authority !== 'person' ? <input placeholder="document reference" aria-label="Document reference" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={120} style={{ width: 160 }} /> : null}
       </div>
       <button type="submit" disabled={!email} style={{ marginTop: 8 }}>Send the invitation</button>
       {err ? <p className="error">{err}</p> : null}

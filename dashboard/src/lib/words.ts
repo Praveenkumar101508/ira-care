@@ -86,6 +86,15 @@ export const CONSENT_WORDS: Record<string, string> = {
 export const consentWords = (kind: string): string => CONSENT_WORDS[kind] ?? cap(spell(kind));
 export const GRANTED_BY_WORDS: Record<string, string> = { person: 'the person', legal_representative: 'their legal representative' };
 export const grantedByWords = (by: string): string => GRANTED_BY_WORDS[by] ?? spell(by);
+/** Who, in law, gave a consent (D-157): the person, an attorney under a Lasting Power of Attorney, a court deputy or another representative. */
+export const AUTHORITY_WORDS: Record<string, string> = {
+  person: 'the person', lasting_power_of_attorney: 'their attorney under a Lasting Power of Attorney',
+  court_deputy: 'their court-appointed deputy', other_legal_representative: 'their legal representative',
+};
+export const authorityWords = (c: { granted_by: string; authority?: string | null; authority_reference?: string }): string => {
+  const who = c.authority ? AUTHORITY_WORDS[c.authority] ?? spell(c.authority) : grantedByWords(c.granted_by);
+  return c.authority_reference ? `${who} (reference ${c.authority_reference})` : who;
+};
 
 /** Where a search result or timeline line came from. */
 export const SOURCE_WORDS: Record<string, string> = {

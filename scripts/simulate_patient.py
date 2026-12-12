@@ -145,6 +145,9 @@ async def setup_person(fam: Family, *, heart_rate_range=(45, 130)) -> None:
     settings = {k: settings[k] for k in settings if k not in ("person_id", "tenant_id", "workspace_id", "set_by", "updated_at")}
     settings["heart_rate_min"], settings["heart_rate_max"] = heart_rate_range
     await repo.put_settings(p, person["id"], settings)
+    # The simulated person consents to monitoring (131, D-157): a watch is not paired without it.
+    await repo.record_consent(p, person["id"], {"kind": "monitoring", "granted": True, "granted_by": "person",
+                                                "granted_by_name": "Sim", "note": "simulated"})
     created = await repo.create_device(p, person["id"], {"platform": "wearos", "model": "Simulator"})
     paired = await repo.pair_device(created["pairing_code"], app_version="simulator")
     paired["person_id"] = person["id"]

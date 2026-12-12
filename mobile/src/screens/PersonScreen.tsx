@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { CareClient } from '../api/client';
 import { ApiError } from '../api/client';
-import type { CarePlan, Checkin, CircleMember, CommunicationProfile, ConsentList, Device, Medication, Memory, Person, PersonStatus, Reminder, Report, Visit, VisitOutcome } from '../api/types';
+import type { CarePlan, Checkin, CircleMember, CommunicationProfile, Consent, ConsentList, Device, Medication, Memory, Person, PersonStatus, Reminder, Report, Visit, VisitOutcome } from '../api/types';
 import { REMINDER_WORDS, reminderActions, reminderTitle } from '../model/reminders';
 import { VISIT_OUTCOMES, VISIT_OUTCOME_WORDS, currentVisit, visitActions, visitTitle } from '../model/visits';
 import { alertTitle } from '../model/alerts';
@@ -17,6 +17,7 @@ export function PersonScreen({ client, person, canManage, onBack, onTalk, onPair
   const colors = useColors();
   const styles = makeStyles(colors);
   const [tab, setTab] = useState<Tab>('status');
+  const [withdrawing, setWithdrawing] = useState<string | null>(null);
   const [status, setStatus] = useState<PersonStatus | null>(null);
   const [checkins, setCheckins] = useState<Checkin[]>([]);
   const [answersIncluded, setAnswersIncluded] = useState(false);
@@ -288,8 +289,20 @@ export function PersonScreen({ client, person, canManage, onBack, onTalk, onPair
               </>
             ) : null}
             {consents.consents.map((c) => (
-              <Card key={c.id}>
-                <Text style={styles.line}>{c.kind.replace(/_/g, ' ')}: {c.granted ? 'granted' : 'declined'} by {c.granted_by.replace('_', ' ')}{c.granted_by_name ? ` (${c.granted_by_name})` : ''} · {timeAgo(c.recorded_at)}{c.revoked_at ? ' · revoked' : ''}</Text>
+              <Card key={c.id} testID={`consent-${c.id}`}>
+                <Text style={styles.line}>{consentLine(c)}</Text>
+                {canManage && c.granted && !c.revoked_at ? (
+                  withdrawing === c.id ? (
+                    <>
+                      <Text style={styles.line} testID={`withdraw-words-${c.id}`}>{withdrawWords(c)}</Text>
+                      <BigButton label="Yes, withdraw it" color={colors.urgent} testID={`withdraw-yes-${c.id}`}
+                        onPress={async () => { await client.revokeConsent(c.id); setWithdrawing(null); await load(); }} />
+                      <BigButton label="Keep it" color={colors.muted} testID={`withdraw-no-${c.id}`} onPress={() => setWithdrawing(null)} />
+                    </>
+                  ) : (
+                    <BigButton label="Withdraw this consent" color={colors.muted} testID={`withdraw-${c.id}`} onPress={() => setWithdrawing(c.id)} />
+                  )
+                ) : null}
               </Card>
             ))}
           </>
@@ -298,6 +311,33 @@ export function PersonScreen({ client, person, canManage, onBack, onTalk, onPair
       <BigButton label="Back" color={colors.muted} onPress={onBack} />
     </Screen>
   );
+}
+
+/** Who, in law, gave a consent (D-157). */
+const AUTHORITY_WORDS: Record<string, string> = {
+  person: 'the person', lasting_power_of_attorney: 'their attorney under a Lasting Power of Attorney',
+  court_deputy: 'their court-appointed deputy', other_legal_representative: 'their legal representative',
+  legal_representative: 'their legal representative',
+};
+const CONSENT_KIND_WORDS: Record<string, string> = {
+  monitoring: 'Monitoring by the watch', transcripts_family: 'Family may read conversations', transcripts_carer: 'Carers may read conversations',
+  transcripts_organisation: 'The care organisation may read conversations', health_data_family: 'Family may see readings',
+  activity_sharing: 'The watch may share an activity estimate', data_retention: 'How long records are kept', topics: 'IRA may use familiar topics',
+};
+
+/** One line per consent: what, the decision, who in law gave it and when; "withdrawn" when it was. */
+export function consentLine(c: Consent): string {
+  const who = AUTHORITY_WORDS[c.authority ?? c.granted_by] ?? (c.authority ?? c.granted_by).replace(/_/g, ' ');
+  const ref = c.authority_reference ? ` (reference ${c.authority_reference})` : '';
+  const name = c.granted_by_name ? `, ${c.granted_by_name}` : '';
+  return `${CONSENT_KIND_WORDS[c.kind] ?? c.kind.replace(/_/g, ' ')}: ${c.granted ? 'given' : 'declined'} by ${who}${ref}${name} · ${timeAgo(c.recorded_at)}${c.revoked_at ? ' · withdrawn' : ''}`;
+}
+
+/** The question asked before a consent is withdrawn: for monitoring, that the watch stops watching. */
+export function withdrawWords(c: Consent): string {
+  return c.kind === 'monitoring'
+    ? 'Withdraw consent to monitoring? Monitoring pauses at once, the circle is told, and no watch can be paired until it is recorded again.'
+    : `Withdraw this consent? ${CONSENT_KIND_WORDS[c.kind] ?? c.kind.replace(/_/g, ' ')} stops at once.`;
 }
 
 /** One line per medicine: name, dose and the times of day, as the care team recorded them. */

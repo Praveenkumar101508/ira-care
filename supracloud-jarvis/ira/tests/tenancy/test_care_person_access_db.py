@@ -23,7 +23,7 @@ ADMIN_DSN = os.getenv("IRA_TEST_ADMIN_DSN", "")
 if not DSN or not ADMIN_DSN:
     pytest.skip("IRA_TEST_DATABASE_DSN / IRA_TEST_ADMIN_DSN not set", allow_module_level=True)
 
-from tests.tenancy._care_fixtures import client, families, pool  # noqa: E402,F401
+from tests.tenancy._care_fixtures import consent_to_monitoring, client, families, pool  # noqa: E402,F401
 
 from care import routes  # noqa: E402
 
@@ -36,6 +36,7 @@ async def _person(client, fam, name: str) -> dict:
     r = await client.post(f"{C}/people", json={"display_name": name, "timezone": "UTC"})
     assert r.status_code == 201, r.text
     p = r.json()
+    await consent_to_monitoring(client, p['id'])
     r = await client.post(f"{C}/people/{p['id']}/devices", json={"platform": "wearos"})
     paired = (await client.post(f"{C}/devices/pair", json={"pairing_code": r.json()["pairing_code"]})).json()
     p["device_id"], p["token"] = paired["id"], paired["device_token"]
