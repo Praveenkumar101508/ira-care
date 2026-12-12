@@ -15,7 +15,7 @@ import datetime as dt
 import json
 import uuid
 from dataclasses import replace
-from typing import Any, Optional
+from typing import Any, Mapping, Optional
 
 from core.identity.background import background_principal
 from core.identity.db_context import workspace_connection
@@ -1132,10 +1132,29 @@ async def list_medication_events(conn, person_id: uuid.UUID, *, limit: int) -> l
 
 # ── Transcripts and consents ─────────────────────────────────────────────────
 
-async def fetch_transcripts(conn, person_id: uuid.UUID, *, limit: int) -> list[dict]:
-    return _ds(await conn.fetch(
-        "SELECT * FROM care_transcripts WHERE person_id = $1 ORDER BY created_at DESC LIMIT $2",
+#: A companion row worth a second look (safety audit R4, D-160): the guard refused a sentence, a promise was refused,
+#: the emergency judge read the turn as urgent, or the recogniser text was unclear and the safety question was asked.
+#: The same predicate as the partial index idx_care_transcripts_review (133).
+TRANSCRIPT_REVIEW_WHERE = ("speaker = 'companion' AND (guard_reason IS NOT NULL OR refused_promise IS NOT NULL "
+                           "OR judge LIKE 'answered:urgent%' OR unclear IS NOT NULL)")
+
+
+def transcript_needs_review(row: Mapping) -> bool:
+    """`TRANSCRIPT_REVIEW_WHERE`, for a row already in hand."""
+    return row.get("speaker") == "companion" and bool(
+        row.get("guard_reason") or row.get("refused_promise") or str(row.get("judge") or "").startswith("answered:urgent")
+        or row.get("unclear"))
+
+
+async def fetch_transcripts(conn, person_id: uuid.UUID, *, limit: int, review: bool = False) -> list[dict]:
+    """The exchange, newest first. With `review`, only IRA's rows that carry a reason to look again."""
+    extra = f" AND {TRANSCRIPT_REVIEW_WHERE}" if review else ""
+    rows = _ds(await conn.fetch(
+        f"SELECT * FROM care_transcripts WHERE person_id = $1{extra} ORDER BY created_at DESC LIMIT $2",
         person_id, limit))
+    for r in rows:
+        r["needs_review"] = transcript_needs_review(r)
+    return rows
 
 
 async def fetch_consents(conn, person_id: uuid.UUID) -> list[dict]:

@@ -108,7 +108,12 @@ export interface AccessSummary {
   watch_paired: boolean;
 }
 export interface ConsentList { consents: Consent[]; effective: Record<string, boolean>; retention_months: number }
-export interface Transcript { id: string; checkin_id: string | null; speaker: 'person' | 'companion'; text: string; created_at: string }
+export interface Transcript {
+  id: string; checkin_id: string | null; speaker: 'person' | 'companion'; text: string; created_at: string;
+  /** Why IRA answered as it did (133, D-160): on IRA's rows only, each null when there is nothing to say. */
+  source?: string | null; guard_reason?: string | null; judge?: string | null; refused_promise?: 'help' | 'secrecy' | null;
+  unclear?: string | null; needs_review?: boolean;
+}
 export interface SafetySettings {
   quiet_start: string; quiet_end: string; checkin_min_minutes: number; checkin_max_minutes: number;
   repeat_after_s: number; sensor_check_after_s: number; heart_rate_min: number | null; heart_rate_max: number | null;
