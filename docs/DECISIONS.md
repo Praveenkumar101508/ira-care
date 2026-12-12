@@ -3438,3 +3438,29 @@ source `system`) is written, so the dashboard's dose list shows it. Nothing is a
 (16), `tests/care/test_care_checkin_rules.py::test_a_medication_due_now_is_not_the_pickers_to_ask_about`,
 `tests/tenancy/test_care_checkins_db.py` (two tests follow the reminder path); hazard row H14 in
 `docs/compliance/CLINICAL_SAFETY_CASE.md` and row R6 in `docs/safety/RISK_AUDIT.md`.
+
+## D-166 A refused look at someone else's person is written down, and alert reads are on the access log (12 December 2026)
+
+**Context.** The safety audit's row R35 (`docs/safety/RISK_AUDIT.md`) and its scenario 9 ("family A opens
+resident B: denied *and* logged"). The guards refused correctly (every person route and every resource route
+answers "not found" to an account outside the person's circle) but wrote nothing down, so a family member
+trying other residents' pages left no trace; and `GET /alerts` and `GET /alerts/{id}` were the only reads of a
+person's data not on the access log.
+
+**Decision.** (1) Migration 137 adds `refused` to `care_access_log.action`, keeping every value an earlier
+migration allowed. (2) `care/audit.py::record_refused` writes one row for a refused look: the asking account
+and its role, the person asked about, the kind of thing (person, alerts, medication, report, consent), the
+HTTP method and the route as declared (`/care/people/{person_id}/status`), never the ids the caller sent.
+The guards in `care/routes.py` (`person_guard`, every `resource_guard`, and the alerts list asked for one
+person) write it on the asking account's own connection and raise the refusal only after that transaction
+has committed, so the refusal's rollback cannot take the row with it; the answer to the caller is the same
+"not found" as before and says nothing about the row. A request from another organisation sees nothing of the
+person under row-level security, so there is nothing to attribute and no row is written. (3) `GET
+/alerts/{id}` writes an `alerts` view row for the alert's person; `GET /alerts` writes one row per person
+whose alerts were listed, with the count, never the alerts themselves. The rows are the person's circle's to
+read like every other access-log row, and they are in the hash chain of D-159 once that is applied.
+
+**Evidence.** `tests/tenancy/test_care_refused_access_db.py` (3), `tests/care/test_care_person_guard.py`,
+`tests/care/test_care_audit_coverage.py`, `tests/tenancy/test_care_person_access_db.py`; row R35 in
+`docs/safety/RISK_AUDIT.md`; scenario 9 of `docs/safety/SAFETY_REPORT.md`.
+

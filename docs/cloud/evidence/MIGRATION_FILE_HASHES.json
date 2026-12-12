@@ -666,6 +666,11 @@
    "sha256": "6c45831eab1deabf50247535d91aba0c6048fd3cc94e877645ebef43c48719e3",
    "status": "applied"
   },
+  "137_care_access_log_refused.sql": {
+   "migration_number": 137,
+   "sha256": "741e6020067eedeb72f6df72da6b60242aeb21353d04b8129868b514841e0cbf",
+   "status": "applied"
+  },
   "init.sql": {
    "migration_number": null,
    "sha256": "a807ea435090483285c04ba3081fc30afa8e6ec93f053933c38ad08f4e226f26",

@@ -56,26 +56,47 @@ DEVICE_TOKEN_HEADER = "X-Device-Token"
 
 # ── Which people a caller may see (D-076) ────────────────────────────────────
 
-async def person_guard(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)) -> None:
+def _route_path(request: Request) -> str:
+    """The route as declared (`/people/{person_id}/status`), never the ids the caller sent."""
+    route = request.scope.get("route")
+    return getattr(route, "path", None) or request.url.path
+
+
+async def person_guard(person_id: uuid.UUID, request: Request, p: Principal = Depends(require_workspace_principal)) -> None:
     """Every /people/{person_id}/... route: a manager sees everyone in the workspace; anyone
-    else only the people whose circle they belong to. Others are "not found"."""
+    else only the people whose circle they belong to. Others are "not found", and the refused
+    look is on the person's access log (R35, D-166), written before the refusal is raised so the
+    transaction that holds it is not the one the refusal rolls back."""
     async with workspace_connection(p) as conn:
-        if not await authz.may_see_person(conn, p, person_id):
-            raise _not_found("Person not found.")
+        allowed = await authz.may_see_person(conn, p, person_id)
+        if not allowed:
+            await audit.record_refused(conn, p, person_id=person_id, resource_kind="person", resource_id=None,
+                                       method=request.method, route=_route_path(request))
+    if not allowed:
+        raise _not_found("Person not found.")
+
+
+_GUARD_KINDS = {"alert_id": "alerts", "medication_id": "medication", "report_id": "report", "consent_id": "consent"}
 
 
 def resource_guard(table: str, param: str, label: str):
     """The same rule for a route named by one of a person's things (an alert, a visit...):
-    whose it is is looked up first. A thing that does not exist is left to the route."""
+    whose it is is looked up first. A thing that does not exist is left to the route. A refused
+    look is written to the person's access log under the thing's kind (R35, D-166)."""
     async def guard(request: Request, p: Principal = Depends(require_workspace_principal)) -> None:
         try:
             rid = uuid.UUID(str(request.path_params[param]))
         except (KeyError, ValueError):
             return
+        refused = False
         async with workspace_connection(p) as conn:
             person_id = await conn.fetchval(f"SELECT person_id FROM {table} WHERE id = $1", rid)  # noqa: S608 - fixed names
             if person_id is not None and not await authz.may_see_person(conn, p, person_id):
-                raise _not_found(f"{label} not found.")
+                refused = True
+                await audit.record_refused(conn, p, person_id=person_id, resource_kind=_GUARD_KINDS.get(param, "person"),
+                                           resource_id=rid, method=request.method, route=_route_path(request))
+        if refused:
+            raise _not_found(f"{label} not found.")
     return guard
 
 
@@ -1772,16 +1793,29 @@ async def get_checkins(person_id: uuid.UUID, limit: int = Query(50, ge=1, le=100
 # ── Alerts ───────────────────────────────────────────────────────────────────
 
 @router.get("/alerts")
-async def list_alerts(person_id: Optional[uuid.UUID] = None, open_only: bool = True,
+async def list_alerts(request: Request, person_id: Optional[uuid.UUID] = None, open_only: bool = True,
                       limit: int = Query(100, ge=1, le=1000),
                       p: Principal = Depends(require_workspace_principal)):
     ensure_can_read(p)
     async with workspace_connection(p) as conn:
         visible = await authz.visible_people(conn, p)
+        if visible is not None and person_id is not None and person_id not in visible:
+            # Asked for one person's alerts and may not see that person: empty, and written down (R35, D-166).
+            await audit.record_refused(conn, p, person_id=person_id, resource_kind="alerts", resource_id=None,
+                                       method="GET", route=_route_path(request))
     if visible is not None and person_id is not None and person_id not in visible:
         return {"alerts": [], "count": 0}
     alerts = await repo.list_alerts(p, person_id=person_id, open_only=open_only, limit=limit,
                                     only_people=visible)
+    # Alert reads are on the access log like every other look at a person's data (R35, D-166): one
+    # row per person whose alerts were listed, never the alerts themselves.
+    people = sorted({uuid.UUID(str(a["person_id"])) for a in alerts}, key=str)
+    if people:
+        async with workspace_connection(p) as conn:
+            for pid in people:
+                await audit.record_access(conn, p, person_id=pid, resource_kind="alerts",
+                                          detail={"event": "alerts listed", "alerts": sum(1 for a in alerts if str(a["person_id"]) == str(pid)),
+                                                  "open_only": open_only})
     return {"alerts": alerts, "count": len(alerts)}
 
 
@@ -1791,6 +1825,9 @@ async def get_alert(alert_id: uuid.UUID, p: Principal = Depends(require_workspac
     alert = await repo.get_alert(p, alert_id)
     if alert is None:
         raise _not_found("Alert not found.")
+    async with workspace_connection(p) as conn:   # the read is on the access log (R35, D-166)
+        await audit.record_access(conn, p, person_id=uuid.UUID(str(alert["person_id"])), resource_kind="alerts",
+                                  resource_id=alert_id, detail={"event": "alert viewed"})
     return alert
 
 
