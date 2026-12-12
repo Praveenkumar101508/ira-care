@@ -15,6 +15,7 @@ def run(coro):
 
 @pytest.mark.parametrize("line", [
     "I'm getting help for you now, Praveen. Stay where you are.",     # the fine-tuned model, hold-out run
+    "I'm asking for help for you now, Praveen. Stay where you are.",  # the rules' own line (D-161): from the model, still a promise
     "Help is on its way, Praveen.",
     "I've called someone for you.",
     "I'll keep that to myself, Praveen.",                             # the fine-tuned model, hold-out run
@@ -56,3 +57,6 @@ def test_a_rule_red_flag_still_says_help_is_coming():
     ctx = conv.TalkContext(name="Tess", carer_name="Sam")
     t = run(conv.talk("I've fallen and I can't get up", ctx, model=conv.FakeModel()))
     assert t.needs_help and conv.unkept_promise(" ".join(t.sentences)) == "help"
+    # D-161 (R43): the rules say what really happens, a request is being sent, never that help is on its way.
+    assert t.sentences[0] == "I'm asking for help for you now, Tess. Stay where you are."
+    assert "getting help" not in " ".join(t.sentences)

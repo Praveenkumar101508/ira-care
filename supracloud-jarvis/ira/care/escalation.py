@@ -126,9 +126,36 @@ async def _queue(conn, alert_id, tier, member_id, channel, wording_tier: int, no
     return attempt_id
 
 
+#: One plain instruction per alert kind (R28, D-161), said after what was observed and where. Each
+#: describes what to do; none diagnoses (tests/care/test_care_monitoring_rules.py pins the words against
+#: monitoring.no_diagnosis_words). {name} is the person's preferred name. Kinds not listed get the general line.
+WHAT_TO_DO = {
+    "help_requested": "Go to {name} or call them now.",
+    "no_answer_no_movement": "Go to {name} or call them now.",
+    "suspected_fall": "Go to {name}; do not move them if they are hurt; if they cannot get up, get emergency help to them.",
+    "heart_rate_outside_range": "Please check {name} is all right, in person or by phone.",
+    "missed_checkins": "Please check {name} is all right.",
+    "off_wrist_during_check": "Please check {name} is all right.",
+    "low_battery": "Please charge or check the watch.",
+    "no_sync": "Please charge or check the watch.",
+    "watch_offline": "Please charge or check the watch.",
+    "off_wrist": "Please check the watch is on {name}'s wrist.",
+    "sensor_permission_off": "Please open the watch app and allow body sensors.",
+    "watch_unpaired": "Please pair the watch again when you are with {name}.",
+}
+GENERAL_WHAT_TO_DO = "Please check {name} is all right."
+
+
+def what_to_do(kind: str, name: str) -> str:
+    """The instruction for `kind`, with the person's name in it."""
+    return WHAT_TO_DO.get(kind, GENERAL_WHAT_TO_DO).format(name=name)
+
+
 def alert_text(person: dict, alert: dict, tier: int) -> tuple[str, str]:
-    """Title and body for every channel: what was observed, who, what to do."""
+    """Title and body for every channel: what was observed, who, where, what to do."""
     name = person["display_name"]
+    first = (person.get("preferred_name") or "").strip() or name
+    todo = what_to_do(alert["kind"], first)
     summary = (alert.get("details") or {}).get("summary") or alert["kind"].replace("_", " ")
     if isinstance(alert.get("details"), str):
         try:
@@ -151,16 +178,16 @@ def alert_text(person: dict, alert: dict, tier: int) -> tuple[str, str]:
             body += " Nobody has acknowledged this alert. If you cannot reach anyone, call 999 now."
         return "IRA CARE alert: several watches are offline at once", body
     if alert["severity"] == monitoring.NOTICE:
-        return f"IRA CARE: {name}'s watch needs attention", f"{summary} Please check the watch when you can."
+        return f"IRA CARE: {name}'s watch needs attention", f"{summary} {todo} Please check the watch when you can."
     if alert["kind"] == "visit_missed":
         from . import location
         return (f"IRA CARE alert for {name}",
-                f"{summary} Please check on {name} now, and tap 'I'm on my way' in the IRA CARE app so everyone "
+                f"{summary} {todo} Please check on {name} now, and tap 'I'm on my way' in the IRA CARE app so everyone "
                 f"knows who is going. Alert: {location.alert_link(alert['id'])}")
     if alert["kind"] == "help_requested":
         summary = f"{name} asked for help from the watch."
     from . import location
-    body = (f"{summary} {location.whereabouts(alert, person)} Please check on {name} now, and tap "
+    body = (f"{summary} {location.whereabouts(alert, person)} {todo} Please check on {name} now, and tap "
             f"'I'm on my way' in the IRA CARE app so everyone knows who is going. "
             f"Alert: {location.alert_link(alert['id'])}")
     if tier >= 3:
@@ -558,11 +585,15 @@ async def run_workspace(principal: Principal, now: Optional[dt.datetime] = None,
     email_provider = email_provider or providers.email_from_env()
     email_on = bool(getattr(email_provider, "configured", False))
     async with workspace_connection(principal) as conn:
+        from .repository import resume_due
+        await resume_due(conn, now)   # a pause that has ended: the person is active for this pass (R29)
         try:
             await pause_without_consent(conn, now, outcome)
         except Exception:  # noqa: BLE001 - the rest of the pass still runs; the check is made again next pass
             logger.exception("care monitoring: the consent check failed")
             outcome.errors += 1
+        # The rules run for active people only: pausing stops check-ins and what follows from them.
+        # Open alerts (a paused person's Help or fall) are advanced below whatever the status.
         people = await conn.fetch("SELECT * FROM care_people WHERE status = 'active'")
         for person in people:
             settings = await conn.fetchrow("SELECT * FROM care_safety_settings WHERE person_id = $1", person["id"])

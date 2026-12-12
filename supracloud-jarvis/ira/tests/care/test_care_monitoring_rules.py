@@ -143,6 +143,36 @@ def test_a_locked_heart_rate_rule_judges_nothing_at_a_missed_checkin(monkeypatch
     assert [o.kind for o in monitoring.evaluate_missed_checkin(CHECKIN, ranged, readings, None, [], NOW)] == ["heart_rate_outside_range"]
 
 
+def test_alert_text_tells_the_reader_what_to_do_for_each_kind():
+    """R28: one plain instruction per kind, after what was observed and where; it describes, never diagnoses."""
+    person = {"display_name": "Test Person", "preferred_name": "Tess"}
+    expected = {
+        "help_requested": "Go to Tess or call them now.",
+        "suspected_fall": "Go to Tess; do not move them if they are hurt; if they cannot get up, get emergency help to them.",
+        "no_answer_no_movement": "Go to Tess or call them now.",
+        "heart_rate_outside_range": "Please check Tess is all right, in person or by phone.",
+        "missed_checkins": "Please check Tess is all right.",
+        "off_wrist_during_check": "Please check Tess is all right.",
+        "low_battery": "Please charge or check the watch.",
+        "no_sync": "Please charge or check the watch.",
+        "watch_unpaired": "Please pair the watch again when you are with Tess.",
+    }
+    for kind, line in expected.items():
+        severity = "notice" if kind in ("low_battery", "no_sync", "watch_unpaired") else "urgent" if kind in ("missed_checkins", "off_wrist_during_check") else "sos"
+        alert = {"kind": kind, "severity": severity, "id": "a", "details": {"summary": "Observed: something."}}
+        for tier in (1, 2, 3):
+            title, body = escalation.alert_text(person, alert, tier)
+            assert line in body, (kind, body)
+            # Help from the watch has its own first sentence; every other kind keeps the summary it was given.
+            seen = "Test Person asked for help from the watch." if kind == "help_requested" else "Observed: something."
+            assert body.index(seen) < body.index(line), "what was seen comes before what to do"
+            assert monitoring.no_diagnosis_words(title + body)
+    # A kind with no instruction of its own gets the general one, never nothing.
+    _t, body = escalation.alert_text(person, {"kind": "some_new_kind", "severity": "sos", "id": "a", "details": {"summary": "S."}}, 1)
+    assert "Please check Tess is all right." in body
+    assert escalation.what_to_do("suspected_fall", "Tess") == expected["suspected_fall"]
+
+
 # ── Safety audit R1, R8, R17, R18: the server notices when IRA is offline (D-154) ───────────
 
 #: A settings row as migration 127 leaves it: every new column at its default.

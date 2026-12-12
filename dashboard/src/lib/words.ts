@@ -45,7 +45,7 @@ export const ALERT_STATUS_WORDS: Record<string, string> = {
 export const alertStatusWords = (status: string): string => ALERT_STATUS_WORDS[status] ?? cap(spell(status));
 
 /** Whether a person is being looked after: care_people.status. */
-export const PERSON_STATUS_WORDS: Record<string, string> = { active: 'being looked after', paused: 'monitoring paused', archived: 'no longer looked after' };
+export const PERSON_STATUS_WORDS: Record<string, string> = { active: 'being looked after', paused: 'check-ins paused', archived: 'no longer looked after' };
 export const personStatusWords = (status: string): string => PERSON_STATUS_WORDS[status] ?? spell(status);
 
 /** A time zone as a place: "Europe/London" reads "London time". */

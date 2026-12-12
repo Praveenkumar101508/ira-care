@@ -81,14 +81,20 @@ def whereabouts(alert: Mapping, person: Mapping) -> str:
     or the plain statement that the location is unavailable."""
     loc = from_alert(alert)
     address = (person.get("home_address") or "").strip()
+    room = (person.get("room") or "").strip()
     home = at_home(loc, person) if alert.get("at_home") is None else alert.get("at_home")
     parts: list[str] = []
     if loc is None:
         parts.append("Location unavailable: the watch did not send one.")
+        if room:
+            parts.append(f"Usual room: {room}.")
         if address:
             parts.append(f"Home address: {address}.")
         return " ".join(parts)
     if home is True:
+        # R19 (D-161): in a care home or sheltered housing the room is what a responder needs first.
+        if room:
+            parts.append(f"Room: {room}.")
         parts.append("The person appears to be AT HOME" + (f": {address}." if address else "."))
     elif home is False:
         d = distance_m(loc.latitude, loc.longitude, float(person["home_latitude"]), float(person["home_longitude"]))

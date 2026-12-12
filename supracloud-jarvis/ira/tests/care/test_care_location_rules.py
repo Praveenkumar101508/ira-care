@@ -102,3 +102,21 @@ def test_sealed_notes_open_only_for_their_own_person(monkeypatch):
     assert all(v is None for v in accessnotes.seal("", tenant_id=t, person_id=p1).values())
     assert accessnotes.use_notes({"id": p1, "access_notes_ciphertext": None}, lambda s: s, tenant_id=t) == ""
     assert isinstance(dt.datetime.now(), dt.datetime)
+
+
+def test_the_room_comes_first_when_the_person_is_at_home(monkeypatch):
+    """R19: in a care home or sheltered housing the room is what a responder needs first."""
+    room = dict(HOME, room="Room 12, first floor")
+    home = location.whereabouts(_alert(AT_HOME, True), room)
+    assert home.startswith("Room: Room 12, first floor. The person appears to be AT HOME: 1 Example Street")
+    # Away from home the room is not where they are, so it is not said.
+    assert "Room" not in location.whereabouts(_alert(AWAY, False), room)
+    # No fix at all: the usual room is still worth saying, after the plain statement that the location is unavailable.
+    none = location.whereabouts(_alert(), room)
+    assert none.startswith("Location unavailable") and "Usual room: Room 12, first floor." in none
+    # No room set: nothing changes.
+    assert "Room" not in location.whereabouts(_alert(AT_HOME, True), HOME)
+    # The whole SOS message keeps the room first, before the address and the map link.
+    monkeypatch.setenv("IRA_CARE_PUBLIC_URL", "https://care.example.invalid/")
+    _t, body = escalation.alert_text(room, _alert(AT_HOME, True), 1)
+    assert body.index("Room: Room 12, first floor.") < body.index("1 Example Street") < body.index("https://care.example.invalid/alerts/")

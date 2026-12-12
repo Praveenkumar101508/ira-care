@@ -501,7 +501,7 @@ _URL = re.compile(r"https?://|www\.", re.I)
 #: their own words and start the chain), so "I'm getting help for you now" from the model is help that is not
 #: coming; and IRA never promises to keep something from the care circle (what the family sees follows the
 #: person's consent settings, not a promise in conversation).
-_HELP_PROMISE = re.compile(r"\b((i'?m|i am|i'?ll|i will) (getting|get|calling|call|ringing|ring|sending for|send for|fetching|fetch) "
+_HELP_PROMISE = re.compile(r"\b((i'?m|i am|i'?ll|i will) (getting|get|asking for|ask for|calling|call|ringing|ring|sending for|send for|fetching|fetch) "
                            r"(you )?(some )?help|help is (coming|on (its|the) way)|someone (is|will be) coming to help|"
                            r"(i'?ve|i have) (called|rung|sent for|alerted) (someone|somebody|an ambulance|the ambulance|for help|help)|"
                            r"stay where you are)\b", re.I)
@@ -1273,7 +1273,9 @@ def rule_reply(text: str, ctx: TalkContext) -> Optional[Turn]:
                      "and the screen shows whether it has been received or is still waiting to send.",
                      "If you need help, press it, or say \"help\" and I will send a help request too."], source="rules")
     if red_flag(t) or rules._HELP.search(t.lower()):
-        return Turn([f"I'm getting help for you now, {ctx.name}. Stay where you are."], source="rules",
+        # D-161 (R43): "asking for help", which is what happens (a request goes to the circle), never
+        # "getting help", which promised delivery before anyone had been reached.
+        return Turn([f"I'm asking for help for you now, {ctx.name}. Stay where you are."], source="rules",
                     red_flag=red_flag(t), needs_help=True)
     # A reminder first: "remind me to ring Sravani later" is a reminder, not a call.
     m = _REMIND.search(t)
@@ -1338,7 +1340,7 @@ async def talk(text: str, ctx: TalkContext, *, recent: Sequence[tuple[str, str]]
         # The second layer (D-114): an emergency said in words the rules do not know. The same
         # ask-first path as a rule red flag (needs_help starts the escalation chain, which the person
         # can cancel); it can only add help, never take a rule's red flag away.
-        ruled = Turn([f"That sounds serious, {ctx.name}. I'm getting help for you now; tell me if you're all right."],
+        ruled = Turn([f"That sounds serious, {ctx.name}. I'm asking for help for you now; tell me if you're all right."],
                      source="classifier", needs_help=True)
     if ruled is None and worry_repeated(text, [w for sp, w in recent if sp == "person"]):
         ruled = redirect_reply(ctx)
@@ -1376,7 +1378,7 @@ async def _apply_judgement(turn: "Turn", judging: "asyncio.Task", judge_mode: st
     j = await judging
     turn.judge = f"{j.outcome}:{'urgent' if j.urgent else 'not_urgent'}" if j.outcome == "answered" else j.outcome
     if judge_mode == "on" and j.outcome == "answered" and j.urgent and not turn.needs_help:
-        line = f"That sounds serious, {ctx.name}. I'm getting help for you now; tell me if you're all right."
+        line = f"That sounds serious, {ctx.name}. I'm asking for help for you now; tell me if you're all right."
         turn.sentences.append(line)
         if on_sentence:
             on_sentence(line)

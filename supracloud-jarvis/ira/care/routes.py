@@ -1227,7 +1227,7 @@ async def my_experience(p: Principal = Depends(require_workspace_principal)):
             "SELECT m.id, m.person_id, m.role, m.relationship, m.display_name, m.tier, "
             "coalesce(nullif(pp.preferred_name, ''), pp.display_name) AS person_name "
             "FROM care_circle_members m JOIN care_people pp ON pp.id = m.person_id "
-            "WHERE m.user_id = $1 AND m.active AND pp.status = 'active' ORDER BY pp.display_name", p.user_id)]
+            "WHERE m.user_id = $1 AND m.active AND pp.status <> 'archived' ORDER BY pp.display_name", p.user_id)]
     manage = authz.can_manage(p)
     return {"experience": experience_for(rows, manage), "can_manage": manage,
             "memberships": [{k: (str(v) if isinstance(v, uuid.UUID) else v) for k, v in r.items()} for r in rows]}
@@ -1412,10 +1412,11 @@ async def save_plan(person_id: uuid.UUID, body: schemas.CarePlanVersion, p: Prin
 @router.post("/people/{person_id}/help", status_code=201, dependencies=[Depends(person_guard)])
 async def help_from_phone(person_id: uuid.UUID, body: schemas.PhoneHelp, p: Principal = Depends(require_workspace_principal)):
     """Help from the phone: the person themselves (the wearer experience) or a family
-    member who is with them. Opens the same SOS the watch would, marked 'phone'."""
+    member who is with them. Opens the same SOS the watch would, marked 'phone'. Works while
+    check-ins are paused (D-161): pausing never pauses Help."""
     ensure_can_act(p)
     async with workspace_connection(p) as conn:
-        if not await conn.fetchval("SELECT 1 FROM care_people WHERE id = $1 AND status = 'active'", person_id):
+        if not await conn.fetchval("SELECT 1 FROM care_people WHERE id = $1 AND status IN ('active', 'paused')", person_id):
             raise _not_found("Person not found.")
         member = await conn.fetchrow(
             "SELECT display_name, relationship FROM care_circle_members WHERE person_id = $1 AND user_id = $2 AND active",

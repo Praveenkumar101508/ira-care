@@ -66,6 +66,8 @@ class CycleOutcome:
     skipped_quiet: int = 0
     missed: int = 0
     paused_for_visit: int = 0
+    #: People whose pause ended this pass (status back to 'active' at paused_until; repository.resume_due).
+    resumed: int = 0
     reminders_asked: int = 0
     #: Dose reminders made from the medication times this pass (care/personal.py, D-158).
     materialised: int = 0
@@ -131,6 +133,8 @@ async def run_workspace(principal: Principal, now: dt.datetime, outcome: Optiona
     outcome = outcome or CycleOutcome()
     rng = rng or random.Random()
     async with workspace_connection(principal) as conn:
+        from .repository import resume_due
+        outcome.resumed += await resume_due(conn, now)
         people = await conn.fetch("SELECT * FROM care_people WHERE status = 'active'")
         if not people:
             return outcome

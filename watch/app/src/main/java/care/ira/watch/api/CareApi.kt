@@ -210,6 +210,10 @@ data class ProfileDto(
     val voice: Boolean = true,
     val touch: Boolean = true,
     val vibration: Boolean = true,
+    /** R30 (D-161): ordinary lines at this volume (0.5 to 1.0); help and fall lines always at the maximum. */
+    val volume: Float = 0.8f,
+    /** R30 (D-161): every text size on the face is multiplied by this (1.0 to 1.6). */
+    @SerialName("text_scale") val textScale: Float = 1.0f,
 )
 
 @Serializable

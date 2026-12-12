@@ -3438,3 +3438,44 @@ source `system`) is written, so the dashboard's dose list shows it. Nothing is a
 (16), `tests/care/test_care_checkin_rules.py::test_a_medication_due_now_is_not_the_pickers_to_ask_about`,
 `tests/tenancy/test_care_checkins_db.py` (two tests follow the reminder path); hazard row H14 in
 `docs/compliance/CLINICAL_SAFETY_CASE.md` and row R6 in `docs/safety/RISK_AUDIT.md`.
+
+## D-161 Check-ins pause with a reason and resume by the clock, the room comes first, the watch's volume and text size are the person's, every alert says what to do, and nothing promises help that has not been reached (12 December 2026)
+
+**Context.** The safety audit found that nothing set a person's check-ins to `paused` but a raw status change,
+with no reason, no end time and no record of who (R29); that an SOS message carried an address but no room, which
+in a care home is what a responder needs first (R19); that alert messages said what was observed but not what to do,
+beyond the 999 line (R28); that the watch's volume and text size were fixed for everyone (R30); that a care manager
+had no way to unlink a lost or stolen watch without a developer's request (R38); and that the rules' own reply to an
+emergency, "I'm getting help for you now", promised delivery of help that had only been asked for, while the same
+words were refused when the model said them (R43).
+
+**Decision.** Migration 134 adds `paused_reason`, `paused_until`, `paused_by`, `paused_at` and `room` to
+`care_people`, and `volume` (0.5–1.0, default 0.8) and `text_scale` (1.0–1.6, default 1.0) to
+`care_communication_profiles`. A care manager pauses check-ins from the Profile tab with a reason and an optional
+end time; the record says who paused them and when; the check-in cycle and the monitoring pass resume the person by
+themselves at the end time, and only with a current monitoring consent (D-157): a person whose consent was withdrawn
+during the pause stays paused, with the record standing, until a new consent is recorded. Pausing stops check-ins,
+reminders and talk prompts only. Help from the watch or the phone and a suspected fall still open an SOS and
+escalate while paused, and a paused person's open alert is on the overview; the overview does not list a paused
+person as quiet. The room, when set, is the first thing a Help or fall message says about where to go when the
+person is at home, and "Usual room" when the watch sent no fix. Every alert kind has one plain instruction after
+what was observed and where ("Go to {name} or call them now.", "Go to {name}; do not move them if they are hurt;
+if they cannot get up, get emergency help to them.", "Please charge or check the watch."), checked against the
+no-diagnosis words (the tier-1 line names no emergency number: "call 999 now" stays the tier-3 wording); a
+kind without one gets "Please check {name} is all right.". The watch plays ordinary lines at the profile's volume
+and help and fall lines at the maximum whatever it says, and multiplies every text size on the face by the profile's
+scale in one place, clamped to the server's range so the face never shrinks below the sizes the emulator journeys
+were checked at nor grows until Help leaves the screen. "Unlink this watch" on the Health tab revokes a watch in two
+steps that say what stops, and the runbooks gain a lost-or-stolen watch entry. The rules and the classifier now say
+"I'm asking for help for you now, {name}", which is what happens; the old words are still a promise when the model
+says them. A readiness test sweeps every string a person can read on the dashboard, in the family app and on the
+watch, and every line the care code speaks, for "never miss", "guarantee", "24/7", "peace of mind", "I'm getting
+help", "help is on its way", "clinically validated" and "medical grade". The training-data generator keeps the old
+help line as its template: changing training data needs the founder's approval and is not done here.
+
+**Evidence.** `tests/tenancy/test_care_pause_db.py` (5), `tests/care/test_care_location_rules.py` (+1),
+`tests/care/test_care_monitoring_rules.py` (+1), `tests/care/test_care_personal_rules.py` (+1),
+`tests/care/test_care_unkept_promises.py` (+1 case, +2 asserts), `tests/readiness/test_ui_wording_claims.py` (10),
+`dashboard/src/__tests__/pause_room_watch.test.tsx` (6), `watch/app/src/test/java/care/ira/watch/voice/SpeechCoreTest.kt`
+(+1), `watch/app/src/test/java/care/ira/watch/ui/TextScaleTest.kt` (2); R29, R19, R28 and R43 Handled, R30 and R38
+narrowed in `docs/safety/RISK_AUDIT.md`; H26 in `CLINICAL_SAFETY_CASE.md`; `docs/ops/RUNBOOKS.md` section 6.

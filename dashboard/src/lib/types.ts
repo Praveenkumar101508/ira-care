@@ -4,11 +4,17 @@ export interface Person {
   id: string; display_name: string; preferred_name: string; timezone: string; status: string; notes: string;
   home_address: string; home_latitude: number | null; home_longitude: number | null; home_radius_m: number;
   emergency_summary: string; has_access_notes: boolean;
+  /** R19: a room label, said first in an SOS message when the person is at home. An older server does not send it. */
+  room?: string;
+  /** R29: while status is 'paused': why, until when (null: until resumed by hand), by whom and since when. */
+  paused_reason?: string; paused_until?: string | null; paused_by?: string; paused_at?: string | null;
 }
 export interface HomeUpdate {
   home_address?: string; home_latitude?: number | null; home_longitude?: number | null; home_radius_m?: number;
-  emergency_summary?: string; access_notes?: string;
+  emergency_summary?: string; access_notes?: string; room?: string;
 }
+/** Pausing check-ins (R29): reminders and talk prompts stop too; Help and falls still open an SOS. */
+export interface PauseBody { paused_reason: string; paused_until: string | null }
 export interface AccessNotes { allowed: boolean; access_notes: string; emergency_summary: string; home_address: string }
 /** `source` is 'watch' for what a device sent; 'simulator' marks sample data (the demo seed), shown with a badge. */
 export interface Reading { kind: string; value: number; unit: string; recorded_at: string; source?: string }
@@ -47,6 +53,8 @@ export interface Memory { day: string; summary: string; exchanges: number; updat
 export interface CommunicationProfile {
   person_id?: string; pace: 'slow' | 'normal'; prompting_level: 'light' | 'standard' | 'full'; voice_on: boolean; touch_on: boolean; vibration_on: boolean;
   topics_avoid: string[]; familiar_topics: string[]; redirect_member_id: string | null; redirect_name?: string | null; topics_consented?: boolean;
+  /** R30: the watch's volume for ordinary lines (0.5 to 1.0; help and fall lines always at the maximum) and its text size (1.0 to 1.6). */
+  volume?: number; text_scale?: number;
   updated_by_role?: string; updated_at?: string | null;
 }
 export type ReminderStatus = 'pending' | 'asked' | 'confirming' | 'confirmed' | 'snoozed' | 'skipped' | 'missed' | 'cancelled';

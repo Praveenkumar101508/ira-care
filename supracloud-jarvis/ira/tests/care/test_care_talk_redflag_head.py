@@ -39,7 +39,7 @@ def test_an_emergency_in_new_words_gets_help_through_the_head(ctx):
     classifier.use_classifier(_Head({said}))
     reply = _talk(said, ctx)
     assert reply.needs_help and reply.source == "classifier"
-    assert "getting help" in " ".join(reply.sentences)
+    assert "asking for help" in " ".join(reply.sentences)
 
 
 def test_without_the_head_the_rules_and_model_carry_on_unchanged(ctx):

@@ -54,9 +54,9 @@ async def build(conn, now: Optional[dt.datetime] = None, *, visible: Optional[se
     """`visible`: the people the caller may see (care/authz.visible_people); None for a manager."""
     now = now or dt.datetime.now(dt.timezone.utc)
     people = [dict(r) for r in await conn.fetch(
-        "SELECT p.id, p.display_name, p.preferred_name, p.timezone, s.sync_alert_minutes, s.battery_alert_percent, "
+        "SELECT p.id, p.display_name, p.preferred_name, p.timezone, p.status, s.sync_alert_minutes, s.battery_alert_percent, "
         "s.usual_wake_time, s.wake_grace_minutes FROM care_people p LEFT JOIN care_safety_settings s ON s.person_id = p.id "
-        "WHERE p.status = 'active' ORDER BY p.display_name")]
+        "WHERE p.status <> 'archived' ORDER BY p.display_name")]
     if visible is not None:
         people = [p for p in people if p["id"] in visible]
     by_id = {p["id"]: p for p in people}
@@ -69,7 +69,7 @@ async def build(conn, now: Optional[dt.datetime] = None, *, visible: Optional[se
         "  WHERE k.alert_id = a.id AND k.kind = 'on_my_way' ORDER BY k.acknowledged_at DESC LIMIT 1) AS responder, "
         "(SELECT count(*) FROM care_acknowledgements k WHERE k.alert_id = a.id AND k.kind IN ('arrived', 'checked_in_person')) AS arrivals "
         "FROM care_alerts a JOIN care_people p ON p.id = a.person_id "
-        "WHERE p.status = 'active' AND a.status IN ('open', 'escalating', 'acknowledged') ORDER BY a.opened_at")]
+        "WHERE p.status <> 'archived' AND a.status IN ('open', 'escalating', 'acknowledged') ORDER BY a.opened_at")]
     from . import sample_data
     sample_people = await sample_data.sample_only_people(conn)
     for a in alerts:
@@ -88,7 +88,7 @@ async def build(conn, now: Optional[dt.datetime] = None, *, visible: Optional[se
     # the overview should see that IRA is asking, and how long is left before help goes out (G3).
     asking = [dict(r) for r in await conn.fetch(
         "SELECT a.person_id, a.kind, a.next_action_at FROM care_alerts a JOIN care_people p ON p.id = a.person_id "
-        "WHERE p.status = 'active' AND a.status = 'asking' ORDER BY a.opened_at")]
+        "WHERE p.status <> 'archived' AND a.status = 'asking' ORDER BY a.opened_at")]
 
     visits = [dict(r) for r in await conn.fetch(
         "SELECT v.id, v.person_id, v.carer_name, v.planned_start, v.planned_end, v.status, v.arrived_at FROM care_visits v "
@@ -127,6 +127,8 @@ async def build(conn, now: Optional[dt.datetime] = None, *, visible: Optional[se
         "SELECT DISTINCT person_id FROM care_checkins WHERE status = 'answered' AND answered_at >= $1", now - dt.timedelta(hours=24))}
     quiet_people = []
     for p in people:
+        if p.get("status") == "paused":
+            continue   # check-ins are paused on purpose (R29): no answer is not a reason for attention
         local = rules.local_now(now, p["timezone"])
         wake = p.get("usual_wake_time")
         if wake is None:
