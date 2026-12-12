@@ -68,18 +68,44 @@ def _clean_env(monkeypatch):
         monkeypatch.delenv(name, raising=False)
 
 
-def test_the_lock_is_off_by_default_in_a_standard_deployment(monkeypatch):
-    # D-149: today's behaviour is unchanged when nothing is configured, or when the word is `carer`.
+def test_the_rule_is_locked_by_default_in_a_standard_deployment_too(monkeypatch):
+    # D-163 (was: "off by default in a standard deployment" under D-149). The default is locked EVERYWHERE:
+    # nothing configured, `carer` alone, or `standard` named explicitly all lock the rule.
     _clean_env(monkeypatch)
-    assert continuous.heart_rate_rule_locked() is False
+    state = continuous.heart_rate_rule_state()
+    assert state.locked is True and "not set" in state.reason and "standard deployment" in state.reason
+    assert continuous.heart_rate_range(S) == (None, None), "a stored range drives nothing by default"
+    shown = continuous.without_locked_range(dict(S))
+    assert shown["heart_rate_min"] is None and shown["heart_rate_max"] is None and shown["heart_rate_rule"] == "locked"
+    assert continuous.range_refusal(S) == continuous.LOCKED_MESSAGE
+    for word in ("carer", "", "  CARER "):
+        monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", word)
+        assert continuous.heart_rate_rule_locked() is True, f"{word!r} without a decision must lock"
+    monkeypatch.setenv("IRA_CARE_DEPLOYMENT", "standard")
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", "carer")
+    state = continuous.heart_rate_rule_state()
+    assert state.locked is True and "IRA_CARE_HEART_RATE_RULE_DECISION" in state.reason
+
+
+def test_only_carer_with_a_recorded_decision_unlocks_the_rule_in_a_standard_deployment(monkeypatch):
+    # D-163: the one way to run the rule is the same in every deployment: the word AND the decision.
+    _clean_env(monkeypatch)
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", "carer")
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE_DECISION", "   ")
+    assert continuous.heart_rate_rule_locked() is True, "a blank decision is no decision"
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE_DECISION", "D-999")
+    state = continuous.heart_rate_rule_state()
+    assert state.locked is False and "D-999" in state.reason and "standard deployment" in state.reason
+    assert state.mode == "carer"
     assert continuous.heart_rate_range(S) == (45, 130)
     assert continuous.without_locked_range(dict(S)) == S, "an unlocked response is exactly what it was"
     assert continuous.range_refusal(S) is None
-    for word in ("carer", "", "  CARER "):
-        monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", word)
-        assert continuous.heart_rate_rule_locked() is False, word
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", "  CARER ")
+    assert continuous.heart_rate_rule_locked() is False, "the word is read without case or spaces"
     monkeypatch.setenv("IRA_CARE_DEPLOYMENT", "standard")
     assert continuous.heart_rate_rule_locked() is False
+    monkeypatch.delenv("IRA_CARE_HEART_RATE_RULE")
+    assert continuous.heart_rate_rule_locked() is True, "a decision without the word is not enough either"
 
 
 def test_an_unrecognised_rule_value_locks_rather_than_runs(monkeypatch):
@@ -145,4 +171,34 @@ def test_a_locked_rule_takes_no_range_and_a_stored_range_drives_nothing(monkeypa
     assert continuous.range_refusal({"heart_rate_min": None, "heart_rate_max": None, "ack_wait_minutes": 5}) is None
     assert "locked" in continuous.LOCKED_MESSAGE and "IRA_CARE_HEART_RATE_RULE" in continuous.LOCKED_MESSAGE
     monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", "carer")
-    assert continuous.confirmed_outside_range(breach_readings, S) is not None, "the default behaviour is unchanged"
+    monkeypatch.delenv("IRA_CARE_HEART_RATE_RULE_DECISION", raising=False)
+    assert continuous.confirmed_outside_range(breach_readings, S) is None, "carer alone does not unlock (D-163)"
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE_DECISION", "D-TEST")
+    assert continuous.confirmed_outside_range(breach_readings, S) is not None, "unlocked by a recorded decision"
+
+
+# ── Poor signal (D-163, R14) ────────────────────────────────────────────────────
+
+def _poor(v, seconds):
+    return dict(_hr(v, seconds), quality="poor")
+
+
+def test_a_poor_signal_reading_is_never_counted_by_the_rule_even_when_unlocked():
+    # Two good readings outside the range over two minutes are a breach; mark either poor and it is not.
+    assert continuous.confirmed_outside_range([_hr(70, 0), _hr(160, 60), _hr(165, 180)], S) is not None
+    assert continuous.confirmed_outside_range([_hr(70, 0), _poor(160, 60), _hr(165, 180)], S) is None
+    assert continuous.confirmed_outside_range([_hr(70, 0), _hr(160, 60), _poor(165, 180)], S) is None
+    assert continuous.confirmed_outside_range([_poor(160, 0), _poor(165, 180), _poor(170, 300)], S) is None
+    # A poor reading does not end the run either: it is simply not there.
+    b = continuous.confirmed_outside_range([_hr(160, 0), _poor(70, 60), _hr(165, 180)], S)
+    assert b is not None and b.values == (160.0, 165.0)
+
+
+def test_only_the_sensors_own_word_poor_takes_a_reading_out():
+    assert continuous.poor_signal({"kind": "heart_rate", "value": 160, "quality": "poor"}) is True
+    for q in ("ok", "unknown", None, "", "POOR", "bad"):
+        assert continuous.poor_signal({"kind": "heart_rate", "value": 160, "quality": q}) is False, q
+    assert continuous.poor_signal({"kind": "heart_rate", "value": 160}) is False
+    assert continuous.READING_QUALITIES == ("ok", "poor", "unknown")
+    readings = [dict(_hr(160, 0), quality="ok"), dict(_hr(165, 180), quality="unknown")]
+    assert continuous.confirmed_outside_range(readings, S) is not None, "ok and unknown readings count as before"

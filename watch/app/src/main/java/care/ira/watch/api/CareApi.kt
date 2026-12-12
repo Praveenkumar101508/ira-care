@@ -16,14 +16,23 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/** One reading as the backend's `/care/devices/me/report` takes it. */
+/** One reading as the backend's `/care/devices/me/report` takes it. `quality` is the sensor's own word on
+ *  the sample (D-163): "ok", "poor" (Android's SENSOR_STATUS_ACCURACY_LOW) or "unknown" when the source does
+ *  not say. The server never feeds a "poor" heart rate to the heart-rate rule. */
 @Serializable
 data class Reading(
     val kind: String,
     val value: Double,
     @SerialName("recorded_at") val recordedAt: String,
     val unit: String = "",
-)
+    val quality: String = QUALITY_UNKNOWN,
+) {
+    companion object {
+        const val QUALITY_OK = "ok"
+        const val QUALITY_POOR = "poor"
+        const val QUALITY_UNKNOWN = "unknown"
+    }
+}
 
 @Serializable
 data class DeviceReport(

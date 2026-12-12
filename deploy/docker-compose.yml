@@ -35,8 +35,9 @@ x-care-env: &care-env
   IRA_CARE_ERROR_RATE_ALERT_PER_MIN: ${IRA_CARE_ERROR_RATE_ALERT_PER_MIN:-10}
   IRA_CARE_FLEET_OFFLINE_THRESHOLD: ${IRA_CARE_FLEET_OFFLINE_THRESHOLD:-3}
   IRA_CARE_FLEET_OFFLINE_WINDOW_MINUTES: ${IRA_CARE_FLEET_OFFLINE_WINDOW_MINUTES:-15}
-  # The pilot lock on the heart-rate rule (D-148, D-149). Both the server and the worker read it: the worker
-  # runs the monitoring that would act on a stored range. Empty means "not set", which a pilot reads as locked.
+  # The lock on the heart-rate rule (D-148, D-149, D-163). Both the server and the worker read it: the worker
+  # runs the monitoring that would act on a stored range. Empty means "not set", which every deployment reads as
+  # locked; only carer AND a recorded decision reference unlock it.
   IRA_CARE_DEPLOYMENT: ${IRA_CARE_DEPLOYMENT:-}
   IRA_CARE_HEART_RATE_RULE: ${IRA_CARE_HEART_RATE_RULE:-}
   IRA_CARE_HEART_RATE_RULE_DECISION: ${IRA_CARE_HEART_RATE_RULE_DECISION:-}

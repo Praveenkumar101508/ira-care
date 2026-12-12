@@ -37,16 +37,19 @@ a known heart condition, would be using it for a medical purpose.
    which the product has avoided so far).
 4. Remove: no heart-rate rule; the trend stays visible to carers (or is removed too, option 4b).
 
-**Pilot lock (D-148, hardened by D-149, 11 December 2026).** Until the decision, the rule is locked: no range can
-be set (a request to set one is refused), a stored range drives nothing and is hidden, the watch is told there is
-none, the dashboard shows that the rule is switched off instead of a range form, and a save from the dashboard keeps
-a stored range untouched. In a **pilot deployment** (`IRA_CARE_DEPLOYMENT` set to anything but `standard`) the lock is
-**on unless** `IRA_CARE_HEART_RATE_RULE=carer` **and** `IRA_CARE_HEART_RATE_RULE_DECISION` names the recorded
-decision; a missing, mistyped or unreadable setting locks. In a standard deployment the default is unchanged (`carer`:
-today's behaviour), and any value other than `carer` or empty locks, so a typo fails safe. The three settings reach
-the containers (`deploy/docker-compose.yml`, checked by `test_pilot_lock_reaches_the_containers.py`). Help, SOS,
-falls, check-ins and the Blood oxygen and heart-rate readings themselves are untouched. The rule's code stays for the
-adviser to rule on.
+**The lock (D-148, hardened by D-149, the default everywhere by D-163, 11 December 2026).** Until the decision,
+the rule is **locked in every deployment**: no range can be set (a request to set one is refused with the reason), a
+stored range drives nothing and is hidden, the watch is told there is none, the dashboard shows that the rule is
+switched off instead of a range form, and a save from the dashboard keeps a stored range untouched. The lock is lifted
+**only** by `IRA_CARE_HEART_RATE_RULE=carer` **and** `IRA_CARE_HEART_RATE_RULE_DECISION` naming the recorded decision,
+pilot or standard deployment alike; an unset, mistyped or unreadable setting, or `carer` without a decision, locks.
+(Under D-149 a standard deployment still ran the rule by default; the safety audit's R40 found that this left an
+interpretation of a vital sign on without a flag, and D-163 closed it.) The three settings reach the containers
+(`deploy/docker-compose.yml`, checked by `test_pilot_lock_reaches_the_containers.py`), and
+`tests/readiness/test_heart_rate_rule_locked_drives_nothing.py` proves that, locked, no code path acts on a heart-rate
+or a blood-oxygen value. A heart-rate reading the sensor marks as poor signal is never counted by the rule even when it
+is unlocked (D-163, R14). Help, SOS, falls, check-ins and the blood oxygen and heart-rate readings themselves are
+untouched. The rule's code stays for the adviser to rule on.
 
 **Decision.** Founders to decide with the adviser.
 

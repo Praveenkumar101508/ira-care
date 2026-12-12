@@ -1,6 +1,8 @@
 package care.ira.watch.platform
 
+import care.ira.watch.api.Reading
 import care.ira.watch.core.Clock
+import care.ira.watch.sensors.ReadingBatcher
 import care.ira.watch.sensors.ReadingKinds
 import care.ira.watch.sensors.SensorEventMapper
 import care.ira.watch.sensors.SimulatedSensorSource
@@ -27,6 +29,19 @@ class SensorEventMapperTest {
         assertEquals(ReadingKinds.HEART_RATE, r!!.kind)
         assertEquals(72.0, r.value, 0.0)
         assertEquals("1970-01-01T00:00:01Z", r.recordedAt)
+        assertEquals(Reading.QUALITY_OK, r.quality)
+    }
+
+    @Test
+    fun `a low-accuracy heart-rate sample is kept but marked poor signal, a high one ok`() {
+        // D-163 (R14): the sensor's own accuracy flag travels with the reading; the server never feeds a
+        // "poor" heart rate to the heart-rate rule and a screen can say "poor signal".
+        val poor = m.heartRate(72f, accuracy = 1, atMillis = 1_000)                 // SENSOR_STATUS_ACCURACY_LOW
+        assertNotNull(poor)
+        assertEquals(Reading.QUALITY_POOR, poor!!.quality)
+        assertEquals(72.0, poor.value, 0.0)
+        assertEquals(Reading.QUALITY_OK, m.heartRate(72f, accuracy = 3, atMillis = 2_000)!!.quality)
+        assertEquals(Reading.QUALITY_UNKNOWN, ReadingBatcher().heartRate(72.0, 3_000)!!.quality)
     }
 
     @Test

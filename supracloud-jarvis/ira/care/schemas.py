@@ -301,10 +301,15 @@ class DeviceInstructionOutcome(BaseModel):
 
 
 class Reading(BaseModel):
+    """One reading from the watch. `quality` is the sensor's own word on the sample (D-163, R14): `ok`,
+    `poor` (the sensor reported low accuracy) or `unknown` (the default: an older watch, or a sensor that does
+    not say). A heart-rate reading marked `poor` is never fed to the heart-rate rule, and (until care_vitals
+    has a column for it) is counted in the report's answer as `poor_signal` and not stored."""
     kind: str
     value: float
     recorded_at: dt.datetime
     unit: str = Field("", max_length=16)
+    quality: str = Field("unknown", pattern="^(ok|poor|unknown)$")
 
     @field_validator("kind")
     @classmethod

@@ -21,10 +21,10 @@ class ReadingBatcher {
      * Every sample is kept, at the time it was sampled. Only an exact repeat of
      * the same instant is dropped (the backend's uniqueness is per sample time).
      */
-    fun heartRate(bpm: Double, atMillis: Long): Reading? {
+    fun heartRate(bpm: Double, atMillis: Long, quality: String = Reading.QUALITY_UNKNOWN): Reading? {
         if (atMillis == lastHeartRateMillis) return null
         lastHeartRateMillis = atMillis
-        return Reading(ReadingKinds.HEART_RATE, bpm, iso(atMillis), "bpm")
+        return Reading(ReadingKinds.HEART_RATE, bpm, iso(atMillis), "bpm", quality)
     }
 
     /** Steps since the previous sample; returns the finished minute's total when a new minute starts. */
