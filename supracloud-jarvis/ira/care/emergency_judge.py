@@ -155,18 +155,19 @@ def judge_model(reply_model):
     A model under a licence IRA CARE does not ship under is refused, and the judge falls back to the reply's
     model rather than to no judge, so the configuration can never silently switch the judge off."""
     global _judge_model, _judge_model_key
+    from care import model_usage
     if not dedicated():
-        return reply_model
+        return model_usage.metered(reply_model, "judge")
     from care import conversation as conv
     name = (os.getenv("IRA_CARE_JUDGE_MODEL") or conv.DEFAULT_SECONDARY).strip()
     url = (os.getenv("IRA_CARE_JUDGE_URL") or "").strip() or None
     if conv.licence_refused(name):
         logger.warning("care emergency judge: model %s is under the Gemma Terms of Use; using the reply's model", name)
-        return reply_model
+        return model_usage.metered(reply_model, "judge")
     key = (name, url)
     if _judge_model is None or _judge_model_key != key:
         _judge_model, _judge_model_key = conv.OllamaModel(name, url), key
-    return _judge_model
+    return model_usage.metered(_judge_model, "judge")
 
 
 def shared() -> Judge:
