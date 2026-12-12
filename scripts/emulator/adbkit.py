@@ -49,17 +49,32 @@ def is_selected(node: dict | None) -> bool:
     return node is not None and node.get("selected") == "true"
 
 
+#: The thinnest control the app draws: the home's small Done and Later buttons have minHeight 40
+#: (mobile/src/shell/HomeTab.tsx) and a BigButton 56 (mobile/src/ui.tsx), which is 40 pixels at the lowest
+#: density. A node thinner than this is a control clipped at the edge of its list, not a whole one.
+MIN_CONTROL_HEIGHT = 40
+
+
 def under_tab_bar(nodes: list[dict], node: dict) -> bool:
-    """True when the control's centre is level with or below the top of the tab bar (the Home tab's top
-    edge), where a tap would hit a tab instead (run 48204489053: Back to settings tapped the Alerts tab).
-    With no tab bar on screen nothing is under it."""
+    """True when a tap at the control's centre would miss it: its centre is level with or below the top of
+    the tab bar (the Home tab's top edge), where the tap would hit a tab instead (run 48204489053: Back to
+    settings tapped the Alerts tab); its bottom edge reaches the tab bar, so part of it is hidden; or it is
+    thinner than any control the app draws, so uiautomator listed only the sliver still inside its list
+    (run 48980119654, the API 34 phone: Talk to IRA sat just below the fold once the medication reminder,
+    D-158, joined the wearer's home, and the tap on its last few pixels found nothing). With no tab bar on
+    screen only the sliver rule applies."""
+    own = re.findall(r"\d+", node.get("bounds", ""))
+    if len(own) != 4:
+        return False
+    top, bottom = int(own[1]), int(own[3])
+    if bottom - top < MIN_CONTROL_HEIGHT:
+        return True
     tab = find_id(nodes, "tab-home")
     tab_bounds = re.findall(r"\d+", tab.get("bounds", "")) if tab else []
-    own = re.findall(r"\d+", node.get("bounds", ""))
-    if len(tab_bounds) != 4 or len(own) != 4:
+    if len(tab_bounds) != 4:
         return False
-    centre_y = (int(own[1]) + int(own[3])) // 2
-    return centre_y >= int(tab_bounds[1])
+    tab_top = int(tab_bounds[1])
+    return (top + bottom) // 2 >= tab_top or bottom >= tab_top
 
 
 # ── adb input ───────────────────────────────────────────────────────────────
