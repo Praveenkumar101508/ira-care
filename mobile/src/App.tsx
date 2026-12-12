@@ -12,6 +12,7 @@ import { DEFAULT_APPEARANCE, normaliseAppearance, type Appearance } from './appe
 import { alertBadge, isWearerOf, pickPerson, type Experience, type Membership, type Tab } from './model/experience';
 import { probe } from './journeyProbe';
 import { registerForPush, unregisterForPush } from './push';
+import { registerOutcome } from './pushWords';
 import { AlertsScreen } from './screens/AlertsScreen';
 import { JoinScreen } from './screens/JoinScreen';
 import { LoginScreen, type LoginResult } from './screens/LoginScreen';
@@ -269,7 +270,7 @@ function Shell() {
         setPushNote('Registering…');
         void registerForPush(c, { baseUrl: session.baseUrl, username: session.username }).then((r) => {
           setPushRegistered(r.registered);
-          setPushNote(r.registered ? 'Registered just now.' : r.reason ?? 'This phone could not be registered. Try again.');
+          setPushNote(registerOutcome(r));
         });
       }}
       username={session.username} server={session.baseUrl} onSignOut={() => { void signOut(); }} onPairWatch={() => setOverlay({ name: 'pair' })}

@@ -8,7 +8,7 @@ import type { Alert } from '../api/types';
 import { ThemeProvider } from '../appearance/ThemeContext';
 import { DEFAULT_APPEARANCE } from '../appearance/theme';
 import { deliveryLine } from '../model/alerts';
-import { NOTIFICATIONS_OFF, NOT_A_PHONE } from '../pushWords';
+import { NOTIFICATIONS_OFF, NOT_A_PHONE, registerOutcome } from '../pushWords';
 import { AlertsScreen } from '../screens/AlertsScreen';
 import { HomeTab, PUSH_OFF_WORDS, type HomeActions, type HomeData } from '../shell/HomeTab';
 
@@ -68,4 +68,11 @@ test('the card is not shown when the phone is registered, while checking, to the
   expect(byId(render(<HomeTab d={home({ pushRegistered: false, pushReason: NOT_A_PHONE })} a={actions} />), 'card-push-off')).toBeUndefined();
   // A carer's phone is a phone that alerts must reach too.
   expect(byId(render(<HomeTab d={home({ experience: 'carer', pushRegistered: false, pushReason: NOTIFICATIONS_OFF })} a={actions} />), 'card-push-off')).toBeTruthy();
+});
+
+test('a Register press that ends the same way says it was tried just now, so the screen visibly answers the press', () => {
+  expect(registerOutcome({ registered: true })).toBe('Registered just now.');
+  expect(registerOutcome({ registered: false, reason: NOT_A_PHONE })).toBe(`Tried just now. ${NOT_A_PHONE}`);
+  expect(registerOutcome({ registered: false })).toBe('Tried just now. This phone could not be registered. Try again.');
+  expect(registerOutcome({ registered: false, reason: NOT_A_PHONE })).not.toBe(NOT_A_PHONE);
 });
