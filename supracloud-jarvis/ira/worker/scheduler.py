@@ -204,6 +204,15 @@ def build_scheduler(jobs: frozenset[str] | None = None) -> AsyncIOScheduler:
         replace_existing=True,
     )
     add(
+        _care_access_log_verify,
+        trigger="cron",
+        hour=4,
+        minute=10,
+        id="care_access_log_verify",
+        name="IRA CARE access log chain verification",
+        replace_existing=True,
+    )
+    add(
         run_security_scan,
         trigger="interval",
         seconds=60,
@@ -494,6 +503,17 @@ async def _care_retention() -> None:
         logger.info("care retention: %s people, %s rows removed", outcome.people, outcome.total)
     except Exception as e:
         logger.error(f"care retention pass failed: {type(e).__name__}", exc_info=True)
+
+
+async def _care_access_log_verify() -> None:
+    """Daily: recompute every workspace's access-log hash chain and record the answer
+    (care/audit.py, safety audit R39, D-159). The operations status pages on a broken chain."""
+    try:
+        from care.audit import verify_all_once
+        summary = await verify_all_once()
+        logger.info("care access log verify: ok=%s chains=%s", summary.get("ok"), summary.get("chains"))
+    except Exception:  # noqa: BLE001
+        logger.exception("care access log verify failed")
 
 
 async def _care_watchdog() -> None:
