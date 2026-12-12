@@ -217,18 +217,23 @@ async def registrations(conn, principal: Principal) -> list[dict]:
 
 # ── Sending, as part of the escalation chain ─────────────────────────────────
 
-def _message(token: str, title: str, body: str, alert: dict) -> dict:
+def _message(token: str, title: str, body: str, alert: Optional[dict], data: Optional[dict] = None) -> dict:
+    if data is None:
+        data = {"care_alert_id": str(alert["id"]), "kind": alert["kind"], "severity": alert["severity"]}
     return {"to": token, "title": title, "body": body, "priority": "high", "sound": "default",
-            "channelId": "care-alerts",
-            "data": {"care_alert_id": str(alert["id"]), "kind": alert["kind"], "severity": alert["severity"]}}
+            "channelId": "care-alerts", "data": data}
 
 
-async def send_to_member(conn, member: dict, alert: dict, title: str, body: str,
-                         provider: Optional[PushProvider] = None) -> tuple[str, str, list[dict]]:
+async def send_to_member(conn, member: dict, alert: Optional[dict], title: str, body: str,
+                         provider: Optional[PushProvider] = None, *, data: Optional[dict] = None) -> tuple[str, str, list[dict]]:
     """Push to this member's active tokens only. Returns (outcome, detail, tickets)
     for the attempt row: `sent` when the provider took at least one message,
     `logged` with the log-only provider, `skipped` when the member has no phone
-    registered, `failed` when every message was refused."""
+    registered, `failed` when every message was refused. `alert` is None for a
+    message that is not an alert (a verification or a test, care/contacts.py);
+    then `data` says what the phone is being handed instead."""
+    if alert is None and data is None:
+        raise ValueError("a push that is not for an alert must say what it is (data)")
     provider = provider or provider_from_env()
     rows = await conn.fetch(
         "SELECT id, token FROM care_push_tokens WHERE member_id = $1 AND status = 'active' ORDER BY created_at",
@@ -236,7 +241,7 @@ async def send_to_member(conn, member: dict, alert: dict, title: str, body: str,
     if not rows:
         return "skipped", "no phone registered for push by this member", []
     by_token = {r["token"]: r["id"] for r in rows}
-    tickets = await provider.send([_message(r["token"], title, body, alert) for r in rows])
+    tickets = await provider.send([_message(r["token"], title, body, alert, data) for r in rows])
     recorded = []
     for t in tickets:
         recorded.append({"token_id": by_token.get(t.token), "ticket_id": t.ticket_id, "status": t.status,

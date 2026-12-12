@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { FlatList, Linking, StyleSheet, Text, View } from 'react-native';
 import type { AccessNotes, Alert, AlertOutcome, Person } from '../api/types';
-import { alertTitle, awaitingArrival, needsSomeone, showCall999, sortAlerts, whereabouts } from '../model/alerts';
+import { alertTitle, awaitingArrival, deliveryLine, needsSomeone, showCall999, sortAlerts, whereabouts } from '../model/alerts';
 import { timeAgo } from '../model/format';
 import { BigButton, Card, Muted, Screen , useColors, type Palette } from '../ui';
 
@@ -30,6 +30,7 @@ export function AlertsScreen({ alerts, people, onAcknowledge, onArrived, onResol
             <Text style={[styles.kind, { color: colour(item) }]}>{alertTitle(item)}</Text>
             <Text style={styles.who}>{nameOf(item.person_id)} · {timeAgo(item.opened_at)}</Text>
             {typeof item.details?.summary === 'string' ? <Muted>{item.details.summary as string}</Muted> : null}
+            {item.status !== 'resolved' && deliveryLine(item) ? <Text style={[styles.delivery, { color: item.my_delivery?.state === 'not_delivered' ? colors.urgent : colors.muted }]} testID={`delivery-${item.id}`} maxFontSizeMultiplier={2}>{deliveryLine(item)}</Text> : null}
             {item.severity !== 'notice' ? (() => {
               const w = whereabouts(item, personOf(item.person_id));
               return (
@@ -107,6 +108,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   whereText: { fontSize: 15 },
   link: { color: '#1a5fb4', marginTop: 4, textDecorationLine: 'underline' },
   who: { fontSize: 15, color: colors.text, marginTop: 2, marginBottom: 4 },
+  delivery: { fontSize: 14, marginTop: 2, marginBottom: 4 },
   callBox: { backgroundColor: '#FDECEA', borderRadius: 10, padding: 10, marginTop: 8 },
   callText: { color: colors.sos, fontWeight: '600' },
 });

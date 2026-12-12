@@ -1,7 +1,7 @@
 {
   "phase": "3B batch 0/1",
   "schema_version": 1,
-  "table_count": 163,
+  "table_count": 164,
   "tables": {
     "access_audit_log": {
       "access": {
@@ -2288,6 +2288,83 @@
         "target_columns": {}
       },
       "object_storage_prefix": "tenant/{tenant_id}/workspace/{workspace_id}/care_consents/",
+      "retention": "care_consents.retention_months per person, default 12 months",
+      "rls": {
+        "already_satisfied": true,
+        "application_role_bypassrls": false,
+        "background_worker": "sets the same GUCs via core/identity/background.py",
+        "delete": "tenant_id = current_setting('app.tenant_id', true)::uuid AND workspace_id = current_setting('app.workspace_id', true)::uuid",
+        "force": true,
+        "insert": "tenant_id = current_setting('app.tenant_id', true)::uuid AND workspace_id = current_setting('app.workspace_id', true)::uuid",
+        "required": true,
+        "select": "tenant_id = current_setting('app.tenant_id', true)::uuid AND workspace_id = current_setting('app.workspace_id', true)::uuid",
+        "session_context": [
+          "app.tenant_id",
+          "app.workspace_id"
+        ],
+        "support_access": "via admin_access_grants only; time-limited, audited, never implicit",
+        "update": "tenant_id = current_setting('app.tenant_id', true)::uuid AND workspace_id = current_setting('app.workspace_id', true)::uuid"
+      }
+    },
+    "care_contact_messages": {
+      "access": {
+        "background_worker_call_sites": [
+          "supracloud-jarvis/ira/care/delivery.py",
+          "supracloud-jarvis/ira/care/contacts.py"
+        ],
+        "delete_call_sites": [],
+        "non_test_code_files": 3,
+        "read_call_sites": [
+          "supracloud-jarvis/ira/care/delivery.py",
+          "supracloud-jarvis/ira/care/contacts.py"
+        ],
+        "referenced_in_code": true,
+        "write_call_sites": [
+          "supracloud-jarvis/ira/care/contacts.py",
+          "supracloud-jarvis/ira/care/delivery.py",
+          "supracloud-jarvis/ira/care/routes.py"
+        ]
+      },
+      "cache_key_pattern": "ira:{env}:tenant:{tenant_id}:workspace:{workspace_id}:care_contact_messages:{key}",
+      "classification": "WORKSPACE_SCOPED",
+      "current": {
+        "column_count": 17,
+        "has_tenant_id": true,
+        "has_user_id": false,
+        "has_workspace_id": true,
+        "policy_count": 4,
+        "rls_enabled": true,
+        "rls_forced": true
+      },
+      "data_kind": {
+        "audit_data": false,
+        "authentication_data": false,
+        "biometric_data": false,
+        "customer_data": true,
+        "financial_data": false
+      },
+      "deletion": {
+        "hard_delete": "with its circle member or person (ON DELETE CASCADE from care_circle_members and care_people), on person erasure (care package) or tenant deletion; DELETE granted for retention",
+        "legal_hold": "n/a",
+        "membership_removal": "revoke access; the rows belong to the person cared for, not the member",
+        "tenant_deletion": "HARD DELETE by ON DELETE CASCADE from tenants + crypto-shred the tenant DEK",
+        "user_deletion": "unaffected: rows belong to the person cared for, not to an account; a member's user_id link is SET NULL where one exists",
+        "workspace_deletion": "delete by ON DELETE CASCADE from workspaces"
+      },
+      "encryption": {
+        "required": false,
+        "specification": "not required: the words to send (a verification code among them) are cleared once the provider has been asked; only the code's SHA-256 is kept, on the member"
+      },
+      "justification": "A verification code or a test message to one circle member (129, D-156), in its own small outbox: tries, lease, the provider's answer and the member's confirmation. The words to send are emptied once sent, so a code never outlives its sending. Belongs to the person cared for and the member; removed with either and with the tenant.",
+      "migration": {
+        "done_by": "129_care_escalation_and_contacts.sql",
+        "requires_migration": false,
+        "requires_tenant_id": false,
+        "requires_user_ownership_conversion": false,
+        "requires_workspace_id": false,
+        "target_columns": {}
+      },
+      "object_storage_prefix": "tenant/{tenant_id}/workspace/{workspace_id}/care_contact_messages/",
       "retention": "care_consents.retention_months per person, default 12 months",
       "rls": {
         "already_satisfied": true,

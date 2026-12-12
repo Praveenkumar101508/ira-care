@@ -3333,3 +3333,47 @@ CHECK is recreated with the kinds reserved for the other safety-audit migrations
 `tests/tenancy/test_care_fall_follow_up_db.py`,
 `tests/tenancy/test_operator_console_db.py::test_the_fleet_counts_falls_and_false_alarms_per_watch_as_numbers_only`;
 hazard rows H1, H2 and H4 in `docs/compliance/CLINICAL_SAFETY_CASE.md` and rows R20, R23, R22 and R12 in `docs/safety/RISK_AUDIT.md` are updated by the safety audit's re-check of this change.
+
+## D-156 Every tier waits its own time, a tier that is proved unreached is not waited for, contacts are proved to work, and the phone says whether an alert reached it (12 December 2026)
+
+**Context.** The safety audit (`docs/safety/RISK_AUDIT.md`) found one wait for every tier of the escalation chain and
+that a failed send never moved the chain on, only time did (R24); that no contact was ever verified, no test message
+was ever sent, and a number that kept failing was never flagged (R26); that a family phone was told that notifications
+were off only in Settings after pressing Register, and never saw whether an alert had reached it (R27); and that no
+test pinned "an alert's severity is never lowered" (R25).
+
+**Decision.** (1) Tier 1 waits `ack_wait_minutes` as before; tiers 2 and 3 wait their own `ack_wait_tier2_minutes`
+and `ack_wait_tier3_minutes` (1 to 60) when set, else the same single wait, so a person with nothing set behaves
+exactly as before. (2) An escalating alert at tier 1 or 2 whose every message of the tier's latest telling to a member
+has reached a confirmed failure (`undelivered`, `failed`, `no_answer`, `busy`), or went to a flagged member, is made
+due at once and the reason is written on the alert (`details.advanced_on_failure`: tier, time, words). A message the
+provider merely accepted, one the log-only provider logged, or one still queued is not a failure, so that tier waits
+its full time; a message skipped on purpose (no phone registered for push) says nothing either way, so a tier whose
+every message was skipped keeps its wait and its "nobody can be reached" record. Tier 3 is the last step and repeats
+on its own wait, never hurried. A flagged member is still messaged: never silently skipped. (3) A care manager sends a
+six-digit verification code to a circle member (`POST /circle/{id}/verify/send`; by text, or by email when the
+deployment can send mail and the member has no number); the member, or the manager typing what the member read back,
+confirms it (`POST /circle/{id}/verify`) within `IRA_CARE_VERIFY_CODE_MINUTES` (default 15, 5 to 60). Only a SHA-256
+of the code is stored, the words to send are cleared when sent, no route returns the code, and the circle never shows
+the hash. Every `test_alert_every_days` (default 90, 0 off, up to 365) the monitoring pass queues a clearly worded test
+("This is a test of IRA CARE alerts. No action needed...") to each active member by push (when a phone of theirs is
+registered), text and email, never a call and never while the person has an alert open; it opens no alert and pages
+nobody; a manager can send one at any time (`POST /circle/{id}/test-alert/send`); the member confirms it
+(`POST /circle/{id}/test-alert/confirm`), which also counts as a fresh verification. These messages travel through the
+same outbox discipline and providers as alert messages (`care_contact_messages`, claimed with a lease, retried, final
+state recorded). (4) Three confirmed failures in a row to one member flag them on the circle in words
+(`flagged_reason`); a delivery the provider reports, a confirmed code or a confirmed test clears the count and the flag.
+(5) `GET /alerts` carries, for every unresolved alert, its messages as they stand and `my_delivery`: delivered to one
+of the caller's phones (and when), sent but not yet confirmed, not delivered (and why), or none when the caller is not
+in that person's circle; the family app shows the line under the alert, and a family or carer phone that could not
+register for alerts is told so on the home screen, in the words of `mobile/src/push.ts`, with the way to Settings. The
+words are the push service's and no more: "delivered" is said only when it reported delivery. (6) Severity is never
+lowered: a source test asserts that no code path in the care package writes a lower severity, and a database test walks
+an SOS and an urgent alert through told, acknowledged, chased, re-escalated and resolved. Migration 129; the alert kind
+CHECK is recreated with the kinds reserved for the other safety-audit migrations so their order does not matter.
+
+**Evidence.** `tests/tenancy/test_care_escalation_timing_db.py`, `tests/tenancy/test_care_contacts_db.py`,
+`tests/tenancy/test_care_alert_delivery_to_phone_db.py`, `tests/tenancy/test_care_severity_db.py`,
+`tests/care/test_care_severity_never_lowered.py`, `mobile/src/__tests__/alert_delivery.test.tsx`,
+`dashboard/src/__tests__/view.test.ts`; hazard rows H11 and H16 in `docs/compliance/CLINICAL_SAFETY_CASE.md` and rows
+R24, R25, R26 and R27 in `docs/safety/RISK_AUDIT.md`.

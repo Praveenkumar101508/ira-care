@@ -217,14 +217,20 @@ async def add_member(principal: Principal, person_id: uuid.UUID, body: dict) -> 
             body.get("email", ""), body.get("push_enabled", True), body.get("sms_enabled", True),
             body.get("call_enabled", True),
         )
-        return dict(row)
+        return _member(dict(row))
+
+
+def _member(row: Optional[dict]) -> Optional[dict]:
+    """A circle member for a client: never the verification code's hash (care/contacts.py)."""
+    from . import contacts
+    return contacts.sanitise(row)
 
 
 async def list_members(principal: Principal, person_id: uuid.UUID) -> list[dict]:
     async with workspace_connection(principal) as conn:
-        return _ds(await conn.fetch(
+        return [_member(m) for m in _ds(await conn.fetch(
             "SELECT * FROM care_circle_members WHERE person_id = $1 "
-            "ORDER BY active DESC, tier, priority, display_name", person_id))
+            "ORDER BY active DESC, tier, priority, display_name", person_id))]
 
 
 _MEMBER_FIELDS = ("display_name", "relationship", "role", "tier", "priority", "phone", "email",
@@ -239,11 +245,11 @@ async def update_member(principal: Principal, member_id: uuid.UUID, changes: dic
             sets.append(f"{field} = ${len(args)}")
     async with workspace_connection(principal) as conn:
         if not sets:
-            return _d(await conn.fetchrow("SELECT * FROM care_circle_members WHERE id = $1", member_id))
+            return _member(_d(await conn.fetchrow("SELECT * FROM care_circle_members WHERE id = $1", member_id)))
         args.append(member_id)
-        row = _d(await conn.fetchrow(
+        row = _member(_d(await conn.fetchrow(
             f"UPDATE care_circle_members SET {', '.join(sets)}, updated_at = NOW() "
-            f"WHERE id = ${len(args)} RETURNING *", *args))
+            f"WHERE id = ${len(args)} RETURNING *", *args)))
         if row is not None and (changes.get("active") is False or changes.get("push_enabled") is False):
             # A member who left the circle, or turned push off, is pushed to no more.
             from . import push as _push
@@ -297,6 +303,7 @@ _SETTINGS_FIELDS = (
     "offline_alert_minutes", "offline_alert_severity", "auto_resolve_offline", "battery_warn_percent",
     "battery_alert_severity", "connectivity_alert_minutes",
     "fall_follow_up_minutes", "inactivity_alert_minutes", "night_inactivity_alert_minutes",
+    "ack_wait_tier2_minutes", "ack_wait_tier3_minutes", "test_alert_every_days",
 )
 
 
@@ -691,7 +698,12 @@ async def attach_location(conn, alert_id: uuid.UUID, loc) -> Optional[dict]:
 
 async def list_alerts(principal: Principal, *, person_id: Optional[uuid.UUID], open_only: bool,
                       limit: int, only_people: Optional[set] = None) -> list[dict]:
-    """`only_people`: limit to these people (care/authz.visible_people); None for everyone."""
+    """`only_people`: limit to these people (care/authz.visible_people); None for everyone.
+
+    Every unresolved alert carries its messages as they stand (`attempts`, each with the
+    provider's word on delivery) and `my_delivery`: whether the alert reached one of the
+    caller's own phones (safety audit R27, D-156). Resolved alerts are listed light; the
+    detail route has their whole record."""
     async with workspace_connection(principal) as conn:
         rows = [_alert(r) for r in await conn.fetch(
             """
@@ -701,7 +713,88 @@ async def list_alerts(principal: Principal, *, person_id: Optional[uuid.UUID], o
                AND ($4::uuid[] IS NULL OR person_id = ANY($4::uuid[]))
              ORDER BY opened_at DESC LIMIT $3
             """, person_id, open_only, limit, list(only_people) if only_people is not None else None)]
+        live = [a for a in rows if a["status"] in ("open", "escalating", "acknowledged")]
+        if live:
+            attempts = await attempts_as_they_stand(conn, [uuid.UUID(str(a["id"])) for a in live])
+            mine = set()
+            if principal.user_id is not None:
+                mine = {r["id"] for r in await conn.fetch(
+                    "SELECT id FROM care_circle_members WHERE user_id = $1 AND active AND person_id = ANY($2::uuid[])",
+                    principal.user_id, [uuid.UUID(str(a["person_id"])) for a in live])}
+            for a in live:
+                a["attempts"] = attempts.get(uuid.UUID(str(a["id"])), [])
+                a["my_delivery"] = my_delivery(a["attempts"], mine)
         return _mark_sample(rows, await sample_data.sample_only_people(conn))
+
+
+async def attempts_as_they_stand(conn, alert_ids: list) -> dict:
+    """{alert id: its messages}, each as it stands now: the furthest state its provider
+    reported (care/delivery.py; `queued_as` keeps what was written when it was queued) and,
+    for a push, delivery as the push service reported it from its tickets."""
+    if not alert_ids:
+        return {}
+    from . import delivery as _delivery
+    from . import push as _push
+    attempts = _ds(await conn.fetch(
+        "SELECT * FROM care_alert_attempts WHERE alert_id = ANY($1::uuid[]) ORDER BY attempted_at", alert_ids))
+    states = await _delivery.current_states(conn, [uuid.UUID(str(a["id"])) for a in attempts])
+    tickets = _ds(await conn.fetch(
+        "SELECT attempt_id, status, detail, receipt_at FROM care_push_tickets WHERE alert_id = ANY($1::uuid[]) "
+        "ORDER BY created_at", alert_ids))
+    out: dict = {}
+    for a in attempts:
+        st = states.get(uuid.UUID(str(a["id"])))
+        if st:
+            a["queued_as"] = a["outcome"]
+            a["outcome"], a["detail"] = st["outcome"], st["detail"]
+            a["provider_ref"], a["provider_status"] = st["provider_ref"], st["provider_status"]
+            a["status_at"] = st["status_at"].isoformat() if st["status_at"] else None
+        if a["channel"] == "push":
+            own = [t for t in tickets if t["attempt_id"] == a["id"]]
+            a["delivery"] = _push.delivery_state(own)
+            a["delivered_at"] = max((t["receipt_at"] for t in own if t["status"] == "delivered" and t["receipt_at"]), default=None)
+        else:
+            a["delivery"] = _delivery_words(a["outcome"])
+            a["delivered_at"] = a.get("status_at") if a["outcome"] == "delivered" else None
+        out.setdefault(uuid.UUID(str(a["alert_id"])), []).append(a)
+    return out
+
+
+#: One phrase per recorded state of a text, call or email, for a screen (care/delivery.py RANK).
+_DELIVERY_WORDS = {
+    "queued": "waiting to be sent", "accepted": "sent, delivery not yet confirmed",
+    "sent": "sent, delivery not yet confirmed", "unknown": "sent, delivery not yet confirmed",
+    "delivered": "delivered", "logged": "logged only", "skipped": "not sent",
+    "undelivered": "failed", "failed": "failed", "no_answer": "no answer", "busy": "busy",
+}
+
+
+def _delivery_words(outcome: str) -> str:
+    return _DELIVERY_WORDS.get(outcome, outcome.replace("_", " "))
+
+
+def my_delivery(attempts: list[dict], my_member_ids: set) -> dict:
+    """Did this alert reach the caller's own phone? From the push messages to the caller's
+    circle memberships, in the push service's words and no more (safety audit R27):
+
+        delivered      the service says a phone of theirs got it, and when
+        pending        the service took it; delivery not yet confirmed
+        not_delivered  it failed, no phone of theirs is registered, or nothing was sent to them yet
+        none           the caller is not in this person's circle: no phone of theirs to tell"""
+    if not my_member_ids:
+        return {"state": "none", "at": None, "detail": "you are not in this person's circle"}
+    pushes = [a for a in attempts if a["channel"] == "push" and a.get("member_id") in my_member_ids]
+    delivered = [a for a in pushes if a.get("delivery") == "delivered"]
+    if delivered:
+        at = max((a.get("delivered_at") for a in delivered if a.get("delivered_at")), default=None)
+        return {"state": "delivered", "at": at.isoformat() if hasattr(at, "isoformat") else at, "detail": "delivered to your phone"}
+    if any(a.get("delivery") == "sent, delivery not yet confirmed" for a in pushes):
+        return {"state": "pending", "at": None, "detail": "sent to your phone, delivery not yet confirmed"}
+    if not pushes:
+        return {"state": "not_delivered", "at": None, "detail": "no message to your phone has been sent yet"}
+    last = pushes[-1]
+    return {"state": "not_delivered", "at": None,
+            "detail": f"{last.get('delivery')}: {last.get('detail') or ''}".rstrip(": ")}
 
 
 async def get_alert(principal: Principal, alert_id: uuid.UUID) -> Optional[dict]:
@@ -711,28 +804,13 @@ async def get_alert(principal: Principal, alert_id: uuid.UUID) -> Optional[dict]
             _mark_sample([alert], await sample_data.sample_only_people(conn))
         if alert is None:
             return None
-        alert["attempts"] = _ds(await conn.fetch(
-            "SELECT * FROM care_alert_attempts WHERE alert_id = $1 ORDER BY attempted_at", alert_id))
-        # Each message as it stands now: the furthest state its provider reported
-        # (care/delivery.py). `queued_as` keeps what was written when it was queued.
-        from . import delivery as _delivery
-        states = await _delivery.current_states(conn, [uuid.UUID(str(a["id"])) for a in alert["attempts"]])
-        for a in alert["attempts"]:
-            st = states.get(uuid.UUID(str(a["id"])))
-            if st:
-                a["queued_as"] = a["outcome"]
-                a["outcome"], a["detail"] = st["outcome"], st["detail"]
-                a["provider_ref"], a["provider_status"] = st["provider_ref"], st["provider_status"]
-                a["status_at"] = st["status_at"].isoformat() if st["status_at"] else None
-        # Push delivery, as the service reported it: per attempt, from its tickets.
-        from . import push as _push
-        tickets = _ds(await conn.fetch(
-            "SELECT attempt_id, status, detail, receipt_at FROM care_push_tickets WHERE alert_id = $1 ORDER BY created_at", alert_id))
-        for a in alert["attempts"]:
-            if a["channel"] == "push":
-                mine = [t for t in tickets if t["attempt_id"] == a["id"]]
-                a["delivery"] = _push.delivery_state(mine)
-                a["delivered_at"] = max((t["receipt_at"] for t in mine if t["status"] == "delivered" and t["receipt_at"]), default=None)
+        alert["attempts"] = (await attempts_as_they_stand(conn, [alert_id])).get(alert_id, [])
+        mine = set()
+        if principal.user_id is not None:
+            mine = {r["id"] for r in await conn.fetch(
+                "SELECT id FROM care_circle_members WHERE user_id = $1 AND active AND person_id = $2",
+                principal.user_id, alert["person_id"] if isinstance(alert["person_id"], uuid.UUID) else uuid.UUID(str(alert["person_id"])))}
+        alert["my_delivery"] = my_delivery(alert["attempts"], mine)
         alert["acknowledgements"] = _ds(await conn.fetch(
             "SELECT * FROM care_acknowledgements WHERE alert_id = $1 ORDER BY acknowledged_at", alert_id))
         return alert

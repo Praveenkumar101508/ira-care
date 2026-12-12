@@ -184,10 +184,15 @@ async def current_states(conn, attempt_ids) -> dict:
 
 
 async def record_state(conn, attempt_id: uuid.UUID, outcome: str, *, source: str = "dispatcher",
-                       provider_status: str = "", detail: str = "", provider_ref: str = "") -> bool:
+                       provider_status: str = "", detail: str = "", provider_ref: str = "",
+                       now: Optional[dt.datetime] = None) -> bool:
     """Write what the provider reported as a new event. It becomes the
     message's state only if it went further than anything recorded before;
-    otherwise it is kept as history and changes nothing (returns False)."""
+    otherwise it is kept as history and changes nothing (returns False).
+
+    A state that moved forward to a confirmed failure, or to delivered, is also
+    noted on the circle member the message was for (care/contacts.note_outcome):
+    three failures in a row flag the contact; a delivery clears the flag."""
     before = (await current_states(conn, [attempt_id])).get(attempt_id)
     if before is None:
         return False
@@ -199,7 +204,14 @@ async def record_state(conn, attempt_id: uuid.UUID, outcome: str, *, source: str
         ON CONFLICT (attempt_id, status_rank, provider_status) DO NOTHING
         """, attempt_id, outcome, rank(outcome), (provider_status or outcome)[:40], (provider_ref or "")[:200],
         (detail or "")[:1000], source)
-    return rank(outcome) > before["status_rank"]
+    moved = rank(outcome) > before["status_rank"]
+    if moved:
+        from . import contacts
+        who = await conn.fetchrow("SELECT member_id, channel FROM care_alert_attempts WHERE id = $1", attempt_id)
+        if who is not None and who["member_id"] is not None:
+            await contacts.note_outcome(conn, who["member_id"], who["channel"], outcome,
+                                        now or dt.datetime.now(dt.timezone.utc), detail=detail)
+    return moved
 
 
 @dataclass
@@ -211,6 +223,8 @@ class DispatchOutcome:
     retried: int = 0
     logged: int = 0
     skipped: int = 0
+    #: Verification and test messages to circle members sent this pass (care/contacts.py).
+    contact_messages: int = 0
 
 
 # ── Sending what is queued ───────────────────────────────────────────────────
@@ -312,9 +326,103 @@ async def _send_one(principal, attempt: dict, now: dt.datetime, provider, push_p
                              provider_ref=delivery.provider_ref)
 
 
+# ── Verification and test messages (care/contacts.py): the same sending, a smaller outbox ──
+
+async def _claim_contacts(principal, now: dt.datetime) -> list[dict]:
+    """Up to BATCH `care_contact_messages` rows whose time has come, each held for LEASE. The
+    row is its own outbox: tries, lease and the provider's answer live on it."""
+    from core.identity.db_context import workspace_connection
+    async with workspace_connection(principal) as conn:
+        rows = [dict(r) for r in await conn.fetch(
+            """
+            SELECT * FROM care_contact_messages
+             WHERE finished_at IS NULL AND next_try_at <= $1
+             ORDER BY next_try_at
+             LIMIT $2
+             FOR UPDATE SKIP LOCKED
+            """, now, BATCH)]
+        for r in rows:
+            await conn.execute("UPDATE care_contact_messages SET tries = tries + 1, next_try_at = $2 WHERE id = $1",
+                               r["id"], now + LEASE)
+            r["tries"] += 1
+    return rows
+
+
+async def _finish_contact(principal, msg: dict, outcome: str, now: dt.datetime, *, detail: str = "",
+                          provider_ref: str = "") -> str:
+    """The final word on one verification or test message. The words to send are cleared here,
+    so a verification code never outlives its sending. The member's run of failures is kept."""
+    from core.identity.db_context import workspace_connection
+
+    from . import contacts
+    async with workspace_connection(principal) as conn:
+        await conn.execute(
+            "UPDATE care_contact_messages SET outcome = $2, detail = $3, provider_ref = $4, body = '', finished_at = $5 "
+            "WHERE id = $1", msg["id"], outcome, (detail or "")[:1000], (provider_ref or "")[:200], now)
+        await contacts.note_outcome(conn, msg["member_id"], msg["channel"], outcome, now, detail=detail)
+    return outcome
+
+
+async def _send_contact(principal, msg: dict, now: dt.datetime, provider, push_provider,
+                        sem: asyncio.Semaphore, email_provider=None) -> str:
+    """Send one claimed verification or test message with the same providers, time limit and
+    retries as an alert message. It is never an alert: nothing is opened, escalated or paged."""
+    from core.identity.db_context import workspace_connection
+
+    from . import contacts, providers, push
+    async with sem:
+        async with workspace_connection(principal) as conn:
+            member = await conn.fetchrow("SELECT * FROM care_circle_members WHERE id = $1", msg["member_id"])
+        if member is None or not member["active"]:
+            return await _finish_contact(principal, msg, "skipped", now, detail="the member is no longer in the circle")
+        member = dict(member)
+        title = contacts.VERIFY_TITLE if msg["kind"] == "verification" else contacts.TEST_TITLE
+        body, channel = msg["body"], msg["channel"]
+        try:
+            if channel == "push":
+                async with workspace_connection(principal) as conn:
+                    out, detail, _tickets = await asyncio.wait_for(
+                        push.send_to_member(conn, member, None, title, body, push_provider,
+                                            data={"care_contact_message_id": str(msg["id"]), "kind": msg["kind"]}),
+                        SEND_TIMEOUT_S)
+                delivery = providers.Delivery("accepted" if out == "sent" else out, detail)
+            elif channel == "sms":
+                if not member["phone"]:
+                    delivery = providers.Delivery("skipped", "no phone number")
+                else:
+                    delivery = await asyncio.wait_for(provider.send_sms(member["phone"], body, status_callback=None), SEND_TIMEOUT_S)
+            elif channel == "email":
+                if email_provider is None or not getattr(email_provider, "configured", False):
+                    delivery = providers.Delivery("skipped", "no mail server is configured")
+                elif not member["email"]:
+                    delivery = providers.Delivery("skipped", "no email address")
+                else:
+                    delivery = await asyncio.wait_for(email_provider.send_email(member["email"], title, body), SEND_TIMEOUT_S)
+            else:
+                delivery = providers.Delivery("skipped", f"channel {channel} is not sent by the dispatcher")
+        except providers.EmergencyNumberRefused as exc:
+            delivery = providers.Delivery("skipped", str(exc)[:200])
+        except asyncio.TimeoutError:
+            delivery = providers.Delivery("failed", f"no answer from the provider within {SEND_TIMEOUT_S:g} s")
+        except Exception as exc:  # noqa: BLE001 - a provider failure is recorded, never raised
+            delivery = providers.Delivery("failed", f"provider error: {type(exc).__name__}")
+        outcome = "accepted" if delivery.outcome == "sent" else delivery.outcome
+        if outcome == "failed" and msg["tries"] < MAX_TRIES:
+            wait = dt.timedelta(seconds=30 * (2 ** (msg["tries"] - 1)))
+            async with workspace_connection(principal) as conn:
+                await conn.execute("UPDATE care_contact_messages SET next_try_at = $2, detail = $3 WHERE id = $1",
+                                   msg["id"], now + wait, f"try {msg['tries']} of {MAX_TRIES} failed: {delivery.detail}"[:1000])
+            return "retried"
+        # The states this table holds; undelivered, no answer and busy are failures for it.
+        if outcome not in ("logged", "accepted", "delivered", "failed", "skipped"):
+            outcome = "failed"
+        return await _finish_contact(principal, msg, outcome, now, detail=delivery.detail, provider_ref=delivery.provider_ref)
+
+
 async def dispatch(principal, now: Optional[dt.datetime] = None, *, provider=None, push_provider=None,
                    email_provider=None) -> DispatchOutcome:
-    """Send every queued message of one workspace whose time has come."""
+    """Send every queued message of one workspace whose time has come: alert messages first,
+    then verification and test messages to circle members (care/contacts.py)."""
     from . import providers, push
     now = now or dt.datetime.now(dt.timezone.utc)
     provider = provider or providers.provider_from_env()
@@ -323,22 +431,31 @@ async def dispatch(principal, now: Optional[dt.datetime] = None, *, provider=Non
     out = DispatchOutcome()
     rows = await _claim(principal, now)
     out.claimed = len(rows)
-    if not rows:
-        return out
     sem = asyncio.Semaphore(CONCURRENCY)
-    results = await asyncio.gather(*(_send_one(principal, r, now, provider, push_provider, sem, email_provider)
-                                     for r in rows),
-                                   return_exceptions=True)
-    for r in results:
-        if isinstance(r, Exception):
-            logger.warning("care delivery: a send could not be recorded (%s)", type(r).__name__)
-            out.failed += 1
-        elif r == "retried":
-            out.retried += 1
-        elif hasattr(out, r):
-            setattr(out, r, getattr(out, r) + 1)
-        elif r in ("undelivered", "no_answer", "busy"):
-            out.failed += 1
+    if rows:
+        results = await asyncio.gather(*(_send_one(principal, r, now, provider, push_provider, sem, email_provider)
+                                         for r in rows),
+                                       return_exceptions=True)
+        for r in results:
+            if isinstance(r, Exception):
+                logger.warning("care delivery: a send could not be recorded (%s)", type(r).__name__)
+                out.failed += 1
+            elif r == "retried":
+                out.retried += 1
+            elif hasattr(out, r):
+                setattr(out, r, getattr(out, r) + 1)
+            elif r in ("undelivered", "no_answer", "busy"):
+                out.failed += 1
+    contact_rows = await _claim_contacts(principal, now)
+    if contact_rows:
+        results = await asyncio.gather(*(_send_contact(principal, r, now, provider, push_provider, sem, email_provider)
+                                         for r in contact_rows),
+                                       return_exceptions=True)
+        for r in results:
+            if isinstance(r, Exception):
+                logger.warning("care delivery: a contact message could not be recorded (%s)", type(r).__name__)
+            else:
+                out.contact_messages += 1
     return out
 
 

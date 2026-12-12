@@ -12,6 +12,7 @@ import { DEFAULT_APPEARANCE, normaliseAppearance, type Appearance } from './appe
 import { alertBadge, isWearerOf, pickPerson, type Experience, type Membership, type Tab } from './model/experience';
 import { probe } from './journeyProbe';
 import { registerForPush, unregisterForPush } from './push';
+import { registerOutcome } from './pushWords';
 import { AlertsScreen } from './screens/AlertsScreen';
 import { JoinScreen } from './screens/JoinScreen';
 import { LoginScreen, type LoginResult } from './screens/LoginScreen';
@@ -102,7 +103,12 @@ function Shell() {
     c.onRenewed = (accessToken) => { void saveSession({ ...session, accessToken }); };
     client.current = c;
     const mine = generation.current;
-    void registerForPush(c, { baseUrl: session.baseUrl, username: session.username }).then((r) => { if (generation.current === mine) setPushRegistered(r.registered); });
+    void registerForPush(c, { baseUrl: session.baseUrl, username: session.username }).then((r) => {
+      if (generation.current !== mine) return;
+      setPushRegistered(r.registered);
+      // Why it did not register is shown on the home screen as well as in Settings (R27).
+      if (!r.registered) setPushNote(r.reason ?? null);
+    });
   }, [session]);
 
   /** Everything the last account could see, gone: data, selection, overlays, appearance, pending writes. */
@@ -237,7 +243,7 @@ function Shell() {
     <PairWatchScreen client={c} person={person} onBack={() => { setOverlay(null); void refreshPerson(); }} />
   ) : tab === 'home' ? (
     <HomeTab
-      d={{ experience, memberships, people, person, device: status?.devices[0], alerts, visits, reminders, lastCheckin: status?.last_checkin, cardOrder: appearance.card_order, error }}
+      d={{ experience, memberships, people, person, device: status?.devices[0], alerts, visits, reminders, lastCheckin: status?.last_checkin, cardOrder: appearance.card_order, error, pushRegistered, pushReason: pushNote }}
       a={{ onHelp: help, onTalk: () => setOverlay({ name: 'talk' }), onHealth: person && isWearerOf(memberships, person.id) ? () => setOverlay({ name: 'health' }) : undefined, onAlerts: () => setTab('alerts'), onCare: () => setTab('care'), onSettings: () => setTab('settings'),
         onSwitchPerson: switchPerson, onOnMyWay: (al) => { void act(() => c.acknowledge(al.id)); },
         onArrive: (v) => { void act(() => c.arrive(v.id)); }, onDepart: () => setTab('care'),
@@ -264,7 +270,7 @@ function Shell() {
         setPushNote('Registering…');
         void registerForPush(c, { baseUrl: session.baseUrl, username: session.username }).then((r) => {
           setPushRegistered(r.registered);
-          setPushNote(r.registered ? 'Registered just now.' : r.reason ?? 'This phone could not be registered. Try again.');
+          setPushNote(registerOutcome(r));
         });
       }}
       username={session.username} server={session.baseUrl} onSignOut={() => { void signOut(); }} onPairWatch={() => setOverlay({ name: 'pair' })}

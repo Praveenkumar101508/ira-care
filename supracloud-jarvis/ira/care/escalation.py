@@ -63,6 +63,11 @@ class EscalationOutcome:
     follow_ups_opened: int = 0
     visits_late: int = 0
     visits_missed: int = 0
+    #: Tiers moved on before their wait ended because every message of the tier reached a
+    #: confirmed failure or went to a flagged contact (safety audit R24, D-156).
+    advanced_on_failure: int = 0
+    #: Test messages queued to circle members this pass (care/contacts.py, R26, D-156).
+    contact_tests: int = 0
     dispatched: int = 0
     errors: int = 0
     opened: list = field(default_factory=list)
@@ -217,6 +222,90 @@ async def _push(conn, title: str, body: str, alert: dict, member: dict,
         return providers.Delivery("failed", f"push error: {type(exc).__name__}"), []
 
 
+def tier_wait(settings: Optional[dict], tier: int) -> dt.timedelta:
+    """How long the chain waits after telling `tier` before the next step (safety audit R24,
+    migration 129). Tier 1 waits `ack_wait_minutes`; tiers 2 and 3 their own
+    `ack_wait_tier2_minutes` / `ack_wait_tier3_minutes` when set, else the same single wait,
+    so a person with nothing set behaves exactly as before."""
+    base = int(settings["ack_wait_minutes"]) if settings and settings.get("ack_wait_minutes") else 5
+    own = None
+    if settings and tier in (2, 3):
+        own = settings.get(f"ack_wait_tier{tier}_minutes")
+    return dt.timedelta(minutes=int(own) if own else base)
+
+
+async def tier_not_reached(conn, alert_id, tier: int) -> Optional[str]:
+    """Why the current tier of an alert is known NOT to have been reached, or None.
+
+    Looks at the messages of this tier's latest telling that went to a member. Each is a
+    confirmed failure (`care/contacts.FAILED_STATES`: undelivered, failed, no answer, busy)
+    or went to a member flagged after repeated failures (R26). A message the provider merely
+    accepted, one the log-only provider logged, or one still queued says nothing yet, so the
+    tier keeps its wait. A message skipped on purpose (no phone registered for push) is
+    neither; a tier whose every message was skipped is already recorded by `_tell_tier` as
+    "nobody can be reached" and keeps its wait too, so a chain is never hurried by a gap in
+    the circle, only by proof."""
+    from . import contacts, delivery
+    rows = [dict(r) for r in await conn.fetch(
+        "SELECT a.id, a.channel, a.attempted_at, m.flagged_reason FROM care_alert_attempts a "
+        "JOIN care_circle_members m ON m.id = a.member_id WHERE a.alert_id = $1 AND a.tier = $2 "
+        "AND a.member_id IS NOT NULL ORDER BY a.attempted_at DESC", alert_id, tier)]
+    if not rows:
+        return None
+    latest = rows[0]["attempted_at"]
+    rows = [r for r in rows if r["attempted_at"] >= latest - dt.timedelta(seconds=1)]
+    states = await delivery.current_states(conn, [r["id"] for r in rows])
+    failed, flagged, counted = [], [], 0
+    for r in rows:
+        state = (states.get(r["id"]) or {}).get("outcome") or "queued"
+        if state == "skipped":
+            continue
+        counted += 1
+        if r["flagged_reason"]:
+            flagged.append(r["channel"])
+        elif state in contacts.FAILED_STATES:
+            failed.append(f"{r['channel']} {state.replace('_', ' ')}")
+        else:
+            return None
+    if counted == 0:
+        return None
+    parts = []
+    if failed:
+        parts.append(f"{len(failed)} message{'s' if len(failed) != 1 else ''} failed ({', '.join(failed)})")
+    if flagged:
+        parts.append(f"{len(flagged)} went to a flagged contact whose messages keep failing")
+    return f"tier {tier} was not reached: {'; '.join(parts)}. Tier {tier + 1} told without waiting."
+
+
+async def _advance_failed_tiers(conn, now: dt.datetime, outcome: EscalationOutcome) -> int:
+    """Safety audit R24 (D-156): an escalating alert whose current tier (1 or 2) is proved not
+    reached is made due now, with the reason written on the alert
+    (`details.advanced_on_failure`, one entry per tier moved on). Tier 3 is the last step and
+    repeats on its own wait, never hurried. Returns how many alerts were moved on."""
+    rows = await conn.fetch(
+        "SELECT id, current_tier, details FROM care_alerts WHERE status = 'escalating' AND current_tier IN (1, 2) "
+        "AND severity <> $2 AND next_action_at IS NOT NULL AND next_action_at > $1 FOR UPDATE SKIP LOCKED",
+        now, monitoring.NOTICE)
+    moved = 0
+    for row in rows:
+        reason = await tier_not_reached(conn, row["id"], int(row["current_tier"]))
+        if not reason:
+            continue
+        details = row["details"] or {}
+        if isinstance(details, str):
+            details = json.loads(details)
+        details = dict(details)
+        entries = list(details.get("advanced_on_failure") or [])
+        entries.append({"tier": int(row["current_tier"]), "at": now.isoformat(), "reason": reason})
+        details["advanced_on_failure"] = entries
+        await conn.execute("UPDATE care_alerts SET next_action_at = $2, details = $3::jsonb WHERE id = $1",
+                           row["id"], now, json.dumps(details))
+        logger.warning("care escalation: %s", reason)
+        moved += 1
+    outcome.advanced_on_failure += moved
+    return moved
+
+
 async def run_due_escalations(conn, principal: Principal, now: dt.datetime, *,
                               provider: Optional[providers.MessageProvider] = None,
                               centre: Optional[providers.MonitoringCentreProvider] = None,
@@ -251,6 +340,8 @@ async def run_due_escalations(conn, principal: Principal, now: dt.datetime, *,
     # the server, whatever the watch did (care/askfirst.py).
     from . import askfirst
     outcome.promoted = getattr(outcome, "promoted", 0) + await askfirst.promote_overdue(conn, now)
+    # A tier whose every message is a confirmed failure is not waited for (R24, D-156).
+    await _advance_failed_tiers(conn, now, outcome)
     # FOR UPDATE SKIP LOCKED: an alert another worker is already moving on is
     # left to it, never told twice. The lock lasts this transaction, in which
     # the alert's next_action_at moves forward, so it is not picked up again.
@@ -266,7 +357,7 @@ async def run_due_escalations(conn, principal: Principal, now: dt.datetime, *,
         if person is None:
             continue
         person = dict(person)
-        wait = dt.timedelta(minutes=int(settings["ack_wait_minutes"]) if settings else 5)
+        settings = dict(settings) if settings else None
         if alert["severity"] == monitoring.NOTICE:
             await _tell_tier(conn, principal, person, alert, 1, provider, outcome, push_provider=push_provider, now=now, email_on=email_on)
             await conn.execute("UPDATE care_alerts SET current_tier = 1, next_action_at = NULL WHERE id = $1",
@@ -278,7 +369,7 @@ async def run_due_escalations(conn, principal: Principal, now: dt.datetime, *,
             await _tell_tier(conn, principal, person, alert, tier, provider, outcome, push_provider=push_provider, now=now, email_on=email_on)
             await conn.execute(
                 "UPDATE care_alerts SET status = 'escalating', current_tier = $2, next_action_at = $3 WHERE id = $1",
-                alert["id"], tier, now + wait)
+                alert["id"], tier, now + tier_wait(settings, tier))
         else:
             details = dict(alert["details"] or {})
             if getattr(centre, "configured", False):
@@ -300,7 +391,7 @@ async def run_due_escalations(conn, principal: Principal, now: dt.datetime, *,
                 outcome.repeated_tier3 += 1
             await conn.execute(
                 "UPDATE care_alerts SET status = 'escalating', current_tier = 3, next_action_at = $2, "
-                "details = $3::jsonb WHERE id = $1", alert["id"], now + wait, json.dumps(details))
+                "details = $3::jsonb WHERE id = $1", alert["id"], now + tier_wait(settings, 3), json.dumps(details))
         outcome.tiers_run += 1
     return outcome
 
@@ -418,8 +509,11 @@ async def run_workspace(principal: Principal, now: Optional[dt.datetime] = None,
                         push_provider: Optional[push.PushProvider] = None,
                         email_provider: Optional[providers.EmailProvider] = None) -> EscalationOutcome:
     from core.identity.db_context import workspace_connection
+    from . import contacts
     now = now or _now()
     outcome = EscalationOutcome()
+    email_provider = email_provider or providers.email_from_env()
+    email_on = bool(getattr(email_provider, "configured", False))
     async with workspace_connection(principal) as conn:
         people = await conn.fetch("SELECT * FROM care_people WHERE status = 'active'")
         for person in people:
@@ -430,6 +524,14 @@ async def run_workspace(principal: Principal, now: Optional[dt.datetime] = None,
                 await evaluate_person(conn, dict(person), dict(settings), now, outcome)
             except Exception:  # noqa: BLE001
                 logger.exception("care monitoring: evaluation failed for a person")
+                outcome.errors += 1
+            try:
+                # A clearly worded test to each contact every `test_alert_every_days` (R26, D-156):
+                # never while the person has an alert open, never an alert itself.
+                outcome.contact_tests += await contacts.queue_due_tests(conn, dict(person), dict(settings), now,
+                                                                        email_on=email_on)
+            except Exception:  # noqa: BLE001
+                logger.exception("care contacts: the test-message step failed for a person")
                 outcome.errors += 1
         try:
             await evaluate_fleet(conn, now, outcome)

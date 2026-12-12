@@ -256,6 +256,13 @@ export function cardStatus(
 export function circleWords(tier: number): string {
   return tier <= 1 ? 'Called first' : tier === 2 ? 'Called second' : 'Called last';
 }
+/** Whether a circle contact is proved to work (R26): flagged in red words, verified with the date, or not yet. */
+export function contactWords(m: { verified_at?: string | null; flagged_reason?: string | null; last_test_alert_at?: string | null }): { words: string; flagged: boolean } {
+  if (m.flagged_reason) return { words: m.flagged_reason, flagged: true };
+  if (m.verified_at) return { words: `verified ${new Date(m.verified_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`, flagged: false };
+  if (m.last_test_alert_at) return { words: 'test sent, not yet confirmed', flagged: false };
+  return { words: 'not yet verified', flagged: false };
+}
 export function reachWords(tier: number): string {
   return tier <= 0 ? 'nobody told yet' : tier === 1 ? 'family and carers told' : tier === 2 ? 'care team told' : 'everyone told';
 }

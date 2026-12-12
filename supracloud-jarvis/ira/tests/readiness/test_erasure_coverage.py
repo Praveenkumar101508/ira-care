@@ -150,6 +150,11 @@ EXEMPT: dict[str, str] = {
         "PERSON CARED FOR's alert, not to an account; the token link is ON DELETE SET NULL. Removed "
         "with the alert, by the care package's per-person erasure, and when the TENANT is deleted, by "
         "ON DELETE CASCADE.",
+    "care_contact_messages":
+        "IRA CARE (129): a verification code or a test message to one circle member, with the provider's "
+        "answer; the words are emptied once sent. Belongs to the PERSON CARED FOR and the member, not to an "
+        "account; removed with either by ON DELETE CASCADE, by the care package's per-person erasure and, when "
+        "the TENANT is deleted, by ON DELETE CASCADE.",
     "care_device_events":
         "IRA CARE (106): one row per urgent event the watch sent, with the answer the server gave, "
         "so a re-sent event changes nothing. Belongs to the PERSON CARED FOR, not to an account; "
@@ -586,7 +591,7 @@ TENANT_LIFECYCLE_EXEMPT: frozenset[str] = frozenset({
     "care_visits", "care_visit_tasks", "care_communication_profiles", "care_reminders", "care_user_preferences",
     "care_medication_event_corrections", "care_alert_dispatch", "care_alert_attempt_events",
     "care_staff_designations", "care_activity_periods", "care_device_admin_instructions", "care_device_admin_events",
-    "care_health_readings",
+    "care_health_readings", "care_contact_messages",
 })
 
 

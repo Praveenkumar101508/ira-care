@@ -89,6 +89,9 @@ export interface MedicationEvent { id: string; medication_id: string; due_at: st
 export interface CircleMember {
   id: string; display_name: string; relationship: string; role: string; tier: number; priority: number;
   phone: string; email: string; active: boolean; user_id: string | null;
+  /** Proof the contact works (safety audit R26, D-156): when a code or a test was last confirmed, and the
+   *  reason in words when three messages in a row could not be delivered. The code's hash is never sent. */
+  verified_at?: string | null; last_test_alert_at?: string | null; consecutive_failures?: number; flagged_reason?: string | null;
 }
 export interface Consent { id: string; kind: string; granted: boolean; granted_by: string; granted_by_name: string; recorded_at: string; revoked_at: string | null }
 export interface ConsentList { consents: Consent[]; effective: Record<string, boolean>; retention_months: number }
@@ -102,6 +105,7 @@ export interface SafetySettings {
   night_off_wrist_minutes: number; usual_wake_time: string; wake_grace_minutes: number; visit_late_minutes?: number; hydration_every_minutes?: number; reading_upload_interval_s?: number; follow_up_minutes?: number; follow_up_grace_minutes?: number;
   fall_detection_enabled: boolean; fall_countdown_s: number; fall_impact_g: number; fall_still_seconds: number; fall_still_threshold_g: number;
   fall_follow_up_minutes?: number; inactivity_alert_minutes?: number; night_inactivity_alert_minutes?: number;
+  ack_wait_tier2_minutes?: number | null; ack_wait_tier3_minutes?: number | null; test_alert_every_days?: number;
   /** Present, and `locked`, only when the server's pilot build has switched the heart-rate rule off (D-149). */
   heart_rate_rule?: 'locked';
 }

@@ -19,12 +19,8 @@ let registeredToken: string | null = null;
 /** What a registration attempt came to; `reason` is shown to the person when it did not register. */
 export interface PushRegistration { registered: boolean; reason?: string }
 
-export const NOT_A_PHONE = 'This is not a phone (an emulator or a simulator), so alerts cannot reach it. On a real phone, press Register this phone.';
-export const NOTIFICATIONS_OFF = "Notifications are turned off for IRA CARE on this phone. Allow them in the phone's settings, then press Register this phone again.";
-export function couldNotRegister(e: unknown): string {
-  const why = e instanceof Error && e.message ? e.message : String(e || 'no answer');
-  return `This phone could not be registered: ${why.endsWith('.') ? why : `${why}.`} Check the connection and try again.`;
-}
+import { NOTIFICATIONS_OFF, NOT_A_PHONE, couldNotRegister } from './pushWords';
+export { NOTIFICATIONS_OFF, NOT_A_PHONE, couldNotRegister };
 
 /** Who the registration is for, so a revocation left pending can be matched to a later sign-in. */
 export interface PushIdentity { baseUrl: string; username: string }

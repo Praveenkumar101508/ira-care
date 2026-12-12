@@ -71,3 +71,17 @@ export function whereabouts(alert: Alert, person?: Person): { line: string; mapL
   if (alert.at_home === false) return { line: `Away from home${acc}. ${lat.toFixed(5)}, ${lon.toFixed(5)}${address ? `. Home: ${address}` : ''}`, mapLink };
   return { line: `At ${lat.toFixed(5)}, ${lon.toFixed(5)}${acc}; whether this is home is unknown${address ? `. Home: ${address}` : ''}`, mapLink };
 }
+
+/** One line under an open alert: did it reach THIS phone? Only what the push service reported (R27):
+ *  delivered (and when), sent but not yet confirmed, or not delivered and why. Nothing for an account
+ *  that is not in the person's circle, or for an alert the server listed without the detail. */
+export function deliveryLine(alert: Alert): string | null {
+  const d = alert.my_delivery;
+  if (!d || d.state === 'none') return null;
+  if (d.state === 'delivered') {
+    const when = d.at ? new Date(d.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null;
+    return when ? `Delivered to your phone at ${when}.` : 'Delivered to your phone.';
+  }
+  if (d.state === 'pending') return 'Sent to your phone, delivery not yet confirmed.';
+  return `Not delivered to your phone${d.detail ? ` (${d.detail})` : ''}. Check the alert here; make sure notifications are allowed.`;
+}
