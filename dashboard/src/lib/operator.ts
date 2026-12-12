@@ -1,3 +1,4 @@
+import { when } from '@/lib/deviceAdmin';
 /** The operator console (docs/design/ADMIN_CONSOLE.md, D-137): the shapes the server answers with
  *  and the words the screens use, with no browser in them so they can be tested on their own.
  *
@@ -36,8 +37,13 @@ export interface Health {
   delivery: { queued_overdue: number; failed_recent: number; delivery_problem: boolean };
   providers: { messages: string; monitoring_centre: string };
   error_rates: { measured: boolean; why: string };
+  /** The conversation model as the API process has seen it (D-162): off, no calls yet, answering, failing or down. */
+  model: { name: string; state: string; down: boolean; consecutive_failures: number; last_ok_at: string | null; failing_since: string | null; down_after_minutes: number; down_after_calls: number };
+  /** Each organisation's month of model calls: what a price has to cover (R46). */
+  model_usage: { month: string; by_organisation: ModelUsage[] };
   care_teams_read: number; organisations: number;
 }
+export interface ModelUsage { organisation: string; tenant_id: string; calls: number; failed: number; seconds: number; chars_in: number; chars_out: number; people: number }
 export interface Release { id: string; version: string; rollback_index: number; rollout_percent: number; withdrawn: boolean; notes: string; published_at: string; payload_size: number }
 export interface Updates { checked_at: string; versions_in_use: { platform: string; app_version: string; watches: number }[]; os_releases: Release[] }
 export interface Lookup { matches: Organisation[]; count: number; checked_at: string }
@@ -108,7 +114,7 @@ export function planLine(plan: Plan | null): string {
 
 export function healthTone(h: Health): 'ok' | 'urgent' | 'sos' {
   if (!h.database.ok || h.monitoring_paused) return 'sos';
-  if (!h.redis.ok || h.delivery.delivery_problem || Object.values(h.alerts.open_sos_by_age).some((n) => n > 0)) return 'urgent';
+  if (!h.redis.ok || h.delivery.delivery_problem || Object.values(h.alerts.open_sos_by_age).some((n) => n > 0) || h.model?.down) return 'urgent';
   return 'ok';
 }
 
@@ -118,7 +124,20 @@ export function healthLine(h: Health): string {
   if (h.monitoring_paused) return 'Monitoring paused: the care jobs have not run recently.';
   if (!h.redis.ok) return 'The message store is not answering.';
   if (h.delivery.delivery_problem) return 'Some alert messages are queued or failed.';
+  if (h.model?.down) return 'The conversation model is down: questions and replies are coming from the set wording.';
   return 'Help alerts are open; see the ages below.';
+}
+
+/** The model's state in plain words (D-162). Templates are a chosen mode, not a failure. */
+export function modelWords(m: Health['model']): string {
+  switch (m.state) {
+    case 'off': return 'Off by choice: set questions and replies only.';
+    case 'no calls yet': return `${m.name}: no calls yet since this process started.`;
+    case 'answering': return `${m.name}: answering.`;
+    case 'failing': return `${m.name}: the last ${m.consecutive_failures} ${m.consecutive_failures === 1 ? 'call' : 'calls'} failed; set wording is being used meanwhile.`;
+    case 'down': return `${m.name}: down. ${m.consecutive_failures} calls in a row have failed since ${m.failing_since ? when(m.failing_since) : 'the first call'}; the on-call contact has been paged. People still get set questions and replies.`;
+    default: return `${m.name}: ${m.state}.`;
+  }
 }
 
 export function rolloutWords(r: Release): string {

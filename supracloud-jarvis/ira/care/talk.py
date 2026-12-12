@@ -14,6 +14,7 @@ from core.identity.db_context import workspace_connection
 from core.identity.principal import Principal
 
 from . import askfirst, conversation as conv
+from . import model_usage
 from . import checkins as rules
 from .monitoring import SOS, Observation
 
@@ -163,16 +164,18 @@ async def exchange(principal: Principal, person_id: uuid.UUID, text: str, *, sou
     # Sentences are handed to the client as they are spoken: the acknowledgement
     # at once, then each of the model's sentences as it completes (round 4).
     queue: asyncio.Queue = asyncio.Queue()
-    task = asyncio.ensure_future(conv.talk(text, ctx, recent=recent, on_sentence=queue.put_nowait))
-    task.add_done_callback(lambda _t: queue.put_nowait(None))
-    while True:
-        item = await queue.get()
-        if item is None:
-            break
-        yield {"sentence": item}
-    turn = await task
+    with model_usage.collect() as model_calls:   # each model call this turn makes, counted (D-162)
+        task = asyncio.ensure_future(conv.talk(text, ctx, recent=recent, on_sentence=queue.put_nowait))
+        task.add_done_callback(lambda _t: queue.put_nowait(None))
+        while True:
+            item = await queue.get()
+            if item is None:
+                break
+            yield {"sentence": item}
+        turn = await task
     action = dict(turn.action) if turn.action else None
     async with workspace_connection(principal) as conn:
+        await model_usage.store(conn, model_calls, person_id)
         await conn.execute(
             "INSERT INTO care_transcripts (person_id, checkin_id, speaker, text) VALUES ($1, NULL, 'companion', $2)",
             person_id, " ".join(turn.spoken)[:8000])

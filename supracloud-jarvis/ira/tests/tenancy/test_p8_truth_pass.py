@@ -261,8 +261,11 @@ def test_every_outcome_the_gateway_writes_is_representable():
         # the test then reported EVERY gateway outcome as missing — a check
         # failing for a reason that had nothing to do with what it tests. So the
         # statement must be attributed to its table rather than assumed.
+        # And attributed to THAT table: `135` added `care_model_usage` (IRA CARE's own
+        # count of conversation-model calls, D-162) with an `outcome` CHECK of its own, and a
+        # substring match took its vocabulary for the gateway's.
         for statement in text.split(";"):
-            if "model_usage" not in statement:
+            if not re.search(r"(?<![a-z_])model_usage(?![a-z_])", statement):
                 continue
             for match in re.finditer(r"outcome IN \(([^)]*)\)", statement, re.S):
                 found = set(re.findall(r"'([a-z_]+)'", match.group(1)))

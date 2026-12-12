@@ -74,7 +74,10 @@ const HEALTH: Health = {
   jobs: { care_checkins: { last_run_at: '2026-12-09T09:58:00Z', age_s: 120, stale: false }, care_monitoring: { last_run_at: null, age_s: null, stale: true } },
   monitoring_paused: false, stale_after_s: 300, alerts: { open: 2, open_sos_by_age: { 'under 5 minutes': 0, '5 to 30 minutes': 1, 'over 30 minutes': 0 } },
   delivery: { queued_overdue: 0, failed_recent: 0, delivery_problem: false }, providers: { messages: 'Log only (no texts or calls are sent)', monitoring_centre: 'Not connected' },
-  error_rates: { measured: false, why: 'No request counter is kept yet.' }, care_teams_read: 3, organisations: 2,
+  error_rates: { measured: false, why: 'No request counter is kept yet.' },
+  model: { name: 'gemma4:e4b', state: 'answering', down: false, consecutive_failures: 0, last_ok_at: '2026-12-09T09:59:30Z', failing_since: null, down_after_minutes: 15, down_after_calls: 3 },
+  model_usage: { month: '2026-12', by_organisation: [{ organisation: 'Lowbridge Care', tenant_id: 't1', calls: 412, failed: 3, seconds: 905.2, chars_in: 300000, chars_out: 42000, people: 7 }] },
+  care_teams_read: 3, organisations: 2,
 };
 const UPDATES: Updates = {
   checked_at: '2026-12-09T10:00:00Z', versions_in_use: [{ platform: 'wearos', app_version: '1.4.0', watches: 2 }, { platform: 'wearos', app_version: '', watches: 1 }],

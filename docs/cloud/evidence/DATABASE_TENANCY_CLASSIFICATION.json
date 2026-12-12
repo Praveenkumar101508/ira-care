@@ -1,7 +1,7 @@
 {
   "phase": "3B batch 0/1",
   "schema_version": 1,
-  "table_count": 164,
+  "table_count": 165,
   "tables": {
     "access_audit_log": {
       "access": {
@@ -3029,6 +3029,85 @@
       },
       "object_storage_prefix": "tenant/{tenant_id}/workspace/{workspace_id}/care_medications/",
       "retention": "care_consents.retention_months per person, default 12 months",
+      "rls": {
+        "already_satisfied": true,
+        "application_role_bypassrls": false,
+        "background_worker": "sets the same GUCs via core/identity/background.py",
+        "delete": "tenant_id = current_setting('app.tenant_id', true)::uuid AND workspace_id = current_setting('app.workspace_id', true)::uuid",
+        "force": true,
+        "insert": "tenant_id = current_setting('app.tenant_id', true)::uuid AND workspace_id = current_setting('app.workspace_id', true)::uuid",
+        "required": true,
+        "select": "tenant_id = current_setting('app.tenant_id', true)::uuid AND workspace_id = current_setting('app.workspace_id', true)::uuid",
+        "session_context": [
+          "app.tenant_id",
+          "app.workspace_id"
+        ],
+        "support_access": "via admin_access_grants only; time-limited, audited, never implicit",
+        "update": "tenant_id = current_setting('app.tenant_id', true)::uuid AND workspace_id = current_setting('app.workspace_id', true)::uuid"
+      }
+    },
+    "care_model_usage": {
+      "access": {
+        "background_worker_call_sites": [
+          "supracloud-jarvis/ira/care/checkin_cycle.py",
+          "supracloud-jarvis/ira/care/retention.py"
+        ],
+        "delete_call_sites": [
+          "supracloud-jarvis/ira/care/retention.py"
+        ],
+        "non_test_code_files": 4,
+        "read_call_sites": [
+          "supracloud-jarvis/ira/care/model_usage.py",
+          "supracloud-jarvis/ira/care/operator.py"
+        ],
+        "referenced_in_code": true,
+        "write_call_sites": [
+          "supracloud-jarvis/ira/care/model_usage.py",
+          "supracloud-jarvis/ira/care/talk.py",
+          "supracloud-jarvis/ira/care/checkin_cycle.py"
+        ]
+      },
+      "cache_key_pattern": "ira:{env}:tenant:{tenant_id}:workspace:{workspace_id}:care_model_usage:{key}",
+      "classification": "WORKSPACE_SCOPED",
+      "current": {
+        "column_count": 14,
+        "has_tenant_id": true,
+        "has_user_id": false,
+        "has_workspace_id": true,
+        "policy_count": 4,
+        "rls_enabled": true,
+        "rls_forced": true
+      },
+      "data_kind": {
+        "audit_data": false,
+        "authentication_data": false,
+        "biometric_data": false,
+        "customer_data": true,
+        "financial_data": false
+      },
+      "deletion": {
+        "hard_delete": "with its person (ON DELETE CASCADE from care_people), by the retention purge by age (care/retention.py), on person erasure (care package) or tenant deletion; DELETE granted for retention; no UPDATE",
+        "legal_hold": "n/a",
+        "membership_removal": "unaffected: the rows belong to the person cared for and the care team",
+        "tenant_deletion": "HARD DELETE by ON DELETE CASCADE from tenants + crypto-shred the tenant DEK",
+        "user_deletion": "unaffected: no account is referenced",
+        "workspace_deletion": "delete by ON DELETE CASCADE from workspaces"
+      },
+      "encryption": {
+        "required": false,
+        "specification": "not required: the row holds counts and timings only, never the prompt, the reply or any transcript; an error is its type name"
+      },
+      "justification": "One row per call to the conversation model (135, D-162): model, kind, outcome, latency, first-token time, characters in and out. Why: the watchdog's model-down rule (R3) and each organisation's month of use (R46). Written and deleted, never updated; no words.",
+      "migration": {
+        "done_by": "135_care_model_usage.sql",
+        "requires_migration": false,
+        "requires_tenant_id": false,
+        "requires_user_ownership_conversion": false,
+        "requires_workspace_id": false,
+        "target_columns": {}
+      },
+      "object_storage_prefix": "tenant/{tenant_id}/workspace/{workspace_id}/care_model_usage/",
+      "retention": "care_consents.retention_months per person, default 12 months (care/retention.py purges by `at`)",
       "rls": {
         "already_satisfied": true,
         "application_role_bypassrls": false,

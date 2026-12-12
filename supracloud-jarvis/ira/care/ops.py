@@ -31,6 +31,13 @@ Settings (environment): `IRA_CARE_ERROR_RATE_ALERT_PER_MIN` (default 10): 5xx
 responses in the last minute at or above this page; `IRA_CARE_FLEET_OFFLINE_THRESHOLD`
 (default 3, floor 2) and `IRA_CARE_FLEET_OFFLINE_WINDOW_MINUTES` (default 15):
 the workspace rule in care/escalation.py (R18) that reads them from here.
+
+The model (safety audit R3, D-162). Every call to the conversation model is counted in this
+process (care/model_usage.py); the report's `model_health` says whether the model is
+answering, failing or down, and a model that is **down** (`IRA_CARE_MODEL_DOWN_ALERT_CALLS`
+failures in a row, default 3, over at least `IRA_CARE_MODEL_DOWN_ALERT_MINUTES`, default 15)
+pages like the other reasons. The conversation itself needs no page to stay safe: every
+model path already falls back to a template, a rule or a fixed line.
 """
 from __future__ import annotations
 
@@ -180,6 +187,10 @@ def needs_alert(report: dict) -> list[str]:
     e = report.get("error_rates") or {}
     if e.get("measured") and e.get("over_threshold"):
         reasons.append(f"{e['errors_5xx_last_minute']} server errors in the last minute (threshold {e['threshold_per_min']})")
+    m = report.get("model_health") or {}
+    if m.get("down"):
+        reasons.append(f"the conversation model is down: {m.get('consecutive_failures', 0)} calls in a row have failed "
+                       f"since {m.get('failing_since') or 'the first call'}; questions and replies are coming from templates")
     return reasons
 
 
@@ -191,6 +202,7 @@ async def status(conn, now: Optional[dt.datetime] = None, *, provider: Optional[
     report = assess(await last_runs(conn), now)
     report["delivery"] = await delivery_health(conn, now)
     report["error_rates"] = error_counter.status(now)
+    report["model_health"] = model_health(now)
     if alert and needs_alert(report):
         report["ops_alert"] = await maybe_alert(report, now, provider=provider, oncall=oncall, conn=conn)
     report["model"] = model_name()
@@ -231,6 +243,12 @@ def model_name() -> str:
     from . import conversation
     m = conversation.configured_model()
     return m.name if m is not None else "off"
+
+
+def model_health(now: dt.datetime) -> dict:
+    """How the conversation model has been answering this process (care/model_usage.py, R3)."""
+    from . import model_usage
+    return model_usage.assess_health(now)
 
 
 # ── The page, and its throttle in the database ─────────────────────────────────
@@ -329,10 +347,12 @@ async def watchdog_once(now: Optional[dt.datetime] = None, *, provider: Optional
                   "jobs": {j: {"last_run_at": None, "age_s": None, "stale": True} for j in WATCHED_JOBS},
                   "database": f"unreachable: {type(exc).__name__}", "delivery": {}}
         report["error_rates"] = error_counter.status(now) if error_counter else NOT_MEASURED
+        report["model_health"] = model_health(now)
         report["ops_alert"] = await maybe_alert(report, now, provider=provider, oncall=oncall, conn=None)
         return report
     report["delivery"] = await _delivery_everywhere(now)
     report["error_rates"] = error_counter.status(now) if error_counter else NOT_MEASURED
+    report["model_health"] = model_health(now)
     report["reasons"] = needs_alert(report)
     async with pool.acquire() as conn:
         if report["reasons"]:
