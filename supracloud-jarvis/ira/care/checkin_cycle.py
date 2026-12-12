@@ -416,10 +416,14 @@ def _public_checkin(row: dict) -> dict:
 async def _compose(conn, person: dict, choice: rules.QuestionChoice, template: str, now) -> tuple[str, str]:
     """The model composes the question from the person's context (D-033); the
     template is what is asked when the model fails, is slow, or fails the guard."""
+    from . import model_usage
     try:
         from . import conversation, talk
         ctx = await talk.build_context(conn, person, now)
-        return await conversation.compose_checkin(ctx, choice.kind, template, subject=choice.subject)
+        with model_usage.collect() as calls:
+            composed = await conversation.compose_checkin(ctx, choice.kind, template, subject=choice.subject)
+        await model_usage.store(conn, calls, person["id"])
+        return composed
     except Exception as exc:  # noqa: BLE001 - the template is always there
         logger.info("care check-ins: composing with the model failed (%s); template used", type(exc).__name__)
         return template, "template"
@@ -470,11 +474,13 @@ async def record_answer(principal: Principal, device: dict, checkin_id: uuid.UUI
                 med = _medication_asked_about(meds, row["question_text"])
             subject = med["name"] if med else None
             others = tuple(m["name"] for m in meds)
-        from . import conversation
-        merged = await conversation.read_answer(row["question_kind"], row["question_text"] or "", text, subject=subject,
-                                                language=(await conn.fetchval(
-                                                    "SELECT language FROM care_people WHERE id = $1", person_id)) or "en-GB",
-                                                other_medications=others)
+        from . import conversation, model_usage
+        with model_usage.collect() as model_calls:
+            merged = await conversation.read_answer(row["question_kind"], row["question_text"] or "", text, subject=subject,
+                                                    language=(await conn.fetchval(
+                                                        "SELECT language FROM care_people WHERE id = $1", person_id)) or "en-GB",
+                                                    other_medications=others)
+        await model_usage.store(conn, model_calls, person_id)
         reading = merged.reading
         safety_outcome = None
         if row["question_kind"] == "safety":

@@ -97,6 +97,8 @@ WORKSPACE_SCOPED = (
     "care_device_admin_events",
     # 125: SELECT, INSERT and DELETE granted; no UPDATE, which the UPDATE probe accepts.
     "care_health_readings",
+    # 135: SELECT, INSERT and DELETE granted; no UPDATE, which the UPDATE probe accepts.
+    "care_model_usage",
 )
 
 
@@ -225,6 +227,8 @@ SPECS: dict[str, Spec] = {
     "care_alert_attempt_events": Spec(columns={"outcome": "literal:accepted", "status_rank": "int",
                                                "source": "literal:dispatcher"},
                                       parents=(("care_alert_attempts", "attempt_id"),)),
+    "care_model_usage": Spec(columns={"model": "literal:fake", "kind": "literal:talk", "outcome": "literal:ok",
+                                      "latency_ms": "int"}),
 }
 
 

@@ -33,6 +33,7 @@ from typing import AsyncIterator, Callable, Mapping, Optional, Protocol, Sequenc
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from . import checkins as rules
+from . import model_usage
 from .monitoring import no_diagnosis_words
 
 logger = logging.getLogger("ira.care.conversation")
@@ -317,12 +318,16 @@ async def warm_configured_model() -> Optional[float]:
     warm = getattr(model, "warm", None)
     if model is None or warm is None:
         return None
+    started = time.monotonic()
     try:
         took = await warm()
     except Exception as exc:  # noqa: BLE001 - a cold model is slow, not broken
         logger.info("care conversation: could not warm the model (%s)", type(exc).__name__)
+        # Counted (D-162): the warm-up every few minutes is how an outage is seen with nobody speaking.
+        model_usage.record_warm(model, "timeout" if isinstance(exc, TimeoutError) else "failed", started, type(exc).__name__)
         return None
     logger.info("care conversation: model %s warm in %.2f s", getattr(model, "name", "?"), took)
+    model_usage.record_warm(model, "ok", started)
     return took
 
 
@@ -657,24 +662,35 @@ async def stream_sentences(model: Model, messages: list[dict], *, max_tokens: in
     it = model.stream(messages, max_tokens=max_tokens, temperature=temperature).__aiter__()
     started = time.monotonic()
     first = True
-    while True:
-        try:
-            if first:
-                remaining = budget - (time.monotonic() - started)
-                if remaining <= 0:
-                    raise TimeoutError("first sentence too slow")
-                token = await asyncio.wait_for(it.__anext__(), timeout=remaining)
-            else:
-                token = await it.__anext__()
-        except StopAsyncIteration:
-            for s in splitter.flush():
+    try:
+        while True:
+            try:
+                if first:
+                    remaining = budget - (time.monotonic() - started)
+                    if remaining <= 0:
+                        raise TimeoutError("first sentence too slow")
+                    token = await asyncio.wait_for(it.__anext__(), timeout=remaining)
+                else:
+                    token = await it.__anext__()
+            except StopAsyncIteration:
+                for s in splitter.flush():
+                    yield s
+                return
+            except asyncio.TimeoutError as exc:
+                raise TimeoutError("first sentence too slow") from exc
+            for s in splitter.feed(token):
+                first = False
                 yield s
-            return
-        except asyncio.TimeoutError as exc:
-            raise TimeoutError("first sentence too slow") from exc
-        for s in splitter.feed(token):
-            first = False
-            yield s
+    finally:
+        # The model's stream is closed here, in the caller's task, whether the caller read it all,
+        # stopped after the sentences it wanted, or gave up: its metering (care/model_usage.py)
+        # then records the call now, not whenever the garbage collector gets to it.
+        aclose = getattr(it, "aclose", None)
+        if aclose is not None:
+            try:
+                await aclose()
+            except Exception:  # noqa: BLE001 - closing a finished or broken stream is not news
+                pass
 
 
 # ── Composing a check-in ─────────────────────────────────────────────────────
@@ -742,15 +758,19 @@ async def compose_checkin(ctx: Context, kind: str, template: str, *, model: Opti
     `subject` is the medication or routine the question is about: a composed
     question that does not name it is not used, because the answer is read
     against that name."""
-    model = model if model is not None else configured_model()
+    model = model_usage.metered(model if model is not None else configured_model(), "question")
     if model is None:
         return template, "template"
     try:
         parts: list[str] = []
-        async for sentence in stream_sentences(model, checkin_messages(ctx, kind, subject), max_tokens=80, temperature=0.5):
-            parts.append(sentence)
-            if len(parts) >= 2:
-                break
+        sentences = stream_sentences(model, checkin_messages(ctx, kind, subject), max_tokens=80, temperature=0.5)
+        try:
+            async for sentence in sentences:
+                parts.append(sentence)
+                if len(parts) >= 2:
+                    break
+        finally:
+            await sentences.aclose()   # closed here, so the call is on the record now (D-162)
         verdict = guard(" ".join(parts), max_chars=220, one_question=True)
         names_subject = not subject or subject.lower() in verdict.text.lower()
         if verdict.ok and "?" in verdict.text and 5 <= len(verdict.text) and names_subject:
@@ -1073,7 +1093,7 @@ async def read_answer(kind: str, question: str, text: str, *, subject: Optional[
                       model: Optional[Model] = None, language: str = DEFAULT_LANGUAGE,
                       other_medications: tuple = ()) -> Reading:
     keyword = rules.summarise_answer(kind, text, subject=subject, other_medications=other_medications)
-    model = model if model is not None else configured_model()
+    model = model_usage.metered(model if model is not None else configured_model(), "answer")
     structured: Optional[StructuredAnswer] = None
     classified = None
     if (text or "").strip():
@@ -1347,7 +1367,7 @@ async def talk(text: str, ctx: TalkContext, *, recent: Sequence[tuple[str, str]]
             if on_sentence:
                 on_sentence(s)
         return ruled
-    model = model if model is not None else configured_model()
+    model = model_usage.metered(model if model is not None else configured_model(), "talk")
     from care import emergency_judge
     judge_mode = emergency_judge.mode()
     # The judge runs alongside the reply (D-117): never before it, and only when the rules found nothing.
@@ -1397,21 +1417,25 @@ async def _model_reply(text: str, ctx: "TalkContext", recent: Sequence[tuple[str
         on_sentence(ack)
     spoken: list[str] = []
     refused: Optional[str] = None
+    sentences = stream_sentences(model, talk_messages(ctx, text, recent), max_tokens=120, temperature=0.6)
     try:
-        async for sentence in stream_sentences(model, talk_messages(ctx, text, recent), max_tokens=120, temperature=0.6):
-            verdict = guard(sentence, max_chars=240)
-            if not verdict.ok:
-                raise ValueError(f"reply failed the guard: {verdict.reason}")
-            refused = unkept_promise(verdict.text)
-            if refused:
-                raise ValueError(f"reply promised {refused}")
-            if mentions_avoided_topic(verdict.text, ctx.topics_avoid):
-                continue  # the person asked IRA not to bring this up
-            spoken.append(verdict.text)
-            if on_sentence:
-                on_sentence(verdict.text)
-            if len(spoken) >= 3:
-                break
+        try:
+            async for sentence in sentences:
+                verdict = guard(sentence, max_chars=240)
+                if not verdict.ok:
+                    raise ValueError(f"reply failed the guard: {verdict.reason}")
+                refused = unkept_promise(verdict.text)
+                if refused:
+                    raise ValueError(f"reply promised {refused}")
+                if mentions_avoided_topic(verdict.text, ctx.topics_avoid):
+                    continue  # the person asked IRA not to bring this up
+                spoken.append(verdict.text)
+                if on_sentence:
+                    on_sentence(verdict.text)
+                if len(spoken) >= 3:
+                    break
+        finally:
+            await sentences.aclose()   # closed here, so the call is on the record now (D-162)
     except Exception as exc:  # noqa: BLE001
         logger.info("care conversation: talk fell back (%s)", type(exc).__name__)
         if not spoken:

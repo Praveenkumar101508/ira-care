@@ -666,6 +666,11 @@
    "sha256": "6c45831eab1deabf50247535d91aba0c6048fd3cc94e877645ebef43c48719e3",
    "status": "applied"
   },
+  "135_care_model_usage.sql": {
+   "migration_number": 135,
+   "sha256": "10f991bbe7ef4d5c7087c7154183461a9d82b31a98e88b98ff6d7b59124148dd",
+   "status": "applied"
+  },
   "init.sql": {
    "migration_number": null,
    "sha256": "a807ea435090483285c04ba3081fc30afa8e6ec93f053933c38ad08f4e226f26",
