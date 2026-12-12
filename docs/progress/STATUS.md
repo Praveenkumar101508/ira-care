@@ -21,8 +21,8 @@ CONDITIONAL GO; supervised pilot NO-GO; commercial deployment NO-GO; custom hard
 `AUDIT_RECONCILIATION_2026-12-11.md`: its findings on the heart-rate rule, the log-only notification providers, the
 uncompiled Samsung SDK build and the two check-in frequencies are confirmed; the seven remaining branches are
 superseded (section 2); the only physical-device evidence is the owner's three rows of 8 December in
-`docs/evidence/device/FEATURE_TEST_2026-12.md` (SM-R870 as reported, unconfirmed). A pilot build can now lock the
-heart-rate rule off (`IRA_CARE_HEART_RATE_RULE=locked`); the default is unchanged. No tool name is tracked anywhere
+`docs/evidence/device/FEATURE_TEST_2026-12.md` (SM-R870 as reported, unconfirmed). The heart-rate rule is
+locked off by default in every deployment until a recorded decision unlocks it (D-163; `IRA_CARE_HEART_RATE_RULE`). No tool name is tracked anywhere
 (`CONTRIBUTING.md`, `test_no_tool_names.py`). Verdicts: software demonstration GO; owner's watch tests conditional GO;
 resident pilot and commercial release NO-GO; custom watch deferred.
 

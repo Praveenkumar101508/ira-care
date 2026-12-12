@@ -3438,3 +3438,49 @@ source `system`) is written, so the dashboard's dose list shows it. Nothing is a
 (16), `tests/care/test_care_checkin_rules.py::test_a_medication_due_now_is_not_the_pickers_to_ask_about`,
 `tests/tenancy/test_care_checkins_db.py` (two tests follow the reminder path); hazard row H14 in
 `docs/compliance/CLINICAL_SAFETY_CASE.md` and row R6 in `docs/safety/RISK_AUDIT.md`.
+
+## D-163 The heart-rate rule is locked by default in every deployment; only a recorded decision unlocks it; a poor-signal reading is never counted (12 December 2026)
+
+**Context.** The safety audit (`docs/safety/RISK_AUDIT.md`, R40) found that under D-149 a *standard* deployment ran
+the carer's heart-rate range rule by default: `IRA_CARE_HEART_RATE_RULE` unset or empty meant `carer`, and
+`deploy/.env.example` shipped `carer`. Only a pilot started locked. An interpretation of a vital sign was therefore on
+without a flag outside pilots, against the non-medical track (D-144) and against "all interpretation behind a flag,
+default off". R14 added that no product reading carried the sensor's own accuracy flag, so a reading the sensor knew
+was poor could be stored, shown and judged like a good one.
+
+**Decision.**
+1. `care/continuous.py::heart_rate_rule_state` locks the rule when the setting is unset or empty, when it is `carer`
+   without `IRA_CARE_HEART_RATE_RULE_DECISION`, when it is `locked`, and when it is anything else, **in every
+   deployment**. The one way to run the rule is `IRA_CARE_HEART_RATE_RULE=carer` **and** a non-blank decision
+   reference, the same in a pilot and in a standard deployment. `IRA_CARE_DEPLOYMENT` no longer changes the outcome;
+   it is named in the reason the server logs. Everything the lock already did (D-148, D-149) is unchanged: no range
+   can be set, a stored range is hidden and drives nothing, the watch is told there is none, the dashboard shows the
+   rule is switched off, a dashboard save keeps a stored range. `deploy/.env.example` now ships the setting empty.
+   This is a requirement change: the tests that asserted "off by default in a standard deployment" now assert
+   "locked by default in a standard deployment too", under new names, and the test suite runs with the rule unlocked
+   by an explicit, named test decision (`tests/conftest.py`), as a deployment that has recorded its decision would.
+   A readiness test proves that, locked, no code path in `care/` acts on a heart-rate or a blood-oxygen value: every
+   comparison with the range goes through the gate, and a stored range with readings far outside it fires nothing in
+   the arrival rule, the missed check-in check, the watch settings or the daily report.
+2. A reading in the device report may carry `quality`: `ok`, `poor` or `unknown` (the default; an older watch).
+   The watch's AOSP sensor source sends Android's `SENSOR_STATUS_ACCURACY_LOW` as `poor` and medium or high as `ok`;
+   the Health Services source does not say, so it sends nothing (`unknown`). A heart-rate reading marked `poor` is
+   never counted by `confirmed_outside_range`, locked or not, and never ends a run either. `care_vitals` has no
+   column for the quality and this change adds no migration, so a poor heart-rate reading is **counted in the
+   report's answer (`poor_signal`) and not stored** rather than stored indistinguishably from a good one, which would
+   have fed it back to the rule. The other kinds are stored whatever their quality says. A value outside the three
+   words refuses the batch (422).
+3. **Open, on purpose.** Showing "poor signal" next to a heart-rate reading on the dashboard's health tab and on the
+   phone needs the quality stored with the reading: a `quality` column on `care_vitals` (a migration, with the
+   dashboard and phone labels that read it). That is the next migration's work, not this change's; until then a
+   poor reading is simply absent from the trend, which is honest about what the sensor said.
+4. The founders' and the adviser's decision on the rule itself (`docs/compliance/BORDERLINE_FEATURES.md` section 1)
+   is unchanged and still theirs; this decision only moves the default to the safe side everywhere.
+
+**Evidence.** `tests/care/test_care_continuous_rules.py` (the default, the one way to unlock, poor signal),
+`tests/care/test_care_monitoring_rules.py`, `tests/tenancy/test_care_continuous_db.py` (the lock against a real
+database in standard and pilot deployments; a poor reading accepted, counted, never stored, never judged),
+`tests/readiness/test_heart_rate_rule_locked_drives_nothing.py` (6), `tests/readiness/test_pilot_lock_reaches_the_containers.py`,
+`dashboard/src/__tests__/heart_rate_lock.test.tsx`, `watch/.../PlatformLayerTest.kt` ("a low-accuracy heart-rate
+sample is kept but marked poor signal"). Documents: `docs/DEPLOY.md` section 3, `deploy/.env.example`,
+`docs/compliance/BORDERLINE_FEATURES.md` section 1, `CLAIMS_REGISTER.md` (`heart_rate`), `CLINICAL_SAFETY_CASE.md` H3.

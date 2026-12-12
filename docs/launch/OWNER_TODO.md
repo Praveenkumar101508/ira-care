@@ -154,7 +154,8 @@ In this order; the first two need no hardware.
    the intended-purpose draft said a few times a day. Decide the default with the care organisations and tell
    the build; both documents now say the question is open.
 3. **The regulatory adviser's decision on the heart-rate rule** (`docs/compliance/BORDERLINE_FEATURES.md`
-   section 1). Until then a pilot deployment sets `IRA_CARE_HEART_RATE_RULE=locked` (D-148).
+   section 1). Until then the rule is locked by default in every deployment (D-163); to run it, record the
+   decision and set `IRA_CARE_HEART_RATE_RULE=carer` with `IRA_CARE_HEART_RATE_RULE_DECISION=<its D-number>`.
 4. **Your watch's model number and software.** Settings, About watch, Model number, Software: SM-R860 and SM-R870
    are Bluetooth only; SM-R865 and SM-R875 have LTE. `docs/evidence/device/FEATURE_TEST_2026-12.md` records
    your 8 December report as SM-R870; confirm it, and whether Wear OS is 4 or 5, so the physical results are

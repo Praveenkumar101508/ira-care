@@ -119,7 +119,7 @@ export interface SafetySettings {
   fall_detection_enabled: boolean; fall_countdown_s: number; fall_impact_g: number; fall_still_seconds: number; fall_still_threshold_g: number;
   fall_follow_up_minutes?: number; inactivity_alert_minutes?: number; night_inactivity_alert_minutes?: number;
   ack_wait_tier2_minutes?: number | null; ack_wait_tier3_minutes?: number | null; test_alert_every_days?: number;
-  /** Present, and `locked`, only when the server's pilot build has switched the heart-rate rule off (D-149). */
+  /** Present, and `locked`, only while the server has the heart-rate rule switched off: the default in every deployment until a recorded decision unlocks it (D-149, D-163). */
   heart_rate_rule?: 'locked';
 }
 export interface OpsStatus { monitoring_paused: boolean; stale_after_s: number; checked_at: string; jobs: Record<string, { last_run_at: string | null; age_s: number | null; stale: boolean }>;

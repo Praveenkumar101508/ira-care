@@ -140,6 +140,10 @@ def test_a_locked_heart_rate_rule_judges_nothing_at_a_missed_checkin(monkeypatch
     readings = [_r("steps", 20, 1), _r("heart_rate", 150, 1)]
     assert [o.kind for o in monitoring.evaluate_missed_checkin(CHECKIN, ranged, readings, None, [], NOW)] == []
     monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", "carer")
+    monkeypatch.delenv("IRA_CARE_HEART_RATE_RULE_DECISION", raising=False)
+    assert [o.kind for o in monitoring.evaluate_missed_checkin(CHECKIN, ranged, readings, None, [], NOW)] == [], \
+        "D-163: carer without a recorded decision stays locked"
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE_DECISION", "D-TEST")
     assert [o.kind for o in monitoring.evaluate_missed_checkin(CHECKIN, ranged, readings, None, [], NOW)] == ["heart_rate_outside_range"]
 
 

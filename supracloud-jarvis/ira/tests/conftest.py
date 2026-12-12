@@ -338,6 +338,17 @@ def _ledger_journal_isolated(tmp_path_factory, monkeypatch):
 # ---------------------------------------------------------------------------
 
 @pytest.fixture(autouse=True)
+def _heart_rate_rule_unlocked_by_a_named_decision(monkeypatch):
+    """D-163: the heart-rate rule is locked by default in every deployment. The tests that exercise the rule
+    (a carer's range, ask first, the watch's range) run as a deployment that has recorded the unlocking
+    decision would: `carer` plus a decision reference. Tests of the lock itself clear or override these in
+    their own body (`tests/care/test_care_continuous_rules.py`, `tests/readiness/test_heart_rate_rule_locked_drives_nothing.py`)."""
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", "carer")
+    monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE_DECISION", "D-TEST")
+    monkeypatch.delenv("IRA_CARE_DEPLOYMENT", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _rate_limits_fresh_per_test():
     mod = sys.modules.get("app.middleware")
     if mod is not None:

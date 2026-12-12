@@ -233,17 +233,16 @@ async def test_readings_record_their_source_and_a_watch_is_never_sample(client, 
     assert latest and latest[0]["source"] == "simulator" and round(latest[0]["value"]) == 71
 
 
-# ── The pilot lock (D-148, D-149) against a real database ──────────────────────
+# ── The lock (D-148, D-149; the default everywhere by D-163) against a real database ──
 
 async def test_a_locked_heart_rate_rule_stops_the_rule_everywhere_and_keeps_the_stored_range(client, families, monkeypatch):
-    for name in ("IRA_CARE_DEPLOYMENT", "IRA_CARE_HEART_RATE_RULE", "IRA_CARE_HEART_RATE_RULE_DECISION"):
-        monkeypatch.delenv(name, raising=False)
     fam = families["a"]
-    p = await _setup(client, fam)                       # a carer set 45-130 before the lock
+    p = await _setup(client, fam)                       # a carer set 45-130 while the rule was unlocked by a decision
     jp, device = p["jp"], p["device"]
     h = {"X-Device-Token": p["token"]}
     assert (await client.get(f"{C}/devices/me", headers=h)).json()["readings"]["heart_rate_max"] == 130
-    monkeypatch.setenv("IRA_CARE_DEPLOYMENT", "pilot")                 # a pilot with nothing else set: locked
+    for name in ("IRA_CARE_DEPLOYMENT", "IRA_CARE_HEART_RATE_RULE", "IRA_CARE_HEART_RATE_RULE_DECISION"):
+        monkeypatch.delenv(name, raising=False)         # D-163: nothing set, in a standard deployment: locked
     client.act_as(fam, "admin", "workspace_admin")
     shown = (await client.get(f"{C}/people/{p['id']}/settings")).json()
     assert shown["heart_rate_min"] is None and shown["heart_rate_max"] is None and shown["heart_rate_rule"] == "locked"
@@ -270,8 +269,55 @@ async def test_a_locked_heart_rate_rule_stops_the_rule_everywhere_and_keeps_the_
     # Help is unaffected by the lock.
     r = await client.post(f"{C}/devices/me/help", headers=dict(h, **{"X-Idempotency-Key": "lock-help-0001"}), json={"via": "button"})
     assert r.status_code == 201 and r.json()["kind"] == "help_requested", r.text
-    # Lifting the lock by a recorded decision restores today's behaviour, range included.
+    # A pilot with nothing set is locked too, and `carer` alone unlocks nothing anywhere (D-163).
+    for deployment in ("pilot", "standard", ""):
+        monkeypatch.setenv("IRA_CARE_DEPLOYMENT", deployment)
+        monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", "carer")
+        shown = (await client.get(f"{C}/people/{p['id']}/settings")).json()
+        assert shown["heart_rate_rule"] == "locked" and shown["heart_rate_min"] is None, deployment
+    # Lifting the lock by a recorded decision restores the carer's behaviour, range included.
     monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", "carer")
     monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE_DECISION", "D-TEST")
     again = (await client.get(f"{C}/people/{p['id']}/settings")).json()
     assert (again["heart_rate_min"], again["heart_rate_max"]) == (45, 130) and "heart_rate_rule" not in again
+
+
+# ── Poor signal (D-163, R14) against a real database ─────────────────────────────
+
+async def test_a_poor_signal_heart_rate_reading_is_accepted_counted_and_never_fed_to_the_rule(client, families):
+    fam = families["a"]
+    p = await _setup(client, fam)                       # 45-130, the rule unlocked by the suite's decision
+    jp, device = p["jp"], p["device"]
+    h = {"X-Device-Token": p["token"]}
+    night = dt.datetime(2026, 11, 21, 2, 0, tzinfo=UTC)
+    # Three readings far outside the range, every one marked poor by the sensor: no question, nothing stored.
+    body = _report([170, 175, 180], night, step_s=120)
+    for r in body["readings"]:
+        r["quality"] = "poor"
+    body = {k: v for k, v in body.items() if k != "now"}
+    body["readings"] = [dict(r, recorded_at=r["recorded_at"].isoformat()) for r in body["readings"]]
+    r = await client.post(f"{C}/devices/me/report", headers=h, json=body)
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["accepted"] == 3 and out["stored"] == 0 and out["poor_signal"] == 3 and "safety_check" not in out
+    client.act_as(fam, "admin", "workspace_admin")
+    assert (await client.get(f"{C}/people/{p['id']}/vitals", params={"kind": "heart_rate"})).json()["vitals"] == []
+    alerts = (await client.get(f"{C}/alerts", params={"open_only": "false"})).json()["alerts"]
+    assert [a for a in alerts if a["kind"] == "heart_rate_outside_range"] == []
+    # A good reading between two poor ones is stored alone; one reading is never a confirmed breach.
+    later = night + dt.timedelta(minutes=30)
+    mixed = _report([172, 174, 176], later, step_s=120)
+    mixed["readings"][0]["quality"] = "poor"; mixed["readings"][1]["quality"] = "ok"; mixed["readings"][2]["quality"] = "poor"
+    out = await repo.record_report(jp, device, mixed)
+    assert out == {"accepted": 3, "stored": 1, "poor_signal": 2}
+    vitals = (await client.get(f"{C}/people/{p['id']}/vitals", params={"kind": "heart_rate"})).json()["vitals"]
+    assert [v["value"] for v in vitals] == [174.0]
+    # Readings with no quality, `ok` or `unknown` are stored and judged exactly as before (confirmed: asks first).
+    good = _report([170, 175, 180], later + dt.timedelta(hours=1), step_s=120)
+    good["readings"][1]["quality"] = "ok"; good["readings"][2]["quality"] = "unknown"
+    out = await repo.record_report(jp, device, good)
+    assert out["stored"] == 3 and "poor_signal" not in out and out["safety_check"]["kind"] == "heart_rate_outside_range"
+    # The sensor's word must be one of the three; anything else refuses the batch at the door.
+    bad = dict(body); bad["readings"] = [dict(body["readings"][0], quality="bad", recorded_at="2026-11-21T05:00:00Z")]
+    r = await client.post(f"{C}/devices/me/report", headers=h, json=bad)
+    assert r.status_code == 422, r.text
