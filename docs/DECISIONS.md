@@ -3478,6 +3478,50 @@ zero refuses at once. A penetration test and Cyber Essentials remain the founder
 `tests/test_cloud_login_contract.py::test_the_login_route_forwards_the_recovery_code` (the `second_factor` key),
 `tests/readiness/test_dependency_scan_in_ci.py` (3), `tests/readiness/test_redis_password.py` (4),
 `tests/test_care_grant_review.py` (4), `tests/care/test_care_scheduler.py`, `dashboard/src/__tests__/two_step.test.tsx` (6).
+## D-162 Every call to the conversation model is counted, and a model that is down is noticed and paged (12 December 2026)
+
+**Context.** Safety audit R3 and R46. When the model server went down, every path already fell back (a template
+question, the keyword reading of an answer, the fixed talk line, no model on any alert path), but nobody was told:
+`/ops/status` reported the model's name and nothing about whether it was answering, and the watchdog (D-154) watched
+the jobs, deliveries and the API's error rate, not the model. And no row anywhere said how much model time a care
+organisation's month of conversation took, so nothing could be priced against anything (R46).
+
+**Decision.** (1) One record per call. Every `Model` the conversation uses is wrapped by `care/model_usage.py::metered`
+at the three places a model is chosen (`compose_checkin`, `read_answer`, `talk`), at the emergency judge (D-117) and at
+the worker's warm-up, so each `stream` and `complete_json` becomes one `Call`: which model, what kind (`talk`,
+`question`, `answer`, `judge`, `warm`), how it ended (`ok`, `failed`, `timeout`, `empty`), how long, how long to the
+first token, and how many characters went in and out. **Never the words**: no prompt, no reply, and an error is its
+type name only. The two streaming callers now close the model's stream in a `finally`, so a call is on the record the
+moment the caller has its sentences, not when the garbage collector gets to it. (2) Where the record lives. Each call
+lands in a process-local tally (`model_usage.recorder`); a caller with a workspace connection (`talk.exchange`, the
+check-in cycle's question and answer) gathers the calls made on a person's behalf with `collect()` and writes them to
+`care_model_usage` (migration 135: tenant and workspace scoped, forced row-level security, SELECT, INSERT and DELETE
+for the application roles and no UPDATE; `person_id` NULL for a warm-up; removed with the person, the workspace and the
+tenant by ON DELETE CASCADE and by the retention purge by age). (3) The health rule. `assess_health` reads the tally:
+`off` (templates by choice, `IRA_CARE_MODEL=off`), `no calls yet`, `answering`, `failing` (the last call failed) or
+`down`: at least `IRA_CARE_MODEL_DOWN_ALERT_CALLS` (default 3) failures in a row whose first was at least
+`IRA_CARE_MODEL_DOWN_ALERT_MINUTES` (default 15) ago with no success since. Only `down` pages, through the watchdog's
+existing `needs_alert` and `maybe_alert` (the same on-call provider, the same throttle in `job_runs`), and the page
+says what people are getting meanwhile. The worker warms the model every few minutes, so the rule sees an outage with
+nobody speaking. One failure does not page: a slow answer at a busy moment is not an outage. (4) What is shown.
+`/ops/status` and `/health` carry `model_health`; the operator page's health view (`care/operator.py::health`) adds
+the model's state and each organisation's calendar month of calls, failures, model seconds, characters and people
+(`model_usage.month_summary`, read under each workspace's own binding). Counts only: no price is set anywhere in the
+software; the figure a month costs to serve is the founders' to put against these (R46 stays Partly handled). (5) What
+did not change. Every fallback R3 found stays exactly as it was; the tally is per process (the API and the worker each
+page for what they see; the database rows are the shared record) and restarts empty; the rows hold nothing the
+transcripts do not already hold more of.
+
+**Evidence.** `tests/care/test_care_model_usage_rules.py` (14: the wrapper's outcomes and words-free record, early
+stop recorded at once, re-wrapping never counts twice, `collect` across tasks, the four call sites and the warm-up,
+the thresholds and the five states, nothing pages when the model is off), `tests/tenancy/test_care_model_usage_db.py`
+(5: a talk's rows for the person without its words and a broken model's failure beside the fixed line, the composed
+question and the read answer, the watchdog paging once with no dashboard open and clearing on one answer, the operator
+month per organisation with another family seeing nothing, no UPDATE for the application role and retention and
+erasure reaching the rows), `tests/care/test_care_emergency_judge.py` (the judge's calls are the judge's), the
+tenancy table suites (`test_3c06_seventeen_tables.py`, `test_classification_manifest.py`) and
+`tests/readiness/test_erasure_coverage.py` for the new table; rows R3 and R46 in `docs/safety/RISK_AUDIT.md`.
+
 ## D-164 One incident report per alert, and who closed it is on the record (12 December 2026)
 
 **Context.** The safety audit (`docs/safety/RISK_AUDIT.md`) found that every step of an alert was kept
