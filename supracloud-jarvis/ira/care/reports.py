@@ -41,6 +41,8 @@ ALERT_WORDS = {
     "visit_late": "a planned visit was late", "visit_missed": "a planned visit did not happen", "watch_unpaired": "watch unpaired from the wrist",
     "watch_offline": "IRA offline on the watch", "low_battery_warning": "watch battery getting low",
     "connectivity_failure": "watch without network or SIM", "fleet_offline": "several watches offline at once",
+    "fall_answered_ok": "possible fall, answered OK; check later", "inactivity": "no movement for too long",
+    "watch_knock": "watch knocked while off the wrist",
 }
 VISIT_OUTCOME_WORDS = {"all_well": "all well", "concern_noted": "a concern was noted", "needed_help": "needed help",
                        "not_at_home": "not at home", "declined": "declined the visit", "other": "other"}

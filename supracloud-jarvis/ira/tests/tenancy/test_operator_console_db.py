@@ -245,3 +245,34 @@ def test_the_pure_helpers():
     org = {"name": "Lowbridge Care", "slug": "lowbridge", "workspaces": [{"name": "Night team"}]}
     assert operator.matches(org, "lowb") and operator.matches(org, "NIGHT") and not operator.matches(org, "") and not operator.matches(org, "zzz")
     assert operator.query_hash(" Ada@Example.com ") == operator.query_hash("ada@example.com")
+
+
+async def test_the_fleet_counts_falls_and_false_alarms_per_watch_as_numbers_only(client, families, admins):
+    """Safety audit R22 (D-155): each watch's suspected falls and false alarms over thirty days, as
+    counts beside the watch, with no person, no alert details and no times of the falls."""
+    fam = families["b"]
+    client.act_as(fam, "admin", "workspace_admin")
+    person = (await client.post(f"{C}/people", json={"display_name": PERSON, "timezone": "UTC"})).json()
+    await client.post(f"{C}/people/{person['id']}/circle", json={"display_name": "Family Member", "role": "family", "user_id": str(fam["member"])})
+    code = (await client.post(f"{C}/people/{person['id']}/devices", json={"platform": "wearos"})).json()["pairing_code"]
+    paired = (await client.post(f"{C}/devices/pair", json={"pairing_code": code})).json()
+    h = {"X-Device-Token": paired["device_token"]}
+    # One fall closed as a false alarm, one answered OK on the wrist.
+    await client.post(f"{C}/devices/me/fall", json={"peak_g": 3.0, "still_seconds": 20}, headers=h)
+    opened = (await client.post(f"{C}/devices/me/help", json={"via": "fall"}, headers=h)).json()
+    client.act_as(fam, "member", "member")
+    await client.post(f"{C}/alerts/{opened['id']}/resolve", json={"resolution": "Dropped it.", "outcome": "false_alarm"})
+    client.act_as(fam, "admin", "workspace_admin")
+    await client.post(f"{C}/devices/me/fall", json={"peak_g": 3.0, "still_seconds": 20}, headers=h)
+    assert (await client.post(f"{C}/devices/me/fall/ok", headers=h)).status_code == 200
+    op = await admins()
+    act_as(client, families, op)
+    r = await client.get(f"{C}/operator/fleet")
+    assert r.status_code == 200, r.text
+    out = r.json()
+    mine = next(w for w in out["watches"] if w["device_id"] == paired["id"])
+    assert mine["falls_30d"] == {"detected": 2, "false_alarms": 1, "answered_ok": 1}
+    assert out["summary"]["fall_false_alarms_30d"] >= 1 and out["summary"]["falls_30d"] >= 2
+    assert "person_id" not in r.text and PERSON not in r.text and "summary\":\"The watch" not in r.text
+    others = [w for w in out["watches"] if w["device_id"] != paired["id"]]
+    assert all(w["falls_30d"] == {"detected": 0, "false_alarms": 0, "answered_ok": 0} for w in others)

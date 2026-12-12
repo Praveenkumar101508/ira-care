@@ -132,6 +132,13 @@ class SafetySettings(BaseModel):
     fall_impact_g: float = Field(2.5, ge=1.5, le=8.0)
     fall_still_seconds: int = Field(20, ge=5, le=120)
     fall_still_threshold_g: float = Field(0.3, ge=0.05, le=1.0)
+    #: Minutes after "I'm OK" to a fall before the follow-up safety question is asked (D-155).
+    fall_follow_up_minutes: int = Field(10, ge=1, le=120)
+    #: No movement for this long by day, while the watch is on the wrist and in touch, is an
+    #: `inactivity` alert (urgent); the count starts when quiet hours end (D-155).
+    inactivity_alert_minutes: int = Field(180, ge=30, le=1440)
+    #: The same in quiet hours; 0 (the default) is off: at night no movement raises nothing (D-026).
+    night_inactivity_alert_minutes: int = Field(0, ge=0, le=1440)
     no_movement_window_s: int = Field(180, ge=30, le=3600)
     movement_floor_steps: int = Field(1, ge=0, le=10000)
     off_wrist_alert_minutes: int = Field(30, ge=1, le=1440)
@@ -171,6 +178,13 @@ class SafetySettings(BaseModel):
     # Hydration prompts every N minutes in waking hours; 0 turns them off.
     hydration_every_minutes: int = Field(0, ge=0, le=360)
 
+
+    @field_validator("night_inactivity_alert_minutes")
+    @classmethod
+    def _night_inactivity(cls, v):
+        if v != 0 and v < 30:
+            raise ValueError("night_inactivity_alert_minutes is 0 (off) or 30 to 1440")
+        return v
     @field_validator("hydration_every_minutes")
     @classmethod
     def _hydration(cls, v):
@@ -433,6 +447,13 @@ class FallStart(BaseModel):
 class FallOk(BaseModel):
     """"I'm OK" during a fall countdown, for one incident (D-092). Empty from older watches."""
     incident_id: Optional[str] = Field(None, pattern=INCIDENT_ID)
+
+
+class ImpactOffWrist(BaseModel):
+    """The watch took a hard knock while it was OFF the wrist (D-155): never a fall, only a notice
+    that the watch may be damaged. `recorded_at` is when the watch felt it."""
+    peak_g: float = Field(..., ge=0, le=50)
+    recorded_at: dt.datetime
 
 
 class Acknowledge(BaseModel):

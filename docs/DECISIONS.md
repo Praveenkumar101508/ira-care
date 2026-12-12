@@ -3300,3 +3300,36 @@ whether 10 minutes is right.
 (5 new), `test_care_watchdog_rules.py` (7), `test_care_oncall_providers.py` (4); H1 and H5 in
 `CLINICAL_SAFETY_CASE.md`. The watch does not yet send `charging`, `network` or `sim_state`: that is the watch
 branch of the audit, and until it does the server treats them as not reported.
+## D-155 "I'm OK" after a fall is followed up, a still person is noticed all day, and a knocked watch is a notice (11 December 2026)
+
+**Context.** The safety audit (`docs/safety/RISK_AUDIT.md`) found that an "I'm OK" to a fall countdown resolved the alert
+and told nobody (R23); that inactivity was checked only after a missed check-in and at wake time, never between
+check-ins (R20); that a watch dropped while off the wrist produced nothing (R12); and that no false-alarm rate existed
+to tune the fall path against (R22).
+
+**Decision.** (1) In the same transaction that resolves a fall answered "I'm OK", the circle is told once as a
+`fall_answered_ok` notice ("{name}'s watch detected a possible fall at HH:MM; {name} answered that they are OK. Please
+check on them later."), one notice per fall, and a safety check-in "Are you still OK after your fall earlier?" is
+scheduled `fall_follow_up_minutes` later (default 10, 1 to 120). When it falls due an `asking` alert of the existing
+kind `suspected_fall` (`details.source = fall_follow_up`) is opened, by the watch collecting the question or by the
+monitoring pass if the watch never does, with the server's deadline `ask_first_wait_s`; the answer takes the ordinary
+ask-first path: OK resolves, unclear keeps the deadline, silence or Help is an SOS. A safety check-in is asked at any
+hour and is never cancelled by quiet hours, a carer's "ask now", a morning check or a visit's extra check-in. An OK to
+the follow-up itself schedules no further follow-up. (2) An `inactivity` alert (urgent, escalates at once): no
+movement above the floor for `inactivity_alert_minutes` (default 180, 30 to 1440) while the watch is paired, on the
+wrist (or its wrist state unknown) and has synced within `sync_alert_minutes`. The count starts when quiet hours end;
+in quiet hours the rule is off unless `night_inactivity_alert_minutes` is set (default 0; else 30 to 1440), because at
+night no movement raises nothing (D-026). No movement reading in the window is unknown, never zero; a silent watch is
+the no-sync rule's business; one open at a time, and a period a carer resolved is not raised again until a whole new
+window has passed. (3) `POST /devices/me/impact-off-wrist` (`{peak_g, recorded_at}`, idempotent) opens a `watch_knock`
+notice ("{name}'s watch took a hard knock while it was off the wrist; it may be damaged. Please check it."); further
+knocks while it is open are recorded on it; it is never a fall alert. (4) `GET /people/{id}/status` carries
+`fall_false_alarm_rate` (resolved suspected falls over 30 days, those closed as a false alarm by outcome or
+acknowledgement, those answered OK on the wrist, and the rate); the operator's fleet page carries the same counts per
+watch, as numbers only. The follow-up question is not a detection and is left out of both. Migration 128; the alert kind
+CHECK is recreated with the kinds reserved for the other safety-audit migrations so their order does not matter.
+
+**Evidence.** `tests/care/test_care_inactivity_rules.py`, `tests/tenancy/test_care_inactivity_db.py`,
+`tests/tenancy/test_care_fall_follow_up_db.py`,
+`tests/tenancy/test_operator_console_db.py::test_the_fleet_counts_falls_and_false_alarms_per_watch_as_numbers_only`;
+hazard rows H1, H2 and H4 in `docs/compliance/CLINICAL_SAFETY_CASE.md` and rows R20, R23, R22 and R12 in `docs/safety/RISK_AUDIT.md` are updated by the safety audit's re-check of this change.
