@@ -3478,6 +3478,109 @@ zero refuses at once. A penetration test and Cyber Essentials remain the founder
 `tests/test_cloud_login_contract.py::test_the_login_route_forwards_the_recovery_code` (the `second_factor` key),
 `tests/readiness/test_dependency_scan_in_ci.py` (3), `tests/readiness/test_redis_password.py` (4),
 `tests/test_care_grant_review.py` (4), `tests/care/test_care_scheduler.py`, `dashboard/src/__tests__/two_step.test.tsx` (6).
+## D-162 Every call to the conversation model is counted, and a model that is down is noticed and paged (12 December 2026)
+
+**Context.** Safety audit R3 and R46. When the model server went down, every path already fell back (a template
+question, the keyword reading of an answer, the fixed talk line, no model on any alert path), but nobody was told:
+`/ops/status` reported the model's name and nothing about whether it was answering, and the watchdog (D-154) watched
+the jobs, deliveries and the API's error rate, not the model. And no row anywhere said how much model time a care
+organisation's month of conversation took, so nothing could be priced against anything (R46).
+
+**Decision.** (1) One record per call. Every `Model` the conversation uses is wrapped by `care/model_usage.py::metered`
+at the three places a model is chosen (`compose_checkin`, `read_answer`, `talk`), at the emergency judge (D-117) and at
+the worker's warm-up, so each `stream` and `complete_json` becomes one `Call`: which model, what kind (`talk`,
+`question`, `answer`, `judge`, `warm`), how it ended (`ok`, `failed`, `timeout`, `empty`), how long, how long to the
+first token, and how many characters went in and out. **Never the words**: no prompt, no reply, and an error is its
+type name only. The two streaming callers now close the model's stream in a `finally`, so a call is on the record the
+moment the caller has its sentences, not when the garbage collector gets to it. (2) Where the record lives. Each call
+lands in a process-local tally (`model_usage.recorder`); a caller with a workspace connection (`talk.exchange`, the
+check-in cycle's question and answer) gathers the calls made on a person's behalf with `collect()` and writes them to
+`care_model_usage` (migration 135: tenant and workspace scoped, forced row-level security, SELECT, INSERT and DELETE
+for the application roles and no UPDATE; `person_id` NULL for a warm-up; removed with the person, the workspace and the
+tenant by ON DELETE CASCADE and by the retention purge by age). (3) The health rule. `assess_health` reads the tally:
+`off` (templates by choice, `IRA_CARE_MODEL=off`), `no calls yet`, `answering`, `failing` (the last call failed) or
+`down`: at least `IRA_CARE_MODEL_DOWN_ALERT_CALLS` (default 3) failures in a row whose first was at least
+`IRA_CARE_MODEL_DOWN_ALERT_MINUTES` (default 15) ago with no success since. Only `down` pages, through the watchdog's
+existing `needs_alert` and `maybe_alert` (the same on-call provider, the same throttle in `job_runs`), and the page
+says what people are getting meanwhile. The worker warms the model every few minutes, so the rule sees an outage with
+nobody speaking. One failure does not page: a slow answer at a busy moment is not an outage. (4) What is shown.
+`/ops/status` and `/health` carry `model_health`; the operator page's health view (`care/operator.py::health`) adds
+the model's state and each organisation's calendar month of calls, failures, model seconds, characters and people
+(`model_usage.month_summary`, read under each workspace's own binding). Counts only: no price is set anywhere in the
+software; the figure a month costs to serve is the founders' to put against these (R46 stays Partly handled). (5) What
+did not change. Every fallback R3 found stays exactly as it was; the tally is per process (the API and the worker each
+page for what they see; the database rows are the shared record) and restarts empty; the rows hold nothing the
+transcripts do not already hold more of.
+
+**Evidence.** `tests/care/test_care_model_usage_rules.py` (14: the wrapper's outcomes and words-free record, early
+stop recorded at once, re-wrapping never counts twice, `collect` across tasks, the four call sites and the warm-up,
+the thresholds and the five states, nothing pages when the model is off), `tests/tenancy/test_care_model_usage_db.py`
+(5: a talk's rows for the person without its words and a broken model's failure beside the fixed line, the composed
+question and the read answer, the watchdog paging once with no dashboard open and clearing on one answer, the operator
+month per organisation with another family seeing nothing, no UPDATE for the application role and retention and
+erasure reaching the rows), `tests/care/test_care_emergency_judge.py` (the judge's calls are the judge's), the
+tenancy table suites (`test_3c06_seventeen_tables.py`, `test_classification_manifest.py`) and
+`tests/readiness/test_erasure_coverage.py` for the new table; rows R3 and R46 in `docs/safety/RISK_AUDIT.md`.
+
+## D-164 One incident report per alert, and who closed it is on the record (12 December 2026)
+
+**Context.** The safety audit (`docs/safety/RISK_AUDIT.md`) found that every step of an alert was kept
+(R41: `care_alerts`, `care_alert_attempts`, `care_alert_attempt_events`, `care_acknowledgements`) but
+nothing put them together: a care home or a family asked "what happened at 3 a.m., who was told, who came"
+had four tables and a dashboard list, and no export (R47). The alert row said when it was closed, not by whom.
+
+**Decision.** (1) Who closed it. Migration 136 adds `resolved_by_user_id` (SET NULL when the account goes)
+and `resolved_by` (the closer's name as the circle knows them, else the account's name, else the role in
+words, kept as written at the time) to `care_alerts`; `resolve_alert` fills both. (2) The report.
+`care/incident.py` loads one alert with its attempts and their delivery reports, acknowledgements (who and
+what they said), the circle's names, and what the watch sent around it (device events that name the alert,
+or fall within `IRA_CARE_INCIDENT_EVENT_WINDOW_S` seconds either side, default 600), and orders them into one
+timeline: Help pressed or fall detected, alert opened, where the person was, what the watch showed, each tier
+reached, each message by channel and whether it arrived, each acknowledgement, re-escalations, the close with
+its outcome and words. Times are written in the person's own time zone, with the zone named.
+`GET /alerts/{id}/incident-report?format=json|html` returns it as data or as a printable page (inline
+styles, no script, escaped text, `Cache-Control: no-store`); `GET /people/{id}/incident-reports?from=&to=`
+returns the reports of every closed alert that opened in the period (up to 366 days) as one document. The
+footer says that the report is generated from IRA CARE's records and that IRA CARE is an extra layer of care,
+not a replacement for people. (3) Every export is on the access log (`care_access_log`, `action = export`,
+with the format, the alert and, for a period, the dates and count), so the person's circle can see who
+printed their incident. (4) The dashboard's closed alerts carry "Closed by {name}" and "Open the incident
+report", which fetches the page with the sign-in and opens it in a new tab for printing; a PDF is the
+browser's print, no PDF writer is added. Read-only; not safety-critical.
+
+**Evidence.** `tests/care/test_care_incident_rules.py` (5), `tests/tenancy/test_care_incident_db.py` (2),
+`dashboard/src/__tests__/alertcard.test.tsx`; rows R47 and R41 in `docs/safety/RISK_AUDIT.md`.
+## D-165 Release safety: the server says its version, a quiet new version is a stop signal, and the safety paths have a gate (12 December 2026)
+
+**Context.** The safety audit (`docs/safety/RISK_AUDIT.md`) found no staged rollout, health check or
+rollback procedure for the watch app or the server (R2: `docs/DEPLOY.md` said `git pull; docker compose up
+-d --build`, and `/health` named no version); no `CODEOWNERS`, no job that fails specifically on the safety
+tests, and a merging rule that let a green pull request merge with no reviewer (R7); and no single list of the
+watch code tied to one device or vendor (R15).
+
+**Decision.** (1) The server names its release: `GET /health` carries `version` (the `VERSION` file, copied
+into the image) and `git_sha` when `IRA_BUILD_SHA` is set. (2) Release health, no migration:
+`care/release_health.py` records the first time each (watch, app version) pair is seen as a
+`care_release_sighting` row in `job_runs`, groups the paired watches by platform and version, and counts those
+that went silent within `IRA_CARE_RELEASE_SILENT_WINDOW_S` (7200) of first reporting a version; more than
+`IRA_CARE_RELEASE_SILENT_THRESHOLD` (2) on one version raises `new_version_silent_watches`. The view is on
+`/care/ops/status` (the caller's workspace), the operator fleet and the Updates page ("Stop the rollout");
+it is read-only and nothing on an alert path imports it. (3) The written procedure,
+`docs/ops/RELEASE_AND_ROLLBACK.md`: tag the image with its version before starting the new one, so a server
+rollback is a retag and a restart checked against `/health`; a 5 % staged rollout, raised on separate days;
+no release outside 09:00 to 15:00 on a weekday; halt in the Play Console when the view says stop; and a drill
+table that is empty until the drill is run. (4) The gate: `.github/CODEOWNERS` names the owner for every
+safety path; the `Safety tests` job runs exactly the safety suites on every pull request and cannot be
+skipped; `CONTRIBUTING.md` says green checks are necessary but not sufficient on a safety path, which is
+labelled `safety-critical` and reviewed by the code owner; the ruleset settings that make GitHub enforce it
+are the founder's (`docs/security/BRANCH_PROTECTION_PROPOSAL.md`, addendum). (5) The list:
+`docs/safety/DEVICE_SPECIFIC_CODE.md` names every device-specific file and the interface a second model
+implements for each; a test keeps it complete. R2 and R7 stay Partly handled: the Play rollout, the drill
+and the ruleset are the founder's; R15 is Handled for the code.
+
+**Evidence.** `tests/care/test_care_release_health.py` (7), `tests/tenancy/test_care_release_health_db.py`
+(4), `tests/readiness/test_safety_gate.py` (8), `tests/readiness/test_device_specific_code.py` (5),
+`dashboard/src/__tests__/operator.test.tsx`; rows R2, R7 and R15 in `docs/safety/RISK_AUDIT.md`.
 ## D-166 A refused look at someone else's person is written down, and alert reads are on the access log (12 December 2026)
 
 **Context.** The safety audit's row R35 (`docs/safety/RISK_AUDIT.md`) and its scenario 9 ("family A opens
