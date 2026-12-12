@@ -39,9 +39,12 @@ async def build_context(conn, person: dict, now: dt.datetime, *, for_talk: bool 
                     "SELECT name, time_of_day FROM care_routines WHERE person_id = $1 AND active ORDER BY time_of_day NULLS LAST",
                     person["id"])]
     meds = await conn.fetch("SELECT * FROM care_medications WHERE person_id = $1 AND active", person["id"])
-    due_now = [m["name"] for m in meds if any(abs((tz_now.replace(hour=t.hour, minute=t.minute, second=0, microsecond=0) - tz_now)
+    # Each time by the zone's rules (rules.wall_time), compared in UTC: a naive replace() misplaces a time by an
+    # hour on the two clock-change days.
+    now_utc = tz_now.astimezone(dt.timezone.utc)
+    due_now = [m["name"] for m in meds if any(abs((rules.wall_time(tz_now.date(), t, tz_now.tzinfo) - now_utc)
                                                    .total_seconds()) <= 3600 for t in (m["times"] or ()))]
-    day_start = tz_now.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(dt.timezone.utc)
+    day_start = rules.wall_time(tz_now.date(), dt.time(0, 0), tz_now.tzinfo)
     earlier = [r["answer_summary"] for r in await conn.fetch(
         "SELECT answer_summary FROM care_checkins WHERE person_id = $1 AND status = 'answered' AND answered_at >= $2 "
         "ORDER BY answered_at DESC LIMIT 6", person["id"], day_start) if r["answer_summary"]]
@@ -49,8 +52,11 @@ async def build_context(conn, person: dict, now: dt.datetime, *, for_talk: bool 
     hour = tz_now.hour
     time_of_day = "morning" if hour < 12 else "afternoon" if hour < 17 else "evening"
     name = person.get("preferred_name") or person["display_name"]
+    # One schedule (D-158, safety audit R6): the ordinary check-in question is never told a dose is
+    # due, or the model composes a second question about it ("Have you had your tablet yet?") beside
+    # the dose reminder's own. A conversation the person starts may still know what is due.
     base = dict(name=name, language=person.get("language") or conv.DEFAULT_LANGUAGE, time_of_day=time_of_day,
-                routines=routines, medication_due=due_now, earlier_today=earlier, summary=summary,
+                routines=routines, medication_due=due_now if for_talk else [], earlier_today=earlier, summary=summary,
                 carer_name=await carer_name(conn, person["id"]))
     if not for_talk:
         return conv.Context(**base)
