@@ -352,6 +352,26 @@ def test_a_control_drawn_under_the_tab_bar_is_known_so_it_is_scrolled_clear_befo
     assert "under_tab_bar(" in text.split("def scroll_to_id(")[1].split("\n    def ")[0], "scroll_to_id lifts a control clear of the tab bar"
 
 
+def test_a_control_cut_off_at_the_foot_of_the_screen_is_under_the_tab_bar_and_the_talk_step_scrolls_to_its_button(kit):
+    """Run 48980119654 (the API 34 phone): once the medication reminder (D-158) joined the wearer's home, the
+    Talk to IRA button sat just below the fold. uiautomator still listed it, clipped to the last few pixels
+    of the list, with its centre above the tab bar's top, so nothing scrolled it clear and the tap found
+    nothing (the Android 15 image leaves a few more pixels of it, which is why that leg passed). A control
+    whose bottom edge reaches the tab bar, or that is thinner than any button this app draws, is under
+    the tab bar too; and the talk step scrolls to its button before tapping, like every other press."""
+    tab = {**node("Home", rid="tab-home"), "bounds": "[0,2100][270,2250]"}
+    sliver = {**node("Talk to IRA", rid="home-talk"), "bounds": "[80,2080][1000,2086]"}    # centre y 2083: above the bar
+    touching = {**node("Talk to IRA", rid="home-talk"), "bounds": "[80,1990][1000,2100]"}  # whole, its foot on the bar
+    clear = {**node("Talk to IRA", rid="home-talk"), "bounds": "[80,1900][1000,2040]"}
+    assert kit.under_tab_bar([tab, sliver], sliver) is True
+    assert kit.under_tab_bar([tab, touching], touching) is True
+    assert kit.under_tab_bar([tab, clear], clear) is False
+    assert kit.under_tab_bar([sliver], sliver) is True, "a sliver is cut off whether or not the tab bar is on screen"
+    text = (ROOT / "scripts/emulator/phone_smoke.py").read_text(encoding="utf-8")
+    talk = text[text.index("# 8. The wearer talks to IRA"):text.index("wearer_talked_to_ira")]
+    assert 'self.scroll_to_id("home-talk")' in talk, "the talk step scrolls to the button before tapping it"
+
+
 def test_a_switch_that_only_changes_its_checked_state_counts_as_a_change_and_the_states_are_recorded(kit):
     """Run 48212842741: High contrast and Less motion were called dead buttons. A switch changes only its
     checked state (the same words, the same ids), so that is compared too, and the chosen and checked
