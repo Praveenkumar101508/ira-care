@@ -666,6 +666,11 @@
    "sha256": "6c45831eab1deabf50247535d91aba0c6048fd3cc94e877645ebef43c48719e3",
    "status": "applied"
   },
+  "132_care_two_step_and_access_log_chain.sql": {
+   "migration_number": 132,
+   "sha256": "ea9f5e4faf5a7ee551a03a85163f53cd3a2349b67635e60d5fae92c1729e8353",
+   "status": "applied"
+  },
   "133_care_transcript_review_fields.sql": {
    "migration_number": 133,
    "sha256": "af3e6ee4c3201a8c52fd100f50f2bd68fb48c5e073317d2710155c128aacc5d7",

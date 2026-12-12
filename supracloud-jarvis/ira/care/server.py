@@ -141,6 +141,17 @@ def create_care_app() -> FastAPI:
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
     app.add_middleware(_IPBlockMiddleware)
     register_auth_routes(app, limiter)
+    # Safety audit R34 (D-159): two-step sign-in is enrolled here, on the care server, not only on the
+    # full server. Without these routes a care manager had no way to set a second factor up.
+    from api.routes.totp import router as totp_router
+    app.include_router(totp_router)
+    # An IRAError ({error_code, message, request_id, retryable}; core/runtime/errors.py) raised by a care
+    # route (quiet hours, and now two_step_required) reached the browser as a bare 500: the full server
+    # installs the handlers in app/factory.py, the care server installed none. Only the IRAError handler
+    # is taken: the care routes' HTTPExceptions keep FastAPI's {"detail": ...} shape, which the watch, the
+    # phone app and the tests that pin them read.
+    from core.runtime.errors import install_ira_error_handler
+    install_ira_error_handler(app)
     app.include_router(workspaces_router, prefix="/api/v1")
     app.include_router(care_router, prefix="/api/v1")
 

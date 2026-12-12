@@ -19,6 +19,8 @@ pytest.importorskip("slowapi")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from tests.conftest import make_workspace_principal  # noqa: E402
+
 from care import routes, watch_codes  # noqa: E402
 
 C = "/api/v1/care"
@@ -135,7 +137,7 @@ def _client(monkeypatch, redis):
     from care.server import create_care_app
     app = create_care_app()
     app.dependency_overrides[routes.person_guard] = lambda: None
-    app.dependency_overrides[routes.require_workspace_principal] = lambda: object()
+    app.dependency_overrides[routes.require_workspace_principal] = lambda: make_workspace_principal(role="workspace_admin")
     return TestClient(app)   # no `with`: the lifespan (database, jobs) is not started
 
 
