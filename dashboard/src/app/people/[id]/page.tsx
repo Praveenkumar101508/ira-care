@@ -19,7 +19,7 @@ import type {
 } from '@/lib/types';
 import { VISIT_OUTCOME_WORDS } from '@/lib/types';
 import { VISIT_WORDS, alertWords, byDay, checkinCounts, circleWords, contactWords, freshness, headline, isSampleDevice, isSampleReading, realWatchesFirst, series, sortAlerts, timeAgo, timeline, visitLine, watchNotes, watchWords, wristState, visitWindowProblem } from '@/lib/view';
-import { EMPTY, deviceStatusWords, reportWords, alertStatusWords, checkinKindWords, checkinStatusWords, confirmedViaWords, authorityWords, consentWords, doseWords, freshnessWords, personStatusWords, readingWords, roleWords, routineWords, severityWords, sourceWords, timezoneWords } from '@/lib/words';
+import { EMPTY, deviceStatusWords, reportWords, alertStatusWords, checkinKindWords, checkinStatusWords, confirmedViaWords, authorityWords, consentWords, doseWords, freshnessWords, personStatusWords, readingWords, roleWords, routineWords, severityWords, sourceWords, timezoneWords, reviewWords } from '@/lib/words';
 import { LiveGate, REFRESH_MS, REFUSED_STATUSES, liveWords, settleAll, type LiveStatus } from '@/lib/live';
 import { HEART_RATE_LOCKED_WORDS, heartRateRuleLocked } from '@/lib/heartRateRule';
 
@@ -64,6 +64,7 @@ export default function PersonPage() {
   const [memory, setMemory] = useState<Memory[]>([]);
   const [mayChangeMemory, setMayChangeMemory] = useState(true);
   const [transcripts, setTranscripts] = useState<Transcript[] | 'refused' | null>(null);
+  const [reviewOnly, setReviewOnly] = useState(false);
   const [access, setAccess] = useState<AccessEntry[]>([]);
   const [accessSummary, setAccessSummary] = useState<AccessSummary | null>(null);
   const [reports, setReports] = useState<Report[]>([]);
@@ -480,12 +481,25 @@ export default function PersonPage() {
       {tab === 'ira' && (
         <div className="card">
           {transcripts === 'refused' ? <p>Transcripts are private. They can be read only with the person&apos;s recorded consent for your role in their care circle. This attempt was written to the access log.</p> : null}
+          {Array.isArray(transcripts) && transcripts.length > 0 ? (
+            <label className="muted" data-testid="review-only">
+              <input type="checkbox" checked={reviewOnly} onChange={(e) => setReviewOnly(e.target.checked)} />
+              {' '}Only replies to review ({transcripts.filter((t) => t.needs_review).length}): a reply the guard stopped, a promise not spoken, an urgent reading, or unclear speech IRA asked about
+            </label>
+          ) : null}
           {Array.isArray(transcripts) ? (
             <table><tbody>
-              {transcripts.map((t) => <tr key={t.id}><td className="muted">{t.created_at.slice(0, 16).replace('T', ' ')}</td><td>{t.speaker === 'companion' ? 'IRA' : name}</td><td>{t.text}</td></tr>)}
+              {transcripts.filter((t) => !reviewOnly || t.needs_review).map((t) => (
+                <tr key={t.id} data-testid={t.needs_review ? 'transcript-review' : 'transcript'}>
+                  <td className="muted">{t.created_at.slice(0, 16).replace('T', ' ')}</td>
+                  <td>{t.speaker === 'companion' ? 'IRA' : name}</td>
+                  <td>{t.text}{reviewWords(t) ? <div className="muted">{reviewWords(t)}</div> : null}</td>
+                </tr>
+              ))}
             </tbody></table>
           ) : null}
           {Array.isArray(transcripts) && transcripts.length === 0 ? <p className="muted">{EMPTY.transcripts}</p> : null}
+          {Array.isArray(transcripts) && transcripts.length > 0 && reviewOnly && !transcripts.some((t) => t.needs_review) ? <p className="muted">Nothing to review: every reply was spoken as composed.</p> : null}
         </div>
       )}
 

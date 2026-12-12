@@ -2106,9 +2106,13 @@ async def person_memory(person_id: uuid.UUID, p: Principal = Depends(require_wor
 
 @router.get("/people/{person_id}/transcripts", dependencies=[Depends(person_guard)])
 async def get_transcripts(person_id: uuid.UUID, limit: int = Query(100, ge=1, le=1000),
+                          review: bool = Query(False, description="Only IRA's replies that carry a reason to look again: "
+                                               "a sentence the guard refused, a refused promise, an urgent reading by the "
+                                               "emergency judge, or unclear speech that was asked about (D-160)."),
                           p: Principal = Depends(require_workspace_principal)):
-    """What the person said. Only with a recorded consent that covers the caller's
-    role in the care circle; refused otherwise, and every read is logged."""
+    """What the person said, and why IRA answered as it did. Only with a recorded
+    consent that covers the caller's role in the care circle; refused otherwise,
+    and every read is logged."""
     ensure_can_read(p)
     async with workspace_connection(p) as conn:
         if not await conn.fetchval("SELECT 1 FROM care_people WHERE id = $1", person_id):
@@ -2122,10 +2126,10 @@ async def get_transcripts(person_id: uuid.UUID, limit: int = Query(100, ge=1, le
                 status_code=403,
                 detail="Transcripts are private. They can be read only with the person's "
                        "recorded consent for your role in their care circle.")
-        rows = await repo.fetch_transcripts(conn, person_id, limit=limit)
+        rows = await repo.fetch_transcripts(conn, person_id, limit=limit, review=review)
         await audit.record_access(conn, p, person_id=person_id, resource_kind="transcript",
-                                  detail={"rows": len(rows), "circle_role": role})
-    return {"transcripts": rows, "count": len(rows)}
+                                  detail={"rows": len(rows), "circle_role": role, "review": review})
+    return {"transcripts": rows, "count": len(rows), "review": review}
 
 
 @router.get("/people/{person_id}/consents", dependencies=[Depends(person_guard)])

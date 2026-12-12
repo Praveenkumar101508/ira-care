@@ -3438,3 +3438,50 @@ source `system`) is written, so the dashboard's dose list shows it. Nothing is a
 (16), `tests/care/test_care_checkin_rules.py::test_a_medication_due_now_is_not_the_pickers_to_ask_about`,
 `tests/tenancy/test_care_checkins_db.py` (two tests follow the reminder path); hazard row H14 in
 `docs/compliance/CLINICAL_SAFETY_CASE.md` and row R6 in `docs/safety/RISK_AUDIT.md`.
+
+## D-160 Unclear speech asks the safety question, IRA says what it is, and every reply says where it came from (12 December 2026)
+
+**Context.** The safety audit found three gaps in the conversation path. "When unsure, treat as distress" held for the
+safety question and for dose answers but not for open talk: a recogniser fragment such as "I've fal" or "my chest" went
+to the model as ordinary chat, and the watch sent the words to the server with no reading of its own, so with the server
+unreachable a spoken "help" got "I can't reach anyone right now" and nothing else (R5). Why IRA answered as it did (the
+reply's source, the guard's refusal, the judge's outcome, a refused promise) was logged and lost, so nobody could review
+the replies the guard stopped (R4). And the code did the opposite of the requirement on self-disclosure: the prompt said
+"Never say you are a program", the guard refused "I'm an AI", and nothing stopped a reply claiming to be the person's
+daughter (R32).
+
+**Decision.** (1) In Talk, `unclear_in_talk` reads the recogniser text after the rules and before the model: a distress
+fragment ("I've fal", "can't brea"), a turn of at most four words with a distress word in it ("my chest", "fell"),
+garbled text (mostly non-letters, or half the words without a vowel) or a stammer ("I I I I") gets "I didn't quite catch
+that, {name}. Are you all right? Tap I'm OK, or Help." through the same ask-first chain as a red flag, so silence or a
+doubtful answer opens the alert and "I'm OK" closes it; silence or fillers alone ("um er") get "Say it again, or tap Help
+if you need me" with no alert, because the Talk button is pressed by mistake and the Help button is on the same screen.
+Fillers are removed before the rules read a turn, and thirty-six UK phrasings of trouble ("I've come over all queer",
+"me legs have gone", "I've had a funny do") join `RED_FLAGS`, each needing the speaker as its subject. The watch reads
+the words itself (`TalkHelp`): with the server reachable the server decides, and when it cannot be reached or fails, a
+call for help in the words opens a help request through the outbox exactly as the Help button does, with the truth
+spoken ("I'm sending a help request; it goes the moment I'm back online"). `IRA_CARE_TALK_UNCLEAR_ASKS=off` restores the
+old behaviour. The red-flag head and the emergency judge stay off by default: that decision is the clinical safety
+officer's (D-114, D-117). (2) Migration 133 puts `source`, `guard_reason`, `judge`, `refused_promise` and `unclear` on
+IRA's transcript rows (never the person's), `GET /people/{id}/transcripts?review=true` lists the rows worth a second
+look under the same consent as the transcript, and the dashboard's IRA tab says why each one is there and can show them
+alone. (3) D-130 is refined, not reversed. Unprompted machine talk ("As an AI I can't feel", "I'm just a program") stays
+refused, because IRA never lectures; but a question about what IRA is ("are you real", "who are you", "are you my
+daughter") is answered by the rules, never the model, with "I'm IRA, a computer helper on your watch. I'm not a person,
+but real people are: {carer} can be told whenever you like."; the first ever reply to a person ends with "By the way, I'm
+IRA, a computer helper on your watch, not a person"; the guard refuses any model sentence that claims IRA is a person, a
+relative, a carer, a nurse or a doctor (`claims_to_be_human`, reply falls back to the safe line); and the prompt now
+says: do not describe yourself as a program unless asked; if asked, say plainly you are a computer helper, not a person;
+never claim to be a person or a relative. Talk about real people ("your daughter rang") and IRA naming itself ("it's me,
+IRA") stay allowed.
+
+**Honest figures.** The recogniser-garble tests are built from the 159 red-flag talk turns of the frozen evaluation sets
+that the rules catch in full. Vowels dropped and fillers added: 159 of 159 are never ordinary chat. Every third word
+dropped: 0.30; first three words: 0.35; both recorded as floors that may only go up, because a fragment such as "my
+husband has" carries no sign any rule can read. On the 568 ordinary talk turns the reader fires on none.
+
+**Evidence.** `tests/care/test_care_talk_unclear_rules.py`, `tests/care/test_care_guard_identity.py`,
+`tests/care/test_care_transcript_review.py`, `tests/tenancy/test_care_talk_review_db.py`,
+`dashboard/src/__tests__/transcripts_review.test.tsx`, `watch/app/src/test/java/care/ira/watch/voice/TalkHelpTest.kt`;
+rows R4, R5 and R32 in `docs/safety/RISK_AUDIT.md`; H8, H22 and H25 in `docs/compliance/CLINICAL_SAFETY_CASE.md`;
+the transparency note in `docs/compliance/AI_REGULATION.md`.

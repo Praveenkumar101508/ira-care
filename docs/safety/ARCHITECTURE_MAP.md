@@ -71,7 +71,9 @@ and replayed with backoff (5 s doubling to 5 min) until the server confirms them
   escalate through the tiers. Which kinds are notices decides who finds out about a dead battery or
   a silent watch.
 - Pairing a watch (`care/repository.py` `create_device`, `pair_device`) does not read `care_consents`.
-- The conversation prompt says "Never say you are a program" and the guard refuses replies that
-  speak as a machine (`care/conversation.py` `_SELF_AS_MACHINE`).
+- The conversation prompt said "Never say you are a program" until D-160; it now says IRA is a computer
+  helper when asked and never a person, the rules answer "who are you" themselves, and the guard refuses
+  both unprompted machine talk (`care/conversation.py` `_SELF_AS_MACHINE`) and any claim to be a person
+  or a relative (`_CLAIMS_TO_BE_HUMAN`).
 - The ops alert is computed only when `GET /ops/status` is polled, and its repeat throttle lives in
   process memory.

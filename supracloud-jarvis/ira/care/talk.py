@@ -143,6 +143,10 @@ async def exchange(principal: Principal, person_id: uuid.UUID, text: str, *, sou
         recent = [(r["speaker"], r["text"]) for r in reversed(await conn.fetch(
             "SELECT speaker, text FROM care_transcripts WHERE person_id = $1 AND checkin_id IS NULL "
             "ORDER BY created_at DESC LIMIT 6", person_id))]
+        # Safety audit R32 (D-160): the first time IRA ever answers this person, it says what it is, after the reply
+        # and never ahead of a help check. A person whose transcript was erased hears it again; that is harmless.
+        first_ever = not await conn.fetchval(
+            "SELECT 1 FROM care_transcripts WHERE person_id = $1 AND speaker = 'companion' LIMIT 1", person_id)
         transcript_id = None
         if text:
             transcript_id = await conn.fetchval(
@@ -171,11 +175,19 @@ async def exchange(principal: Principal, person_id: uuid.UUID, text: str, *, sou
             break
         yield {"sentence": item}
     turn = await task
+    spoken = list(turn.spoken)
+    if first_ever and not turn.needs_help and turn.unclear is None:
+        spoken.append(conv.INTRODUCTION_LINE)
+        yield {"sentence": conv.INTRODUCTION_LINE}
     action = dict(turn.action) if turn.action else None
     async with workspace_connection(principal) as conn:
+        # Why IRA said what it said goes on the row (R4, D-160): the source, the guard's refusal, the judge's
+        # reading, a refused promise, an unclear reading. Reviewed through GET /transcripts?review=true.
         await conn.execute(
-            "INSERT INTO care_transcripts (person_id, checkin_id, speaker, text) VALUES ($1, NULL, 'companion', $2)",
-            person_id, " ".join(turn.spoken)[:8000])
+            "INSERT INTO care_transcripts (person_id, checkin_id, speaker, text, source, guard_reason, judge, "
+            "refused_promise, unclear) VALUES ($1, NULL, 'companion', $2, $3, $4, $5, $6, $7)",
+            person_id, " ".join(spoken)[:8000], (turn.source or None), turn.guard_reason, turn.judge,
+            turn.refused_promise, turn.unclear)
         day = rules.local_now(now, person["timezone"]).date()
         notes = [f"Talked ({source}): {_note_for(turn, text)}"]
         if action and action.get("kind") == "reminder" and pending_reminder is not None:
@@ -192,7 +204,7 @@ async def exchange(principal: Principal, person_id: uuid.UUID, text: str, *, sou
         if turn.needs_help:
             alert = await concern(conn, person, settings, "talk", now, transcript_id=transcript_id)
             action = {"kind": "safety_check", "alert_id": str(alert["id"]) if alert else None}
-    yield {"done": True, "action": action, "source": turn.source, "needs_help": turn.needs_help}
+    yield {"done": True, "action": action, "source": turn.source, "needs_help": turn.needs_help, "unclear": turn.unclear}
 
 
 def _note_for(turn: conv.Turn, text: str) -> str:

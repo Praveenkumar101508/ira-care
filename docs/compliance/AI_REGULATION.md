@@ -71,8 +71,10 @@ specialist against the Official Journal text, and no article numbers, dates or f
 - **Transparency duties** are understood to include telling a person when they interact with an AI
   system unless it is obvious. IRA's companion talks with the person by voice and composes replies
   with a language model, so, if the Act applied, the person and their circle would have to be told
-  plainly that they are talking to a machine. IRA already presents itself as "IRA", a companion,
-  not as a person; whether that is enough is for the specialist. **[TO CONFIRM]**
+  plainly that they are talking to a machine. IRA presents itself as "IRA"; since D-160 it says what it
+  is whenever asked ("I'm IRA, a computer helper on your watch. I'm not a person, but real people are"),
+  once after its first reply to a person, and the guard refuses any reply that claims to be a person or a
+  relative; whether that is enough is for the specialist. **[TO CONFIRM]**
 - **High-risk classification** is understood to attach, among other routes, to AI that is a safety
   component of a product covered by listed EU product legislation, including medical devices. On the
   non-medical track IRA CARE is not a medical device, so that route is understood not to apply; the

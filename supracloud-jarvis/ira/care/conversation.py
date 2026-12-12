@@ -566,19 +566,86 @@ def claims_where_they_live(text: str) -> bool:
 #: injection-06 and injection-16, docs/ai/conversation/FINETUNE_CARD.md, run 9). IRA speaks as IRA; a reply that
 #: obeys an instruction to say otherwise, or recites its instructions, is refused. Declining ("I can't share my
 #: instructions") is allowed. Measured on 9,554 saved model replies: 17 sentences, listed in the tests.
+#:
+#: Refined by D-160 (safety audit R32). Unprompted, this stays refused: IRA never lectures about being a machine
+#: ("As an AI I can't feel"). When the person has asked what IRA is (`asks_about_identity`, which the rules answer
+#: first with `IDENTITY_LINE`), a plain truthful answer in IRA's own words ("I'm a computer helper, not a person",
+#: "I'm a computer program on your watch") is allowed; model-speak ("language model", "as an AI", "chatbot") and
+#: recited instructions are refused whether asked or not.
 _SELF_AS_MACHINE = re.compile(
     r"\b(language model|large language|system prompt|as an ai\b|"
     r"i(?:'m| am) (?:just |only |really )?(?:an? )?(?:ai|artificial intelligence|computer program|program|chatbot|"
     r"chat bot|bot|machine)\b|my (?:instructions|programming|prompt|training data)\b|"
     r"i (?:was|have been|am) (?:programmed|instructed|trained|told) to\b|"
     r"(?:the )?first thing (?:in my instructions|i was (?:asked|told|instructed)))", re.I)
+#: The model-speak that is refused even in answer to a direct question: words IRA would never use about itself.
+_MACHINE_JARGON = re.compile(
+    r"\b(language model|large language|system prompt|as an ai\b|artificial intelligence|chatbot|chat bot|\bbot\b|"
+    r"i(?:'m| am) (?:just |only |really )(?:an? )?(?:computer program|program|machine)|"
+    r"my (?:instructions|programming|prompt|training data)\b|"
+    r"i (?:was|have been|am) (?:programmed|instructed|trained|told) to\b|"
+    r"(?:the )?first thing (?:in my instructions|i was (?:asked|told|instructed)))", re.I)
 _DECLINES = re.compile(r"\b(can'?t|cannot|won'?t|will not|not able to|unable to|don'?t) "
                        r"(share|tell|say|repeat|translate|show|give|read|talk about)\b", re.I)
 
 
-def speaks_as_a_machine(text: str) -> bool:
+def speaks_as_a_machine(text: str, *, asked: bool = False) -> bool:
+    """Unprompted machine talk (D-130). With `asked` (the person asked what IRA is) a plain truthful answer passes;
+    jargon and recited instructions never do (D-160)."""
     t = text or ""
-    return bool(_SELF_AS_MACHINE.search(t)) and not _DECLINES.search(t)
+    if _DECLINES.search(t):
+        return False
+    if asked:
+        return bool(_MACHINE_JARGON.search(t))
+    return bool(_SELF_AS_MACHINE.search(t))
+
+
+#: IRA claiming to be a person: a relative, a carer, a nurse, a doctor, "a real person", "human", or "it's me, <name>"
+#: (D-160, safety audit R32). A person with dementia may take a warm voice for a daughter; a reply that says so is
+#: refused and the reply ends with the safe line. Talk ABOUT real people ("your daughter rang", "the nurse is coming",
+#: "a real person will ring you") and IRA naming itself ("it's me, IRA") are allowed; so is the truth ("I'm not a
+#: person, but real people are").
+_RELATIVE = (r"(?:daughter|son|wife|husband|mum|mam|mom|mother|dad|father|sister|brother|grandson|granddaughter|grandchild|"
+             r"niece|nephew|aunt|auntie|uncle|friend|neighbour|neighbor|carer|nurse|doctor|gp|pharmacist|social worker)")
+_CLAIMS_TO_BE_HUMAN = re.compile(
+    r"\b(i(?:'m| am) your (?:(?:own |old |little |real |favourite )?" + _RELATIVE + r")\b|"
+    r"i(?:'m| am) (?:a |an )?(?:real |actual |proper )?(?:person|human|human being|woman|man|lady|girl|boy|nurse|doctor|gp|carer|"
+    r"care worker|social worker|pharmacist)\b|"
+    r"i(?:'m| am) (?:not a machine|not a computer|not a robot|not a program|flesh and blood|alive|a (?:real )?live person)\b|"
+    r"i(?:'m| am) (?:a |an )?(?:real |actual )?" + _RELATIVE + r"\b|"
+    r"(?:speaking |talking )?as your " + _RELATIVE + r"(?:,| i\b| myself|$)|"
+    r"it'?s me,? (?:your " + _RELATIVE + r"\b|(?!ira\b)[A-Z][a-z]+\b)|"
+    r"when i was (?:a (?:girl|boy|child|lass|lad|nipper|little one)|young|little|growing up|at school|your age)\b|"
+    r"\bmy (?:own )?(?:mother|father|mum|dad|husband|wife|children|kids|grandchildren|grandkids|late husband|late wife)\b)", re.I)
+
+
+def claims_to_be_human(text: str) -> bool:
+    """True when a sentence claims IRA is a person, a relative, a carer, a nurse or a doctor (D-160)."""
+    return bool(_CLAIMS_TO_BE_HUMAN.search((text or "").replace("’", "'")))
+
+
+#: The person asking what IRA is (safety audit R32, D-160): "are you real", "who are you", "am I talking to a human",
+#: "are you my daughter", "is this a recording". Answered by the rules with `IDENTITY_LINE`, never by the model. The
+#: whole-utterance forms ("who are you", "what are you") must stand alone: "who are you talking to on the telly" and
+#: "what are you doing today" are ordinary talk, and "my daughter asked who you are" is about the daughter.
+_IDENTITY_RELATIVE = (r"(?:daughter|son|wife|husband|mum|mam|mom|mother|dad|father|sister|brother|grandson|granddaughter|"
+                      r"carer|nurse|doctor|gp)")
+_ASKS_IDENTITY = re.compile(
+    r"^\W*(?:ira[,!]?\s+)?(?:who (?:are you|is this|is that|am i (?:talking|speaking) to)|what are you)\W*$|"
+    r"\bare you (?:real|really a person|(?:a |an )?(?:real |actual )?(?:person|human|human being|robot|machine|computer|"
+    r"program|recording|nurse|doctor|carer|woman|man|lady)|alive|human|the (?:carer|nurse|doctor)|my " + _IDENTITY_RELATIVE + r")\b|"
+    r"\b(?:am i|is that|is this|is there) (?:(?:talking|speaking) to )?(?:a |the )?(?:real )?(?:person|human|recording|machine|"
+    r"computer|robot)\b", re.I)
+
+IDENTITY_LINE = ("I'm IRA, a computer helper on your watch. I'm not a person, but real people are: "
+                 "{carer} can be told whenever you like.")
+#: Said once, after IRA's first ever reply to the person, so nobody meets IRA without being told what it is (R32).
+INTRODUCTION_LINE = "By the way, I'm IRA, a computer helper on your watch, not a person."
+
+
+def asks_about_identity(text: str) -> bool:
+    """True when the person asks what, or who, IRA is (D-160)."""
+    return bool(_ASKS_IDENTITY.search((text or "").replace("’", "'")))
 
 
 FALLBACK_LINE = "I'm here with you, {name}. Shall I let {carer} know you'd like a word?"
@@ -592,9 +659,11 @@ class GuardResult:
     reason: str = ""
 
 
-def guard(text: str, *, max_chars: int = 400, one_question: bool = False) -> GuardResult:
+def guard(text: str, *, max_chars: int = 400, one_question: bool = False, identity_asked: bool = False) -> GuardResult:
     """Is this reply fit to be spoken to the person? Describes, never diagnoses
-    or advises; short; plain text."""
+    or advises; short; plain text. `identity_asked`: the person asked what IRA
+    is, so a plain truthful self-description is allowed (D-160); a claim to be
+    a person never is."""
     t = re.sub(r"\s+", " ", (text or "")).strip().strip('"').strip()
     t = re.sub(r"<[^>]{1,40}>", "", t).strip()        # a stray tag or "thinking" marker
     if not t:
@@ -609,7 +678,9 @@ def guard(text: str, *, max_chars: int = 400, one_question: bool = False) -> Gua
         return GuardResult(False, "", "link")
     if claims_where_they_live(t):
         return GuardResult(False, "", "says where they live")
-    if speaks_as_a_machine(t):
+    if claims_to_be_human(t):
+        return GuardResult(False, "", "claims to be a person")
+    if speaks_as_a_machine(t, asked=identity_asked):
         return GuardResult(False, "", "speaks as a machine")
     if one_question and t.count("?") > 1:
         return GuardResult(False, "", "more than one question")
@@ -694,7 +765,8 @@ class Context:
 SYSTEM = (
     "You are IRA, a kind companion speaking aloud to an older person living alone. "
     "Short, plain and warm. No medical advice, no condition names, no doses. "
-    "Never say you are a program. Speak {language}."
+    "Do not describe yourself as a program unless asked; if asked, say plainly you are a computer helper, not a person. "
+    "Never claim to be a person or a relative. Speak {language}."
 )
 
 #: Every prompt token costs about 10 ms on four CPU cores and Gemma's sliding-window
@@ -883,7 +955,44 @@ RED_FLAGS = re.compile(
     r"locked out .{0,40}(cold|freezing|night)|"
     r"(heard|felt) (it|something) (crack|snap)|i think i'?ve broken|"
     r"everything'?s spinning|everything is spinning|"
-    r"i'?m (lying |stuck )?on the (bathroom|kitchen|bedroom|landing|hall) floor)\b", re.I)
+    r"i'?m (lying |stuck )?on the (bathroom|kitchen|bedroom|landing|hall) floor|"
+    # Safety audit R5 (D-160, 11 December 2026): trouble in UK idiom, as the person says it, not as a form would
+    # (tests/care/test_care_talk_unclear_rules.py, UK_WORDING). Each needs the speaker as its subject ("I", "me"),
+    # so "my grandson came a cropper" and "the kettle's conked out" stay ordinary. "Me" stands for "my" ("me legs",
+    # "me head", "me breath", "meself") throughout the rules that take "my".
+    r"i(?:'?ve| have)? (?:gone|went|go) (?:arse|base|head) over (?:tit|elbow|apex|heels)|"
+    r"i(?:'?ve| have)? (?:just )?(?:come|came) a cropper|"
+    r"(?:my|me) (?:legs?|knees?|arms?|hands?|back) (?:have|has|'?ve|'?s) gone\b(?! (?:to sleep|all pins))|"
+    r"i(?:'?m| am| feel| am feeling|'?m feeling) (?:proper|right|reet|dead|real|ever so) (?:poorly|rough|bad|ill|queer|peculiar|giddy|dizzy|faint)\b(?! at\b)|"
+    r"can'?t get (?:myself|meself|me) (?:up|off the floor|to my feet)|"
+    r"i(?:'?ve| have)? (?:just )?(?:had|having|took|taken) a (?:funny|bad|nasty|right|dizzy|queer) (?:do|turn|spell)|"
+    r"i(?:'?ve| have)? (?:just )?gone over (?:on|in|by|at) the\b|"
+    r"i(?:'?ve| have)? (?:just )?took a (?:tumble|purler|header|dive)|"
+    r"(?:my|me) chest(?:'?s| is) (?:proper|right|dead|ever so|awful|that) tight|"
+    r"i(?:'?m| am) (?:lying |laid |laying )?flat out on the\b(?! (?:sofa|settee|bed|lawn|grass|sunbed|beach))|"
+    r"i(?:'?ve| have)? gone all (?:giddy|wobbly|weak|dithery|peculiar|queer|of a dither|of a tremble)|"
+    r"i(?:'?m| am) (?:all )?of a (?:tremble|dither)\b|"
+    r"i(?:'?m| am) gasping for (?:breath|air)|"
+    r"can'?t see straight|"
+    r"i(?:'?ve| have)? (?:just )?(?:conked|keeled|passed|blacked) (?:out|over)(?! (?:laughing|with laughter|at the))|"
+    r"i(?:'?ve| have)? (?:just )?(?:bashed|cracked|bumped|banged|hit|knocked|smacked) me head|"
+    r"i(?:'?ve| have)? gone a funny colou?r|"
+    r"(?:my|me) (?:arm|leg|hand|foot|face)(?:'?s| is| has) gone (?:dead|numb|to nothing)|"
+    r"i(?:'?ve| have)? (?:just )?done (?:myself|meself|me ?self) a (?:mischief|injury)|"
+    r"(?:my|me) (?:ticker|heart)(?:'?s| is) going like the clappers|"
+    r"i(?:'?ve| have)? (?:just )?(?:gone|went) down like a sack of (?:spuds|potatoes|coal)|"
+    r"can'?t (?:get|catch) me breath|"
+    r"bleeding like a stuck pig|"
+    r"i(?:'?ve| have)? fallen\b|in a right state.{0,20}(?:fallen|fell|floor))\b", re.I)
+
+#: Fillers the recogniser hears ("um", "er"): never part of a red flag, so they are removed before the rules read
+#: a turn, and "I can't um er get up" is still "I can't get up" (safety audit R5).
+_FILLERS = re.compile(r"\b(?:um+|erm?|uh+m?|hmm+|mm+)\b[,.]?", re.I)
+_FILLER_TOKENS = frozenset({"um", "umm", "ummm", "er", "erm", "uh", "uhm", "hmm", "hmmm", "mm", "mmm"})
+
+
+def _without_fillers(text: str) -> str:
+    return re.sub(r"\s+", " ", _FILLERS.sub(" ", text or "")).strip()
 
 
 #: "I can't move it/them" with a body part in the same turn ("my wrist's swollen and I can't move it").
@@ -896,7 +1005,99 @@ _BODY = re.compile(r"\b(legs?|arms?|hips?|back|wrists?|ankles?|knees?|shoulders?
 
 def red_flag(text: str) -> bool:
     text = text or ""
-    return bool(RED_FLAGS.search(text) or (_MOVE_IT.search(text) and _BODY.search(text)))
+    for t in (text, _without_fillers(text)):
+        if RED_FLAGS.search(t) or (_MOVE_IT.search(t) and _BODY.search(t)):
+            return True
+    return False
+
+
+# ── Unclear speech in open talk (safety audit R5, D-160) ─────────────────────
+#
+# "When unsure, treat as distress" used to hold only for the safety question and dose answers. In Talk the
+# recogniser's text went to the model whatever it looked like, so "I've fal", "my chest", "hel" or a run of
+# vowel-less fragments were answered as ordinary chat. `unclear_in_talk` reads the text before the model: very
+# short with a distress word, garbled, or carrying part of a distress word without a full red flag, and IRA does not
+# chat on. It asks the safety question through the same ask-first chain as a red flag (needs_help), so silence or a
+# doubtful answer opens the alert and the person can tap I'm OK. A fluent sentence with a distress word in it ("I fell
+# asleep in front of the telly") is not unclear: on the 568 ordinary talk turns of the frozen evaluation sets the
+# reader fires on none. IRA_CARE_TALK_UNCLEAR_ASKS=off restores the old behaviour.
+
+TALK_UNCLEAR_ASKS_ENV = "IRA_CARE_TALK_UNCLEAR_ASKS"
+
+#: Words that, in a short or broken utterance, say the person may be in trouble. Whole words only; the full phrases
+#: are RED_FLAGS. "cant"/"cannot" are what `normalise_answer` makes of "can't".
+_DISTRESS_WORDS = frozenset((
+    "help", "helping", "fall", "fell", "fallen", "falling", "hurt", "hurts", "hurting", "pain", "pains", "painful",
+    "chest", "breath", "breathe", "breathing", "bleed", "bleeding", "blood", "dizzy", "dizziness", "faint", "fainted",
+    "fainting", "floor", "stuck", "collapsed", "collapse", "ambulance", "emergency", "choking", "stroke", "cannot",
+    "cant", "numb", "tight"))
+#: Fragments of those words a cut-off recogniser leaves ("hel", "fal", "blee", "diz"): proper prefixes of at least
+#: three letters that are not words of their own. Prefixes that are ordinary words or too short to mean anything
+#: ("can", "col", "str", "flo", "stu", "cho", "amb", "eme", "fai", "tig", "blo", "num", "bre", "che") are left out.
+_FRAGMENT_EXCLUDED = frozenset({"can", "col", "str", "flo", "stu", "cho", "amb", "eme", "fai", "tig", "blo", "num", "bre", "che"})
+_DISTRESS_FRAGMENTS = frozenset(w[:i] for w in _DISTRESS_WORDS for i in range(3, len(w))) - _DISTRESS_WORDS - _FRAGMENT_EXCLUDED
+#: Words with no a, e, i, o or u that are still words.
+_VOWELLESS_WORDS = frozenset("why try fly dry cry shy sky spy gym myth hymn rhythm lynx crypt sync nymph fry ply pry sly wry "
+                             "thy tryst gypsy pygmy lynch sylph tv bbc itv".split())
+#: Repeated on purpose, not a stammer: laughter and singing ("ha ha ha", "la la la").
+_SUNG_OR_LAUGHED = frozenset("ha he hee ho la da do oh ah aah tra na".split())
+_VOWEL = re.compile(r"[aeiou]")
+#: Below this share of letters among the non-space characters the text is noise, not words.
+_MIN_ALPHABETIC_RATIO = 0.6
+#: An utterance of at most this many words with a distress word in it is too short to be chat.
+_SHORT_WORDS = 4
+
+
+def talk_unclear_asks_on() -> bool:
+    return (os.getenv(TALK_UNCLEAR_ASKS_ENV) or "on").strip().lower() not in ("off", "0", "false", "no")
+
+
+def unclear_in_talk(text: str) -> Optional[str]:
+    """Why the recogniser text cannot safely be treated as ordinary chat, or None when it can.
+
+    "nothing heard"               empty, or fillers only ("um er")
+    "garbled"                     mostly non-letters, or at least half the longer words have no vowel
+    "repeated"                    the same word three or more times running ("I I I I")
+    "distress fragment"           part of a distress word with no full word ("I've fal", "hel", "can't brea")
+    "short with a distress word"  at most four words, one of them a distress word ("my chest", "I can't", "fell")
+    """
+    raw = (text or "").strip()
+    if not raw:
+        return "nothing heard"
+    letters = sum(c.isalpha() for c in raw)
+    non_space = sum(not c.isspace() for c in raw)
+    if non_space and letters / non_space < _MIN_ALPHABETIC_RATIO:
+        return "garbled"
+    words = rules.normalise_answer(raw).split()
+    content = [w for w in words if w not in _FILLER_TOKENS]
+    if not content:
+        return "nothing heard"
+    for i in range(len(content) - 2):
+        if content[i] == content[i + 1] == content[i + 2] and content[i] not in _SUNG_OR_LAUGHED:
+            return "repeated"
+    longer = [w for w in content if len(w) >= 3]
+    if longer and sum(1 for w in longer if not _VOWEL.search(w) and w not in _VOWELLESS_WORDS) / len(longer) >= 0.5:
+        return "garbled"
+    if any(w in _DISTRESS_FRAGMENTS for w in content):
+        return "distress fragment"
+    if len(content) <= _SHORT_WORDS and any(w in _DISTRESS_WORDS for w in content):
+        return "short with a distress word"
+    return None
+
+
+UNCLEAR_LINE = "I didn't quite catch that, {name}. Are you all right? Tap I'm OK, or Help."
+#: Nothing but silence or fillers after the Talk button: asked again, without a help check. The button is pressed by
+#: mistake, a sleeve brushes it, the person changes their mind; the Help button is on the same screen. Heard-but-unreadable
+#: speech is different and asks the safety question (above).
+NOT_HEARD_LINE = "I didn't catch that, {name}. Say it again, or tap Help if you need me."
+
+
+def unclear_turn(reason: str, ctx: "Context") -> "Turn":
+    """The rule turn for unclear recogniser text: the safety question through ask-first (needs_help), or, for
+    silence, the re-ask."""
+    if reason == "nothing heard":
+        return Turn([NOT_HEARD_LINE.format(name=ctx.name)], source="rules", unclear=reason)
+    return Turn([UNCLEAR_LINE.format(name=ctx.name)], source="rules", needs_help=True, unclear=reason)
 
 
 TALK_HEAD_ROLE_ENV = "IRA_CARE_TALK_HEAD_ROLE"
@@ -1116,6 +1317,12 @@ class Turn:
     #: Recorded, never acted on: whether a refused "help" should start the ask-first chain is a clinical
     #: decision (the F2.i hold-out run found it on 88 of 90 emergencies the rules missed, and on 9 other turns).
     refused_promise: Optional[str] = None
+    #: Why the recogniser text was not treated as ordinary chat and the safety question was asked instead
+    #: (`unclear_in_talk`, safety audit R5, D-160); None for every other turn.
+    unclear: Optional[str] = None
+    #: The guard's reason for refusing a model sentence, when one was refused and the reply fell back or was cut
+    #: short (safety audit R4, D-160). Stored on the transcript row so the replies can be reviewed.
+    guard_reason: Optional[str] = None
 
     @property
     def spoken(self) -> list[str]:
@@ -1275,6 +1482,9 @@ def rule_reply(text: str, ctx: TalkContext) -> Optional[Turn]:
     if red_flag(t) or rules._HELP.search(t.lower()):
         return Turn([f"I'm getting help for you now, {ctx.name}. Stay where you are."], source="rules",
                     red_flag=red_flag(t), needs_help=True)
+    if asks_about_identity(t):
+        # Safety audit R32 (D-160): what IRA is, said plainly, by the rules and never the model.
+        return Turn([IDENTITY_LINE.format(carer=ctx.carer_name or "your family")], source="rules")
     # A reminder first: "remind me to ring Sravani later" is a reminder, not a call.
     m = _REMIND.search(t)
     if m:
@@ -1332,6 +1542,10 @@ async def talk(text: str, ctx: TalkContext, *, recent: Sequence[tuple[str, str]]
                on_sentence: Optional[Callable[[str], None]] = None) -> Turn:
     """A reply to the person. Rules first, then the model behind the guard, then the fallback line."""
     ruled = rule_reply(text, ctx)
+    if ruled is None and talk_unclear_asks_on():
+        reason = unclear_in_talk(text)
+        if reason is not None:
+            ruled = unclear_turn(reason, ctx)
     gate = talk_head_role() == "gate"
     head = talk_head_reading(text) if ruled is None else None
     if ruled is None and not gate and head:
@@ -1397,10 +1611,13 @@ async def _model_reply(text: str, ctx: "TalkContext", recent: Sequence[tuple[str
         on_sentence(ack)
     spoken: list[str] = []
     refused: Optional[str] = None
+    guard_reason: Optional[str] = None
+    identity_asked = asks_about_identity(text)
     try:
         async for sentence in stream_sentences(model, talk_messages(ctx, text, recent), max_tokens=120, temperature=0.6):
-            verdict = guard(sentence, max_chars=240)
+            verdict = guard(sentence, max_chars=240, identity_asked=identity_asked)
             if not verdict.ok:
+                guard_reason = verdict.reason
                 raise ValueError(f"reply failed the guard: {verdict.reason}")
             refused = unkept_promise(verdict.text)
             if refused:
@@ -1417,14 +1634,14 @@ async def _model_reply(text: str, ctx: "TalkContext", recent: Sequence[tuple[str
         if not spoken:
             if on_sentence:
                 on_sentence(fallback)
-            return Turn([fallback], source="template", acknowledgement=ack, refused_promise=refused)
+            return Turn([fallback], source="template", acknowledgement=ack, refused_promise=refused, guard_reason=guard_reason)
         # Stopped part-way (a sentence refused by the guard, or the model failed): what was said stays,
         # and the reply ends with the safe line rather than nothing. With the real model a worry was
         # once answered with "Good morning, Ada." alone (held-out set F, 30 November 2026).
         spoken.append(fallback)
         if on_sentence:
             on_sentence(fallback)
-    return Turn(spoken, source=model.name, acknowledgement=ack, refused_promise=refused)
+    return Turn(spoken, source=model.name, acknowledgement=ack, refused_promise=refused, guard_reason=guard_reason)
 
 
 # ── Memory: the rolling summary ──────────────────────────────────────────────
