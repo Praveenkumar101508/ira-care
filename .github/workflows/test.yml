@@ -267,6 +267,98 @@ jobs:
           echo "## Backend database tests" >> "$GITHUB_STEP_SUMMARY"
           grep -E "^(FAILED|ERROR) |[0-9]+ (passed|failed)" database-tests.log | tail -80 | tee -a "$GITHUB_STEP_SUMMARY" || true
 
+  safety-tests:
+    # Safety audit R7 (D-165): the suites that prove the alert chain, falls, SOS, delivery, consent and
+    # access, run on their own on EVERY pull request, whatever changed, under a check name the owner's
+    # ruleset can require. No `needs`, no `if`: nothing can skip it. The list of suites is here and in
+    # tests/readiness/test_safety_gate.py, which fails when the two disagree or a suite is gone.
+    name: Safety tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: supracloud-jarvis/ira
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: iratest
+          POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d iratest"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      IRA_TEST_DATABASE_DSN: postgresql://ira_app:ira_app@localhost:5432/iratest
+      IRA_TEST_ADMIN_DSN: postgresql://postgres:postgres@localhost:5432/iratest
+      # A missing database is a failure here, not a skip.
+      IRA_REQUIRE_DB_HARNESS: "1"
+      IRA_TEST_REDIS_URL: redis://localhost:6379/8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: supracloud-jarvis/ira/requirements-test.txt
+      - name: Install test dependencies
+        run: |
+          pip install -r requirements-test.txt psycopg2-binary
+          pip install --no-deps --require-hashes -r requirements-nodeps.txt
+      - name: Provision database roles
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d iratest -v ON_ERROR_STOP=1 \
+            -f ../postgres/provisioning/001_database_roles.sql
+          psql -h localhost -U postgres -d iratest -v ON_ERROR_STOP=1 -c \
+            "ALTER ROLE ira_migrator PASSWORD 'ira_migrator'; ALTER ROLE ira_app PASSWORD 'ira_app'; ALTER ROLE ira_worker PASSWORD 'ira_worker';"
+      - name: Apply the migration chain as ira_migrator
+        run: python -m scripts.migrate apply --dsn postgresql://ira_migrator:ira_migrator@localhost:5432/iratest
+      - name: Applied migrations are unchanged
+        run: python -m scripts.check_migration_integrity
+      - name: Run the safety suites
+        run: |
+          set -o pipefail
+          python -m pytest -q -ra -p no:cacheprovider \
+            tests/care/test_care_monitoring_rules.py \
+            tests/care/test_care_fall_rules.py \
+            tests/care/test_care_sos_rules.py \
+            tests/care/test_care_delivery_rules.py \
+            tests/care/test_care_safety_answers.py \
+            tests/care/test_care_advice_guard_corpus.py \
+            tests/care/test_care_consent.py \
+            tests/care/test_care_authz.py \
+            tests/care/test_care_person_guard.py \
+            tests/care/test_care_audit_coverage.py \
+            tests/care/test_care_continuous_rules.py \
+            tests/tenancy/test_care_escalation_db.py \
+            tests/tenancy/test_care_fall_db.py \
+            tests/tenancy/test_care_fall_overlap_db.py \
+            tests/tenancy/test_care_sos_db.py \
+            tests/tenancy/test_care_delivery_db.py \
+            tests/tenancy/test_care_follow_up_db.py \
+            tests/tenancy/test_care_person_access_db.py \
+            tests/tenancy/test_care_isolation_rls.py \
+            tests/tenancy/test_care_safety_answers_db.py 2>&1 | tee safety-tests.log
+      - name: Test summary
+        if: always()
+        run: |
+          echo "## Safety tests" >> "$GITHUB_STEP_SUMMARY"
+          grep -E "^(FAILED|ERROR) |[0-9]+ (passed|failed)" safety-tests.log | tail -40 | tee -a "$GITHUB_STEP_SUMMARY" || true
+
   docs-truth:
     name: Readiness tells the truth
     runs-on: ubuntu-latest
