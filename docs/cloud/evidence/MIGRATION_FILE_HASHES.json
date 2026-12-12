@@ -656,6 +656,11 @@
    "sha256": "9038d59dcdaab2cb0f37cc3c27f7882520af950535ee541cbfea750c990d0e9c",
    "status": "applied"
   },
+  "130_care_medication_schedule.sql": {
+   "migration_number": 130,
+   "sha256": "972421781b22d32d499c35b29b465fa8b3ab9bacc9d908d25753e9eecfbea96e",
+   "status": "applied"
+  },
   "131_care_consent_before_activation.sql": {
    "migration_number": 131,
    "sha256": "6c45831eab1deabf50247535d91aba0c6048fd3cc94e877645ebef43c48719e3",

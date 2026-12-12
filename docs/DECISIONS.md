@@ -3404,3 +3404,37 @@ first. The rollback refuses while any `revoke` row exists in the access log.
 `tests/care/test_care_watch_codes.py` (+1), `dashboard/src/__tests__/who_can_see.test.tsx` (7),
 `mobile/src/__tests__/person_consent.test.tsx` (4); R33 and R42 Handled in `docs/safety/RISK_AUDIT.md`; H10 in
 `CLINICAL_SAFETY_CASE.md`; `PILOT_PROTOCOL.md` section 4; `DPIA.md`.
+
+## D-158 One medication schedule, asked once, right across the clock change (12 December 2026)
+
+**Context.** The safety audit (`docs/safety/RISK_AUDIT.md`) found two sources for the same dose (R6): the question
+rotation composed a medication question from `care_medications.times` while `care_reminders` could hold a carer's
+reminder for the same dose, so one tablet could be asked about twice; no test covered either clock change, and
+`parse_reminder`, `quiet_hours_end`, the morning check, the overview and the talk context placed times with
+`replace(hour=...)`, which is wrong by an hour twice a year; `POST /people/{id}/reminders` had no idempotency key;
+and a dose never asked about left no "missed" row for the dashboard.
+
+**Decision.** (1) One schedule. Every pass of the check-in cycle, and the watch's own ask, makes one `medication`
+reminder (source `schedule`) per time on each active medicine's schedule for the person's local day
+(`care/personal.py::materialise_medication_reminders`); `(medication_id, due_at)` is unique (migration 130), so a
+second pass, or a carer's reminder for the same dose, adds nothing, and a carer's reminder for a dose the schedule
+already holds is refused (409). That reminder is the only question about the dose: the rotation never chooses
+medication (`care/checkins.py::choose_question`) and the ordinary question's context names no due dose, so the model
+cannot compose a second one; the reminder's check-in is bound to the medicine and the due time like the question path
+was; a dose someone recorded first closes the reminder instead of asking. A time before the medicine was put on the
+record is not scheduled (a tablet added at three in the afternoon starts tomorrow). (2) Clock changes.
+`care/checkins.py::wall_time` places a wall-clock time on a day by the zone's own rules: a time in the spring gap is
+the first valid instant, a time in the autumn overlap is its first occurrence, so a dose due 01:30 is asked once on
+both change days; the schedule, the dose binding, quiet hours end, the next check-in, the morning check, the overview
+and the talk context all use it, and "in N minutes" is elapsed time, not wall-clock arithmetic. (3) Idempotency. An
+`Idempotency-Key` (8 to 120 characters) on `POST /people/{id}/reminders` returns the first reminder with
+`X-Idempotent-Replay: true` instead of a second; without a key the same reminder (person, kind, words, time) within a
+minute is refused (409). (4) Missed, never asked. A dose reminder still pending and never asked whose time passed more
+than `medication_missed_after_minutes` ago (default 120, 30 to 720; the worker was down, it fell in quiet hours, the
+watch was away) with no dose on the record is marked `missed` and a `care_medication_events` row (status `missed`,
+source `system`) is written, so the dashboard's dose list shows it. Nothing is asked inside quiet hours, as before.
+
+**Evidence.** `tests/care/test_care_clock_change_rules.py` (26), `tests/tenancy/test_care_medication_schedule_db.py`
+(16), `tests/care/test_care_checkin_rules.py::test_a_medication_due_now_is_not_the_pickers_to_ask_about`,
+`tests/tenancy/test_care_checkins_db.py` (two tests follow the reminder path); hazard row H14 in
+`docs/compliance/CLINICAL_SAFETY_CASE.md` and row R6 in `docs/safety/RISK_AUDIT.md`.

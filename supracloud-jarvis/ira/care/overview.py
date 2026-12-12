@@ -131,8 +131,9 @@ async def build(conn, now: Optional[dt.datetime] = None, *, visible: Optional[se
         wake = p.get("usual_wake_time")
         if wake is None:
             continue
-        deadline = local.replace(hour=wake.hour, minute=wake.minute, second=0, microsecond=0) + dt.timedelta(minutes=int(p.get("wake_grace_minutes") or 60))
-        if local >= deadline and p["id"] not in answered_today:
+        # The same real-time window as the morning check (rules.morning_window): right on clock-change days.
+        _wake_utc, deadline = rules.morning_window(local, wake, int(p.get("wake_grace_minutes") or 60))
+        if now.astimezone(dt.timezone.utc) >= deadline and p["id"] not in answered_today:
             quiet_people.append(p["id"])
 
     # The latest answer to an ordinary question in the last day said "not OK" (the watch's Not OK button, or

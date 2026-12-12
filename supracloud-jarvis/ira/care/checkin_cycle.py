@@ -67,6 +67,10 @@ class CycleOutcome:
     missed: int = 0
     paused_for_visit: int = 0
     reminders_asked: int = 0
+    #: Dose reminders made from the medication times this pass (care/personal.py, D-158).
+    materialised: int = 0
+    #: Dose reminders never asked and written down as missed this pass.
+    missed_never_asked: int = 0
     prepared: int = 0
     errors: int = 0
 
@@ -144,12 +148,17 @@ async def run_workspace(principal: Principal, now: dt.datetime, outcome: Optiona
 
 async def _advance_person(conn, person, settings, now, outcome: CycleOutcome, rng) -> None:
     tz = person["timezone"]
-    # Due reminders and hydration prompts become questions the watch asks (care/personal.py).
+    # The one medication schedule (D-158): the day's doses become reminder rows, those never asked
+    # in time are written down as missed, and due reminders and hydration prompts become the
+    # questions the watch asks (care/personal.py).
     from . import personal
     try:
-        outcome.reminders_asked += await personal.due_to_checkins(conn, dict(person), dict(settings), now)
+        sched = await personal.run_schedule(conn, dict(person), dict(settings), now)
+        outcome.reminders_asked += sched.asked
+        outcome.materialised += sched.materialised
+        outcome.missed_never_asked += sched.missed_never_asked
     except Exception as exc:  # noqa: BLE001 - the ordinary schedule must still run
-        logger.exception("care reminders: could not turn due reminders into check-ins (%s)", type(exc).__name__)
+        logger.exception("care reminders: could not run the reminder schedule (%s)", type(exc).__name__)
     open_rows = await conn.fetch(
         "SELECT * FROM care_checkins WHERE person_id = $1 AND status IN ('scheduled', 'asked', 'repeated') "
         "ORDER BY scheduled_at", person["id"])
@@ -278,13 +287,14 @@ async def _morning_check(conn, person, settings, now, outcome: CycleOutcome) -> 
     wake = settings.get("usual_wake_time")
     if wake is None:
         return
-    wake_at = local.replace(hour=wake.hour, minute=wake.minute, second=0, microsecond=0)
-    deadline = wake_at + dt.timedelta(minutes=int(settings.get("wake_grace_minutes", 60)))
-    if local < deadline or local >= deadline + MORNING_WINDOW:
+    # By the zone's rules and in real time (safety audit R6): on the autumn change the wall-clock
+    # arithmetic put the deadline an hour late; in the spring gap the wake time may not exist.
+    wake_utc, deadline = rules.morning_window(local, wake, int(settings.get("wake_grace_minutes", 60)))
+    now_utc = now.astimezone(dt.timezone.utc)
+    if now_utc < deadline or now_utc >= deadline + MORNING_WINDOW:
         return
     if rules.in_quiet_hours(local.time(), settings["quiet_start"], settings["quiet_end"]):
         return
-    wake_utc = wake_at.astimezone(dt.timezone.utc)
     asked_today = await conn.fetchval(
         "SELECT count(*) FROM care_checkins WHERE person_id = $1 AND scheduled_at >= $2 "
         "AND status NOT IN ('scheduled', 'skipped_quiet', 'cancelled')", person["id"], wake_utc)
@@ -321,6 +331,14 @@ async def due_checkin(principal: Principal, device: dict, now: Optional[dt.datet
         if person is None or person["status"] != "active":
             return None
         settings = await conn.fetchrow("SELECT * FROM care_safety_settings WHERE person_id = $1", person_id)
+        # The one medication schedule (D-158): what is due now becomes the watch's question before
+        # the watch picks one, so a dose is asked about at its time even when the worker's last pass
+        # was minutes ago. Idempotent, and nothing is asked inside quiet hours (care/personal.py).
+        from . import personal
+        try:
+            await personal.run_schedule(conn, dict(person), dict(settings) if settings else None, now)
+        except Exception as exc:  # noqa: BLE001 - the ordinary question must still be asked
+            logger.exception("care reminders: could not run the reminder schedule for the watch (%s)", type(exc).__name__)
         row = await conn.fetchrow(
             "SELECT * FROM care_checkins WHERE person_id = $1 AND status IN ('scheduled', 'asked', 'repeated') "
             "AND scheduled_at <= $2 ORDER BY (question_kind = 'safety') DESC, scheduled_at LIMIT 1", person_id, now)
@@ -623,9 +641,9 @@ def _bound_due(asked_at: dt.datetime, now: dt.datetime, med, tz) -> Optional[dt.
     for t in med["times"] or ():
         for shift in (-1, 0, 1):
             day = local.date() + dt.timedelta(days=shift)
-            candidate = dt.datetime.combine(day, t.replace(second=0, microsecond=0, tzinfo=None)).replace(tzinfo=tz)
-            # Round-trip through UTC so a time inside a DST gap or overlap is normalised.
-            candidate = candidate.astimezone(dt.timezone.utc)
+            # The same conversion the schedule uses (rules.wall_time), so a time inside the spring gap
+            # or the autumn overlap is the one instant the reminder was made for.
+            candidate = rules.wall_time(day, t.replace(second=0, microsecond=0), tz)
             if abs((candidate - asked_at).total_seconds()) <= rules.NEAR_MINUTES * 60:
                 found.add(candidate)
     if len(found) != 1:

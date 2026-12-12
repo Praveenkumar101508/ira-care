@@ -79,11 +79,14 @@ def _local(h, m=0):
     return dt.datetime(2026, 11, 21, h, m, tzinfo=UTC)  # a Saturday
 
 
-def test_a_medication_due_now_comes_first():
+def test_a_medication_due_now_is_not_the_pickers_to_ask_about():
+    """D-158 (safety audit R6): one schedule. The dose is asked about through the `care_reminders` row
+    the cycle makes from the medication time (care/personal.py::materialise_medication_reminders);
+    the rotation must not compose a second question about it from `care_medications.times`."""
     med = {"id": uuid.uuid4(), "name": "Blue tablet", "times": [dt.time(8, 0)], "active": True}
     choice = rules.choose_question(_local(8, 20), medications=[med])
-    assert choice.kind == "medication" and choice.subject == "Blue tablet"
-    assert choice.subject_id == str(med["id"])
+    assert choice.kind != "medication" and choice.reason != "medication_due"
+    assert choice.subject_id != str(med["id"])
 
 
 def test_a_dose_already_recorded_today_is_not_asked_about_again():

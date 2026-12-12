@@ -109,7 +109,11 @@ async def test_the_watch_collects_the_question_once_and_the_answer_is_understood
     answered = await cycle.record_answer(p, device, asked["id"], "Yes, I took it with my tea",
                                          via="voice", now=later + dt.timedelta(seconds=90))
     assert answered["status"] == "answered" and answered["said"] == "yes"
-    assert "taken" in answered["answer_summary"].lower()
+    assert "said yes" in answered["answer_summary"].lower()
+    # The dose question is the reminder's (D-158): a first "yes" is checked once more before a dose is written.
+    confirm = await cycle.due_checkin(p, device, later + dt.timedelta(seconds=120), rng=random.Random(1))
+    assert confirm["id"] != asked["id"] and "Is that right?" in confirm["question_text"]
+    await cycle.record_answer(p, device, confirm["id"], "Yes that's right", via="voice", now=later + dt.timedelta(seconds=150))
     # The dose is recorded, the words are in the transcript, the next check-in is scheduled.
     client.act_as(fam, "admin", "workspace_admin")
     r = await client.get(f"{C}/people/{person['id']}/medication-events")
@@ -123,8 +127,10 @@ async def test_the_watch_collects_the_question_once_and_the_answer_is_understood
     speakers = [(t["speaker"], t["text"]) for t in r.json()["transcripts"]]
     assert ("person", "Yes, I took it with my tea") in speakers
     assert any(s == "companion" and "blue tablet" in t.lower() for s, t in speakers)
+    # The ordinary question the reminder set aside is still ahead, so nothing new is scheduled beside it.
     out = await cycle.run_workspace(p, later + dt.timedelta(minutes=2), rng=random.Random(5))
-    assert out.scheduled == 1
+    ahead = [r for r in await _rows(pool, fam, person["id"]) if r["status"] == "scheduled"]
+    assert out.scheduled == 0 and len(ahead) == 1 and ahead[0]["reminder_id"] is None and ahead[0]["scheduled_at"] > later
 
 
 async def test_summaries_are_shown_but_words_need_consent(client, families, pool):
@@ -257,10 +263,14 @@ async def test_the_whole_cycle_runs_over_every_tenant(client, families, pool):
 
 async def test_the_question_is_prepared_a_few_minutes_early_and_asked_in_those_words_at_once(client, families, pool, monkeypatch):
     """Round 4: the scheduler composes the next check-in's question up to five
-    minutes before it is due, so the watch speaks it the moment it is due."""
+    minutes before it is due, so the watch speaks it the moment it is due.
+
+    D-158 (safety audit R6): the prepared question is the ordinary one and never
+    names the dose; the 09:00 tablet is asked about once, through its own reminder,
+    and only that answer writes a dose."""
     from care import conversation as conv
     fam = families["a"]
-    person = await _setup(client, fam, med_time="08:00")
+    person = await _setup(client, fam, med_time="09:00")
     p, device = _principal(fam), _device(person)
     now = dt.datetime(2026, 11, 21, 7, 40, tzinfo=UTC)
     await cycle.run_workspace(p, now, rng=random.Random(1))
@@ -276,8 +286,9 @@ async def test_the_question_is_prepared_a_few_minutes_early_and_asked_in_those_w
         out = await cycle.run_workspace(p, due - dt.timedelta(minutes=4), rng=random.Random(3))
         assert out.prepared == 1
         prepared = (await _rows(pool, fam, person["id"]))[0]
-        assert prepared["status"] == "scheduled" and "blue tablet" in prepared["question_text"].lower()
-        assert prepared["question_kind"] == "medication" and prepared["question_source"] == "model"
+        assert prepared["status"] == "scheduled" and prepared["question_text"]
+        assert "tablet" not in prepared["question_text"].lower() and prepared["medication_id"] is None
+        assert prepared["question_kind"] != "medication" and prepared["question_source"] == "model"
         calls_before = len(composed.calls)
         # A second pass does not compose it again.
         out = await cycle.run_workspace(p, due - dt.timedelta(minutes=2), rng=random.Random(4))
@@ -288,12 +299,26 @@ async def test_the_question_is_prepared_a_few_minutes_early_and_asked_in_those_w
         assert asked["status"] == "asked" and asked["question_source"] == "model" and len(composed.calls) == calls_before
     finally:
         conv.use_model(None)
-    # The answer is still read against the medication the prepared question named.
+    # A "yes" to the ordinary question is not a dose: the question named no medicine.
     answered = await cycle.record_answer(p, device, asked["id"], "Yes, taken", via="voice", now=due + dt.timedelta(seconds=40))
-    assert answered["said"] == "yes"
+    assert answered["status"] == "answered"
     client.act_as(fam, "admin", "workspace_admin")
     r = await client.get(f"{C}/people/{person['id']}/medication-events")
-    assert [e["status"] for e in r.json()["events"]] == ["taken"]
+    assert r.json()["events"] == []
+    # At nine the dose's own reminder is the question, bound to the medicine and the time; "yes" twice records it.
+    nine = dt.datetime(2026, 11, 21, 9, 0, tzinfo=UTC)
+    dose = await cycle.due_checkin(p, device, nine, rng=random.Random(6))
+    assert dose["question_kind"] == "medication" and "blue tablet" in dose["question_text"].lower() and dose["reminder_id"]
+    out = await cycle.record_answer(p, device, dose["id"], "yes I have", via="voice", now=nine + dt.timedelta(seconds=20))
+    assert out["reminder"]["status"] == "confirming"
+    confirm = await cycle.due_checkin(p, device, nine + dt.timedelta(seconds=30), rng=random.Random(6))
+    assert "Is that right?" in confirm["question_text"]
+    out = await cycle.record_answer(p, device, confirm["id"], "yes that's right", via="voice", now=nine + dt.timedelta(seconds=40))
+    assert out["reminder"]["status"] == "confirmed"
+    r = await client.get(f"{C}/people/{person['id']}/medication-events")
+    events = r.json()["events"]
+    assert [e["status"] for e in events] == ["taken"]
+    assert dt.datetime.fromisoformat(events[0]["due_at"].replace("Z", "+00:00")) == nine
 
 
 async def test_ask_now_inside_quiet_hours_is_refused_and_says_why(client, families, pool):

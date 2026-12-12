@@ -1475,14 +1475,33 @@ async def list_reminders(person_id: uuid.UUID, open_only: bool = False, limit: i
 
 
 @router.post("/people/{person_id}/reminders", status_code=201, dependencies=[Depends(person_guard)])
-async def create_reminder(person_id: uuid.UUID, body: schemas.ReminderCreate, p: Principal = Depends(require_workspace_principal)):
-    """A carer or family member sets a reminder the watch will ask about at its time."""
+async def create_reminder(person_id: uuid.UUID, body: schemas.ReminderCreate, request: Request,
+                          p: Principal = Depends(require_workspace_principal)):
+    """A carer or family member sets a reminder the watch will ask about at its time.
+
+    Idempotent (safety audit R6): an `Idempotency-Key` header (or the watch's
+    `X-Idempotency-Key`), 8 to 120 characters, names the request; the same key from the
+    same account returns the first reminder with `X-Idempotent-Replay: true` and makes no
+    second one. Without a key, the same reminder (person, kind, words, time) again within
+    a minute is refused with 409, and so is a medication reminder for a dose the schedule
+    already holds: one dose, one reminder."""
+    from fastapi.responses import JSONResponse
     ensure_can_act(p)
+    key = request.headers.get("Idempotency-Key") or request.headers.get(sos.IDEMPOTENCY_HEADER)
+    if key is not None and not (8 <= len(key.strip()) <= 120):
+        raise HTTPException(status_code=422, detail="Idempotency-Key must be 8 to 120 characters.")
     async with workspace_connection(p) as conn:
         role = await _editor_role(conn, p, person_id)
-    row = await personal.create_reminder(p, person_id, body.model_dump(), source="family" if role in ("person", "representative") else "carer")
-    if row is None:
+    try:
+        made = await personal.create_reminder(p, person_id, body.model_dump(), idempotency_key=key,
+                                              source="family" if role in ("person", "representative") else "carer")
+    except personal.DuplicateReminder as exc:
+        raise HTTPException(status_code=409, detail=exc.why)
+    if made is None:
         raise _not_found("Person not found.")
+    row, replayed = made
+    if replayed:
+        return JSONResponse(status_code=201, content=jsonable_encoder(row), headers={"X-Idempotent-Replay": "true"})
     return row
 
 

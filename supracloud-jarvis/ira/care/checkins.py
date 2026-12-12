@@ -5,8 +5,17 @@ Pure functions, so every rule here is testable without a database or a model:
 * `in_quiet_hours`      is this local time inside the person's quiet hours?
 * `next_checkin_at`     the next moment to ask: 15 to 20 minutes on (randomised,
                         per the person's settings), pushed past quiet hours
+* `wall_time`           a wall-clock time on a day, as the one UTC instant the
+                        zone's own rules give it (clock changes handled: a time
+                        in the spring gap is the first valid instant, a time in
+                        the autumn overlap is its first occurrence)
+* `morning_window`      the usual wake time and its grace as UTC instants
 * `choose_question`     which kind of question comes next, from the person's
-                        routines, medication times and what was asked recently
+                        meal routines and what was asked recently. Medication is
+                        NOT chosen here: a dose is asked about through its
+                        `care_reminders` row, which the check-in cycle makes from
+                        the medication times once per local day (D-158), so one
+                        dose has one schedule and is asked about once
 * `question_text`       the words: short, warm, one question, by name
 * `summarise_answer`    a one-line summary and plain signals ("said yes",
                         "mentioned pain"), never a diagnosis
@@ -50,13 +59,72 @@ def in_quiet_hours(local_time: dt.time, quiet_start: dt.time, quiet_end: dt.time
     return local_time >= quiet_start or local_time < quiet_end
 
 
+UTC = dt.timezone.utc
+
+
+def wall_time(day: dt.date, t: dt.time, tz) -> dt.datetime:
+    """The one UTC instant for the wall-clock time `t` on `day` in `tz`, by the zone's rules.
+
+    Never `replace(hour=...)` on a local datetime: that keeps whatever offset the
+    original had and compares by wall clock, which is wrong twice a year. Here:
+
+    * an ordinary time is itself;
+    * a time that does not exist (the spring gap, 01:00 to 01:59 in Europe/London)
+      is the first valid instant at or after it: the moment the clocks go forward;
+    * a time that happens twice (the autumn overlap) is its FIRST occurrence, so a
+      dose due 01:30 has one due time and is asked about once.
+
+    `t` may carry a zone or seconds from the database; both are ignored: it is a
+    wall-clock time of day.
+    """
+    naive = dt.datetime.combine(day, t.replace(tzinfo=None, second=0, microsecond=0))
+    first = naive.replace(tzinfo=tz, fold=0)
+    second = naive.replace(tzinfo=tz, fold=1)
+    if first.utcoffset() == second.utcoffset():
+        return first.astimezone(UTC)                     # an ordinary time
+    first_utc = first.astimezone(UTC)
+    if first_utc.astimezone(tz).replace(tzinfo=None) == naive:
+        return first_utc                                 # the overlap: fold=0 is the earlier one
+    # The gap: fold=0 gave the offset from before the change, fold=1 the one after.
+    # The change itself lies between the two readings; find it to the minute.
+    lo, hi = second.astimezone(UTC), first_utc
+    if lo >= hi:
+        return first_utc
+    after = second.utcoffset()
+    while hi - lo > dt.timedelta(minutes=1):
+        mid = lo + (hi - lo) / 2
+        mid = mid.replace(second=0, microsecond=0)
+        if mid <= lo:
+            break
+        if mid.astimezone(tz).utcoffset() == after:
+            hi = mid
+        else:
+            lo = mid
+    return hi
+
+
 def quiet_hours_end(now_local: dt.datetime, quiet_start: dt.time, quiet_end: dt.time) -> dt.datetime:
-    """The next moment quiet hours end, given `now_local` is inside them."""
-    candidate = now_local.replace(hour=quiet_end.hour, minute=quiet_end.minute,
-                                  second=0, microsecond=0)
-    if candidate <= now_local:
-        candidate += dt.timedelta(days=1)
-    return candidate
+    """The next moment quiet hours end, given `now_local` is inside them. Returned
+    in `now_local`'s zone; computed by the zone's rules (`wall_time`), so a window
+    that ends in the hour the clocks change ends at a real moment."""
+    if now_local.tzinfo is None:
+        candidate = now_local.replace(hour=quiet_end.hour, minute=quiet_end.minute, second=0, microsecond=0)
+        if candidate <= now_local:
+            candidate += dt.timedelta(days=1)
+        return candidate
+    tz = now_local.tzinfo
+    now_utc = now_local.astimezone(UTC)
+    candidate = wall_time(now_local.date(), quiet_end, tz)
+    if candidate <= now_utc:
+        candidate = wall_time(now_local.date() + dt.timedelta(days=1), quiet_end, tz)
+    return candidate.astimezone(tz)
+
+
+def morning_window(now_local: dt.datetime, wake: dt.time, grace_minutes: int) -> tuple[dt.datetime, dt.datetime]:
+    """(wake, deadline) for today as UTC instants: the usual wake time by the zone's
+    rules and `grace_minutes` of real time after it."""
+    wake_utc = wall_time(now_local.date(), wake, now_local.tzinfo or UTC)
+    return wake_utc, wake_utc + dt.timedelta(minutes=int(grace_minutes))
 
 
 def next_checkin_at(
@@ -77,12 +145,14 @@ def next_checkin_at(
     when = now + dt.timedelta(minutes=minutes)
     when_local = local_now(when, timezone)
     if in_quiet_hours(when_local.time(), settings["quiet_start"], settings["quiet_end"]):
-        after = quiet_hours_end(when_local, settings["quiet_start"], settings["quiet_end"])
+        after = quiet_hours_end(when_local, settings["quiet_start"], settings["quiet_end"]).astimezone(UTC)
         # Not on the dot: a few minutes in, so the first question of the day
-        # does not arrive the second the quiet window closes.
+        # does not arrive the second the quiet window closes. Added in UTC: on the
+        # wall clock, 01:55 plus ten minutes on the spring-forward day is "02:05",
+        # which the zone reads as fifty minutes EARLIER.
         after += dt.timedelta(minutes=rng.uniform(1, lo))
-        when = after.astimezone(dt.timezone.utc)
-    return when.astimezone(dt.timezone.utc)
+        when = after
+    return when.astimezone(UTC)
 
 
 @dataclass(frozen=True)
@@ -115,28 +185,23 @@ def choose_question(
 ) -> QuestionChoice:
     """Pick the next question.
 
-    Priority: a medication due within the hour that has no recorded dose today,
-    then a meal routine due within the hour, then a follow-up on a recent answer
-    that mentioned pain or feeling unwell, then a rotation through the kinds
-    least recently asked.
+    Priority: a meal routine due within the hour, then a follow-up on a recent
+    answer that mentioned pain or feeling unwell, then a rotation through the
+    kinds least recently asked.
+
+    Medication is never chosen here (D-158). Before, a dose due within the hour
+    was asked about from `care_medications.times` while `care_reminders` could
+    hold a reminder for the same dose, so one medicine could be asked about by
+    two paths. Now the check-in cycle makes one `medication` reminder per
+    scheduled time per local day (`care/personal.py::materialise_medication_reminders`,
+    unique per medicine and due time), and that reminder is the only question
+    about the dose. `medications` and `medication_events` are accepted so every
+    caller keeps working; they do not change the choice.
     """
     rng = rng or random.Random()
     weekday = now_local.isoweekday()
     today = now_local.date()
-
-    recorded_today = {
-        (str(e["medication_id"]), e["due_at"].astimezone(now_local.tzinfo).time().replace(second=0, microsecond=0))
-        for e in medication_events
-        if e["due_at"].astimezone(now_local.tzinfo).date() == today
-    }
-    for med in medications:
-        if not med.get("active", True):
-            continue
-        for t in med.get("times") or ():
-            if _minutes_from(now_local.time(), t) <= NEAR_MINUTES and \
-                    (str(med["id"]), t.replace(second=0, microsecond=0)) not in recorded_today:
-                return QuestionChoice("medication", "medication_due", subject=med["name"],
-                                      subject_id=str(med["id"]))
+    del medications, medication_events
 
     for r in routines:
         if not r.get("active", True) or r.get("kind") != "meal" or not r.get("time_of_day"):

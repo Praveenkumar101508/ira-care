@@ -15,6 +15,19 @@
                                 that right?" before a dose is recorded as taken.
                                 Hydration prompts come from a setting
                                 (`hydration_every_minutes`) in waking hours.
+    the medication schedule     ONE schedule (D-158, safety audit R6). Every pass
+                                of the check-in cycle makes one `medication`
+                                reminder per time on `care_medications.times` for
+                                the person's local day (`materialise_medication_
+                                reminders`; unique per medicine and due time, so a
+                                second pass or a carer's reminder for the same dose
+                                adds nothing). The question rotation no longer asks
+                                about doses itself. A dose whose reminder was never
+                                asked (worker down, quiet hours, watch offline) and
+                                that has no dose on the record is written down as
+                                `missed` by the system after the person's
+                                `medication_missed_after_minutes` (default 120), so
+                                the dashboard shows it (`mark_missed_never_asked`).
     what IRA remembers          the person (or representative) can read, change
                                 or clear each day's summary; an edit is marked.
     repeated worries            when the same worry comes back, IRA does not
@@ -32,7 +45,10 @@ import json
 import logging
 import re
 import uuid
+from dataclasses import dataclass
 from typing import Optional
+
+import asyncpg
 
 from core.identity.db_context import workspace_connection
 from core.identity.principal import Principal
@@ -144,12 +160,45 @@ _AT_WORDS = re.compile(r"\b(?:at|by)\s+(one|two|three|four|five|six|seven|eight|
 _PART = re.compile(r"\b(this evening|tonight|this afternoon|tomorrow morning|tomorrow|in the morning|after lunch|at lunch(?:time)?|at bedtime|later)\b", re.I)
 
 
+def _elapsed(now_local: dt.datetime, delta: dt.timedelta) -> dt.datetime:
+    """`now_local` plus real elapsed time, in the same zone. Adding to an aware local
+    datetime adds to the wall clock, which on a clock-change day is not elapsed time
+    ("in two hours" from 00:10 BST on the autumn change would ring three hours on)."""
+    if now_local.tzinfo is None:
+        return now_local + delta
+    return (now_local.astimezone(rules.UTC) + delta).astimezone(now_local.tzinfo)
+
+
+def _at(now_local: dt.datetime, hour: int, minute: int, *, days_ahead: int = 0, roll_if_passed: bool = True) -> dt.datetime:
+    """The wall-clock time `hour:minute` on today's date in the person's zone (or
+    `days_ahead` days on), rolled to the next day when it has already passed. By the
+    zone's rules (`checkins.wall_time`): a time in the spring gap is the first valid
+    instant; one in the autumn overlap is its first occurrence, not both."""
+    if now_local.tzinfo is None:
+        due = now_local.replace(hour=hour, minute=minute, second=0, microsecond=0) + dt.timedelta(days=days_ahead)
+        if roll_if_passed and due <= now_local:
+            due += dt.timedelta(days=1)
+        return due
+    tz = now_local.tzinfo
+    now_utc = now_local.astimezone(rules.UTC)
+    day = now_local.date() + dt.timedelta(days=days_ahead)
+    due = rules.wall_time(day, dt.time(hour, minute), tz)
+    if roll_if_passed and due <= now_utc:
+        due = rules.wall_time(day + dt.timedelta(days=1), dt.time(hour, minute), tz)
+    return due.astimezone(tz)
+
+
 def parse_reminder(text: str, now_local: dt.datetime) -> tuple[str, dt.datetime, str]:
     """What to remind, when (local time), and how the time was read.
 
     "ring Sravani at three" -> 15:00 today if that is still ahead (afternoon
     preferred for bare small numbers), else tomorrow; "in 20 minutes"; "this
     evening" (18:00); "tomorrow morning" (09:00); nothing said -> in an hour.
+
+    With an aware `now_local` (the person's zone) every time is placed by the
+    zone's own rules: "in N minutes" is elapsed time, a spoken time inside the
+    spring gap is the first valid instant and one inside the autumn overlap is
+    its first occurrence (safety audit R6). A naive clock keeps plain arithmetic.
     """
     what = (text or "").strip().rstrip(".!")
     due = None
@@ -159,7 +208,7 @@ def parse_reminder(text: str, now_local: dt.datetime) -> tuple[str, dt.datetime,
         n = m.group(1).lower()
         count = 0.5 if n.startswith("half") else 1 if n in ("a", "an") else int(n)
         minutes = count * (60 if m.group(2).lower().startswith(("h",)) else 1)
-        due = now_local + dt.timedelta(minutes=minutes)
+        due = _elapsed(now_local, dt.timedelta(minutes=minutes))
         how = f"in {minutes:g} minutes"
         what = (what[:m.start()] + what[m.end():]).strip()
     if due is None:
@@ -173,9 +222,7 @@ def parse_reminder(text: str, now_local: dt.datetime) -> tuple[str, dt.datetime,
                 hour += 12
             elif "am" not in suffix and hour <= 7:
                 hour += 12  # "at three" from an older person at home is the afternoon
-            due = now_local.replace(hour=hour % 24, minute=minute, second=0, microsecond=0)
-            if due <= now_local:
-                due += dt.timedelta(days=1)
+            due = _at(now_local, hour % 24, minute)
             how = f"at {due.strftime('%H:%M')}"
             what = (what[:m.start()] + what[m.end():]).strip()
     if due is None:
@@ -185,30 +232,80 @@ def parse_reminder(text: str, now_local: dt.datetime) -> tuple[str, dt.datetime,
             hour = {"this evening": 18, "tonight": 20, "this afternoon": 15, "tomorrow morning": 9, "tomorrow": 9,
                     "in the morning": 9, "after lunch": 14, "at lunch": 12, "at lunchtime": 12, "at bedtime": 21, "later": None}[part]
             if hour is None:
-                due = now_local + dt.timedelta(hours=2)
+                due = _elapsed(now_local, dt.timedelta(hours=2))
+            elif part.startswith("tomorrow"):
+                due = _at(now_local, hour, 0, days_ahead=1, roll_if_passed=False)
             else:
-                due = now_local.replace(hour=hour, minute=0, second=0, microsecond=0)
-                if part.startswith("tomorrow") or due <= now_local:
-                    due += dt.timedelta(days=1)
+                due = _at(now_local, hour, 0)
             how = part
             what = (what[:m.start()] + what[m.end():]).strip()
     if due is None:
-        due = now_local + dt.timedelta(hours=1)
+        due = _elapsed(now_local, dt.timedelta(hours=1))
     what = re.sub(r"\s+", " ", what).strip(" ,.")
     what = re.sub(r"^(to|about|that)\s+", "", what, flags=re.I) or "that"
     return what[:200], due, how
 
 
-async def create_reminder(principal: Principal, person_id: uuid.UUID, body: dict, *, source: str) -> Optional[dict]:
+#: An identical reminder (same person, kind, words and time) made again within this many seconds
+#: without an idempotency key is a repeat, not a second reminder.
+DUPLICATE_WINDOW_S = 60
+
+
+class DuplicateReminder(Exception):
+    """The same reminder already exists: a repeat of the request, or a dose the schedule already holds."""
+
+    def __init__(self, existing: dict, why: str):
+        super().__init__(why)
+        self.existing, self.why = existing, why
+
+
+async def create_reminder(principal: Principal, person_id: uuid.UUID, body: dict, *, source: str,
+                          idempotency_key: Optional[str] = None) -> Optional[tuple[dict, bool]]:
+    """Make a reminder. Returns (row, replayed): `replayed` is True when `idempotency_key`
+    was seen before from this account and the stored row is returned unchanged.
+
+    Without a key, an identical reminder (same person, kind, words and time) made again
+    within `DUPLICATE_WINDOW_S` raises DuplicateReminder, and so does a medication
+    reminder for a dose (medicine and due time) that already has a row: one dose, one
+    reminder, whichever path made it first (migration 130). None: no such person."""
+    key = (idempotency_key or "").strip() or None
     async with workspace_connection(principal) as conn:
         if not await conn.fetchval("SELECT 1 FROM care_people WHERE id = $1", person_id):
             return None
-        row = await conn.fetchrow(
-            "INSERT INTO care_reminders (person_id, kind, text, medication_id, due_at, source, created_by) "
-            "VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *",
-            person_id, body.get("kind", "reminder"), (body.get("text") or "")[:200], body.get("medication_id"),
-            body["due_at"], source, principal.user_id)
-        return _public(row)
+        if key:
+            row = await conn.fetchrow(
+                "SELECT * FROM care_reminders WHERE created_by = $1 AND idempotency_key = $2", principal.user_id, key)
+            if row is not None:
+                return _public(row), True
+        kind, text = body.get("kind", "reminder"), (body.get("text") or "")[:200]
+        due_at, medication_id = body["due_at"], body.get("medication_id")
+        if medication_id is not None:
+            held = await conn.fetchrow(
+                "SELECT * FROM care_reminders WHERE medication_id = $1 AND due_at = $2", medication_id, due_at)
+            if held is not None:
+                raise DuplicateReminder(_public(held), "This dose is already on the schedule; one dose has one reminder.")
+        if not key:
+            same = await conn.fetchrow(
+                "SELECT * FROM care_reminders WHERE person_id = $1 AND kind = $2 AND text = $3 AND due_at = $4 "
+                "AND created_at >= NOW() - make_interval(secs => $5) ORDER BY created_at DESC LIMIT 1",
+                person_id, kind, text, due_at, float(DUPLICATE_WINDOW_S))
+            if same is not None:
+                raise DuplicateReminder(_public(same), "The same reminder was made less than a minute ago; it is not made twice.")
+        try:
+            row = await conn.fetchrow(
+                "INSERT INTO care_reminders (person_id, kind, text, medication_id, due_at, source, created_by, idempotency_key) "
+                "VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *",
+                person_id, kind, text, medication_id, due_at, source, principal.user_id, key)
+        except asyncpg.UniqueViolationError:
+            # A race on the same key or the same dose: the first row wins, whoever made it.
+            row = await conn.fetchrow(
+                "SELECT * FROM care_reminders WHERE (created_by = $1 AND idempotency_key = $2) "
+                "OR (medication_id = $3 AND due_at = $4) ORDER BY created_at LIMIT 1",
+                principal.user_id, key, medication_id, due_at)
+            if row is not None and key and row["idempotency_key"] == key:
+                return _public(row), True
+            raise DuplicateReminder(_public(row) if row else {}, "This dose is already on the schedule; one dose has one reminder.")
+        return _public(row), False
 
 
 async def list_reminders(principal: Principal, person_id: uuid.UUID, *, limit: int = 100, open_only: bool = False) -> list[dict]:
@@ -282,9 +379,117 @@ def question_for(reminder: dict, name: str, medication_name: str = "") -> str:
     return f"{name}, you asked me to remind you: {reminder['text']}. Shall I tick that off, or remind you later?"
 
 
+# ── The medication schedule: one source, materialised ────────────────────────
+
+#: Default for `care_safety_settings.medication_missed_after_minutes` (migration 130): a medication
+#: reminder never asked whose time passed this long ago, with no dose on the record, is written
+#: down as missed. Two hours: well past the reminder's own second ask and the two-hour answer window.
+MISSED_AFTER_MINUTES_DEFAULT = 120
+
+
+async def materialise_medication_reminders(conn, person: dict, now: dt.datetime) -> int:
+    """One `medication` reminder per time on each active medicine's schedule, for the
+    person's local day (D-158). Idempotent: `(medication_id, due_at)` is unique
+    (migration 130), so a second pass, or a carer's reminder already made for that
+    dose, adds nothing. Each time is placed by the zone's rules (`checkins.wall_time`):
+    a time in the spring gap is the first valid instant, a time in the autumn overlap
+    is its first occurrence, so a dose due 01:30 is asked about once on both days. A
+    time before the medicine was put on the record (or last changed) is not scheduled:
+    a tablet added at three in the afternoon is from tomorrow, not a missed dose today.
+    Returns how many rows were made."""
+    local = rules.local_now(now, person["timezone"])
+    tz = local.tzinfo
+    meds = await conn.fetch(
+        "SELECT id, name, times, created_at, updated_at FROM care_medications WHERE person_id = $1 AND active", person["id"])
+    made = 0
+    for med in meds:
+        since = max(med["created_at"], med["updated_at"] or med["created_at"])
+        for t in med["times"] or ():
+            due_at = rules.wall_time(local.date(), t, tz)
+            # A record newer than `now` is a simulated or skewed clock, not a medicine added later today.
+            if since <= now and due_at < since:
+                continue
+            tag = await conn.execute(
+                """
+                INSERT INTO care_reminders (person_id, kind, text, medication_id, due_at, source)
+                VALUES ($1, 'medication', $2, $3, $4, 'schedule')
+                ON CONFLICT (medication_id, due_at) WHERE medication_id IS NOT NULL DO NOTHING
+                """, person["id"], (med["name"] or "")[:200], med["id"], due_at)
+            if tag.endswith(" 1"):
+                made += 1
+    if made:
+        logger.info("care medication schedule: %d dose reminder(s) materialised", made)
+    return made
+
+
+async def _settled_dose(conn, medication_id, due_at) -> Optional[dict]:
+    """The dose already on the record as taken or skipped (not 'due', 'unknown' or 'missed'), or None."""
+    row = await conn.fetchrow(
+        "SELECT * FROM care_medication_events WHERE medication_id = $1 AND due_at = $2 AND status IN ('taken', 'skipped')",
+        medication_id, due_at)
+    return dict(row) if row else None
+
+
+async def mark_missed_never_asked(conn, person: dict, settings: Optional[dict], now: dt.datetime) -> int:
+    """A medication reminder still pending, never asked, whose time passed more than
+    `medication_missed_after_minutes` ago: the worker was down, it fell in quiet hours,
+    or the watch was away. With no dose on the record it is marked missed and a
+    `care_medication_events` row is written (status 'missed', source 'system',
+    confirmed_via 'none') so the dashboard and the reports show the gap. A dose someone
+    did record in the meantime closes the reminder instead (confirmed or skipped) and
+    writes nothing. Idempotent: a reminder is marked once. Returns how many were marked missed."""
+    minutes = int((settings or {}).get("medication_missed_after_minutes") or MISSED_AFTER_MINUTES_DEFAULT)
+    cutoff = now - dt.timedelta(minutes=minutes)
+    rows = await conn.fetch(
+        "SELECT * FROM care_reminders WHERE person_id = $1 AND kind = 'medication' AND medication_id IS NOT NULL "
+        "AND status = 'pending' AND asked_count = 0 AND due_at <= $2 ORDER BY due_at", person["id"], cutoff)
+    missed = 0
+    for r in rows:
+        settled = await _settled_dose(conn, r["medication_id"], r["due_at"])
+        if settled is not None:
+            await conn.execute(
+                "UPDATE care_reminders SET status = $2, done_at = $3, updated_at = NOW() WHERE id = $1 AND status = 'pending'",
+                r["id"], "confirmed" if settled["status"] == "taken" else "skipped", now)
+            continue
+        tag = await conn.execute(
+            "UPDATE care_reminders SET status = 'missed', done_at = $2, updated_at = NOW() WHERE id = $1 AND status = 'pending'",
+            r["id"], now)
+        if not tag.endswith(" 1"):
+            continue
+        await conn.execute(
+            """
+            INSERT INTO care_medication_events (medication_id, person_id, due_at, status, confirmed_via, source)
+            VALUES ($1, $2, $3, 'missed', 'none', 'system')
+            ON CONFLICT (medication_id, due_at) DO NOTHING
+            """, r["medication_id"], r["person_id"], r["due_at"])
+        missed += 1
+        logger.info("care medication schedule: reminder %s never asked; dose written down as missed", r["id"])
+    return missed
+
+
+@dataclass
+class ScheduleOutcome:
+    materialised: int = 0
+    missed_never_asked: int = 0
+    asked: int = 0
+
+
+async def run_schedule(conn, person: dict, settings: Optional[dict], now: dt.datetime) -> ScheduleOutcome:
+    """One pass of the reminder schedule for a person, in order: the day's doses are
+    materialised, those too old to ask are written down as missed, and what is due is
+    turned into the watch's questions."""
+    out = ScheduleOutcome()
+    out.materialised = await materialise_medication_reminders(conn, person, now)
+    out.missed_never_asked = await mark_missed_never_asked(conn, person, settings, now)
+    out.asked = await due_to_checkins(conn, person, settings, now)
+    return out
+
+
 async def due_to_checkins(conn, person: dict, settings: dict, now: dt.datetime) -> int:
     """Turn due reminders into check-ins the watch will ask, and plant the next
-    hydration prompt when the setting is on. Returns how many were asked."""
+    hydration prompt when the setting is on. Returns how many were asked. A
+    medication reminder whose dose is already on the record (family or a carer
+    wrote it down first) is closed, not asked: a dose recorded is not asked about again."""
     asked = 0
     name = person.get("preferred_name") or person["display_name"]
     local = rules.local_now(now, person["timezone"])
@@ -310,6 +515,13 @@ async def due_to_checkins(conn, person: dict, settings: dict, now: dt.datetime) 
         "ORDER BY r.due_at", person["id"], now)
     for r in due:
         reminder = dict(r)
+        if reminder["kind"] == "medication" and reminder.get("medication_id") and reminder["status"] == "pending":
+            settled = await _settled_dose(conn, reminder["medication_id"], reminder["due_at"])
+            if settled is not None:
+                await conn.execute(
+                    "UPDATE care_reminders SET status = $2, done_at = $3, updated_at = NOW() WHERE id = $1",
+                    reminder["id"], "confirmed" if settled["status"] == "taken" else "skipped", now)
+                continue
         await _ask(conn, reminder, name, now)
         asked += 1
     return asked
@@ -320,11 +532,15 @@ async def _ask(conn, reminder: dict, name: str, now: dt.datetime) -> None:
     text = question_for(reminder, name, reminder.get("medication_name") or "")
     # A reminder is asked instead of, not as well as, a scheduled question due at the same time.
     await conn.execute(
-        "UPDATE care_checkins SET scheduled_at = scheduled_at + interval '10 minutes' WHERE person_id = $1 AND status = 'scheduled' "
+        "UPDATE care_checkins SET scheduled_at = $2 + interval '10 minutes' WHERE person_id = $1 AND status = 'scheduled' "
         "AND reminder_id IS NULL AND scheduled_at <= $2", reminder["person_id"], now)
+    # A medication reminder's check-in names the one medicine and the one dose it asks about
+    # (migration 112's binding), the same as the question path did, for every reader of the row.
+    med_id = reminder.get("medication_id") if kind == "medication" else None
     checkin_id = await conn.fetchval(
-        "INSERT INTO care_checkins (person_id, scheduled_at, status, question_kind, question_text, reminder_id) "
-        "VALUES ($1, $2, 'scheduled', $3, $4, $5) RETURNING id", reminder["person_id"], now, kind, text, reminder["id"])
+        "INSERT INTO care_checkins (person_id, scheduled_at, status, question_kind, question_text, reminder_id, medication_id, dose_due_at) "
+        "VALUES ($1, $2, 'scheduled', $3, $4, $5, $6, $7) RETURNING id", reminder["person_id"], now, kind, text, reminder["id"],
+        med_id, reminder["due_at"] if med_id else None)
     await conn.execute(
         "UPDATE care_reminders SET status = CASE WHEN status = 'confirming' THEN 'confirming' ELSE 'asked' END, "
         "asked_count = asked_count + 1, updated_at = NOW() WHERE id = $1", reminder["id"])
@@ -506,7 +722,9 @@ def role_for(principal: Principal, members: list[dict]) -> str:
     return "admin"
 
 
-__all__ = ["PACES", "PROMPTING_LEVELS", "REMINDER_KINDS", "REMINDER_STATUSES", "SNOOZE_MINUTES", "get_profile", "put_profile",
+__all__ = ["PACES", "PROMPTING_LEVELS", "REMINDER_KINDS", "REMINDER_STATUSES", "SNOOZE_MINUTES", "DUPLICATE_WINDOW_S",
+           "MISSED_AFTER_MINUTES_DEFAULT", "DuplicateReminder", "ScheduleOutcome", "get_profile", "put_profile",
            "watch_profile", "parse_reminder", "create_reminder", "list_reminders", "act_on_reminder", "question_for",
+           "materialise_medication_reminders", "mark_missed_never_asked", "run_schedule",
            "due_to_checkins", "read_reminder_answer", "apply_answer", "missed", "confirmation_line", "edit_memory",
            "forget_day", "concern_details", "role_for", "topics_consented"]

@@ -258,10 +258,14 @@ async def _steps_4_to_22(client, watch, net, fam, pid, h, device, jp, daughter, 
     client.act_as(fam, "founder", "workspace_admin")
     r = await client.post(f"{C}/people/{pid}/routines", json={"name": "Morning walk", "kind": "activity", "time_of_day": "10:00"})
     assert r.status_code == 201, r.text
-    r = await client.post(f"{C}/people/{pid}/medications", json={"name": "Blue tablet", "dose": "1", "times": ["08:00"]})
+    later = now + dt.timedelta(hours=3)
+    # The tablet is due three hours from now (Edith's zone is UTC), never during this test: since D-158 a dose that
+    # falls due is asked by its own reminder first, and step 5 is about the ordinary question IRA composes. Step 7
+    # asks about the tablet through a carer's reminder, as before. Past midnight the dose is simply tomorrow's.
+    med_time = later.strftime("%H:%M") if later.date() == now.date() else "23:59"
+    r = await client.post(f"{C}/people/{pid}/medications", json={"name": "Blue tablet", "dose": "1", "times": [med_time]})
     assert r.status_code == 201, r.text
     med = r.json()
-    later = now + dt.timedelta(hours=3)
     r = await client.post(f"{C}/people/{pid}/visits", json={
         "planned_start": later.isoformat(), "planned_end": (later + dt.timedelta(hours=1)).isoformat(),
         "carer_member_id": carer["id"], "purpose": "Lunch visit", "tasks": ["Lunch", "Medication"]})

@@ -193,6 +193,10 @@ class SafetySettings(BaseModel):
     visit_late_minutes: int = Field(15, ge=5, le=120)
     # Hydration prompts every N minutes in waking hours; 0 turns them off.
     hydration_every_minutes: int = Field(0, ge=0, le=360)
+    # A medication reminder never asked (worker down, quiet hours, watch away) whose time passed
+    # this long ago, with no dose on the record, is written down as missed by the system so the
+    # dashboard shows it (migration 130, safety audit R6). 30 minutes to 12 hours; default two hours.
+    medication_missed_after_minutes: int = Field(120, ge=30, le=720)
 
 
     @field_validator("night_inactivity_alert_minutes")
