@@ -1,7 +1,7 @@
 {
   "phase": "3B batch 0/1",
   "schema_version": 1,
-  "table_count": 164,
+  "table_count": 165,
   "tables": {
     "access_audit_log": {
       "access": {
@@ -3796,6 +3796,84 @@
         "support_access": "via admin_access_grants only; time-limited, audited, never implicit",
         "update": "DENIED (no UPDATE policy)"
       }
+    },
+    "care_two_step_state": {
+      "access": {
+        "background_worker_call_sites": [],
+        "delete_call_sites": [
+          "supracloud-jarvis/ira/core/privacy/erasure.py"
+        ],
+        "non_test_code_files": 2,
+        "read_call_sites": [
+          "supracloud-jarvis/ira/care/twostep.py"
+        ],
+        "referenced_in_code": true,
+        "write_call_sites": [
+          "supracloud-jarvis/ira/care/twostep.py"
+        ]
+      },
+      "cache_key_pattern": "ira:{env}:user:{user_id}:care_two_step_state:{key}",
+      "classification": "USER_PRIVATE",
+      "current": {
+        "column_count": 3,
+        "has_tenant_id": true,
+        "has_user_id": true,
+        "has_workspace_id": false,
+        "policy_count": 3,
+        "rls_enabled": true,
+        "rls_forced": true
+      },
+      "data_kind": {
+        "audit_data": false,
+        "authentication_data": true,
+        "biometric_data": false,
+        "customer_data": true,
+        "financial_data": false
+      },
+      "deletion": {
+        "hard_delete": "immediate on user deletion (the account step of erasure, core/privacy/erasure.py) and ON DELETE CASCADE from users and tenants",
+        "legal_hold": "n/a",
+        "membership_removal": "revoke access; the row is kept so a member who returns keeps the same grace",
+        "tenant_deletion": "HARD DELETE by ON DELETE CASCADE from tenants",
+        "user_deletion": "HARD DELETE",
+        "workspace_deletion": "unaffected"
+      },
+      "encryption": {
+        "required": false,
+        "specification": "not required: one timestamp, no secret. The second factor itself is in totp_secrets."
+      },
+      "justification": "When an account in a role that must use two-step sign-in (care managers and deployment administrators by default, IRA_CARE_TWO_STEP_ROLES) first used the care routes without a second factor (132, D-159). The grace period is counted from it; after the grace every care route refuses until the account enrols. One row per tenant and account, written once, never updated. USER_PRIVATE like totp_secrets: a tenant administrator must not read when a colleague's grace started; TENANT_SCOPED because the requirement belongs to a membership.",
+      "migration": {
+        "done_by": "132_care_two_step_and_access_log_chain.sql",
+        "requires_migration": false,
+        "requires_tenant_id": false,
+        "requires_user_ownership_conversion": false,
+        "requires_workspace_id": false,
+        "target_columns": {}
+      },
+      "object_storage_prefix": "user/{user_id}/private/care_two_step_state/",
+      "retention": "life of the user account",
+      "rls": {
+        "already_satisfied": true,
+        "application_role_bypassrls": false,
+        "background_worker": "never reads it: the rule is applied on requests only",
+        "delete": "tenant_id = current_setting('app.tenant_id', true)::uuid AND user_id = current_setting('app.user_id', true)::uuid",
+        "force": true,
+        "insert": "tenant_id = current_setting('app.tenant_id', true)::uuid AND user_id = current_setting('app.user_id', true)::uuid",
+        "required": true,
+        "select": "tenant_id = current_setting('app.tenant_id', true)::uuid AND user_id = current_setting('app.user_id', true)::uuid",
+        "session_context": [
+          "app.tenant_id",
+          "app.user_id"
+        ],
+        "support_access": "via admin_access_grants only; time-limited, audited, never implicit",
+        "update": "no UPDATE policy and no UPDATE grant: the row is written once"
+      },
+      "scopes": [
+        "USER_PRIVATE",
+        "TENANT_SCOPED"
+      ],
+      "scopes_note": "As totp_secrets: USER_PRIVATE is the access rule, TENANT_SCOPED the ownership rule, ANDed inside each per-command policy, never two permissive policies."
     },
     "care_user_preferences": {
       "access": {

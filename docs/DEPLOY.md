@@ -22,6 +22,13 @@ step is reversible. Ready to host is not hosted: this has been built and checked
 - Data stays on the machine: PostgreSQL, Redis, the ledger journal and the backups are
   Docker volumes on its disk. Choosing a UK region keeps the data in the UK; nothing in the
   stack sends it elsewhere unless you configure an SMS, mail or payment provider.
+- **Encryption at rest is a precondition, not a default.** The stack does not encrypt the
+  database or the Redis volume itself: access notes are sealed per row and the backups are
+  encrypted, the rest is plain on the disk. Before the deployment holds real people's data,
+  turn on the provider's disk or volume encryption for the machine (every UK region of the
+  usual providers offers it), or put the Docker data directory on an encrypted volume (LUKS).
+  Record which you chose in your deployment notes; `docs/compliance/DTAC_ANSWERS.md` says
+  this is the operator's choice, and a pilot without it should not start (safety audit R34).
 
 ### With a GPU
 
@@ -69,6 +76,7 @@ cp .env.example .env
 | `POSTGRES_SUPERUSER_PASSWORD` | The database's own superuser, used by the first-run role script and the backup job. | `python3 -c "import secrets;print(secrets.token_urlsafe(32))"` |
 | `IRA_APP_PASSWORD` | The runtime roles `ira_app` and `ira_worker`; everything they read is under row-level security. | as above |
 | `IRA_MIGRATOR_PASSWORD` | `ira_migrator`, which applies the migration chain. | as above |
+| `REDIS_PASSWORD` | Redis asks for it (`requirepass`); the care server and worker send it. Redis holds sign-in lockout counters, rate limits and live state, so it is not left open on the compose network. | as above |
 | `IRA_MIGRATE_ON_START` | The migration tool refuses a staging or production database unless the person running it is authorised. `true` says that person is you, the operator, and the server applies the chain each time it starts; `false` leaves the database alone and you run `docker compose run --rm api migrate` when you choose. | `true` |
 | `IRA_SECRET_KEY` | Signs sessions and tokens. Changing it signs everyone out. | as above |
 | `IRA_ADMIN_PASSWORD` | The private edition's owner account. Required by the settings even in the cloud edition; not used for care sign-in. | as above |

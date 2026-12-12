@@ -65,6 +65,10 @@ TOKEN_EXPIRED = ErrorCode("token_expired", 401, "The session has expired. Sign i
 TOKEN_REVOKED = ErrorCode("token_revoked", 401, "The session is no longer valid.")
 PERMISSION_DENIED = ErrorCode("permission_denied", 403, "This action is not permitted.")
 STEP_UP_REQUIRED = ErrorCode("step_up_required", 403, "This action requires re-authentication.")
+TWO_STEP_REQUIRED = ErrorCode(
+    "two_step_required", 403,
+    "Two-step sign-in must be set up for this account before it can be used. "
+    "Set it up, then sign in again with the code from your authenticator app.")
 NOT_FOUND = ErrorCode("not_found", 404, "The requested resource does not exist.")
 CONFLICT = ErrorCode("conflict", 409, "The request conflicts with the current state.")
 QUIET_HOURS = ErrorCode(
@@ -145,6 +149,28 @@ def error_response(code: ErrorCode, **safe_details: Any) -> dict[str, Any]:
 
 
 # ── Handlers ─────────────────────────────────────────────────────────────────
+
+def install_ira_error_handler(app) -> None:
+    """The `IRAError` handler of `install_error_handlers` on its own, for a server whose other
+    routes keep FastAPI's own `{"detail": ...}` shape. The care server (care/server.py, D-159) takes
+    this one: its watch and phone clients, and the tests that pin them, read `detail` from the
+    HTTPExceptions its routes raise, while an IRAError (quiet hours, two_step_required) used to
+    reach them as a bare 500 because no handler was installed at all."""
+    from fastapi import Request
+    from fastapi.responses import JSONResponse
+
+    @app.exception_handler(IRAError)
+    async def _ira_error(request: Request, exc: IRAError):  # noqa: ARG001
+        logger.warning("handled error", extra={"error_code": exc.error.code, "status": exc.status_code})
+        body = exc.to_response()
+        rid = body.get("request_id") or getattr(request.state, "request_id", "") or get_request_id()
+        if rid:
+            body["request_id"] = rid
+        response = JSONResponse(status_code=exc.status_code, content=body)
+        if rid:
+            response.headers["X-Request-ID"] = rid
+        return response
+
 
 def install_error_handlers(app) -> None:
     """Attach handlers producing the contract above.

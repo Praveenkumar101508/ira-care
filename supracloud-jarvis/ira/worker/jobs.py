@@ -45,6 +45,8 @@ KNOWN_JOBS: frozenset[str] = frozenset({
     # stop, alert messages are not getting out or the API's error rate is high
     # (care/ops.py, safety audit R44, D-154). Every minute.
     "care_watchdog",
+    # The daily verification of the IRA CARE access log's hash chain (care/audit.py, R39, D-159).
+    "care_access_log_verify",
 })
 
 #: What runs when ``IRA_WORKER_JOBS`` is unset. None of these calls a model.

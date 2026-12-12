@@ -33,10 +33,11 @@ CARE_JOBS: frozenset[str] = frozenset({
     "care_retention",           # retention purge, daily 03:20 UTC (care/retention.py)
     "care_model_warm",          # keeps the conversation model loaded, every 10 min (care/conversation.py)
     "care_watchdog",            # is the monitoring itself alive? pages on call, every minute (care/ops.py)
+    "care_access_log_verify",   # the access log's hash chain still verifies, daily 04:10 UTC (care/audit.py, D-159)
     "token_version_retention",  # erased accounts' logout counters, after 7 days (migration 096)
 })
 DEFAULT_JOBS: frozenset[str] = frozenset({"care_checkins", "care_monitoring", "care_reports", "care_retention",
-                                          "care_watchdog"})
+                                          "care_watchdog", "care_access_log_verify"})
 
 
 def enabled_jobs(value: str | None = None) -> frozenset[str]:
@@ -89,6 +90,11 @@ async def _care_retention() -> None:
     await _guarded("care retention", run_once)
 
 
+async def _care_access_log_verify() -> None:
+    from care.audit import verify_all_once
+    await _guarded("care access log verify", verify_all_once)
+
+
 async def _care_watchdog() -> None:
     from care.ops import watchdog_once
     await _guarded("care watchdog", watchdog_once)
@@ -120,6 +126,7 @@ SCHEDULE = {
     "care_watchdog": (_care_watchdog, {"trigger": "interval", "seconds": 60}),
     "care_reports": (_care_reports, {"trigger": "cron", "minute": 5}),
     "care_retention": (_care_retention, {"trigger": "cron", "hour": 3, "minute": 20}),
+    "care_access_log_verify": (_care_access_log_verify, {"trigger": "cron", "hour": 4, "minute": 10}),
     "token_version_retention": (_token_version_retention, {"trigger": "cron", "hour": 3, "minute": 15}),
 }
 
