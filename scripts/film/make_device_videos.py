@@ -90,6 +90,46 @@ def captions_ass(meta: dict, w: int, h: int, offset: float, end: float) -> str:
     return head + "\n".join(lines) + "\n"
 
 
+#: A stretch with no caption and no spoken line longer than this is shortened to KEEP_AFTER + LEAD.
+IDLE_S, KEEP_AFTER_S, LEAD_S = 16.0, 10.0, 2.5
+
+
+def keep_segments(meta: dict, length: float) -> list[tuple[float, float]]:
+    """The parts of the recording to keep: everything, minus the middle of each idle stretch (the
+    watch waits on timers between flows). Each event keeps KEEP_AFTER_S after it and LEAD_S before
+    the next; the recording's own start and end are kept whole."""
+    times = sorted({0.0, length} | {m["t"] for m in meta.get("marks", []) if m.get("what") == "caption"} | {s["t"] for s in meta.get("said", [])})
+    segs: list[tuple[float, float]] = []
+    start = 0.0
+    for a, b in zip(times, times[1:]):
+        if b - a > IDLE_S:
+            segs.append((start, a + KEEP_AFTER_S))
+            start = b - LEAD_S
+    segs.append((start, length))
+    return [(a, b) for a, b in segs if b - a > 0.2]
+
+
+def remap(t: float, segs: list[tuple[float, float]]) -> float:
+    """A time in the recording, as a time in the trimmed body."""
+    out = 0.0
+    for a, b in segs:
+        if t <= a:
+            return out
+        if t <= b:
+            return out + (t - a)
+        out += b - a
+    return out
+
+
+def trimmed(meta: dict, segs: list[tuple[float, float]]) -> dict:
+    m = json.loads(json.dumps(meta))
+    for x in m.get("marks", []):
+        x["t"] = remap(x["t"], segs)
+    for x in m.get("said", []):
+        x["t"] = remap(x["t"], segs)
+    return m
+
+
 def card(path: Path, w: int, h: int, seconds: float, title: str, words: str, small: bool = False) -> None:
     """A still card: paper background, the title in ink, the words in grey; coral rule between."""
     tsize = int(h * (0.05 if w >= h else 0.045))
@@ -117,9 +157,15 @@ def make(device: str) -> Path | None:
     w, h = even(meta["size"]["width"]), even(meta["size"]["height"])
     title_s, close_s = 3.5, 6.0
     length = dur(webm)
-    # The recording, scaled to even dimensions, constant frame rate.
+    # The recording, idle stretches shortened, scaled to even dimensions, constant frame rate.
+    segs = keep_segments(meta, length)
+    meta = trimmed(meta, segs)
+    select = "+".join(f"between(t,{a:.2f},{b:.2f})" for a, b in segs)
     body = WORK / f"{device}_body.mp4"
-    run("-i", str(webm), "-vf", f"scale={w}:{h}:flags=lanczos,fps={FPS},format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", "20", str(body))
+    run("-i", str(webm), "-vf", f"select='{select}',setpts=N/FRAME_RATE/TB,scale={w}:{h}:flags=lanczos,fps={FPS},format=yuv420p", "-r", str(FPS),
+        "-c:v", "libx264", "-preset", "medium", "-crf", "20", str(body))
+    length = dur(body)
+    print(f"{device}: {len(segs)} kept segments, {sum(b - a for a, b in segs):.0f} s of {dur(webm):.0f} s", file=sys.stderr)
     title, closing = WORK / f"{device}_title.mp4", WORK / f"{device}_closing.mp4"
     card(title, w, h, title_s, *TITLES[device])
     card(closing, w, h, close_s, *CLOSING, small=True)
