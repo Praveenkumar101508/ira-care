@@ -668,6 +668,8 @@ function SettingsForm({ settings, manage, onSave }: { settings: SafetySettings; 
           <label><input type="checkbox" checked={s.fall_detection_enabled} disabled={!manage} onChange={(e) => setS({ ...s, fall_detection_enabled: e.target.checked })} /> on for this person</label>
           {' '}· countdown (s) {num('fall_countdown_s')}
         </td></tr>
+        <tr><td>After &quot;I&apos;m OK&quot; to a fall: ask again after (min)</td><td>{num('fall_follow_up_minutes')}<span className="muted"> · the circle is told once; no answer to the follow-up is an SOS</span></td></tr>
+        <tr><td>No movement for too long: alert after (min) by day / at night (0 = off)</td><td>{num('inactivity_alert_minutes')} / {num('night_inactivity_alert_minutes')}<span className="muted"> · while the watch is on the wrist and in touch; the count starts when quiet hours end</span></td></tr>
         <tr><td>Fall thresholds: impact (g) / still for (s) / movement above (g)</td><td>{num('fall_impact_g')} / {num('fall_still_seconds')} / {num('fall_still_threshold_g')}<span className="muted"> · settings, not medical claims; accuracy on real devices is unmeasured</span></td></tr>
         <tr><td>A planned visit counts as late with no arrival after (min)</td><td>{num('visit_late_minutes')}<span className="muted"> · a notice to the coordinator and an extra check-in; missed at the window&apos;s end is an alert</span></td></tr>
         <tr><td>Hydration prompt every (min; 0 = off)</td><td>{num('hydration_every_minutes')}<span className="muted"> · in waking hours, as a reminder the watch asks</span></td></tr>

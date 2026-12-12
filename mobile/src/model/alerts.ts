@@ -22,6 +22,9 @@ export const ALERT_WORDS: Record<string, string> = {
   low_battery_warning: 'Watch battery getting low',
   connectivity_failure: 'Watch has no network or no SIM',
   fleet_offline: 'Several watches offline at once',
+  fall_answered_ok: 'Possible fall; said they were OK. Check on them later',
+  inactivity: 'No movement for too long',
+  watch_knock: 'Watch knocked while off the wrist; may be damaged',
 };
 
 export function alertTitle(alert: Alert): string {

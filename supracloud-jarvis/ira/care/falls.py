@@ -25,6 +25,24 @@ detection:
 Events without an incident id (a watch from before D-092) attach and resolve as before, except
 that a second start is attached rather than refused.
 
+"I'm OK" is not the end of it (safety audit R23, D-155). In the same transaction that resolves
+the asking alert:
+
+  * the circle is told once, as a `fall_answered_ok` notice: "{name}'s watch detected a possible
+    fall at HH:MM; {name} answered that they are OK. Please check on them later." (one notice per
+    fall; an earlier one still open does not swallow it);
+  * a safety check-in ("Are you still OK after your fall earlier?") is scheduled
+    `fall_follow_up_minutes` later (default 10, 1 to 120). When it falls due, an `asking` alert of
+    kind `suspected_fall` (details.source = 'fall_follow_up') is opened with the server's own
+    deadline (`ask_first_wait_s`), by the watch collecting the question or by the monitoring pass
+    if the watch never does. The answer goes down the ordinary ask-first path (care/askfirst.py):
+    OK resolves it, an unclear answer keeps the deadline, Help or silence opens the SOS. The fall
+    alert's details record `follow_up_checkin_id`, `follow_up_due_at` and `told_circle_alert_id`.
+
+A hard knock while the watch is OFF the wrist (safety audit R12, D-155) is never a fall: the
+watch reports it (`POST /devices/me/impact-off-wrist`) and the circle gets a `watch_knock` notice
+that the watch may be damaged. Knocks while the notice is open are recorded on it.
+
 None of the thresholds here is a medical claim; they are the carer's settings.
 """
 from __future__ import annotations
@@ -37,11 +55,24 @@ from core.identity.db_context import workspace_connection
 from core.identity.principal import Principal
 
 from . import askfirst, location
-from .monitoring import SOS, Observation
+from . import checkins as rules
+from .monitoring import NOTICE, SOS, Observation
 
 #: Seconds the server waits beyond the watch's countdown before opening the SOS itself.
 SERVER_GRACE_S = 10
 KIND = "suspected_fall"
+#: The notice told to the circle when the person answered "I'm OK" to a fall (D-155).
+ANSWERED_OK_KIND = "fall_answered_ok"
+#: The notice when the watch took a hard knock while off the wrist (D-155). Never a fall.
+KNOCK_KIND = "watch_knock"
+#: `details.source` of the asking alert that carries the follow-up question.
+FOLLOW_UP_SOURCE = "fall_follow_up"
+FOLLOW_UP_QUESTION = "{name}. Are you still OK after your fall earlier? Tap I'm OK, or say help."
+ANSWERED_OK_SUMMARY = ("{name}'s watch detected a possible fall at {time}; {name} answered that they are OK. "
+                       "Please check on them later.")
+FOLLOW_UP_SUMMARY = ("The follow-up question after the fall at {time} ({name} said they were OK then): "
+                     "{name} is being asked whether they are still OK.")
+KNOCK_SUMMARY = "{name}'s watch took a hard knock while it was off the wrist; it may be damaged. Please check it."
 
 
 class FallDetectionOff(RuntimeError):
@@ -185,12 +216,153 @@ async def answered_ok(principal: Principal, device: dict, now: Optional[dt.datet
                                json.dumps(details, default=str))
             raise StaleAnswer("A later detection is attached to this fall alert; it is still asking.")
         details["outcome"] = "answered_ok"
+        if details.get("source") != FOLLOW_UP_SOURCE:
+            # Not silent (R23, D-155): the circle is told once and a follow-up question is scheduled.
+            # An OK to the follow-up question itself ends the matter: no follow-up to a follow-up.
+            details.update(await _after_ok(conn, device, alert, details, now))
         row = await conn.fetchrow(
             "UPDATE care_alerts SET status = 'resolved', resolved_at = $2, next_action_at = NULL, resolution = $3, "
             "details = $4::jsonb WHERE id = $1 AND status = 'asking' RETURNING *",
             alert["id"], now, "The person answered the fall check: OK.", json.dumps(details, default=str))
         if row is None:
             return None
+        out = dict(row)
+        out["details"] = details
+        return out
+
+
+def _name(person) -> str:
+    return person["preferred_name"] or person["display_name"]
+
+
+def _local_time(at: dt.datetime, person) -> str:
+    return rules.local_now(at, person["timezone"]).strftime("%H:%M")
+
+
+async def _after_ok(conn, device: dict, alert, details: dict, now: dt.datetime) -> dict:
+    """The notice to the circle and the scheduled follow-up check-in; what to record on the fall alert."""
+    person = await conn.fetchrow("SELECT * FROM care_people WHERE id = $1", device["person_id"])
+    settings = await conn.fetchrow("SELECT * FROM care_safety_settings WHERE person_id = $1", device["person_id"])
+    if person is None:
+        return {}
+    name = _name(person)
+    fell_at = alert["opened_at"]
+    minutes = int((settings["fall_follow_up_minutes"] if settings is not None else None) or 10)
+    due = now + dt.timedelta(minutes=minutes)
+    checkin_id = await conn.fetchval(
+        "INSERT INTO care_checkins (person_id, scheduled_at, status, question_kind, question_text) "
+        "VALUES ($1, $2, 'scheduled', 'safety', $3) RETURNING id",
+        person["id"], due, FOLLOW_UP_QUESTION.format(name=name))
+    notice = {"summary": ANSWERED_OK_SUMMARY.format(name=name, time=_local_time(fell_at, person)),
+              "fall_alert_id": str(alert["id"]), "fell_at": fell_at.isoformat(), "device_id": str(device["id"]),
+              "follow_up_checkin_id": str(checkin_id), "follow_up_due_at": due.isoformat()}
+    notice_id = await conn.fetchval(
+        "INSERT INTO care_alerts (person_id, kind, severity, status, details, opened_at, next_action_at) "
+        "VALUES ($1, $2, $3, 'open', $4::jsonb, $5, $5) RETURNING id",
+        person["id"], ANSWERED_OK_KIND, NOTICE, json.dumps(notice), now)
+    return {"follow_up_checkin_id": str(checkin_id), "follow_up_due_at": due.isoformat(),
+            "told_circle_alert_id": str(notice_id)}
+
+
+_FOLLOW_UP_DUE_SQL = """
+    SELECT c.*, a.id AS fall_alert_id, a.opened_at AS fell_at, a.details->>'device_id' AS device_id
+      FROM care_checkins c
+      JOIN care_alerts a ON a.person_id = c.person_id AND a.kind = 'suspected_fall'
+                        AND a.details->>'follow_up_checkin_id' = c.id::text
+     WHERE c.person_id = $1 AND c.question_kind = 'safety' AND c.status IN ('scheduled', 'asked', 'repeated')
+       AND c.scheduled_at <= $2 AND ($3::uuid IS NULL OR c.id = $3)
+       AND NOT EXISTS (SELECT 1 FROM care_alerts b WHERE b.checkin_id = c.id)
+     ORDER BY c.scheduled_at
+"""
+
+
+async def _open_follow_up(conn, person: dict, settings: dict, row, now: dt.datetime) -> Optional[dict]:
+    """The asking alert for one due follow-up check-in. None when a newer fall alert is already
+    unresolved for the person: that alert is live and asking or escalating, so the follow-up
+    question is superseded and its check-in is cancelled on the record."""
+    held = await unresolved_alert(conn, person["id"])
+    if held is not None:
+        await conn.execute(
+            "UPDATE care_checkins SET status = 'cancelled', answer_summary = $2 WHERE id = $1 AND status = 'scheduled'",
+            row["id"], "Superseded: a newer fall alert is being dealt with.")
+        return None
+    name = _name(person)
+    wait = int(settings.get("ask_first_wait_s") or 60)
+    details = {"summary": FOLLOW_UP_SUMMARY.format(name=name, time=_local_time(row["fell_at"], person)),
+               "source": FOLLOW_UP_SOURCE, "follow_up_of": str(row["fall_alert_id"]), "fell_at": row["fell_at"].isoformat(),
+               "device_id": row["device_id"], "ask_first": True, "ask_first_wait_s": wait}
+    alert = await conn.fetchrow(
+        "INSERT INTO care_alerts (person_id, checkin_id, kind, severity, status, details, opened_at, next_action_at) "
+        "VALUES ($1, $2, $3, $4, 'asking', $5::jsonb, $6, $7) RETURNING *",
+        person["id"], row["id"], KIND, SOS, json.dumps(details), now, now + dt.timedelta(seconds=wait))
+    out = dict(alert)
+    out["details"] = details
+    return out
+
+
+async def open_due_follow_ups(conn, person: dict, settings: dict, now: dt.datetime) -> list[dict]:
+    """Every fall follow-up check-in of this person that is due and has no alert yet gets its asking
+    alert, deadline `ask_first_wait_s` from now (the monitoring pass, for a watch that never
+    collects the question; care/escalation.evaluate_person). The deadline is the server's: silence
+    opens the SOS through care/askfirst.promote_overdue."""
+    await lock_person(conn, person["id"])
+    out = []
+    for row in await conn.fetch(_FOLLOW_UP_DUE_SQL, person["id"], now, None):
+        alert = await _open_follow_up(conn, person, settings, row, now)
+        if alert is not None:
+            out.append(alert)
+    return out
+
+
+async def ensure_follow_up_alert(conn, person: dict, settings: dict, checkin: dict, now: dt.datetime) -> Optional[dict]:
+    """The watch is collecting a safety check-in: if it is a fall follow-up without an alert yet,
+    open the asking alert now, so the deadline runs from the moment the question is asked and an
+    answer finds the alert it belongs to (care/checkin_cycle.due_checkin)."""
+    if checkin.get("question_kind") != "safety":
+        return None
+    await lock_person(conn, person["id"])
+    for row in await conn.fetch(_FOLLOW_UP_DUE_SQL, person["id"], now, checkin["id"]):
+        return await _open_follow_up(conn, person, settings, row, now)
+    return None
+
+
+async def impact_off_wrist(principal: Principal, device: dict, body: dict) -> Optional[dict]:
+    """A hard knock while the watch was off the wrist (R12, D-155): a `watch_knock` notice that the
+    watch may be damaged, told to the circle once. A knock while that notice is still open is
+    recorded on it (`attached: true`). Never a fall alert, whatever the peak. None when the
+    person is unknown."""
+    now = _now()
+    recorded = body.get("recorded_at")
+    knock = {"peak_g": body.get("peak_g"), "recorded_at": recorded.isoformat() if isinstance(recorded, dt.datetime) else str(recorded),
+             "received_at": now.isoformat()}
+    async with workspace_connection(principal) as conn:
+        await lock_person(conn, device["person_id"])
+        person = await conn.fetchrow("SELECT * FROM care_people WHERE id = $1", device["person_id"])
+        if person is None:
+            return None
+        existing = await conn.fetchrow(
+            "SELECT * FROM care_alerts WHERE person_id = $1 AND kind = $2 AND status = ANY($3::text[]) "
+            "ORDER BY opened_at DESC LIMIT 1", device["person_id"], KNOCK_KIND, list(UNRESOLVED))
+        if existing is not None:
+            details = _details(existing)
+            knocks = list(details.get("knocks") or [])
+            if not any(k.get("recorded_at") == knock["recorded_at"] for k in knocks):
+                knocks.append(knock)
+            details["knocks"] = knocks
+            details["peak_g"] = max((float(k["peak_g"]) for k in knocks if k.get("peak_g") is not None), default=None)
+            row = await conn.fetchrow("UPDATE care_alerts SET details = $2::jsonb WHERE id = $1 RETURNING *",
+                                      existing["id"], json.dumps(details, default=str))
+            out = dict(row)
+            out["details"] = details
+            out["attached"] = True
+            return out
+        details = {"summary": KNOCK_SUMMARY.format(name=_name(person)), "peak_g": body.get("peak_g"),
+                   "recorded_at": knock["recorded_at"], "device_id": str(device["id"]),
+                   "source": "watch_impact_off_wrist", "knocks": [knock]}
+        row = await conn.fetchrow(
+            "INSERT INTO care_alerts (person_id, kind, severity, status, details, opened_at, next_action_at) "
+            "VALUES ($1, $2, $3, 'open', $4::jsonb, $5, $5) RETURNING *",
+            device["person_id"], KNOCK_KIND, NOTICE, json.dumps(details, default=str), now)
         out = dict(row)
         out["details"] = details
         return out

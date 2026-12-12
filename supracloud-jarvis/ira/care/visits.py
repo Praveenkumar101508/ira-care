@@ -284,7 +284,8 @@ async def state_for_person(conn, person_id, now: Optional[dt.datetime] = None) -
 async def _extra_checkin(conn, person: dict, now: dt.datetime) -> None:
     name = person.get("preferred_name") or person["display_name"]
     await conn.execute(
-        "UPDATE care_checkins SET status = 'cancelled' WHERE person_id = $1 AND status = 'scheduled'", person["id"])
+        "UPDATE care_checkins SET status = 'cancelled' WHERE person_id = $1 AND status = 'scheduled' "
+        "AND question_kind <> 'safety'", person["id"])
     await conn.execute(
         "INSERT INTO care_checkins (person_id, scheduled_at, status, question_kind, question_text) "
         "VALUES ($1, $2, 'scheduled', $3, $4)", person["id"], now, EXTRA_CHECKIN_KIND,

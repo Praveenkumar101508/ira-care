@@ -679,6 +679,23 @@ async def device_fall_ok(body: Optional[schemas.FallOk] = None, d: tuple[Princip
     return await _idempotent(principal, device, key, "fall_ok", 200, work)
 
 
+@router.post("/devices/me/impact-off-wrist", status_code=201)
+async def device_impact_off_wrist(body: schemas.ImpactOffWrist, d: tuple[Principal, dict] = Depends(require_device),
+                                  key: Optional[str] = Header(default=None, alias=sos.IDEMPOTENCY_HEADER)):
+    """The watch took a hard knock while it was OFF the wrist (D-155): a `watch_knock` notice to
+    the circle that the watch may be damaged, never a fall alert. A knock while that notice is
+    still open is recorded on it (`attached: true`). Idempotent like the other device events."""
+    from . import falls
+    principal, device = d
+
+    async def work():
+        alert = await falls.impact_off_wrist(principal, device, body.model_dump())
+        if alert is None:
+            raise HTTPException(status_code=409, detail="No notice can be opened for this watch's person.")
+        return alert
+    return await _idempotent(principal, device, key, "impact_off_wrist", 201, work)
+
+
 @router.post("/devices/me/report")
 async def device_report(body: schemas.DeviceReport, d: tuple[Principal, dict] = Depends(require_device)):
     principal, device = d

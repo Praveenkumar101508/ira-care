@@ -172,7 +172,8 @@ async def _advance_person(conn, person, settings, now, outcome: CycleOutcome, rn
                                    c["id"], now + VISIT_PAUSE)
                 outcome.paused_for_visit += 1
                 continue
-            if rules.in_quiet_hours(local.time(), settings["quiet_start"], settings["quiet_end"]):
+            if c["question_kind"] != "safety" and rules.in_quiet_hours(local.time(), settings["quiet_start"], settings["quiet_end"]):
+                # A safety question (a fall's follow-up, D-155) is asked at any hour; only ordinary ones wait.
                 await conn.execute("UPDATE care_checkins SET status = 'skipped_quiet' WHERE id = $1", c["id"])
                 outcome.skipped_quiet += 1
             elif (now - c["scheduled_at"]).total_seconds() > window_s + MISS_GRACE_S:
@@ -298,7 +299,8 @@ async def _morning_check(conn, person, settings, now, outcome: CycleOutcome) -> 
     if moved > int(settings["movement_floor_steps"]):
         return
     await conn.execute(
-        "UPDATE care_checkins SET status = 'cancelled' WHERE person_id = $1 AND status = 'scheduled'", person["id"])
+        "UPDATE care_checkins SET status = 'cancelled' WHERE person_id = $1 AND status = 'scheduled' "
+        "AND question_kind <> 'safety'", person["id"])
     await conn.execute(
         "INSERT INTO care_checkins (person_id, scheduled_at, status, question_kind) VALUES ($1, $2, 'scheduled', 'morning')",
         person["id"], now)
@@ -335,6 +337,10 @@ async def due_checkin(principal: Principal, device: dict, now: Optional[dt.datet
             await conn.execute(
                 "INSERT INTO care_transcripts (person_id, checkin_id, speaker, text) VALUES ($1, $2, 'companion', $3)",
                 person_id, row["id"], row["question_text"])
+            # A fall's follow-up question (care/falls.py, D-155) gets its asking alert the moment it is
+            # asked, so the deadline runs from now and the answer finds the alert it belongs to.
+            from . import falls
+            await falls.ensure_follow_up_alert(conn, dict(person), dict(settings or {}), dict(row), now)
             return _public_checkin(dict(row))
         if settings and rules.in_quiet_hours(local.time(), settings["quiet_start"], settings["quiet_end"]):
             return None
@@ -671,9 +677,11 @@ async def ask_now(principal: Principal, person_id: uuid.UUID, *, kind: str = "we
         if settings is not None and rules.in_quiet_hours(
                 rules.local_now(now, person["timezone"]).time(), settings["quiet_start"], settings["quiet_end"]):
             raise QuietHours(settings["quiet_start"], settings["quiet_end"])
+        # Ordinary scheduled questions make way; a scheduled safety question (a fall's follow-up,
+        # D-155) is never cancelled by an "ask now".
         await conn.execute(
-            "UPDATE care_checkins SET status = 'cancelled' WHERE person_id = $1 AND status = 'scheduled'",
-            person_id)
+            "UPDATE care_checkins SET status = 'cancelled' WHERE person_id = $1 AND status = 'scheduled' "
+            "AND question_kind <> 'safety'", person_id)
         row = await conn.fetchrow(
             "INSERT INTO care_checkins (person_id, scheduled_at, status, question_kind, question_text) "
             "VALUES ($1, $2, 'scheduled', $3, $4) RETURNING *",
