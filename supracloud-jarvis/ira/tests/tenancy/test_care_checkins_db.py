@@ -22,7 +22,7 @@ ADMIN_DSN = os.getenv("IRA_TEST_ADMIN_DSN", "")
 if not DSN or not ADMIN_DSN:
     pytest.skip("IRA_TEST_DATABASE_DSN / IRA_TEST_ADMIN_DSN not set", allow_module_level=True)
 
-from tests.tenancy._care_fixtures import client, families, pool  # noqa: E402,F401
+from tests.tenancy._care_fixtures import consent_to_monitoring, client, families, pool  # noqa: E402,F401
 
 from care import checkin_cycle as cycle  # noqa: E402
 
@@ -44,6 +44,7 @@ async def _setup(client, fam, *, timezone="UTC", med_time=None) -> dict:
                               json={"name": "Blue tablet", "dose": "1", "times": [med_time]})
         assert r.status_code == 201, r.text
         person["medication"] = r.json()
+    await consent_to_monitoring(client, person['id'])
     r = await client.post(f"{C}/people/{person['id']}/devices", json={"platform": "wearos"})
     code = r.json()["pairing_code"]
     r = await client.post(f"{C}/devices/pair", json={"pairing_code": code})

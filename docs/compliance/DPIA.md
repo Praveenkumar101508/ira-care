@@ -51,6 +51,7 @@ check-in frequency, the night rules, the conversation feature and the family's v
 | Risk | Measure | Residual |
 | --- | --- | --- |
 | Family sees more than the person wants | Consent per role; summaries without words; the Conversation tab says why words are hidden | Medium: depends on honest recording of consent |
+| A watch monitors someone who did not agree | No watch is registered, claimed or paired without a current consent to monitoring, recorded with who in law gave it and the document's reference only (no name, address or date of birth in the reference); withdrawing it pauses monitoring; "who can see" is shown in plain words, with removal behind a confirmation and every removal in the access log (D-157) | Low: depends on honest recording of consent |
 | Staff browse records without need | Every read logged, visible to managers; roles | Medium |
 | Access notes leak | Sealed per row; opened only during an alert for tier 1 and 2; logged | Low |
 | Location tracked | Only at an SOS; stored with the alert; no route accepts a location otherwise (tested) | Low |

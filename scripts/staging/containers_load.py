@@ -25,6 +25,8 @@ import httpx
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE = "https://localhost"
+#: The fictional person's consent to monitoring (131, D-157): recorded before a watch is registered.
+MONITORING_CONSENT = {"kind": "monitoring", "granted": True, "granted_by": "person", "granted_by_name": "Fictional person"}
 
 
 def pct(xs: list[float], p: float) -> float:
@@ -43,6 +45,7 @@ async def make_watches(n: int) -> list[str]:
         tokens = []
         for i in range(n):
             p = (await c.post("/api/v1/care/people", headers=h, json={"display_name": f"Load Watch {i:03d} (fictional)"})).json()
+            await c.post(f"/api/v1/care/people/{p['id']}/consents", headers=h, json=MONITORING_CONSENT)
             d = (await c.post(f"/api/v1/care/people/{p['id']}/devices", headers=h, json={"platform": "wearos"})).json()
             r = await c.post("/api/v1/care/devices/pair", json={"pairing_code": d["pairing_code"]})
             while r.status_code == 429:   # pairing may be rationed per address: wait it out

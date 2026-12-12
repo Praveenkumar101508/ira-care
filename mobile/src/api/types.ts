@@ -155,6 +155,9 @@ export interface Consent {
   granted_by_name: string;
   recorded_at: string;
   revoked_at: string | null;
+  /** Who, in law, gave it (D-157): person, lasting_power_of_attorney, court_deputy or other_legal_representative. */
+  authority?: string | null;
+  authority_reference?: string;
 }
 
 export interface ConsentList {

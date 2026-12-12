@@ -96,6 +96,12 @@ def _not_found(what: str = "Not found") -> HTTPException:
     return HTTPException(status_code=404, detail=what)
 
 
+def _refused_activation(exc: consent.ActivationRefused) -> HTTPException:
+    """The repository refused to activate a watch (no current monitoring consent, or an archived
+    person; R42, D-157): a 409 with the reason in plain words, and nothing was created."""
+    return HTTPException(status_code=409, detail=exc.message)
+
+
 async def require_device(
     x_device_token: Optional[str] = Header(default=None, alias=DEVICE_TOKEN_HEADER),
 ) -> tuple[Principal, dict]:
@@ -248,7 +254,10 @@ async def update_person(person_id: uuid.UUID, body: schemas.PersonUpdate,
                         p: Principal = Depends(require_workspace_principal)):
     ensure_can_manage(p)
     _notes_need_a_key(body.access_notes)
-    person = await repo.update_person(p, person_id, body.model_dump(exclude_unset=True))
+    try:
+        person = await repo.update_person(p, person_id, body.model_dump(exclude_unset=True))
+    except consent.ActivationRefused as exc:
+        raise _refused_activation(exc)
     if person is None:
         raise _not_found("Person not found.")
     return person
@@ -438,9 +447,13 @@ async def put_settings(person_id: uuid.UUID, body: schemas.SafetySettings,
 @router.post("/people/{person_id}/devices", status_code=201, dependencies=[Depends(person_guard)])
 async def create_device(person_id: uuid.UUID, body: schemas.DeviceCreate,
                         p: Principal = Depends(require_workspace_principal)):
-    """Register a watch and get its one-time pairing code (shown once; valid 15 minutes)."""
+    """Register a watch and get its one-time pairing code (shown once; valid 15 minutes).
+    409 without a current monitoring consent for the person (R42, D-157)."""
     ensure_can_manage(p)
-    device = await repo.create_device(p, person_id, body.model_dump())
+    try:
+        device = await repo.create_device(p, person_id, body.model_dump())
+    except consent.ActivationRefused as exc:
+        raise _refused_activation(exc)
     if device is None:
         raise _not_found("Person not found.")
     return device
@@ -459,6 +472,10 @@ async def claim_watch_code(request: Request, person_id: uuid.UUID, body: schemas
     try:
         wanted = schemas.DeviceCreate(platform="wearos", model=(waiting.get("model") or "")[:80])
         device = await repo.create_device(p, person_id, wanted.model_dump())
+    except consent.ActivationRefused as exc:
+        # No consent on file: nothing is created, and the watch keeps showing its code (R42, D-157).
+        await watch_codes.put_back(body.code, waiting)
+        raise _refused_activation(exc)
     except Exception:
         await watch_codes.put_back(body.code, waiting)
         raise
@@ -509,8 +526,12 @@ async def check_watch_code(request: Request, body: schemas.WatchCodeCheck):
 @router.post("/devices/pair")
 @limiter.limit(PAIR_LIMIT)   # unauthenticated: the code is the credential, so guesses are rationed per address
 async def pair_device(request: Request, body: schemas.PairRequest):
-    """Exchange a pairing code for a device token. No login: the code is the credential."""
-    device = await repo.pair_device(body.pairing_code, app_version=body.app_version)
+    """Exchange a pairing code for a device token. No login: the code is the credential.
+    409 when the person's monitoring consent was withdrawn since the code was made (R42, D-157)."""
+    try:
+        device = await repo.pair_device(body.pairing_code, app_version=body.app_version)
+    except consent.ActivationRefused as exc:
+        raise _refused_activation(exc)
     if device is None:
         raise HTTPException(status_code=404, detail="Pairing code not recognised or expired.")
     return device
@@ -2123,6 +2144,21 @@ async def revoke_consent(consent_id: uuid.UUID, p: Principal = Depends(require_w
 
 
 # ── Access log ───────────────────────────────────────────────────────────────
+
+@router.get("/people/{person_id}/access-summary", dependencies=[Depends(person_guard)])
+async def get_access_summary(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+    """Who can see this person, in plain words, for a representative to show them (R33, D-157): the
+    circle with roles and access state, the staff roles that see the whole workspace, and the
+    monitoring consent. Any reader of the person; the look is written to the access log."""
+    ensure_can_read(p)
+    async with workspace_connection(p) as conn:
+        summary = await repo.access_summary(conn, person_id)
+        if summary is None:
+            raise _not_found("Person not found.")
+        await audit.record_access(conn, p, person_id=person_id, resource_kind="person",
+                                  detail={"view": "access_summary"})
+    return summary
+
 
 @router.get("/people/{person_id}/access-log", dependencies=[Depends(person_guard)])
 async def get_access_log(person_id: uuid.UUID, limit: int = Query(200, ge=1, le=5000),

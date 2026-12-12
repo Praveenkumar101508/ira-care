@@ -164,7 +164,9 @@ async def test_a_viewer_is_offered_nothing_and_a_designation_does_not_change_tha
     perms = (await client.get(f"{C}/me/permissions")).json()
     assert perms["coordinator"] is False and perms["sees_everyone"] is False and perms["label"] == "Viewer"
     acting = {k: v for k, v in perms["actions"].items() if v}
-    assert set(acting) <= {"view_care_plan", "search", "view_caseload", "view_visit_plan"}, acting
+    # Reading only: the plan, search, the caseload, the visit plan and, since D-157, who can see a person
+    # (no health data in it; any reader may ask). Nothing that acts or manages.
+    assert set(acting) <= {"view_care_plan", "search", "view_caseload", "view_visit_plan", "view_access_summary"}, acting
     assert (await client.get(f"{C}/people/{bea['id']}")).status_code == 404
     assert (await client.post(f"{C}/people/{ada['id']}/visits", json={**_window(1)})).status_code == 403
     assert (await client.get(f"{C}/caseload")).json()["carers"] == []

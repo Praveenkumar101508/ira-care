@@ -92,6 +92,18 @@ async def families(pool):
         await admin.close()
 
 
+#: The person's consent to being looked after by the watch (131, D-157).
+MONITORING_CONSENT = {"kind": "monitoring", "granted": True, "granted_by": "person", "granted_by_name": "The person"}
+
+
+async def consent_to_monitoring(client, person_id) -> dict:
+    """Record the person's consent to monitoring as the client's current principal (a manager):
+    since migration 131 a watch is not registered, claimed or paired without a current record."""
+    r = await client.post(f"/api/v1/care/people/{person_id}/consents", json=MONITORING_CONSENT)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
 async def add_wearer(client, fam, person_id) -> None:
     """Put the family's `wearer` account in the person's circle as the person
     themself (relationship 'self'): the only account that may talk AS them."""

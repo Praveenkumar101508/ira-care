@@ -15,7 +15,7 @@ ADMIN_DSN = os.getenv("IRA_TEST_ADMIN_DSN", "")
 if not DSN or not ADMIN_DSN:
     pytest.skip("IRA_TEST_DATABASE_DSN / IRA_TEST_ADMIN_DSN not set", allow_module_level=True)
 
-from tests.tenancy._care_fixtures import add_wearer, client, families, pool  # noqa: E402,F401
+from tests.tenancy._care_fixtures import consent_to_monitoring, add_wearer, client, families, pool  # noqa: E402,F401
 from tests.tenancy.test_care_follow_up_db import _setup  # noqa: E402
 
 from care import checkin_cycle as cycle  # noqa: E402
@@ -130,6 +130,7 @@ async def test_sample_watches_and_sample_alerts_are_marked_and_never_a_reason_fo
     p = await _setup(client, fam)                      # a real watch (app version blank, as a watch sends it)
     client.act_as(fam, "admin", "workspace_admin")
     # The same person also keeps the seed's sample watch.
+    await consent_to_monitoring(client, p['id'])
     r = await client.post(f"{C}/people/{p['id']}/devices", json={"platform": "wearos", "model": sample_data.SAMPLE_WATCH_MODEL})
     sample = (await client.post(f"{C}/devices/pair", json={"pairing_code": r.json()["pairing_code"],
                                                            "app_version": sample_data.SAMPLE_APP_VERSION})).json()
@@ -148,6 +149,7 @@ async def test_sample_watches_and_sample_alerts_are_marked_and_never_a_reason_fo
     # A second person with only the sample watch: their alert is sample, labelled, and no reason for attention.
     r = await client.post(f"{C}/people", json={"display_name": "Sample Only", "preferred_name": "Sam", "timezone": "UTC"})
     other = r.json()
+    await consent_to_monitoring(client, other['id'])
     r = await client.post(f"{C}/people/{other['id']}/devices", json={"platform": "wearos", "model": sample_data.SAMPLE_WATCH_MODEL})
     only = (await client.post(f"{C}/devices/pair", json={"pairing_code": r.json()["pairing_code"],
                                                          "app_version": sample_data.SAMPLE_APP_VERSION})).json()

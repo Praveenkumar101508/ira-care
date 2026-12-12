@@ -3377,3 +3377,30 @@ CHECK is recreated with the kinds reserved for the other safety-audit migrations
 `tests/care/test_care_severity_never_lowered.py`, `mobile/src/__tests__/alert_delivery.test.tsx`,
 `dashboard/src/__tests__/view.test.ts`; hazard rows H11 and H16 in `docs/compliance/CLINICAL_SAFETY_CASE.md` and rows
 R24, R25, R26 and R27 in `docs/safety/RISK_AUDIT.md`.
+
+## D-157 No watch without consent to monitoring, and "who can see me" in plain words (12 December 2026)
+
+**Context.** The safety audit found that pairing or claiming a watch never read the consent records (R42), that
+nobody could see who had access to a person without being a care manager reading the access log, that no screen
+offered a way to take access away or withdraw a consent, and that a Lasting Power of Attorney could not be recorded
+(R33). A watch could therefore be activated for a person with no consent on record.
+
+**Decision.** Migration 131 adds a `monitoring` consent kind, an `authority` (person, Lasting Power of Attorney,
+court deputy, other legal representative) and an `authority_reference` (the document's reference only) to
+`care_consents`, and a `revoke` action to the access log. The repository refuses to register, claim or pair a
+watch, and to set a paused or archived person back to active, unless a current `monitoring` consent exists; the
+route answers 409 with "No current monitoring consent is recorded for this person." and nothing is created. The
+monitoring pass pauses an active person whose watch is paired and whose consent is withdrawn or was never recorded,
+and opens one `consent_withdrawn` notice so the circle and the care manager see why the check-ins stopped.
+`GET /people/{id}/access-summary` says, in plain words, who can see the person: each circle member and whether
+they have signed in, the staff roles that see everyone, and the state of the monitoring consent; any reader of the
+person may ask and the view is logged. The dashboard's Access tab shows it with "Remove access" and "Withdraw
+consent to monitoring" behind a confirmation that names the person, and records the consent with who gave it; the
+family app's Consent tab withdraws a consent the same way. Removing or deactivating a member and withdrawing a
+consent are written to the access log. Every test, seed and simulation that pairs a watch records the consent
+first. The rollback refuses while any `revoke` row exists in the access log.
+
+**Evidence.** `tests/tenancy/test_care_consent_activation_db.py` (8), `tests/care/test_care_consent.py` (+5),
+`tests/care/test_care_watch_codes.py` (+1), `dashboard/src/__tests__/who_can_see.test.tsx` (7),
+`mobile/src/__tests__/person_consent.test.tsx` (4); R33 and R42 Handled in `docs/safety/RISK_AUDIT.md`; H10 in
+`CLINICAL_SAFETY_CASE.md`; `PILOT_PROTOCOL.md` section 4; `DPIA.md`.

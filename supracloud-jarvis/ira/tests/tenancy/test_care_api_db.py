@@ -27,7 +27,7 @@ ADMIN_DSN = os.getenv("IRA_TEST_ADMIN_DSN", "")
 if not DSN or not ADMIN_DSN:
     pytest.skip("IRA_TEST_DATABASE_DSN / IRA_TEST_ADMIN_DSN not set", allow_module_level=True)
 
-from tests.tenancy._care_fixtures import client, families, pool  # noqa: E402,F401
+from tests.tenancy._care_fixtures import consent_to_monitoring, client, families, pool  # noqa: E402,F401
 
 C = "/api/v1/care"
 
@@ -116,6 +116,7 @@ async def test_safety_settings_reject_an_inverted_range(client, families):
 
 async def _pair(client, fam, person) -> tuple[dict, str]:
     client.act_as(fam, "admin", "workspace_admin")
+    await consent_to_monitoring(client, person['id'])
     r = await client.post(f"{C}/people/{person['id']}/devices", json={"platform": "wearos", "model": "Test Watch"})
     assert r.status_code == 201, r.text
     created = r.json()

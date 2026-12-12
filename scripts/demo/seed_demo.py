@@ -198,6 +198,10 @@ async def seed(dsn: str, admin_dsn: str, out: Path) -> dict:
             body = {k: settings[k] for k in repo._SETTINGS_FIELDS}
             body.update(heart_rate_min=45, heart_rate_max=130)
             await repo.put_settings(manager, pid, body)
+            # Sample people consent to the sample watch (131, D-157): a watch is not paired without it.
+            await repo.record_consent(manager, pid, {"kind": "monitoring", "granted": True, "granted_by": "person",
+                                                     "granted_by_name": spec["preferred_name"] or spec["display_name"],
+                                                     "note": "sample data: the demonstration person's consent to the sample watch"})
             created = await repo.create_device(manager, pid, {"platform": "wearos", "model": sample_data.SAMPLE_WATCH_MODEL})
             paired = await repo.pair_device(created["pairing_code"], app_version=sample_data.SAMPLE_APP_VERSION)
             device = dict(paired); device["person_id"] = pid; device["id"] = paired["id"]

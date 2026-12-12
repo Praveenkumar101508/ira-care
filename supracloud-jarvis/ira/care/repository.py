@@ -21,7 +21,7 @@ from core.identity.background import background_principal
 from core.identity.db_context import workspace_connection
 from core.identity.principal import Principal
 
-from . import devices as _devices, sample_data
+from . import audit as _audit, consent as _consent, devices as _devices, sample_data
 
 
 def _d(row) -> Optional[dict]:
@@ -141,6 +141,15 @@ async def update_person(principal: Principal, person_id: uuid.UUID, changes: dic
         return await get_person(principal, person_id)
     args.append(person_id)
     async with workspace_connection(principal) as conn:
+        if changes.get("status") == "active":
+            # Setting a paused or archived person back to active starts the watch again (check-ins and
+            # the monitoring pass run for active people only), so it needs the same consent as pairing.
+            current = await conn.fetchval("SELECT status FROM care_people WHERE id = $1", person_id)
+            if current is None:
+                return None
+            if current != "active" and not await monitoring_consent_current(conn, person_id):
+                raise _consent.ActivationRefused(
+                    _consent.NO_MONITORING_CONSENT + " Record it before setting them back to active.")
         return _person(await conn.fetchrow(
             f"UPDATE care_people SET {', '.join(sets)}, updated_at = NOW() "
             f"WHERE id = ${len(args)} RETURNING *", *args))
@@ -247,6 +256,7 @@ async def update_member(principal: Principal, member_id: uuid.UUID, changes: dic
         if not sets:
             return _member(_d(await conn.fetchrow("SELECT * FROM care_circle_members WHERE id = $1", member_id)))
         args.append(member_id)
+        was_active = await conn.fetchval("SELECT active FROM care_circle_members WHERE id = $1", member_id)
         row = _member(_d(await conn.fetchrow(
             f"UPDATE care_circle_members SET {', '.join(sets)}, updated_at = NOW() "
             f"WHERE id = ${len(args)} RETURNING *", *args)))
@@ -255,13 +265,25 @@ async def update_member(principal: Principal, member_id: uuid.UUID, changes: dic
             from . import push as _push
             await _push.revoke_for_member(conn, member_id, "member left the circle" if changes.get("active") is False
                                           else "push turned off for this member")
+        if row is not None and changes.get("active") is False and was_active:
+            # Taking somebody's access away is written down like every read (131, D-157).
+            await _audit.record_access(conn, principal, person_id=row["person_id"], resource_kind="person",
+                                       resource_id=member_id, action="revoke",
+                                       detail={"what": "circle_member_deactivated", "role": row["role"]})
         return row
 
 
 async def remove_member(principal: Principal, member_id: uuid.UUID) -> bool:
     async with workspace_connection(principal) as conn:
-        tag = await conn.execute("DELETE FROM care_circle_members WHERE id = $1", member_id)
-        return tag.endswith(" 1")
+        row = await conn.fetchrow(
+            "DELETE FROM care_circle_members WHERE id = $1 RETURNING person_id, role, active", member_id)
+        if row is None:
+            return False
+        # Written down before the transaction commits, so a removal is never silent (131, D-157).
+        await _audit.record_access(conn, principal, person_id=row["person_id"], resource_kind="person",
+                                   resource_id=member_id, action="revoke",
+                                   detail={"what": "circle_member_removed", "role": row["role"], "was_active": row["active"]})
+        return True
 
 
 async def circle_role_of(conn, person_id: uuid.UUID, user_id: uuid.UUID) -> Optional[str]:
@@ -328,13 +350,49 @@ async def put_settings(principal: Principal, person_id: uuid.UUID, body: dict) -
 
 # ── Devices ──────────────────────────────────────────────────────────────────
 
+#: SQL for "this person's latest `monitoring` consent is granted and not revoked" (131, D-157); the
+#: person's id is the given placeholder. Used inside UPDATE ... WHERE too, so a pairing cannot slip
+#: through between a check and a write.
+def _monitoring_consent_sql(person_ref: str) -> str:
+    return f"""EXISTS (
+        SELECT 1 FROM care_consents c
+         WHERE c.person_id = {person_ref} AND c.kind = 'monitoring' AND c.granted AND c.revoked_at IS NULL
+           AND c.recorded_at = (SELECT max(c2.recorded_at) FROM care_consents c2
+                                 WHERE c2.person_id = c.person_id AND c2.kind = 'monitoring'))"""
+
+
+async def monitoring_consent_current(conn, person_id: uuid.UUID) -> bool:
+    """Whether a current (granted, not revoked) `monitoring` consent is recorded for this person."""
+    return bool(await conn.fetchval(f"SELECT {_monitoring_consent_sql('$1')}", person_id))
+
+
+PERSON_ARCHIVED = "This person's record is archived, so a watch cannot be paired for them."
+
+
+async def _require_activation_allowed(conn, person_id: uuid.UUID) -> None:
+    """Raise `consent.ActivationRefused` unless a watch may be activated for this person: the record is
+    not archived, and a current monitoring consent is on file. Called by every path that makes a
+    watch able to monitor somebody, so no route can reach the tables another way."""
+    status = await conn.fetchval("SELECT status FROM care_people WHERE id = $1", person_id)
+    if status == "archived":
+        raise _consent.ActivationRefused(PERSON_ARCHIVED)
+    if not await monitoring_consent_current(conn, person_id):
+        raise _consent.ActivationRefused(
+            _consent.NO_MONITORING_CONSENT + " Record the person's (or their representative's) consent "
+            "to being looked after by the watch before a watch is paired.")
+
+
 async def create_device(principal: Principal, person_id: uuid.UUID, body: dict) -> Optional[dict]:
-    """A pending device and its one-time pairing code (returned once, in clear)."""
+    """A pending device and its one-time pairing code (returned once, in clear).
+
+    Refused (`consent.ActivationRefused`) without a current `monitoring` consent, or for an
+    archived person: no code is made, so nothing can pair (R42, D-157)."""
     code = _devices.new_pairing_code(principal.tenant_id, principal.require_workspace())
     encoded = code.encode()
     async with workspace_connection(principal) as conn:
         if not await conn.fetchval("SELECT 1 FROM care_people WHERE id = $1", person_id):
             return None
+        await _require_activation_allowed(conn, person_id)
         row = await conn.fetchrow(
             """
             INSERT INTO care_devices
@@ -415,15 +473,25 @@ async def pair_device(pairing_code: str, *, app_version: str = "") -> Optional[d
     encoded = token.encode()
     async with workspace_connection(principal) as conn:
         row = await conn.fetchrow(
-            """
+            f"""
             UPDATE care_devices
                SET status = 'paired', token_hash = $2, pairing_code_hash = NULL,
                    pairing_expires_at = NULL, paired_at = NOW(), last_seen_at = NOW(),
                    app_version = $3
              WHERE pairing_code_hash = $1 AND status = 'pending' AND pairing_expires_at > NOW()
+               AND {_monitoring_consent_sql('care_devices.person_id')}
+               AND EXISTS (SELECT 1 FROM care_people p WHERE p.id = care_devices.person_id AND p.status <> 'archived')
             RETURNING *
             """,
             _devices.digest(pairing_code), _devices.digest(encoded), app_version[:40])
+        if row is None:
+            # A good code whose person may no longer be monitored (consent withdrawn, or the record
+            # archived, since the code was made) is refused for that reason, and stays pending.
+            waiting = await conn.fetchval(
+                "SELECT person_id FROM care_devices WHERE pairing_code_hash = $1 AND status = 'pending' "
+                "AND pairing_expires_at > NOW()", _devices.digest(pairing_code))
+            if waiting is not None:
+                await _require_activation_allowed(conn, waiting)
     if row is None:
         return None
     out = _public_device(dict(row))
@@ -1082,19 +1150,108 @@ async def record_consent(principal: Principal, person_id: uuid.UUID, body: dict)
         return _d(await conn.fetchrow(
             """
             INSERT INTO care_consents
-                (person_id, kind, granted, granted_by, granted_by_name, retention_months, note, recorded_by)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                (person_id, kind, granted, granted_by, granted_by_name, retention_months, note, recorded_by,
+                 authority, authority_reference)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
             RETURNING *
             """, person_id, body["kind"], body["granted"], body["granted_by"],
             body.get("granted_by_name", ""), body.get("retention_months"), body.get("note", ""),
-            principal.user_id))
+            principal.user_id, _consent.default_authority(body["granted_by"], body.get("authority")),
+            (body.get("authority_reference") or "")[:120]))
 
 
 async def revoke_consent(principal: Principal, consent_id: uuid.UUID) -> Optional[dict]:
+    """Withdraw a consent. Written to the access log with action `revoke` in the same transaction
+    (131, D-157). A withdrawn `monitoring` consent pauses the person at the next monitoring pass
+    (care/escalation.py pause_without_consent)."""
     async with workspace_connection(principal) as conn:
-        return _d(await conn.fetchrow(
+        row = _d(await conn.fetchrow(
             "UPDATE care_consents SET revoked_at = NOW() WHERE id = $1 AND revoked_at IS NULL RETURNING *",
             consent_id))
+        if row is not None:
+            await _audit.record_access(conn, principal, person_id=row["person_id"], resource_kind="consent",
+                                       resource_id=consent_id, action="revoke",
+                                       detail={"what": "consent_revoked", "kind": row["kind"]})
+        return row
+
+
+# ── Who can see this person ──────────────────────────────────────────────────
+
+#: Plain words for a circle role, for the access summary a representative shows the person.
+_ROLE_WORDS = {"family": "family", "carer": "carer", "clinician": "clinician", "care_organisation": "the care organisation"}
+
+
+async def access_summary(conn, person_id: uuid.UUID) -> Optional[dict]:
+    """Who can see this person, in plain words (R33, D-157): every circle member with their role, whether
+    their access is active and whether they have signed in (a person invited by link who has not
+    accepted has no account yet); the staff roles that see everyone in the workspace (care managers,
+    and carers named coordinator); and the state of the monitoring consent. No health data, so any
+    reader of the person may ask; the route writes the access-log row."""
+    person = await conn.fetchrow(
+        "SELECT id, display_name, preferred_name, status FROM care_people WHERE id = $1", person_id)
+    if person is None:
+        return None
+    name = person["preferred_name"] or person["display_name"]
+    members = await conn.fetch(
+        "SELECT id, display_name, relationship, role, tier, active, user_id, invitation_id, invited_email "
+        "FROM care_circle_members WHERE person_id = $1 ORDER BY active DESC, tier, priority, display_name", person_id)
+    circle = []
+    for m in members:
+        if m["user_id"] is not None:
+            account = "signed in"
+        elif m["invitation_id"] is not None:
+            account = "invited, not yet accepted"
+        else:
+            account = "no account (contacted by phone or message only)"
+        role = _ROLE_WORDS.get(m["role"], m["role"])
+        if m["active"]:
+            words = f"{m['display_name']} ({m['relationship'] or role}) can see {name}'s alerts and summaries as {role}."
+        else:
+            words = f"{m['display_name']} ({m['relationship'] or role}) no longer has access."
+        circle.append({"member_id": str(m["id"]), "display_name": m["display_name"], "relationship": m["relationship"],
+                       "role": m["role"], "tier": m["tier"], "active": m["active"], "account": account, "words": words})
+    # The care package reads its own tables only: coordinators are named from the designations table
+    # (with the name their circle entries carry), and care managers are described as a role rather than
+    # listed from the workspace's membership table (`tests/tenancy/test_p1201_coverage_is_complete.py`).
+    staff_rows = await conn.fetch(
+        """
+        SELECT d.user_id,
+               COALESCE((SELECT min(m.display_name) FROM care_circle_members m
+                          WHERE m.user_id = d.user_id AND m.active), u.display_name, '') AS display_name
+          FROM care_staff_designations d
+          LEFT JOIN users u ON u.id = d.user_id
+         WHERE d.designation = 'coordinator'
+         ORDER BY 2
+        """)
+    staff = [{"user_id": str(r["user_id"]), "display_name": r["display_name"] or "", "role": "coordinator",
+              "words": f"{r['display_name'] or 'A care coordinator'} (care coordinator) sees everyone the service looks after, including {name}."}
+             for r in staff_rows]
+    consents = await fetch_consents(conn, person_id)
+    latest = _consent.effective_consents(consents).get(_consent.MONITORING)
+    monitoring = None
+    if latest is not None:
+        monitoring = {"consent_id": str(latest["id"]), "current": bool(latest["granted"]) and latest["revoked_at"] is None,
+                      "granted_by": latest["granted_by"], "granted_by_name": latest["granted_by_name"],
+                      "authority": latest.get("authority"), "authority_reference": latest.get("authority_reference") or "",
+                      "recorded_at": latest["recorded_at"], "revoked_at": latest["revoked_at"]}
+    paired = await conn.fetchval("SELECT count(*) FROM care_devices WHERE person_id = $1 AND status = 'paired'", person_id)
+    return {
+        "person": {"id": str(person["id"]), "display_name": person["display_name"],
+                   "preferred_name": person["preferred_name"], "status": person["status"]},
+        "summary": (f"{len([c for c in circle if c['active']])} people in {name}'s care circle, the care service's managers"
+                    f"{f' and {len(staff)} care coordinator' + ('s' if len(staff) != 1 else '') if staff else ''} "
+                    f"can see {name}'s alerts and summaries. "
+                    f"{'A watch is paired.' if paired else 'No watch is paired.'} "
+                    + ("Monitoring consent is on file." if monitoring and monitoring["current"]
+                       else "No current monitoring consent is on file, so a watch cannot be paired.")),
+        "circle": circle,
+        "staff": staff,
+        "staff_roles_words": ["Care managers of the service see everyone it looks after; the service's own staff list names them.",
+                              "Carers see only the people whose circle they are in.",
+                              "A carer named coordinator sees everyone, to plan visits."],
+        "monitoring_consent": monitoring,
+        "watch_paired": bool(paired),
+    }
 
 
 # ── Access log ───────────────────────────────────────────────────────────────

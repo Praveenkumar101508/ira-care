@@ -1,5 +1,5 @@
 import type { AlertOutcome,
-  AccessEntry, Alert, Checkin, CircleMember, ConsentList, Device, Medication, MedicationEvent, Person,
+  AccessEntry, AccessSummary, Alert, Checkin, CircleMember, Consent, ConsentList, ConsentAuthority, ConsentRecordBody, Device, Medication, MedicationEvent, Person,
   AccessNotes, HomeUpdate, InvitationOut, InvitationRow, Memory, PlanSummary, OpsStatus, PersonStatus, Reading, Reminder, Report, Routine, SafetySettings, SearchResponse, Transcript, Visit, VisitCreate, VisitDepart, WorkspaceList, CommunicationProfile, Overview, Capability, ActivitySummary, Permissions, CarePlan, CarePlanDraft, SearchHit, Caseload, PlannedVisit, StaffMember,
 } from './types';
 import type { ResearchResult, ResearchSample } from './research';
@@ -112,6 +112,12 @@ export class Api {
   circle(id: string) { return this.req<{ members: CircleMember[] }>('GET', `/api/v1/care/people/${id}/circle`).then((o) => o.members); }
   addMember(id: string, body: Partial<CircleMember> & { display_name: string; role: string }) { return this.req<CircleMember>('POST', `/api/v1/care/people/${id}/circle`, body); }
   consents(id: string) { return this.req<ConsentList>('GET', `/api/v1/care/people/${id}/consents`); }
+  recordConsent(id: string, body: ConsentRecordBody) { return this.req<Consent>('POST', `/api/v1/care/people/${id}/consents`, body); }
+  revokeConsent(consentId: string) { return this.req<Consent>('POST', `/api/v1/care/consents/${consentId}/revoke`, {}); }
+  /** Who can see this person, in plain words; the server logs the view (D-157). */
+  accessSummary(id: string) { return this.req<AccessSummary>('GET', `/api/v1/care/people/${id}/access-summary`); }
+  updateMember(memberId: string, body: Partial<Pick<CircleMember, 'active' | 'tier' | 'priority' | 'phone' | 'email' | 'relationship'>>) { return this.req<CircleMember>('PATCH', `/api/v1/care/circle/${memberId}`, body); }
+  removeMember(memberId: string) { return this.req<void>('DELETE', `/api/v1/care/circle/${memberId}`); }
   settings(id: string) { return this.req<SafetySettings>('GET', `/api/v1/care/people/${id}/settings`); }
   putSettings(id: string, body: SafetySettings) { return this.req<SafetySettings>('PUT', `/api/v1/care/people/${id}/settings`, body); }
   newDevice(id: string) { return this.req<Device>('POST', `/api/v1/care/people/${id}/devices`, { platform: 'wearos' }); }
@@ -138,7 +144,7 @@ export class Api {
   carePlanHistory(id: string) { return this.req<{ versions: CarePlan[] }>('GET', `/api/v1/care/people/${id}/plan/history`).then((o) => o.versions); }
   saveCarePlan(id: string, body: CarePlanDraft) { return this.req<CarePlan>('POST', `/api/v1/care/people/${id}/plan`, body); }
   plan() { return this.req<PlanSummary>('GET', '/api/v1/care/plan'); }
-  invite(personId: string, body: { email: string; display_name: string; relationship: string; role: string; tier: number; phone: string; consents: { kind: string; granted: boolean; granted_by: string; granted_by_name: string }[] }) {
+  invite(personId: string, body: { email: string; display_name: string; relationship: string; role: string; tier: number; phone: string; consents: { kind: string; granted: boolean; granted_by: string; granted_by_name: string; authority?: ConsentAuthority; authority_reference?: string }[] }) {
     return this.req<InvitationOut>('POST', `/api/v1/care/people/${personId}/invitations`, body);
   }
   invitations(personId: string) { return this.req<{ invitations: InvitationRow[] }>('GET', `/api/v1/care/people/${personId}/invitations`).then((o) => o.invitations); }

@@ -202,6 +202,26 @@ def test_a_claim_for_someone_not_found_leaves_the_watch_code_working(monkeypatch
     assert redis.data.get("care:watchcode:code:" + started["code"].replace("-", "")) is not None
 
 
+def test_a_claim_without_monitoring_consent_is_refused_creates_nothing_and_leaves_the_code_working(monkeypatch, redis):
+    """R42, D-157: the repository refuses, the route answers 409 with the reason, and the watch keeps
+    showing its code so that the pairing can go ahead once the consent is recorded."""
+    _fresh_limits()
+    monkeypatch.setattr(routes, "ensure_can_manage", lambda p: None)
+    from care import consent
+
+    async def refuse(p, person_id, body):
+        raise consent.ActivationRefused()
+
+    monkeypatch.setattr(routes.repo, "create_device", refuse)
+    client = _client(monkeypatch, redis)
+    started = client.post(f"{C}/devices/pair/start", json={"model": "Galaxy Watch4"}).json()
+    r = client.post(f"{C}/people/{PERSON}/devices/claim", json={"code": started["code"]})
+    assert r.status_code == 409, r.text
+    assert r.json()["detail"].startswith("No current monitoring consent is recorded for this person.")
+    assert redis.data.get("care:watchcode:code:" + started["code"].replace("-", "")) is not None, "the code still waits"
+    assert client.post(f"{C}/devices/pair/check", json={"check_secret": started["check_secret"]}).json()["status"] == "waiting"
+
+
 def _budget(limit: str) -> int:
     return int(limit.split("/")[0])
 

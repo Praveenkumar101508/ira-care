@@ -151,7 +151,9 @@ ACTIONS: dict[str, tuple[str, tuple[str, ...]]] = {
     "manage_watches": ("manage", ("POST /care/people/{person_id}/devices", "POST /care/people/{person_id}/devices/claim", "POST /care/devices/{device_id}/revoke")),
     "manage_safety_settings": ("manage", ("PUT /care/people/{person_id}/settings",)),
     "manage_medication_list": ("manage", ("POST /care/people/{person_id}/medications",)),
-    "manage_consents": ("manage", ("POST /care/people/{person_id}/consents",)),
+    "manage_consents": ("manage", ("POST /care/people/{person_id}/consents", "POST /care/consents/{consent_id}/revoke")),
+    # Who can see the person, in plain words, for a representative to show them (R33, D-157).
+    "view_access_summary": ("read", ("GET /care/people/{person_id}/access-summary",)),
     "search": ("read", ("GET /care/search",)),
     "view_caseload": ("read", ("GET /care/caseload",)),
     "view_visit_plan": ("read", ("GET /care/visits",)),

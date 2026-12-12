@@ -22,6 +22,8 @@ from pathlib import Path
 import httpx
 
 ROOT = Path(__file__).resolve().parents[2]
+#: The fictional person's consent to monitoring (131, D-157): recorded before a watch is registered.
+MONITORING_CONSENT = {"kind": "monitoring", "granted": True, "granted_by": "person", "granted_by_name": "Fictional person"}
 
 
 def main() -> int:
@@ -55,6 +57,7 @@ def main() -> int:
         h = {"Authorization": f"Bearer {login['access_token']}", "X-Workspace-ID": demo["workspace_id"]}
         person = step("create a fictional person", lambda: ok(c.post("/api/v1/care/people", headers=h, json={"display_name": f"Staging Test {uuid.uuid4().hex[:6]} (fictional)", "preferred_name": "Test"}), 201).json())
         pid = person["id"]
+        step("record the fictional person's consent to monitoring", lambda: ok(c.post(f"/api/v1/care/people/{pid}/consents", headers=h, json=MONITORING_CONSENT), 201).json())
         dev = step("register a watch", lambda: ok(c.post(f"/api/v1/care/people/{pid}/devices", headers=h, json={"platform": "wearos", "model": "staging virtual watch"}), 201).json())
         paired = step("pair the watch", lambda: ok(c.post("/api/v1/care/devices/pair", json={"pairing_code": dev["pairing_code"], "app_version": "staging"})).json())
         dh = {"X-Device-Token": paired["device_token"]}

@@ -40,7 +40,7 @@ from typing import Optional
 
 from core.identity.principal import Principal
 
-from . import monitoring, providers, push
+from . import consent, monitoring, providers, push
 from .monitoring import Observation
 
 logger = logging.getLogger("ira.care.escalation")
@@ -69,6 +69,8 @@ class EscalationOutcome:
     #: Test messages queued to circle members this pass (care/contacts.py, R26, D-156).
     contact_tests: int = 0
     dispatched: int = 0
+    #: People paused this pass because their monitoring consent is no longer current (131, D-157).
+    paused_for_consent: int = 0
     errors: int = 0
     opened: list = field(default_factory=list)
 
@@ -503,6 +505,47 @@ async def evaluate_fleet(conn, now: dt.datetime, outcome: EscalationOutcome) -> 
     return alert
 
 
+async def pause_without_consent(conn, now: dt.datetime, outcome: EscalationOutcome) -> list[dict]:
+    """An active person with a paired watch and no current `monitoring` consent (it was withdrawn, or
+    was never recorded) is paused, and the care circle is told once (R42, R33, D-157).
+
+    `status = 'paused'` is what stops the check-ins: the check-in cycle and `due_checkin` run for
+    active people only, and so does the rest of this pass. The watch is left paired, so recording
+    a new consent and setting the person back to active (which itself needs the consent) resumes
+    everything without pairing again. One `notice` alert of kind `consent_withdrawn` is opened,
+    like the other notices, so the circle and the care manager see why the check-ins stopped.
+    """
+    from . import repository as repo
+    rows = await conn.fetch(
+        f"""
+        SELECT p.id, p.display_name, p.preferred_name,
+               EXISTS (SELECT 1 FROM care_consents c WHERE c.person_id = p.id AND c.kind = 'monitoring') AS ever_recorded
+          FROM care_people p
+         WHERE p.status = 'active'
+           AND EXISTS (SELECT 1 FROM care_devices d WHERE d.person_id = p.id AND d.status = 'paired')
+           AND NOT {repo._monitoring_consent_sql('p.id')}
+        """)
+    paused: list[dict] = []
+    for row in rows:
+        await conn.execute("UPDATE care_people SET status = 'paused', updated_at = NOW() WHERE id = $1 AND status = 'active'",
+                           row["id"])
+        already = await conn.fetchval(
+            "SELECT 1 FROM care_alerts WHERE person_id = $1 AND kind = 'consent_withdrawn' "
+            "AND status IN ('open', 'escalating', 'acknowledged') LIMIT 1", row["id"])
+        alert = None
+        if not already:
+            alert = await repo.open_alert(conn, row["id"], kind="consent_withdrawn", severity=monitoring.NOTICE,
+                                          details={"summary": consent.CONSENT_WITHDRAWN_SUMMARY,
+                                                   "reason": "withdrawn" if row["ever_recorded"] else "never_recorded",
+                                                   "paused_at": now.isoformat()})
+            outcome.alerts_opened += 1
+            outcome.opened.append({"kind": alert["kind"], "severity": alert["severity"], "id": alert["id"]})
+        outcome.paused_for_consent += 1
+        paused.append({"person_id": row["id"], "alert_id": alert["id"] if alert else None})
+        logger.info("care monitoring: a person was paused because no current monitoring consent is recorded")
+    return paused
+
+
 async def run_workspace(principal: Principal, now: Optional[dt.datetime] = None, *,
                         provider: Optional[providers.MessageProvider] = None,
                         centre: Optional[providers.MonitoringCentreProvider] = None,
@@ -515,6 +558,11 @@ async def run_workspace(principal: Principal, now: Optional[dt.datetime] = None,
     email_provider = email_provider or providers.email_from_env()
     email_on = bool(getattr(email_provider, "configured", False))
     async with workspace_connection(principal) as conn:
+        try:
+            await pause_without_consent(conn, now, outcome)
+        except Exception:  # noqa: BLE001 - the rest of the pass still runs; the check is made again next pass
+            logger.exception("care monitoring: the consent check failed")
+            outcome.errors += 1
         people = await conn.fetch("SELECT * FROM care_people WHERE status = 'active'")
         for person in people:
             settings = await conn.fetchrow("SELECT * FROM care_safety_settings WHERE person_id = $1", person["id"])
@@ -588,7 +636,7 @@ async def run_once(now: Optional[dt.datetime] = None) -> EscalationOutcome:
                 total.errors += 1
                 continue
             for k in ("alerts_opened", "promoted", "tiers_run", "attempts", "notices", "repeated_tier3",
-                      "follow_ups_asked", "follow_ups_opened", "re_escalated", "errors"):
+                      "follow_ups_asked", "follow_ups_opened", "re_escalated", "paused_for_consent", "errors"):
                 setattr(total, k, getattr(total, k) + getattr(out, k))
             total.opened.extend(out.opened)
     from .checkin_cycle import _heartbeat
