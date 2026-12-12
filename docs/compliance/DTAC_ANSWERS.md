@@ -45,10 +45,10 @@ run with real people (STATUS.md, "Needs the owner").
 | Cyber Essentials | Not held. |
 | Penetration test | Not done. |
 | Encryption in transit | HTTPS by the reverse proxy (`deploy/Caddyfile`). |
-| Encryption at rest | Access notes sealed with AES-256-GCM under a per-row key (D-028); database volume encryption is the operator's choice; backups are encrypted (`deploy/backup.sh`, D-044). |
-| Authentication | Email and password (bcrypt), rate-limited, with second-factor support in the identity layer; device tokens and pairing codes stored as hashes (D-010). |
+| Encryption at rest | Access notes sealed with AES-256-GCM under a per-row key (D-028); database volume encryption is the operator's choice and a listed precondition of a deployment that holds real people's data (`docs/DEPLOY.md` §1); backups are encrypted (`deploy/backup.sh`, D-044). |
+| Authentication | Email and password (bcrypt), rate-limited, with lockout. Two-step sign-in (a time-based one-time code, with recovery codes) is required of care managers and deployment administrators: enrolled on the care server, asked for at sign-in, enforced on every care route after a grace period (D-159; `care/twostep.py`, `tests/tenancy/test_care_two_step_login_db.py`). Device tokens and pairing codes stored as hashes (D-010). |
 | Access control | Workspace roles (viewer, member, manager) on every care route (`care/authz.py`); row-level security on every table, forced, with adversarial tests (`tests/tenancy/test_care_isolation_rls.py`, `test_3c06_seventeen_tables.py`). |
-| Audit | Every read of health data, transcripts, access notes and the memory is written to an append-only access log (`care/audit.py`, `tests/care/test_care_audit_coverage.py`). |
+| Audit | Every read of health data, transcripts, alerts, access notes and the memory, and every manager's write (settings, circle, medications, routines), is written to an append-only access log that is also a hash chain: a row changed or removed by anyone, the database roles included, is found by the daily verification, which pages the operations contact (`care/audit.py`, `tests/care/test_care_audit_coverage.py`, `tests/tenancy/test_care_access_log_chain_db.py`; D-159). |
 | Logging of secrets | Redacted by the logging layer; a static test refuses a function that returns a token. |
 | Dependency and secret scanning | The build rules forbid published credentials; a test checks the table of known leaked values; no live keys exist in the repository. |
 | Vulnerability disclosure | `INCIDENT_PROCESS.md`. |

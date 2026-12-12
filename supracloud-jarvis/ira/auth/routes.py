@@ -654,9 +654,12 @@ def register_auth_routes(app: FastAPI, limiter) -> None:
             # Distinguishable, and only reachable behind a correct password —
             # see core/identity/cloud_login.py. A client cannot be told to
             # prompt for a code without being told a code is wanted.
+            # `second_factor` is the machine-readable form, as on /auth/token: the web sign-in
+            # shows a code field on it instead of reading this as a wrong password (D-159).
             return JSONResponse(
                 status_code=401,
-                content={"detail": "A valid second-factor code is required."},
+                content={"detail": "A valid second-factor code is required.",
+                         "second_factor": "totp"},
             )
         except CloudLoginRefused:
             # One response for: unknown address, unverified address, wrong

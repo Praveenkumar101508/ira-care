@@ -180,6 +180,10 @@ def needs_alert(report: dict) -> list[str]:
     e = report.get("error_rates") or {}
     if e.get("measured") and e.get("over_threshold"):
         reasons.append(f"{e['errors_5xx_last_minute']} server errors in the last minute (threshold {e['threshold_per_min']})")
+    c = report.get("access_log_chain") or {}
+    if c.get("ok") is False:
+        reasons.append(f"the access log's hash chain does not verify in {len(c.get('failed') or [])} workspace(s): "
+                       "a record of who looked at what may have been changed (R39)")
     return reasons
 
 
@@ -191,6 +195,7 @@ async def status(conn, now: Optional[dt.datetime] = None, *, provider: Optional[
     report = assess(await last_runs(conn), now)
     report["delivery"] = await delivery_health(conn, now)
     report["error_rates"] = error_counter.status(now)
+    report["access_log_chain"] = await access_log_chain_status(conn)
     if alert and needs_alert(report):
         report["ops_alert"] = await maybe_alert(report, now, provider=provider, oncall=oncall, conn=conn)
     report["model"] = model_name()
@@ -199,6 +204,21 @@ async def status(conn, now: Optional[dt.datetime] = None, *, provider: Optional[
 
 DELIVERY_OVERDUE_S = 300
 DELIVERY_FAILED_WINDOW_S = 3600
+
+
+async def access_log_chain_status(conn) -> dict:
+    """The last answer of the daily chain verification (care/audit.py::verify_all_once, D-159):
+    `ok` True, False, or None when it has not run yet; the summary it recorded."""
+    from .audit import VERIFY_JOB
+    row = await conn.fetchrow(
+        "SELECT finished_at, detail FROM job_runs WHERE job = $1 AND finished_at IS NOT NULL "
+        "ORDER BY finished_at DESC LIMIT 1", VERIFY_JOB)
+    if row is None:
+        return {"ok": None, "verified_at": None, "note": "the access log chain has not been verified yet"}
+    detail = row["detail"] if isinstance(row["detail"], dict) else json.loads(row["detail"] or "{}")
+    return {"ok": bool(detail.get("ok")), "verified_at": row["finished_at"].isoformat(),
+            "chains": detail.get("chains", 0), "checked": detail.get("checked", 0),
+            "before_chain": detail.get("before_chain", 0), "failed": detail.get("failed", [])}
 
 
 async def delivery_health(conn, now: dt.datetime) -> dict:

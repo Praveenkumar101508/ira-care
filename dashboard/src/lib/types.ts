@@ -124,7 +124,11 @@ export interface SafetySettings {
 }
 export interface OpsStatus { monitoring_paused: boolean; stale_after_s: number; checked_at: string; jobs: Record<string, { last_run_at: string | null; age_s: number | null; stale: boolean }>;
   /** Alert messages still queued after five minutes, or reported failed in the last hour. */
-  delivery?: { queued_overdue: number; failed_recent: number; delivery_problem: boolean } }
+  delivery?: { queued_overdue: number; failed_recent: number; delivery_problem: boolean };
+  /** The daily check that the access log's hash chain still verifies (D-159): null until it has run. */
+  access_log_chain?: { ok: boolean | null; verified_at: string | null; chains?: number; failed?: { workspace_id: string }[] } }
+/** Whether this account must use two-step sign-in, whether this session showed a code, and by when it must enrol (D-159). */
+export interface TwoStep { required: boolean; satisfied: boolean; status: 'not_required' | 'satisfied' | 'grace' | 'enrol_required'; role: string | null; enrol_by: string | null; grace_days: number; how: string | null }
 export interface PersonStatus { person: Person; devices: Device[]; latest_readings: Reading[]; open_alerts: Alert[]; last_checkin: Checkin | null }
 export interface AccessEntry { id: string; actor_user_id: string | null; actor_label: string; resource_kind: string; action: string; at: string; detail: Record<string, unknown> }
 export interface Report { id: string; kind: 'daily_carer' | 'weekly_family'; period_start: string; period_end: string; generated_at: string; title: string; body_text: string; delivered_channels: string[] }

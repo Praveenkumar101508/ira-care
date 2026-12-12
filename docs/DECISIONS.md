@@ -3438,3 +3438,43 @@ source `system`) is written, so the dashboard's dose list shows it. Nothing is a
 (16), `tests/care/test_care_checkin_rules.py::test_a_medication_due_now_is_not_the_pickers_to_ask_about`,
 `tests/tenancy/test_care_checkins_db.py` (two tests follow the reminder path); hazard row H14 in
 `docs/compliance/CLINICAL_SAFETY_CASE.md` and row R6 in `docs/safety/RISK_AUDIT.md`.
+
+## D-159 Two-step sign-in for care managers, dependency scanning in CI, a password on Redis, and an access log that cannot be quietly changed (12 December 2026)
+
+**Context.** The safety audit found that two-step sign-in was not usable on the care product (R34): a second
+factor was optional for every account, the enrolment routes were mounted only on the full server, the dashboard
+never sent a code, and no role was required to use it. The two dependency gate scripts existed and nothing ran
+them; Redis ran without a password; the root security policy described another product. The access log was
+append-only by trigger but not tamper-evident, and a manager's writes and the reading of alerts were not in it
+(R39, R35). The care server also lacked the error handlers of the full server, so a contract error raised by a
+care route (quiet hours) reached the browser as a bare 500.
+
+**Decision.** Two-step sign-in is required of care managers (`workspace_admin`) and deployment administrators
+(`owner`), the roles in `IRA_CARE_TWO_STEP_ROLES`. A session that showed a code (`amr` holds `otp` or
+`recovery`) is satisfied. The first time a required account uses the care routes without one, the moment is
+written to `care_two_step_state` (migration 132; one row per tenant and account, never updated, private to the
+account); for `IRA_CARE_TWO_STEP_GRACE_DAYS` (7 by default, 0 to 90) the account works and every page names the
+date; after it every care route refuses with `two_step_required` (403) and the dashboard takes the person to
+the page that sets it up. The enrolment routes are mounted on the care server and are not behind the refusal,
+so an account can always enrol; `GET /care/two-step` answers either way. When the state cannot be read the
+request is refused (503), never let through. The cloud sign-in says `second_factor: totp` when it wants a code
+and the dashboard shows a code field instead of "wrong password"; a set-up page walks password, key, code. A
+`dependency-scan` job runs both gate scripts on every backend change; Redis asks for `REDIS_PASSWORD` from
+`.env`; the root `SECURITY.md` describes IRA CARE; encryption at rest is a listed precondition in `DEPLOY.md`.
+The access log is a hash chain per tenant and workspace (`chain_seq`, `prev_hash`, `row_hash`, linked by a
+trigger under an advisory lock); `care/audit.py::verify_chain` recomputes it in Python from the stored fields,
+the daily job `care_access_log_verify` records the answer, the operations status shows it and pages on a broken
+chain, and the dashboard tells care managers. Alert reads and manager writes (settings, circle, medications,
+routines) are logged, with field names and never values. `scripts/care_grant_review.py` lists every manager and
+owner grant with its age and two-step state for the quarterly review and exits non-zero when one is due.
+
+**Consequences.** A stolen password alone no longer opens a care organisation's data to its managers' view
+after the grace. Tenancy test principals sign in with a code by default; the two-step tests build their own.
+Rows written before 132 carry no chain and are reported as "before the chain". The grace is a product choice:
+zero refuses at once. A penetration test and Cyber Essentials remain the founders' decision (C4).
+
+**Tests.** `tests/tenancy/test_care_two_step_login_db.py` (8), `tests/tenancy/test_care_access_log_chain_db.py`
+(7), `tests/care/test_care_server.py::test_two_step_enrolment_and_the_error_contract_are_on_the_care_server`,
+`tests/test_cloud_login_contract.py::test_the_login_route_forwards_the_recovery_code` (the `second_factor` key),
+`tests/readiness/test_dependency_scan_in_ci.py` (3), `tests/readiness/test_redis_password.py` (4),
+`tests/test_care_grant_review.py` (4), `tests/care/test_care_scheduler.py`, `dashboard/src/__tests__/two_step.test.tsx` (6).

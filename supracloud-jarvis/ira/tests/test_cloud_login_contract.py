@@ -448,3 +448,6 @@ async def test_the_login_route_forwards_the_recovery_code():
         f"authenticate_cloud_user; it passed {seen.get('kwargs')}. The "
         f"parameter is bound and discarded, which reads as a working recovery "
         f"path and is not one.")
+    # D-159: the refusal says, machine-readably, that a code is wanted, so the web sign-in can
+    # show a code field instead of reading a correct password as a wrong one (as /auth/token does).
+    assert response.json().get("second_factor") == "totp", response.text
