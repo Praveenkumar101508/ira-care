@@ -116,8 +116,11 @@ async def add_wearer(client, fam, person_id) -> None:
 def _principal(fam: dict, who: str, role: str):
     from core.editions import EDITION_CLOUD
     from core.identity import Principal
+    # A session that signed in with a password and a one-time code, as every care manager must
+    # (care/twostep.py, D-159); tests of the two-step rule itself build their own principals.
     return Principal(user_id=fam[who], tenant_id=fam["tenant_id"], session_id=uuid.uuid4(),
-                     edition=EDITION_CLOUD, workspace_id=fam["workspace_id"], workspace_role=role)
+                     edition=EDITION_CLOUD, workspace_id=fam["workspace_id"], workspace_role=role,
+                     amr=("pwd", "otp"), authentication_strength="mfa")
 
 
 class _Client:
