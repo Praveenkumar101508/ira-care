@@ -4,8 +4,7 @@ import { vi } from 'vitest';
 import { forgetAdmins, type AdminMe } from '@/lib/deviceAdmin';
 import {
   auditLine, bytesWords, healthLine, healthTone, lookupProblems, planLine, rolloutWords, staffLine, teamLine, watchTone, watchTrouble,
-  type AuditEntry, type Fleet, type FleetWatch, type Health, type Organisations, type Updates,
-} from '@/lib/operator';
+  type AuditEntry, type Fleet, type FleetWatch, type Health, type Organisations, type Updates, releaseHealthWords } from '@/lib/operator';
 import { saveSession } from '@/lib/session';
 
 vi.mock('next/link', () => ({ default: ({ children, href, ...rest }: { children: unknown; href: string }) => <a href={href} {...rest}>{children as never}</a> }));
@@ -79,6 +78,11 @@ const HEALTH: Health = {
 const UPDATES: Updates = {
   checked_at: '2026-12-09T10:00:00Z', versions_in_use: [{ platform: 'wearos', app_version: '1.4.0', watches: 2 }, { platform: 'wearos', app_version: '', watches: 1 }],
   os_releases: [{ id: 'r1', version: '2.1.0', rollback_index: 3, rollout_percent: 25, withdrawn: false, notes: 'Battery fix', published_at: '2026-12-01T00:00:00Z', payload_size: 52_000_000 }],
+  release_health: {
+    versions: [{ platform: 'wearos', app_version: '1.5.0', watches: 4, first_seen: '2026-12-09T08:00:00Z', silent: 3, silent_after_update: 3 },
+      { platform: 'wearos', app_version: '1.4.0', watches: 2, first_seen: '2026-11-20T08:00:00Z', silent: 0, silent_after_update: 0 }],
+    new_version_silent_watches: true, silent_threshold: 2, silent_window_s: 7200, checked_at: '2026-12-09T10:00:00Z',
+  },
 };
 const AUDIT: AuditEntry[] = [
   { id: 'a2', operator_user_id: 'u1', operator_email: 'praveen@example.com', page: 'support', action: 'lookup', reason: 'Family asked why alerts stopped', with_query: true, organisations: 1, detail: {}, at: '2026-12-09T09:59:00Z' },
@@ -222,7 +226,16 @@ test('updates list the versions in use and the releases with their rollout', asy
   expect(screen.getByTestId('versions')).toHaveTextContent('unknown');
   expect(screen.getByTestId('releases')).toHaveTextContent('Offered to 25% of watches');
   expect(screen.getByTestId('releases')).toHaveTextContent('52 MB');
+  // Release health (D-165): three watches went quiet within two hours of reporting 1.5.0, over the threshold of two.
+  expect(screen.getByTestId('release-health-line')).toHaveTextContent('Stop the rollout: 3 wearos watches went quiet within 2 hours of reporting 1.5.0');
+  expect(screen.getByTestId('release-versions')).toHaveTextContent('1.4.0');
   expect(await axe(container)).toHaveNoViolations();
+});
+
+test('release health reads clear when no version has gone quiet, and unknown when it could not be read', () => {
+  expect(releaseHealthWords({ versions: [], new_version_silent_watches: false, silent_threshold: 2, checked_at: '' }).tone).toBe('ok');
+  expect(releaseHealthWords({ versions: [], new_version_silent_watches: false, error: 'TimeoutError', checked_at: '' }).line).toContain('could not be read');
+  expect(releaseHealthWords(undefined).tone).toBe('grey');
 });
 
 test('a support lookup needs a reason of ten characters, is sent once, and shows the matching organisation as numbers', async () => {

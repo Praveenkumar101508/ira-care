@@ -85,6 +85,8 @@ cp .env.example .env
 | `IRA_CARE_ONCALL_WEBHOOK_URL`, `IRA_CARE_ONCALL_SECRET` | The on-call pager (D-154): a signed HTTPS request per page from the watchdog, with an idempotency key so one condition opens one incident. On only when both are set and the address is `https://`; otherwise log-only. No paging service is contracted: this is the interface one would plug into. | empty until you have one |
 | `IRA_CARE_WATCHDOG_IN_API` | The API process runs the watchdog pass every 60 s itself (D-154), so the worker is watched by a process that is not the worker and no browser needs to be open. The worker runs the same pass as its `care_watchdog` job. | `true` |
 | `IRA_CARE_ERROR_RATE_ALERT_PER_MIN` | 5xx responses in one minute, counted by the API process, at or above which the watchdog pages. | `10` |
+| `IRA_CARE_RELEASE_SILENT_THRESHOLD`, `IRA_CARE_RELEASE_SILENT_WINDOW_S` | A new watch-app version going quiet (R2, D-165): more than this many watches on one version silent within this many seconds of first reporting it raises `new_version_silent_watches` on the ops status and the Updates page, the signal to halt the rollout (`docs/ops/RELEASE_AND_ROLLBACK.md`). | `2`, `7200` |
+| `IRA_BUILD_SHA` | The commit the running image was built from; `/health` reports it as `git_sha` next to `version` (the VERSION file). Set by the release step. | unset |
 | `IRA_CARE_FLEET_OFFLINE_THRESHOLD`, `IRA_CARE_FLEET_OFFLINE_WINDOW_MINUTES` | Several watches in one workspace going quiet together (R18, D-154): this many watches, already past their own offline limit, that went quiet within this many minutes of each other open one urgent `fleet_offline` alert for the workspace (threshold floor 2). | `3`, `15` |
 | `IRA_CARE_SMS_PROVIDER` | `log` or `twilio`. The adapter never dials emergency numbers. | `log` until you have keys |
 | `IRA_CARE_VERIFY_CODE_MINUTES` | How long the six-digit code texted to a circle contact stays good (D-156): 5 to 60. The code is never stored in clear and never shown; a wrong, old or spent code is refused. | `15` |
@@ -176,9 +178,15 @@ point `POSTGRES_DB` at it, start again.
 
 ## 7. Updating
 
+The written procedure, with the rollback and the watch-app rules, is `docs/ops/RELEASE_AND_ROLLBACK.md`.
+In short: tag the image you are replacing before you start the new one, so a rollback is a retag.
+
 ```bash
 git pull
-docker compose up -d --build
+docker compose build api
+docker tag ira-care/api:local ira-care/api:$(cat ../VERSION)
+IRA_BUILD_SHA=$(git rev-parse --short HEAD) docker compose up -d --no-build api worker
+curl -s https://$IRA_CARE_DOMAIN/health     # version, database ok, redis ok
 ```
 
 Migrations apply on start. Never run two API containers of different versions against the

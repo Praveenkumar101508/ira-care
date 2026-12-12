@@ -25,11 +25,51 @@ import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Optional
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 logger = logging.getLogger("ira.care.server")
+
+_HERE = Path(__file__).resolve()
+
+
+def version_candidates(here: Path = _HERE) -> list:
+    """Where the VERSION file may be, in order: wherever IRA_VERSION_FILE points; the repository root in
+    a checkout (three directories above care/server.py); beside the package in the image, where
+    deploy/Dockerfile.api copies it to /app/VERSION. A shallow path such as /app/care/server.py has no
+    third parent, so that candidate is left out rather than raising at import."""
+    out = [Path(p) for p in [os.getenv("IRA_VERSION_FILE") or ""] if p]
+    parents = here.parents
+    for up in (3, 1):
+        if up < len(parents):
+            out.append(parents[up] / "VERSION")
+    return out
+
+
+VERSION_CANDIDATES = version_candidates()
+
+
+def read_version(candidates=None) -> str:
+    """The first readable VERSION file's first line, or "unknown". Read once, at import."""
+    for path in (VERSION_CANDIDATES if candidates is None else candidates):
+        try:
+            text = Path(path).read_text(encoding="utf-8").strip().splitlines()
+        except OSError:
+            continue
+        if text and text[0].strip():
+            return text[0].strip()
+    return "unknown"
+
+
+VERSION = read_version()
+
+
+def build_sha() -> Optional[str]:
+    """The commit the running image was built from, when the deployment sets IRA_BUILD_SHA."""
+    return (os.getenv("IRA_BUILD_SHA") or "").strip() or None
 
 
 def allowed_origins() -> list[str]:
@@ -148,7 +188,12 @@ def create_care_app() -> FastAPI:
     async def health():
         """Liveness and readiness in one: the process, the database, Redis."""
         from utils.db import acquire
-        out = {"status": "ok", "service": "ira-care", "database": "ok", "redis": "ok"}
+        # Which release this is (`version`, the VERSION file; `git_sha` when IRA_BUILD_SHA is set),
+        # so a rollback can be checked from outside (docs/ops/RELEASE_AND_ROLLBACK.md, D-165).
+        out = {"status": "ok", "service": "ira-care", "version": VERSION, "database": "ok", "redis": "ok"}
+        sha = build_sha()
+        if sha:
+            out["git_sha"] = sha
         try:
             async with acquire() as conn:
                 await conn.fetchval("SELECT 1")

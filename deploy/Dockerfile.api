@@ -31,6 +31,8 @@ RUN pip install --no-deps --require-hashes -r requirements-nodeps.txt \
     && ! grep -v '^faster-whisper [0-9.]* requires av, which is not installed\.$' /tmp/pip-check.txt \
     && rm /tmp/pip-check.txt
 COPY supracloud-jarvis/ira /app
+# The release this image is: /health reports it as `version` (care/server.py, docs/ops/RELEASE_AND_ROLLBACK.md).
+COPY VERSION /app/VERSION
 # The small red-flag classifier's public text encoder (Apache-2.0), fetched at build time so
 # the running server needs no network for it (docs/MODEL_CHOICE.md).
 COPY scripts/training/fetch_encoder.py /tmp/fetch_encoder.py

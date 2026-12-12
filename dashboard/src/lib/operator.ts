@@ -24,7 +24,12 @@ export interface FleetWatch {
   paired_at: string | null; last_seen_at: string | null; last_sync_at: string | null; battery_percent: number | null; on_wrist: boolean | null;
   background_sensor_permission: boolean | null; not_synced: boolean; pairing_expired: boolean;
 }
-export interface Fleet { watches: FleetWatch[]; summary: { watches: number; paired: number; pending: number; revoked: number; not_synced: number; pairing_expired: number; low_battery: number }; checked_at: string }
+/** The release-health view (care/release_health.py, D-165): the paired watches by platform and app
+ *  version, when each version was first seen, how many of its watches are silent and how many went
+ *  silent soon after first reporting it. `new_version_silent_watches` is the signal to halt a rollout. */
+export interface ReleaseVersion { platform: string; app_version: string; watches: number; first_seen: string | null; silent: number; silent_after_update: number }
+export interface ReleaseHealth { versions: ReleaseVersion[]; new_version_silent_watches: boolean; silent_threshold?: number; silent_window_s?: number; error?: string; checked_at: string }
+export interface Fleet { watches: FleetWatch[]; summary: { watches: number; paired: number; pending: number; revoked: number; not_synced: number; pairing_expired: number; low_battery: number }; release_health?: ReleaseHealth; checked_at: string }
 
 export interface Health {
   checked_at: string;
@@ -39,7 +44,7 @@ export interface Health {
   care_teams_read: number; organisations: number;
 }
 export interface Release { id: string; version: string; rollback_index: number; rollout_percent: number; withdrawn: boolean; notes: string; published_at: string; payload_size: number }
-export interface Updates { checked_at: string; versions_in_use: { platform: string; app_version: string; watches: number }[]; os_releases: Release[] }
+export interface Updates { checked_at: string; versions_in_use: { platform: string; app_version: string; watches: number }[]; release_health?: ReleaseHealth; os_releases: Release[] }
 export interface Lookup { matches: Organisation[]; count: number; checked_at: string }
 export interface AuditEntry { id: string; operator_user_id: string; operator_email: string; page: string; action: string; reason: string; with_query: boolean; organisations: number; detail: Record<string, unknown>; at: string }
 
@@ -145,4 +150,16 @@ export function lookupProblems(query: string, reason: string): string[] {
 export function auditLine(e: AuditEntry): string {
   const what = e.action === 'lookup' ? `looked up ${e.organisations === 1 ? 'one organisation' : `${e.organisations} organisations`}` : `looked at ${words(PAGE_WORDS, e.page)}`;
   return e.reason ? `${what}: ${e.reason}` : what;
+}
+
+/** The release-health line: the words the Updates page shows above the table. */
+export function releaseHealthWords(r: ReleaseHealth | undefined): { tone: 'ok' | 'urgent' | 'grey'; line: string } {
+  if (!r) return { tone: 'grey', line: 'Release health is not available.' };
+  if (r.error) return { tone: 'grey', line: 'Release health could not be read this time.' };
+  const bad = r.versions.filter((v) => v.silent_after_update > (r.silent_threshold ?? 2));
+  if (r.new_version_silent_watches && bad.length) {
+    const hours = Math.round((r.silent_window_s ?? 7200) / 360) / 10;
+    return { tone: 'urgent', line: `Stop the rollout: ${bad.map((v) => `${v.silent_after_update} ${v.platform} watches went quiet within ${hours} hours of reporting ${v.app_version || 'an unknown version'}`).join('; ')}.` };
+  }
+  return { tone: 'ok', line: `No new version has gone quiet (more than ${r.silent_threshold ?? 2} watches silent soon after an update would say so).` };
 }
