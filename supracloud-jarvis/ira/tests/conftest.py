@@ -196,6 +196,10 @@ def make_workspace_principal(*, role: str = "workspace_admin", is_owner: bool = 
         workspace_role=role,
         username="owner",
         is_owner=is_owner,
+        # Signed in with a second factor (D-159): a care manager without one is asked to enrol, and that
+        # question needs the database these suites do not have.
+        amr=("pwd", "otp"),
+        authentication_strength="mfa",
     )
 
 

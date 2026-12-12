@@ -453,6 +453,10 @@ SUBJECT_TABLES: dict[str, tuple[str, ...]] = {
         # notification behind would block the workspace teardown that
         # follows account erasure.
         "notifications",
+        # D-159 (132). When this account first had to use two-step sign-in: one row per
+        # tenant and account, deleted with the second factor it is about, and for the same
+        # reason before `tenant_memberships` (the membership scopes the row).
+        "care_two_step_state",
         # P2-05. `totp_secrets` gained a tenant in `052`, which made it
         # tenant-scoped and therefore something a deletion request has to
         # reach. It is deleted rather than redacted: a second-factor seed

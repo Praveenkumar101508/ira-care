@@ -18,6 +18,8 @@ export function useApi(): { api: Api | null; session: StoredSession | null; read
     const a = new Api(session);
     // Keep the renewed token for the next page, without re-rendering this one.
     a.onRenewed = (accessToken) => { const now = loadSession(); if (now) saveSession({ ...now, accessToken }); };
+    // D-159: after the grace, the server refuses every care route until two-step sign-in is set up.
+    a.onTwoStepRequired = () => { if (!window.location.pathname.startsWith('/two-step')) window.location.href = '/two-step'; };
     return a;
   }, [session]);
   return { api, session, ready };

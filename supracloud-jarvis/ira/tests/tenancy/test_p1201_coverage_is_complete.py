@@ -98,6 +98,13 @@ MANIFEST: dict[str, str] = {
     # families, and the operator's numbers cover both while a care manager of
     # one is refused; no query there runs on a care table without a binding.
     "care/operator.py": "TENANT_WIDE_BY_DESIGN",
+    # The quarterly grant review (docs/operations, D-159, R39) is an operator's script, run by hand
+    # with the database's own DSN, and lists every care manager and owner across every
+    # organisation: that is its purpose, like the operator console's. It touches
+    # `workspace_memberships` and `tenant_memberships` (no workspace predicate) and `totp_secrets`
+    # and never binds a workspace. Observed, not read: tests/tenancy/test_care_grant_review_db.py
+    # seeds two families and the review lists both, with `app.workspace_id` unset on its connection.
+    "scripts/care_grant_review.py": "TENANT_WIDE_BY_DESIGN",
 
     # ── Roots: read BEFORE a workspace can be chosen ─────────────────────────
     #
@@ -234,8 +241,9 @@ def test_the_count_is_thirty():
     keeping a figure that was true once.
     """
     # IRA CARE: 39 in IRA, minus the 9 files that were not carried over, plus
-    # care/operator.py (the operator console, D-137).
-    assert len(MANIFEST) == 31, (
-        f"the manifest classifies {len(MANIFEST)} files; IRA CARE records 31. "
+    # care/operator.py (the operator console, D-137) and scripts/care_grant_review.py
+    # (the quarterly grant review, D-159).
+    assert len(MANIFEST) == 32, (
+        f"the manifest classifies {len(MANIFEST)} files; IRA CARE records 32. "
         f"Update the count here, with the entry's own evidence comment."
     )

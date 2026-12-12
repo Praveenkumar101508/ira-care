@@ -71,3 +71,48 @@ def test_the_server_counts_its_5xx_responses_and_runs_the_watchdog_by_default(mo
     assert server.watchdog_in_api() is True
     monkeypatch.setenv("IRA_CARE_WATCHDOG_IN_API", "false")
     assert server.watchdog_in_api() is False
+
+
+def test_two_step_enrolment_and_the_error_contract_are_on_the_care_server(monkeypatch):
+    """Safety audit R34 (D-159). A care manager enrols a second factor on the care server
+    itself: /auth/totp/enroll, /verify and /status were mounted only by the full server, so
+    the care deployment had no way to set one up. And the error contract
+    ({error_code, message, request_id, retryable}) is installed for IRAError alone: without it an
+    IRAError raised by a care route (quiet hours, two_step_required) reached the browser as a bare
+    500; an HTTPException keeps its {"detail": ...} shape, which the watch and the phone app read."""
+    from fastapi import HTTPException
+    from starlette.testclient import TestClient
+
+    from core.runtime.errors import QUIET_HOURS, TWO_STEP_REQUIRED, IRAError
+
+    monkeypatch.setenv("IRA_CARE_ALLOWED_ORIGINS", "")
+    from care.server import create_care_app
+    app = create_care_app()
+    paths = _paths(app)
+    assert {"/auth/totp/enroll", "/auth/totp/verify", "/auth/totp/status", "/api/v1/care/two-step"} <= paths
+    assert IRAError in app.exception_handlers
+
+    @app.get("/probe/quiet")
+    async def _quiet():
+        raise IRAError(QUIET_HOURS, safe_details={"quiet_start": "21:00", "quiet_end": "07:00"})
+
+    @app.get("/probe/two-step")
+    async def _two_step():
+        raise IRAError(TWO_STEP_REQUIRED, safe_details={"how": "enrol"})
+
+    @app.get("/probe/http")
+    async def _http():
+        raise HTTPException(status_code=404, detail="Person not found.")
+
+    client = TestClient(app, raise_server_exceptions=False)
+    r = client.get("/probe/quiet")
+    assert r.status_code == 409, r.text
+    assert r.json()["error_code"] == "quiet_hours" and "quiet hours" in r.json()["message"]
+    r = client.get("/probe/http")
+    assert r.status_code == 404 and r.json() == {"detail": "Person not found."}
+    r = client.get("/probe/two-step")
+    assert r.status_code == 403, r.text
+    body = r.json()
+    assert body["error_code"] == "two_step_required"
+    assert "Two-step sign-in" in body["message"] and "authenticator" in body["message"]
+    assert body["safe_details"]["how"] == "enrol"

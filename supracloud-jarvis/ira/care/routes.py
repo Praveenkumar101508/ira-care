@@ -28,11 +28,13 @@ from app.middleware import limiter
 from api.middleware.workspace import require_tenant_principal, require_workspace_principal
 from core.identity.db_context import workspace_connection
 from core.identity.principal import Principal
+from core.runtime.errors import DEPENDENCY_UNAVAILABLE, IRAError
 
 from . import staff as care_staff
 from . import search as care_search
-from . import activity, authz, audit, checkin_cycle, consent, contacts, continuous, health, history, onboarding, ops, personal, plans, push, reports, repository as repo, schemas, sos, visits, watch_codes
+from . import activity, authz, audit, twostep, checkin_cycle, consent, contacts, continuous, health, history, onboarding, ops, personal, plans, push, reports, repository as repo, schemas, sos, visits, watch_codes
 from .authz import ensure_can_act, ensure_can_manage, ensure_can_read
+from .twostep import require_care_principal
 
 # The two care routes anyone can call without signing in (the Twilio callback is the third,
 # and is refused unless its signature is valid). Per client address (P2-03 key).
@@ -56,7 +58,7 @@ DEVICE_TOKEN_HEADER = "X-Device-Token"
 
 # ── Which people a caller may see (D-076) ────────────────────────────────────
 
-async def person_guard(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)) -> None:
+async def person_guard(person_id: uuid.UUID, p: Principal = Depends(require_care_principal)) -> None:
     """Every /people/{person_id}/... route: a manager sees everyone in the workspace; anyone
     else only the people whose circle they belong to. Others are "not found"."""
     async with workspace_connection(p) as conn:
@@ -67,7 +69,7 @@ async def person_guard(person_id: uuid.UUID, p: Principal = Depends(require_work
 def resource_guard(table: str, param: str, label: str):
     """The same rule for a route named by one of a person's things (an alert, a visit...):
     whose it is is looked up first. A thing that does not exist is left to the route."""
-    async def guard(request: Request, p: Principal = Depends(require_workspace_principal)) -> None:
+    async def guard(request: Request, p: Principal = Depends(require_care_principal)) -> None:
         try:
             rid = uuid.UUID(str(request.path_params[param]))
         except (KeyError, ValueError):
@@ -114,10 +116,24 @@ async def require_device(
 
 
 @router.get("/capabilities")
-async def list_capabilities(p: Principal = Depends(require_workspace_principal)):  # noqa: ARG001
+async def list_capabilities(p: Principal = Depends(require_care_principal)):  # noqa: ARG001
     """What IRA CARE measures and what it does not, with the reason (care/capabilities.py)."""
     from . import capabilities
     return capabilities.public()
+
+
+@router.get("/two-step")
+async def two_step_status(p: Principal = Depends(require_workspace_principal)):
+    """Whether this account must use two-step sign-in, whether this session showed a second
+    factor, and by when the account must enrol (D-159). Deliberately not behind the gate the
+    other care routes stand behind, so an account past its grace can still learn why it is
+    refused and what to do; the enrolment routes are /auth/totp/enroll and /auth/totp/verify."""
+    try:
+        verdict = await twostep.assess(p)
+    except twostep.TwoStepUnavailable as exc:
+        raise IRAError(DEPENDENCY_UNAVAILABLE, safe_details={"dependency": "two_step_state"},
+                       log_message=str(exc)) from exc
+    return verdict.public()
 
 
 # ── People ───────────────────────────────────────────────────────────────────
@@ -162,7 +178,7 @@ async def care_create_organisation(body: schemas.OrganisationCreate, subject: st
 
 @router.post("/people/{person_id}/invitations", status_code=201, dependencies=[Depends(person_guard)])
 async def invite_to_circle(person_id: uuid.UUID, body: schemas.InvitationCreate,
-                           p: Principal = Depends(require_workspace_principal)):
+                           p: Principal = Depends(require_care_principal)):
     """Invite family or a carer by link, recording the consents given for their
     role at the same time. The link is mailed (log-only by default) and returned
     so it can be shared another way."""
@@ -180,7 +196,7 @@ async def invite_to_circle(person_id: uuid.UUID, body: schemas.InvitationCreate,
 
 
 @router.get("/people/{person_id}/invitations", dependencies=[Depends(person_guard)])
-async def list_circle_invitations(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def list_circle_invitations(person_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     ensure_can_manage(p)
     rows = await onboarding.list_invitations(p, person_id)
     if rows is None:
@@ -202,7 +218,7 @@ async def accept_circle_invitation(body: schemas.InvitationAccept, subject: str 
 
 
 @router.get("/plan")
-async def care_plan(p: Principal = Depends(require_workspace_principal)):
+async def care_plan(p: Principal = Depends(require_care_principal)):
     """The organisation's plan, limits and usage. Prices and payment are the
     billing routes' business (/api/v1/billing)."""
     ensure_can_manage(p)
@@ -210,7 +226,7 @@ async def care_plan(p: Principal = Depends(require_workspace_principal)):
 
 
 @router.post("/people", status_code=201)
-async def create_person(body: schemas.PersonCreate, p: Principal = Depends(require_workspace_principal)):
+async def create_person(body: schemas.PersonCreate, p: Principal = Depends(require_care_principal)):
     ensure_can_manage(p)
     _notes_need_a_key(body.access_notes)
     try:
@@ -230,7 +246,7 @@ def _notes_need_a_key(access_notes) -> None:
 
 
 @router.get("/people")
-async def list_people(include_archived: bool = False, p: Principal = Depends(require_workspace_principal)):
+async def list_people(include_archived: bool = False, p: Principal = Depends(require_care_principal)):
     ensure_can_read(p)
     people = await repo.list_people(p, include_archived=include_archived)
     async with workspace_connection(p) as conn:
@@ -241,7 +257,7 @@ async def list_people(include_archived: bool = False, p: Principal = Depends(req
 
 
 @router.get("/people/{person_id}", dependencies=[Depends(person_guard)])
-async def get_person(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def get_person(person_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     ensure_can_read(p)
     person = await repo.get_person(p, person_id)
     if person is None:
@@ -251,7 +267,7 @@ async def get_person(person_id: uuid.UUID, p: Principal = Depends(require_worksp
 
 @router.patch("/people/{person_id}", dependencies=[Depends(person_guard)])
 async def update_person(person_id: uuid.UUID, body: schemas.PersonUpdate,
-                        p: Principal = Depends(require_workspace_principal)):
+                        p: Principal = Depends(require_care_principal)):
     ensure_can_manage(p)
     _notes_need_a_key(body.access_notes)
     try:
@@ -264,7 +280,7 @@ async def update_person(person_id: uuid.UUID, body: schemas.PersonUpdate,
 
 
 @router.delete("/people/{person_id}", status_code=204, dependencies=[Depends(person_guard)])
-async def erase_person(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def erase_person(person_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     """Delete the person and everything recorded about them (the access log stays)."""
     ensure_can_manage(p)
     async with workspace_connection(p) as conn:
@@ -277,7 +293,7 @@ async def erase_person(person_id: uuid.UUID, p: Principal = Depends(require_work
 
 
 @router.get("/people/{person_id}/status", dependencies=[Depends(person_guard)])
-async def person_status(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def person_status(person_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     """Live status for the family app: device state, latest readings, open alerts."""
     ensure_can_read(p)
     async with workspace_connection(p) as conn:
@@ -292,7 +308,7 @@ async def person_status(person_id: uuid.UUID, p: Principal = Depends(require_wor
 # ── Care circle ──────────────────────────────────────────────────────────────
 
 @router.get("/people/{person_id}/circle", dependencies=[Depends(person_guard)])
-async def list_members(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def list_members(person_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     ensure_can_read(p)
     members = await repo.list_members(p, person_id)
     return {"members": members, "count": len(members)}
@@ -300,26 +316,30 @@ async def list_members(person_id: uuid.UUID, p: Principal = Depends(require_work
 
 @router.post("/people/{person_id}/circle", status_code=201, dependencies=[Depends(person_guard)])
 async def add_member(person_id: uuid.UUID, body: schemas.CircleMemberCreate,
-                     p: Principal = Depends(require_workspace_principal)):
+                     p: Principal = Depends(require_care_principal)):
     ensure_can_manage(p)
     member = await repo.add_member(p, person_id, body.model_dump())
     if member is None:
         raise _not_found("Person not found.")
+    await audit.record_write(p, person_id=person_id, resource_kind="circle", resource_id=member.get("id"),
+                             detail={"change": "member_added", "role": body.role, "relationship": body.relationship})
     return member
 
 
 @router.patch("/circle/{member_id}", dependencies=[Depends(_RESOURCE_GUARDS["member_id"])])
 async def update_member(member_id: uuid.UUID, body: schemas.CircleMemberUpdate,
-                        p: Principal = Depends(require_workspace_principal)):
+                        p: Principal = Depends(require_care_principal)):
     ensure_can_manage(p)
     member = await repo.update_member(p, member_id, body.model_dump(exclude_unset=True))
     if member is None:
         raise _not_found("Member not found.")
+    await audit.record_write(p, person_id=member.get("person_id"), resource_kind="circle", resource_id=member_id,
+                             detail={"change": "member_updated", "fields": sorted(body.model_dump(exclude_unset=True))})
     return member
 
 
 @router.delete("/circle/{member_id}", status_code=204, dependencies=[Depends(_RESOURCE_GUARDS["member_id"])])
-async def remove_member(member_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def remove_member(member_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     ensure_can_manage(p)
     if not await repo.remove_member(p, member_id):
         raise _not_found("Member not found.")
@@ -349,7 +369,7 @@ async def _member_for(conn, p: Principal, member_id: uuid.UUID, *, self_or_manag
 
 
 @router.post("/circle/{member_id}/verify/send", status_code=202, dependencies=[Depends(_RESOURCE_GUARDS["member_id"])])
-async def send_verification(member_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def send_verification(member_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     """Text (or, with a mail server and no number, email) a six-digit code to this member. Managers only."""
     now = dt.datetime.now(dt.timezone.utc)
     async with workspace_connection(p) as conn:
@@ -373,7 +393,7 @@ def providers_email():
 
 @router.post("/circle/{member_id}/verify", dependencies=[Depends(_RESOURCE_GUARDS["member_id"])])
 async def verify_member(member_id: uuid.UUID, body: schemas.VerifyCode,
-                        p: Principal = Depends(require_workspace_principal)):
+                        p: Principal = Depends(require_care_principal)):
     """The member types the code they were sent. A wrong, old or spent code is refused."""
     now = dt.datetime.now(dt.timezone.utc)
     async with workspace_connection(p) as conn:
@@ -386,7 +406,7 @@ async def verify_member(member_id: uuid.UUID, body: schemas.VerifyCode,
 
 
 @router.post("/circle/{member_id}/test-alert/send", status_code=202, dependencies=[Depends(_RESOURCE_GUARDS["member_id"])])
-async def send_test_message(member_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def send_test_message(member_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     """A clearly worded test to this member now, whatever the schedule. Managers only. Opens no alert."""
     now = dt.datetime.now(dt.timezone.utc)
     async with workspace_connection(p) as conn:
@@ -399,7 +419,7 @@ async def send_test_message(member_id: uuid.UUID, p: Principal = Depends(require
 
 
 @router.post("/circle/{member_id}/test-alert/confirm", dependencies=[Depends(_RESOURCE_GUARDS["member_id"])])
-async def confirm_test_message(member_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def confirm_test_message(member_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     """The member says the test reached them: recorded on the message and as a fresh verification."""
     now = dt.datetime.now(dt.timezone.utc)
     async with workspace_connection(p) as conn:
@@ -412,7 +432,7 @@ async def confirm_test_message(member_id: uuid.UUID, p: Principal = Depends(requ
 # ── Safety settings ──────────────────────────────────────────────────────────
 
 @router.get("/people/{person_id}/settings", dependencies=[Depends(person_guard)])
-async def get_settings(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def get_settings(person_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     ensure_can_read(p)
     settings = await repo.get_settings(p, person_id)
     if settings is None:
@@ -422,7 +442,7 @@ async def get_settings(person_id: uuid.UUID, p: Principal = Depends(require_work
 
 @router.put("/people/{person_id}/settings", dependencies=[Depends(person_guard)])
 async def put_settings(person_id: uuid.UUID, body: schemas.SafetySettings,
-                       p: Principal = Depends(require_workspace_principal)):
+                       p: Principal = Depends(require_care_principal)):
     ensure_can_manage(p)
     refusal = continuous.range_refusal(body.model_dump())
     if refusal:
@@ -439,6 +459,10 @@ async def put_settings(person_id: uuid.UUID, body: schemas.SafetySettings,
     settings = await repo.put_settings(p, person_id, values)
     if settings is None:
         raise _not_found("Person not found.")
+    # R39 (D-159): the safety settings decide when IRA worries and whom it calls; a change is logged
+    # with the field names, never the values (the values are on the settings row, with who set them).
+    await audit.record_write(p, person_id=person_id, resource_kind="settings",
+                             detail={"change": "safety_settings", "fields": sorted(values)})
     return continuous.without_locked_range(settings)
 
 
@@ -446,7 +470,7 @@ async def put_settings(person_id: uuid.UUID, body: schemas.SafetySettings,
 
 @router.post("/people/{person_id}/devices", status_code=201, dependencies=[Depends(person_guard)])
 async def create_device(person_id: uuid.UUID, body: schemas.DeviceCreate,
-                        p: Principal = Depends(require_workspace_principal)):
+                        p: Principal = Depends(require_care_principal)):
     """Register a watch and get its one-time pairing code (shown once; valid 15 minutes).
     409 without a current monitoring consent for the person (R42, D-157)."""
     ensure_can_manage(p)
@@ -462,7 +486,7 @@ async def create_device(person_id: uuid.UUID, body: schemas.DeviceCreate,
 @router.post("/people/{person_id}/devices/claim", status_code=201, dependencies=[Depends(person_guard)])
 @limiter.limit(WATCH_CODE_CLAIM_LIMIT)   # a typed code names a waiting watch: tries are rationed
 async def claim_watch_code(request: Request, person_id: uuid.UUID, body: schemas.WatchCodeClaim,
-                           p: Principal = Depends(require_workspace_principal)):
+                           p: Principal = Depends(require_care_principal)):
     """Pair the watch that shows this code with this person (watch_codes). Answers with the
     new watch; the watch itself collects what pairs it, so nothing that pairs is returned."""
     ensure_can_manage(p)
@@ -489,14 +513,14 @@ async def claim_watch_code(request: Request, person_id: uuid.UUID, body: schemas
 
 
 @router.get("/people/{person_id}/devices", dependencies=[Depends(person_guard)])
-async def list_devices(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def list_devices(person_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     ensure_can_read(p)
     devices = await repo.list_devices(p, person_id)
     return {"devices": devices, "count": len(devices)}
 
 
 @router.post("/devices/{device_id}/revoke", dependencies=[Depends(_RESOURCE_GUARDS["device_id"])])
-async def revoke_device(device_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def revoke_device(device_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     ensure_can_manage(p)
     device = await repo.revoke_device(p, device_id)
     if device is None:
@@ -666,7 +690,7 @@ async def device_voice(request: Request, body: schemas.Say, d: tuple[Principal, 
 
 @router.post("/speech")
 @limiter.limit(VOICE_LIMIT)
-async def app_voice(request: Request, body: schemas.Say, p: Principal = Depends(require_workspace_principal)):
+async def app_voice(request: Request, body: schemas.Say, p: Principal = Depends(require_care_principal)):
     """The family app's Talk screen reads IRA's reply in the same voice as the watch (D-141)."""
     ensure_can_read(p)
     return await _say(body)
@@ -1110,7 +1134,7 @@ async def operator_support_lookup(request: Request, body: schemas.SupportLookup,
 # ── Push registration for the family and carer apps ──────────────────────────
 
 @router.post("/push/register", status_code=201)
-async def register_push(body: schemas.PushRegistration, p: Principal = Depends(require_workspace_principal)):
+async def register_push(body: schemas.PushRegistration, p: Principal = Depends(require_care_principal)):
     """Tie this phone's push token to the signed-in account's circle memberships
     here. A care alert is pushed only to the tokens of the members it is for."""
     if not push.is_valid_token(body.token):
@@ -1123,7 +1147,7 @@ async def register_push(body: schemas.PushRegistration, p: Principal = Depends(r
 
 
 @router.delete("/push/register")
-async def unregister_push(body: schemas.PushUnregistration, p: Principal = Depends(require_workspace_principal)):
+async def unregister_push(body: schemas.PushUnregistration, p: Principal = Depends(require_care_principal)):
     """The phone signed out or turned push off: the token is revoked for this account."""
     async with workspace_connection(p) as conn:
         n = await push.unregister(conn, p, body.token)
@@ -1131,7 +1155,7 @@ async def unregister_push(body: schemas.PushUnregistration, p: Principal = Depen
 
 
 @router.get("/push/registrations")
-async def list_push_registrations(p: Principal = Depends(require_workspace_principal)):
+async def list_push_registrations(p: Principal = Depends(require_care_principal)):
     """The signed-in account's own registrations (no token values)."""
     async with workspace_connection(p) as conn:
         return {"registrations": await push.registrations(conn, p)}
@@ -1190,13 +1214,13 @@ async def device_checkin_missed(checkin_id: uuid.UUID, d: tuple[Principal, dict]
 
 
 @router.post("/people/{person_id}/checkins/ask-now", status_code=201, dependencies=[Depends(person_guard)])
-async def ask_now(person_id: uuid.UUID, body: schemas.AskNow, p: Principal = Depends(require_workspace_principal)):
+async def ask_now(person_id: uuid.UUID, body: schemas.AskNow, p: Principal = Depends(require_care_principal)):
     """A family member or carer asks IRA to check in straight away."""
     ensure_can_act(p)
     try:
         row = await checkin_cycle.ask_now(p, person_id, kind=body.kind, custom_text=body.text)
     except checkin_cycle.QuietHours as exc:
-        from core.runtime.errors import QUIET_HOURS, IRAError
+        from core.runtime.errors import QUIET_HOURS
         raise IRAError(QUIET_HOURS, safe_details={"quiet_start": exc.quiet_start.strftime("%H:%M"),
                                                   "quiet_end": exc.quiet_end.strftime("%H:%M")}) from exc
     if row is None:
@@ -1220,7 +1244,7 @@ def experience_for(memberships: list[dict], manage: bool) -> str:
 
 
 @router.get("/me/experience")
-async def my_experience(p: Principal = Depends(require_workspace_principal)):
+async def my_experience(p: Principal = Depends(require_care_principal)):
     """Which of the app's three experiences this account gets, and for whom."""
     async with workspace_connection(p) as conn:
         rows = [dict(r) for r in await conn.fetch(
@@ -1234,7 +1258,7 @@ async def my_experience(p: Principal = Depends(require_workspace_principal)):
 
 
 @router.get("/me/preferences")
-async def my_preferences(p: Principal = Depends(require_workspace_principal)):
+async def my_preferences(p: Principal = Depends(require_care_principal)):
     """How the app looks for this account, the same on every device."""
     async with workspace_connection(p) as conn:
         row = await conn.fetchrow("SELECT appearance, updated_at FROM care_user_preferences WHERE user_id = $1", p.user_id)
@@ -1245,7 +1269,7 @@ async def my_preferences(p: Principal = Depends(require_workspace_principal)):
 
 
 @router.put("/me/preferences")
-async def put_my_preferences(body: schemas.Preferences, p: Principal = Depends(require_workspace_principal)):
+async def put_my_preferences(body: schemas.Preferences, p: Principal = Depends(require_care_principal)):
     appearance = body.model_dump(exclude_none=True)
     text = json.dumps(appearance)
     if len(text) > 500_000:
@@ -1264,7 +1288,7 @@ async def put_my_preferences(body: schemas.Preferences, p: Principal = Depends(r
 
 
 @router.get("/me/permissions")
-async def my_permissions(p: Principal = Depends(require_workspace_principal)):
+async def my_permissions(p: Principal = Depends(require_care_principal)):
     """This account's staff role and the actions it may take (authz.STAFF_ROLES, ACTIONS), so
     the dashboard shows only what will work. Every route still checks for itself."""
     async with workspace_connection(p) as conn:
@@ -1278,7 +1302,7 @@ async def my_permissions(p: Principal = Depends(require_workspace_principal)):
 @limiter.limit(SEARCH_LIMIT)
 async def search_workspace(request: Request, q: str = Query(..., min_length=care_search.MIN_QUERY, max_length=200),
                            limit: int = Query(care_search.MAX_RESULTS, ge=1, le=care_search.MAX_RESULTS),
-                           p: Principal = Depends(require_workspace_principal)):
+                           p: Principal = Depends(require_care_principal)):
     """People by name, visits by purpose or carer, alerts by kind, across the people this
     caller may see. Never what anyone said. Audited without the words typed."""
     ensure_can_read(p)
@@ -1287,7 +1311,7 @@ async def search_workspace(request: Request, q: str = Query(..., min_length=care
 
 
 @router.get("/caseload")
-async def caseload(p: Principal = Depends(require_workspace_principal)):
+async def caseload(p: Principal = Depends(require_care_principal)):
     """Which people each carer covers and their next visit. Every carer's for a care manager
     or coordinator; only the caller's own for anyone else."""
     ensure_can_read(p)
@@ -1297,7 +1321,7 @@ async def caseload(p: Principal = Depends(require_workspace_principal)):
 
 @router.get("/visits")
 async def visit_plan(since: Optional[dt.datetime] = Query(None), until: Optional[dt.datetime] = Query(None),
-                     limit: int = Query(200, ge=1, le=1000), p: Principal = Depends(require_workspace_principal)):
+                     limit: int = Query(200, ge=1, le=1000), p: Principal = Depends(require_care_principal)):
     """Every visit in a window (default: from now to seven days ahead) for the people this
     caller may see: the coordinator's planning view."""
     ensure_can_read(p)
@@ -1313,7 +1337,7 @@ async def visit_plan(since: Optional[dt.datetime] = Query(None), until: Optional
 # ── Research mode: heart rate from raw PPG, never a person's reading (D-086) ──
 
 @router.get("/research/heart/samples")
-async def research_heart_samples(p: Principal = Depends(require_workspace_principal)):
+async def research_heart_samples(p: Principal = Depends(require_care_principal)):
     """The built-in research recordings and simulations. Care managers only, private edition only (D-144)."""
     if not authz.research_mode_available():
         raise _not_found("Research mode is not part of this edition.")
@@ -1325,7 +1349,7 @@ async def research_heart_samples(p: Principal = Depends(require_workspace_princi
 @router.post("/research/heart/run")
 @limiter.limit(RESEARCH_LIMIT)
 async def research_heart_run(request: Request, body: schemas.ResearchHeartRun,
-                             p: Principal = Depends(require_workspace_principal)):
+                             p: Principal = Depends(require_care_principal)):
     """Run the research heart-rate pipeline on a built-in sample or an uploaded recording, and
     return the result. Care managers only. It takes no person, opens no database connection
     and stores nothing: a research result is never a reading and never reaches an alert rule."""
@@ -1349,7 +1373,7 @@ async def research_heart_run(request: Request, body: schemas.ResearchHeartRun,
 
 
 @router.get("/staff")
-async def list_staff(p: Principal = Depends(require_workspace_principal)):
+async def list_staff(p: Principal = Depends(require_care_principal)):
     """The care team (everyone with an account in a circle) and who is coordinator. Managers only."""
     ensure_can_manage(p)
     async with workspace_connection(p) as conn:
@@ -1358,7 +1382,7 @@ async def list_staff(p: Principal = Depends(require_workspace_principal)):
 
 @router.put("/staff/{user_id}/coordinator")
 async def set_coordinator(user_id: uuid.UUID, body: schemas.CoordinatorDesignation,
-                          p: Principal = Depends(require_workspace_principal)):
+                          p: Principal = Depends(require_care_principal)):
     """Name a carer coordinator, or stop. Managers only. Somebody in no circle is "not found"."""
     ensure_can_manage(p)
     async with workspace_connection(p) as conn:
@@ -1376,7 +1400,7 @@ async def _person_exists(conn, person_id: uuid.UUID) -> None:
 
 
 @router.get("/people/{person_id}/plan", dependencies=[Depends(person_guard)])
-async def get_plan(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def get_plan(person_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     """The current care plan, or `plan: null` when none has been written yet."""
     ensure_can_read(p)
     async with workspace_connection(p) as conn:
@@ -1386,7 +1410,7 @@ async def get_plan(person_id: uuid.UUID, p: Principal = Depends(require_workspac
 
 @router.get("/people/{person_id}/plan/history", dependencies=[Depends(person_guard)])
 async def get_plan_history(person_id: uuid.UUID, limit: int = Query(50, ge=1, le=200),
-                           p: Principal = Depends(require_workspace_principal)):
+                           p: Principal = Depends(require_care_principal)):
     """Every version of the plan, newest first, each with who changed it and why."""
     ensure_can_read(p)
     async with workspace_connection(p) as conn:
@@ -1396,7 +1420,7 @@ async def get_plan_history(person_id: uuid.UUID, limit: int = Query(50, ge=1, le
 
 
 @router.post("/people/{person_id}/plan", status_code=201, dependencies=[Depends(person_guard)])
-async def save_plan(person_id: uuid.UUID, body: schemas.CarePlanVersion, p: Principal = Depends(require_workspace_principal)):
+async def save_plan(person_id: uuid.UUID, body: schemas.CarePlanVersion, p: Principal = Depends(require_care_principal)):
     """A care manager saves a new version of the plan. The old one is kept."""
     ensure_can_manage(p)
     async with workspace_connection(p) as conn:
@@ -1410,7 +1434,7 @@ async def save_plan(person_id: uuid.UUID, body: schemas.CarePlanVersion, p: Prin
 
 
 @router.post("/people/{person_id}/help", status_code=201, dependencies=[Depends(person_guard)])
-async def help_from_phone(person_id: uuid.UUID, body: schemas.PhoneHelp, p: Principal = Depends(require_workspace_principal)):
+async def help_from_phone(person_id: uuid.UUID, body: schemas.PhoneHelp, p: Principal = Depends(require_care_principal)):
     """Help from the phone: the person themselves (the wearer experience) or a family
     member who is with them. Opens the same SOS the watch would, marked 'phone'."""
     ensure_can_act(p)
@@ -1442,7 +1466,7 @@ MEMORY_EDITOR_ROLES = ("person", "representative", "admin")
 
 
 @router.get("/people/{person_id}/profile", dependencies=[Depends(person_guard)])
-async def get_profile(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def get_profile(person_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     """How IRA speaks to this person, and the topic lists (with consent)."""
     ensure_can_read(p)
     async with workspace_connection(p) as conn:
@@ -1452,7 +1476,7 @@ async def get_profile(person_id: uuid.UUID, p: Principal = Depends(require_works
 
 
 @router.put("/people/{person_id}/profile", dependencies=[Depends(person_guard)])
-async def put_profile(person_id: uuid.UUID, body: schemas.CommunicationProfile, p: Principal = Depends(require_workspace_principal)):
+async def put_profile(person_id: uuid.UUID, body: schemas.CommunicationProfile, p: Principal = Depends(require_care_principal)):
     """The person or their representative changes how IRA speaks to them."""
     ensure_can_act(p)
     async with workspace_connection(p) as conn:
@@ -1465,7 +1489,7 @@ async def put_profile(person_id: uuid.UUID, body: schemas.CommunicationProfile, 
 
 @router.get("/people/{person_id}/reminders", dependencies=[Depends(person_guard)])
 async def list_reminders(person_id: uuid.UUID, open_only: bool = False, limit: int = Query(100, ge=1, le=1000),
-                         p: Principal = Depends(require_workspace_principal)):
+                         p: Principal = Depends(require_care_principal)):
     ensure_can_read(p)
     async with workspace_connection(p) as conn:
         if not await conn.fetchval("SELECT 1 FROM care_people WHERE id = $1", person_id):
@@ -1476,7 +1500,7 @@ async def list_reminders(person_id: uuid.UUID, open_only: bool = False, limit: i
 
 @router.post("/people/{person_id}/reminders", status_code=201, dependencies=[Depends(person_guard)])
 async def create_reminder(person_id: uuid.UUID, body: schemas.ReminderCreate, request: Request,
-                          p: Principal = Depends(require_workspace_principal)):
+                          p: Principal = Depends(require_care_principal)):
     """A carer or family member sets a reminder the watch will ask about at its time.
 
     Idempotent (safety audit R6): an `Idempotency-Key` header (or the watch's
@@ -1506,7 +1530,7 @@ async def create_reminder(person_id: uuid.UUID, body: schemas.ReminderCreate, re
 
 
 @router.post("/reminders/{reminder_id}/act", dependencies=[Depends(_RESOURCE_GUARDS["reminder_id"])])
-async def act_on_reminder(reminder_id: uuid.UUID, body: schemas.ReminderAction, p: Principal = Depends(require_workspace_principal)):
+async def act_on_reminder(reminder_id: uuid.UUID, body: schemas.ReminderAction, p: Principal = Depends(require_care_principal)):
     """Confirm, snooze, skip or cancel a reminder from the phone or the dashboard."""
     ensure_can_act(p)
     row = await personal.act_on_reminder(p, reminder_id, body.action, minutes=body.minutes)
@@ -1516,7 +1540,7 @@ async def act_on_reminder(reminder_id: uuid.UUID, body: schemas.ReminderAction, 
 
 
 @router.put("/people/{person_id}/memory/{day}", dependencies=[Depends(person_guard)])
-async def edit_memory(person_id: uuid.UUID, day: dt.date, body: schemas.MemoryEdit, p: Principal = Depends(require_workspace_principal)):
+async def edit_memory(person_id: uuid.UUID, day: dt.date, body: schemas.MemoryEdit, p: Principal = Depends(require_care_principal)):
     """The person or their representative changes what IRA remembers about a day."""
     ensure_can_act(p)
     async with workspace_connection(p) as conn:
@@ -1530,7 +1554,7 @@ async def edit_memory(person_id: uuid.UUID, day: dt.date, body: schemas.MemoryEd
 
 
 @router.delete("/people/{person_id}/memory/{day}", status_code=204, dependencies=[Depends(person_guard)])
-async def forget_memory(person_id: uuid.UUID, day: dt.date, p: Principal = Depends(require_workspace_principal)):
+async def forget_memory(person_id: uuid.UUID, day: dt.date, p: Principal = Depends(require_care_principal)):
     ensure_can_act(p)
     async with workspace_connection(p) as conn:
         role = await _editor_role(conn, p, person_id)
@@ -1543,7 +1567,7 @@ async def forget_memory(person_id: uuid.UUID, day: dt.date, p: Principal = Depen
 # ── Scheduled visits (109) ───────────────────────────────────────────────────
 
 @router.post("/people/{person_id}/visits", status_code=201, dependencies=[Depends(person_guard)])
-async def create_visit(person_id: uuid.UUID, body: schemas.VisitCreate, p: Principal = Depends(require_workspace_principal)):
+async def create_visit(person_id: uuid.UUID, body: schemas.VisitCreate, p: Principal = Depends(require_care_principal)):
     """Plan a visit: who, when, what for, which tasks."""
     ensure_can_act(p)
     row = await visits.create(p, person_id, body.model_dump())
@@ -1555,7 +1579,7 @@ async def create_visit(person_id: uuid.UUID, body: schemas.VisitCreate, p: Princ
 @router.get("/people/{person_id}/visits", dependencies=[Depends(person_guard)])
 async def list_visits(person_id: uuid.UUID, since: Optional[dt.datetime] = Query(None),
                       until: Optional[dt.datetime] = Query(None), limit: int = Query(100, ge=1, le=1000),
-                      p: Principal = Depends(require_workspace_principal)):
+                      p: Principal = Depends(require_care_principal)):
     ensure_can_read(p)
     async with workspace_connection(p) as conn:
         if not await conn.fetchval("SELECT 1 FROM care_people WHERE id = $1", person_id):
@@ -1565,7 +1589,7 @@ async def list_visits(person_id: uuid.UUID, since: Optional[dt.datetime] = Query
 
 
 @router.get("/visits/{visit_id}", dependencies=[Depends(_RESOURCE_GUARDS["visit_id"])])
-async def get_visit(visit_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def get_visit(visit_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     ensure_can_read(p)
     row = await visits.get(p, visit_id)
     if row is None:
@@ -1574,7 +1598,7 @@ async def get_visit(visit_id: uuid.UUID, p: Principal = Depends(require_workspac
 
 
 @router.patch("/visits/{visit_id}", dependencies=[Depends(_RESOURCE_GUARDS["visit_id"])])
-async def update_visit(visit_id: uuid.UUID, body: schemas.VisitUpdate, p: Principal = Depends(require_workspace_principal)):
+async def update_visit(visit_id: uuid.UUID, body: schemas.VisitUpdate, p: Principal = Depends(require_care_principal)):
     """Move or re-describe a planned visit. A visit that has started does not move."""
     ensure_can_act(p)
     changes = body.model_dump(exclude_none=True)
@@ -1587,7 +1611,7 @@ async def update_visit(visit_id: uuid.UUID, body: schemas.VisitUpdate, p: Princi
 
 
 @router.post("/visits/{visit_id}/arrive", dependencies=[Depends(_RESOURCE_GUARDS["visit_id"])])
-async def arrive_visit(visit_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def arrive_visit(visit_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     """The carer is with the person: the watch says so, check-ins pause, any
     late or missed alert for this visit closes."""
     ensure_can_act(p)
@@ -1598,7 +1622,7 @@ async def arrive_visit(visit_id: uuid.UUID, p: Principal = Depends(require_works
 
 
 @router.post("/visits/{visit_id}/depart", dependencies=[Depends(_RESOURCE_GUARDS["visit_id"])])
-async def depart_visit(visit_id: uuid.UUID, body: schemas.VisitDepart, p: Principal = Depends(require_workspace_principal)):
+async def depart_visit(visit_id: uuid.UUID, body: schemas.VisitDepart, p: Principal = Depends(require_care_principal)):
     """The carer leaves: outcome, notes, handover and the tasks done."""
     ensure_can_act(p)
     row = await visits.depart(p, visit_id, body.model_dump())
@@ -1610,7 +1634,7 @@ async def depart_visit(visit_id: uuid.UUID, body: schemas.VisitDepart, p: Princi
 
 
 @router.post("/visits/{visit_id}/cancel", dependencies=[Depends(_RESOURCE_GUARDS["visit_id"])])
-async def cancel_visit(visit_id: uuid.UUID, body: schemas.VisitCancel, p: Principal = Depends(require_workspace_principal)):
+async def cancel_visit(visit_id: uuid.UUID, body: schemas.VisitCancel, p: Principal = Depends(require_care_principal)):
     ensure_can_act(p)
     row = await visits.cancel(p, visit_id, body.note)
     if row is None:
@@ -1619,7 +1643,7 @@ async def cancel_visit(visit_id: uuid.UUID, body: schemas.VisitCancel, p: Princi
 
 
 @router.post("/visits/{visit_id}/tasks", status_code=201, dependencies=[Depends(_RESOURCE_GUARDS["visit_id"])])
-async def add_visit_task(visit_id: uuid.UUID, body: schemas.VisitTaskCreate, p: Principal = Depends(require_workspace_principal)):
+async def add_visit_task(visit_id: uuid.UUID, body: schemas.VisitTaskCreate, p: Principal = Depends(require_care_principal)):
     ensure_can_act(p)
     row = await visits.add_task(p, visit_id, body.title)
     if row is None:
@@ -1629,7 +1653,7 @@ async def add_visit_task(visit_id: uuid.UUID, body: schemas.VisitTaskCreate, p: 
 
 @router.patch("/visits/{visit_id}/tasks/{task_id}", dependencies=[Depends(_RESOURCE_GUARDS["visit_id"])])
 async def set_visit_task(visit_id: uuid.UUID, task_id: uuid.UUID, body: schemas.VisitTaskUpdate,
-                         p: Principal = Depends(require_workspace_principal)):
+                         p: Principal = Depends(require_care_principal)):
     ensure_can_act(p)
     row = await visits.set_task(p, visit_id, task_id, done=body.done, note=body.note)
     if row is None:
@@ -1646,7 +1670,7 @@ async def get_vitals(
     since: Optional[dt.datetime] = Query(None),
     until: Optional[dt.datetime] = Query(None),
     limit: int = Query(200, ge=1, le=5000),
-    p: Principal = Depends(require_workspace_principal),
+    p: Principal = Depends(require_care_principal),
 ):
     ensure_can_read(p)
     if kind is not None and kind not in schemas.VITAL_KINDS:
@@ -1662,7 +1686,7 @@ async def get_vitals(
 
 @router.get("/people/{person_id}/activity", dependencies=[Depends(person_guard)])
 async def get_activity(person_id: uuid.UUID, days: int = Query(7, ge=1, le=31), weeks: int = Query(4, ge=1, le=8),
-                       p: Principal = Depends(require_workspace_principal)):
+                       p: Principal = Depends(require_care_principal)):
     """Daily and weekly activity trend, estimated from the watch's motion sensor; not a
     measurement of health. Minutes active, still, other arm movement, and unknown or unavailable.
     Only while the person's `activity_sharing` consent is granted; the read is logged."""
@@ -1679,7 +1703,7 @@ async def get_activity(person_id: uuid.UUID, days: int = Query(7, ge=1, le=31), 
 
 @router.get("/people/{person_id}/health", dependencies=[Depends(person_guard)])
 async def get_health(person_id: uuid.UUID, days: int = Query(30, ge=1, le=92),
-                     p: Principal = Depends(require_workspace_principal)):
+                     p: Principal = Depends(require_care_principal)):
     """The wellness readings the person shares (D-142): a value per day and the latest reading of
     each shared kind, with where it came from. Blood oxygen is a wellness reading, not for medical
     use. A kind the person does not share is not in the answer. The read is logged."""
@@ -1696,7 +1720,7 @@ async def get_health(person_id: uuid.UUID, days: int = Query(30, ge=1, le=92),
 
 @router.post("/people/{person_id}/health", dependencies=[Depends(person_guard)])
 async def post_health(person_id: uuid.UUID, body: schemas.PhoneHealthReport,
-                      p: Principal = Depends(require_workspace_principal)):
+                      p: Principal = Depends(require_care_principal)):
     """Readings from the person's own phone (Health Connect on Android). Only the person themself
     sends them, and only the kinds they share are stored; the answer names the rest."""
     ensure_can_act(p)
@@ -1713,7 +1737,7 @@ async def post_health(person_id: uuid.UUID, body: schemas.PhoneHealthReport,
 
 
 @router.get("/people/{person_id}/health/sharing", dependencies=[Depends(person_guard)])
-async def get_health_sharing(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def get_health_sharing(person_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     """Which wellness readings the person shares with their circle."""
     ensure_can_read(p)
     async with workspace_connection(p) as conn:
@@ -1725,7 +1749,7 @@ async def get_health_sharing(person_id: uuid.UUID, p: Principal = Depends(requir
 
 @router.put("/people/{person_id}/health/sharing", dependencies=[Depends(person_guard)])
 async def put_health_sharing(person_id: uuid.UUID, body: schemas.HealthSharing,
-                             p: Principal = Depends(require_workspace_principal)):
+                             p: Principal = Depends(require_care_principal)):
     """The person chooses what is shared: the kinds named are shared, every other kind is not.
     The person themself, or a manager recording the person's own choice. Each change is a consent
     record (care_consents 'health_share_<kind>'), so the history stays."""
@@ -1752,7 +1776,7 @@ async def put_health_sharing(person_id: uuid.UUID, body: schemas.HealthSharing,
 
 @router.get("/people/{person_id}/checkins", dependencies=[Depends(person_guard)])
 async def get_checkins(person_id: uuid.UUID, limit: int = Query(50, ge=1, le=1000),
-                       p: Principal = Depends(require_workspace_principal)):
+                       p: Principal = Depends(require_care_principal)):
     """Check-in history. Summaries always; the person's own words only under consent."""
     ensure_can_read(p)
     async with workspace_connection(p) as conn:
@@ -1774,7 +1798,7 @@ async def get_checkins(person_id: uuid.UUID, limit: int = Query(50, ge=1, le=100
 @router.get("/alerts")
 async def list_alerts(person_id: Optional[uuid.UUID] = None, open_only: bool = True,
                       limit: int = Query(100, ge=1, le=1000),
-                      p: Principal = Depends(require_workspace_principal)):
+                      p: Principal = Depends(require_care_principal)):
     ensure_can_read(p)
     async with workspace_connection(p) as conn:
         visible = await authz.visible_people(conn, p)
@@ -1782,20 +1806,28 @@ async def list_alerts(person_id: Optional[uuid.UUID] = None, open_only: bool = T
         return {"alerts": [], "count": 0}
     alerts = await repo.list_alerts(p, person_id=person_id, open_only=open_only, limit=limit,
                                     only_people=visible)
+    # R35 (D-159): a look at the alert list is a look at who needed help and when; it is logged
+    # like every other read, with the count and the filter, never an alert's content.
+    async with workspace_connection(p) as conn:
+        await audit.record_access(conn, p, person_id=person_id, resource_kind="alerts",
+                                  detail={"count": len(alerts), "open_only": open_only, "list": True})
     return {"alerts": alerts, "count": len(alerts)}
 
 
 @router.get("/alerts/{alert_id}", dependencies=[Depends(_RESOURCE_GUARDS["alert_id"])])
-async def get_alert(alert_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def get_alert(alert_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     ensure_can_read(p)
     alert = await repo.get_alert(p, alert_id)
     if alert is None:
         raise _not_found("Alert not found.")
+    async with workspace_connection(p) as conn:
+        await audit.record_access(conn, p, person_id=audit._uuid(alert.get("person_id")), resource_kind="alerts",
+                                  resource_id=alert_id, detail={"kind": alert.get("kind")})
     return alert
 
 
 @router.get("/people/{person_id}/access-notes", dependencies=[Depends(person_guard)])
-async def person_access_notes(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def person_access_notes(person_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     """The profile's entry instructions, for a manager only, every reading logged."""
     ensure_can_read(p)
     out = await repo.read_access_notes(p, person_id)
@@ -1807,7 +1839,7 @@ async def person_access_notes(person_id: uuid.UUID, p: Principal = Depends(requi
 
 
 @router.get("/alerts/{alert_id}/access-notes", dependencies=[Depends(_RESOURCE_GUARDS["alert_id"])])
-async def alert_access_notes(alert_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def alert_access_notes(alert_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     """Key safe, door, pets: for tier 1 and 2 recipients while the alert is open.
     Every opening is written to the access log."""
     ensure_can_read(p)
@@ -1822,7 +1854,7 @@ async def alert_access_notes(alert_id: uuid.UUID, p: Principal = Depends(require
 
 @router.post("/alerts/{alert_id}/acknowledge", dependencies=[Depends(_RESOURCE_GUARDS["alert_id"])])
 async def acknowledge_alert(alert_id: uuid.UUID, body: schemas.Acknowledge,
-                            p: Principal = Depends(require_workspace_principal)):
+                            p: Principal = Depends(require_care_principal)):
     """"I'm on my way": stops the escalation and tells everyone who is going."""
     ensure_can_act(p)
     alert = await repo.acknowledge_alert(p, alert_id, body.model_dump())
@@ -1833,7 +1865,7 @@ async def acknowledge_alert(alert_id: uuid.UUID, body: schemas.Acknowledge,
 
 @router.post("/alerts/{alert_id}/resolve", dependencies=[Depends(_RESOURCE_GUARDS["alert_id"])])
 async def resolve_alert(alert_id: uuid.UUID, body: schemas.Resolve,
-                        p: Principal = Depends(require_workspace_principal)):
+                        p: Principal = Depends(require_care_principal)):
     ensure_can_act(p)
     alert = await repo.resolve_alert(p, alert_id, body.resolution, outcome=body.outcome)
     if alert is None:
@@ -1844,7 +1876,7 @@ async def resolve_alert(alert_id: uuid.UUID, body: schemas.Resolve,
 # ── Routines ─────────────────────────────────────────────────────────────────
 
 @router.get("/people/{person_id}/routines", dependencies=[Depends(person_guard)])
-async def list_routines(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def list_routines(person_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     ensure_can_read(p)
     routines = await repo.list_routines(p, person_id)
     return {"routines": routines, "count": len(routines)}
@@ -1852,17 +1884,19 @@ async def list_routines(person_id: uuid.UUID, p: Principal = Depends(require_wor
 
 @router.post("/people/{person_id}/routines", status_code=201, dependencies=[Depends(person_guard)])
 async def add_routine(person_id: uuid.UUID, body: schemas.RoutineCreate,
-                      p: Principal = Depends(require_workspace_principal)):
+                      p: Principal = Depends(require_care_principal)):
     ensure_can_manage(p)
     routine = await repo.add_routine(p, person_id, body.model_dump())
     if routine is None:
         raise _not_found("Person not found.")
+    await audit.record_write(p, person_id=person_id, resource_kind="routine", resource_id=routine.get("id"),
+                             detail={"change": "routine_added", "kind": body.kind})
     return routine
 
 
 @router.patch("/routines/{routine_id}", dependencies=[Depends(_RESOURCE_GUARDS["routine_id"])])
 async def update_routine(routine_id: uuid.UUID, body: schemas.RoutineUpdate,
-                         p: Principal = Depends(require_workspace_principal)):
+                         p: Principal = Depends(require_care_principal)):
     ensure_can_manage(p)
     routine = await repo.update_routine(p, routine_id, body.model_dump(exclude_unset=True))
     if routine is None:
@@ -1871,7 +1905,7 @@ async def update_routine(routine_id: uuid.UUID, body: schemas.RoutineUpdate,
 
 
 @router.delete("/routines/{routine_id}", status_code=204, dependencies=[Depends(_RESOURCE_GUARDS["routine_id"])])
-async def delete_routine(routine_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def delete_routine(routine_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     ensure_can_manage(p)
     if not await repo.delete_routine(p, routine_id):
         raise _not_found("Routine not found.")
@@ -1881,7 +1915,7 @@ async def delete_routine(routine_id: uuid.UUID, p: Principal = Depends(require_w
 # ── Medication ───────────────────────────────────────────────────────────────
 
 @router.get("/people/{person_id}/medications", dependencies=[Depends(person_guard)])
-async def list_medications(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def list_medications(person_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     ensure_can_read(p)
     async with workspace_connection(p) as conn:
         if not await conn.fetchval("SELECT 1 FROM care_people WHERE id = $1", person_id):
@@ -1894,26 +1928,30 @@ async def list_medications(person_id: uuid.UUID, p: Principal = Depends(require_
 
 @router.post("/people/{person_id}/medications", status_code=201, dependencies=[Depends(person_guard)])
 async def add_medication(person_id: uuid.UUID, body: schemas.MedicationCreate,
-                         p: Principal = Depends(require_workspace_principal)):
+                         p: Principal = Depends(require_care_principal)):
     ensure_can_manage(p)
     med = await repo.add_medication(p, person_id, body.model_dump())
     if med is None:
         raise _not_found("Person not found.")
+    await audit.record_write(p, person_id=person_id, resource_kind="medication", resource_id=med.get("id"),
+                             detail={"change": "medication_added", "times": len(body.times or [])})
     return med
 
 
 @router.patch("/medications/{medication_id}", dependencies=[Depends(_RESOURCE_GUARDS["medication_id"])])
 async def update_medication(medication_id: uuid.UUID, body: schemas.MedicationUpdate,
-                            p: Principal = Depends(require_workspace_principal)):
+                            p: Principal = Depends(require_care_principal)):
     ensure_can_manage(p)
     med = await repo.update_medication(p, medication_id, body.model_dump(exclude_unset=True))
     if med is None:
         raise _not_found("Medication not found.")
+    await audit.record_write(p, person_id=med.get("person_id"), resource_kind="medication", resource_id=medication_id,
+                             detail={"change": "medication_updated", "fields": sorted(body.model_dump(exclude_unset=True))})
     return med
 
 
 @router.delete("/medications/{medication_id}", status_code=204, dependencies=[Depends(_RESOURCE_GUARDS["medication_id"])])
-async def delete_medication(medication_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def delete_medication(medication_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     ensure_can_manage(p)
     if not await repo.delete_medication(p, medication_id):
         raise _not_found("Medication not found.")
@@ -1922,7 +1960,7 @@ async def delete_medication(medication_id: uuid.UUID, p: Principal = Depends(req
 
 @router.get("/people/{person_id}/medication-events", dependencies=[Depends(person_guard)])
 async def list_medication_events(person_id: uuid.UUID, limit: int = Query(100, ge=1, le=1000),
-                                 p: Principal = Depends(require_workspace_principal)):
+                                 p: Principal = Depends(require_care_principal)):
     ensure_can_read(p)
     async with workspace_connection(p) as conn:
         if not await conn.fetchval("SELECT 1 FROM care_people WHERE id = $1", person_id):
@@ -1935,7 +1973,7 @@ async def list_medication_events(person_id: uuid.UUID, limit: int = Query(100, g
 
 @router.post("/people/{person_id}/medication-events", status_code=201, dependencies=[Depends(person_guard)])
 async def record_medication_event(person_id: uuid.UUID, body: schemas.MedicationEventRecord,
-                                  p: Principal = Depends(require_workspace_principal)):
+                                  p: Principal = Depends(require_care_principal)):
     """A family member or carer confirming a dose was taken (or missed). Who
     recorded it is taken from the signed-in caller, not from the request."""
     ensure_can_act(p)
@@ -1952,7 +1990,7 @@ async def record_medication_event(person_id: uuid.UUID, body: schemas.Medication
 
 
 @router.get("/people/{person_id}/medication-corrections", dependencies=[Depends(person_guard)])
-async def list_medication_corrections(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def list_medication_corrections(person_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     """Every change made to a dose already recorded: what it was, what it became, who changed it and why."""
     ensure_can_read(p)
     async with workspace_connection(p) as conn:
@@ -2066,7 +2104,7 @@ _ARC_BODY_LIMIT = 4096
 # ── Transcripts and consents ─────────────────────────────────────────────────
 
 @router.post("/people/{person_id}/talk", dependencies=[Depends(person_guard)])
-async def person_talk(person_id: uuid.UUID, body: schemas.Talk, p: Principal = Depends(require_workspace_principal)):
+async def person_talk(person_id: uuid.UUID, body: schemas.Talk, p: Principal = Depends(require_care_principal)):
     """Talk to IRA from the person's own phone (the family app, signed in as a
     member). The same stream as the watch; a call action shows the contact and
     the phone dials as the person's own action."""
@@ -2089,7 +2127,7 @@ async def person_talk(person_id: uuid.UUID, body: schemas.Talk, p: Principal = D
 
 
 @router.get("/people/{person_id}/memory", dependencies=[Depends(person_guard)])
-async def person_memory(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def person_memory(person_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     """What IRA remembers: the rolling summaries of the last week. Summaries,
     never the person's words; still health-adjacent, so the read is logged.
     may_change says whether this caller may change or clear a day, so the dashboard
@@ -2106,7 +2144,7 @@ async def person_memory(person_id: uuid.UUID, p: Principal = Depends(require_wor
 
 @router.get("/people/{person_id}/transcripts", dependencies=[Depends(person_guard)])
 async def get_transcripts(person_id: uuid.UUID, limit: int = Query(100, ge=1, le=1000),
-                          p: Principal = Depends(require_workspace_principal)):
+                          p: Principal = Depends(require_care_principal)):
     """What the person said. Only with a recorded consent that covers the caller's
     role in the care circle; refused otherwise, and every read is logged."""
     ensure_can_read(p)
@@ -2129,7 +2167,7 @@ async def get_transcripts(person_id: uuid.UUID, limit: int = Query(100, ge=1, le
 
 
 @router.get("/people/{person_id}/consents", dependencies=[Depends(person_guard)])
-async def list_consents(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def list_consents(person_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     ensure_can_read(p)
     async with workspace_connection(p) as conn:
         if not await conn.fetchval("SELECT 1 FROM care_people WHERE id = $1", person_id):
@@ -2145,7 +2183,7 @@ async def list_consents(person_id: uuid.UUID, p: Principal = Depends(require_wor
 
 @router.post("/people/{person_id}/consents", status_code=201, dependencies=[Depends(person_guard)])
 async def record_consent(person_id: uuid.UUID, body: schemas.ConsentRecord,
-                         p: Principal = Depends(require_workspace_principal)):
+                         p: Principal = Depends(require_care_principal)):
     ensure_can_manage(p)
     row = await repo.record_consent(p, person_id, body.model_dump())
     if row is None:
@@ -2154,7 +2192,7 @@ async def record_consent(person_id: uuid.UUID, body: schemas.ConsentRecord,
 
 
 @router.post("/consents/{consent_id}/revoke", dependencies=[Depends(_RESOURCE_GUARDS["consent_id"])])
-async def revoke_consent(consent_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def revoke_consent(consent_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     ensure_can_manage(p)
     row = await repo.revoke_consent(p, consent_id)
     if row is None:
@@ -2165,7 +2203,7 @@ async def revoke_consent(consent_id: uuid.UUID, p: Principal = Depends(require_w
 # ── Access log ───────────────────────────────────────────────────────────────
 
 @router.get("/people/{person_id}/access-summary", dependencies=[Depends(person_guard)])
-async def get_access_summary(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def get_access_summary(person_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     """Who can see this person, in plain words, for a representative to show them (R33, D-157): the
     circle with roles and access state, the staff roles that see the whole workspace, and the
     monitoring consent. Any reader of the person; the look is written to the access log."""
@@ -2181,7 +2219,7 @@ async def get_access_summary(person_id: uuid.UUID, p: Principal = Depends(requir
 
 @router.get("/people/{person_id}/access-log", dependencies=[Depends(person_guard)])
 async def get_access_log(person_id: uuid.UUID, limit: int = Query(200, ge=1, le=5000),
-                         p: Principal = Depends(require_workspace_principal)):
+                         p: Principal = Depends(require_care_principal)):
     ensure_can_manage(p)
     rows = await repo.fetch_access_log(p, person_id, limit=limit)
     if rows is None:
@@ -2193,7 +2231,7 @@ async def get_access_log(person_id: uuid.UUID, limit: int = Query(200, ge=1, le=
 
 @router.get("/people/{person_id}/reports", dependencies=[Depends(person_guard)])
 async def list_reports(person_id: uuid.UUID, kind: Optional[str] = Query(None), limit: int = Query(30, ge=1, le=200),
-                       p: Principal = Depends(require_workspace_principal)):
+                       p: Principal = Depends(require_care_principal)):
     ensure_can_read(p)
     if kind is not None and kind not in (reports.DAILY, reports.WEEKLY):
         raise HTTPException(status_code=422, detail=f"kind must be {reports.DAILY} or {reports.WEEKLY}")
@@ -2206,7 +2244,7 @@ async def list_reports(person_id: uuid.UUID, kind: Optional[str] = Query(None), 
 
 
 @router.post("/people/{person_id}/reports/generate", status_code=201, dependencies=[Depends(person_guard)])
-async def generate_report(person_id: uuid.UUID, body: schemas.GenerateReport, p: Principal = Depends(require_workspace_principal)):
+async def generate_report(person_id: uuid.UUID, body: schemas.GenerateReport, p: Principal = Depends(require_care_principal)):
     """Generate (or fetch, if it exists) the report for a day or the week containing it."""
     ensure_can_act(p)
     async with workspace_connection(p) as conn:
@@ -2225,7 +2263,7 @@ async def generate_report(person_id: uuid.UUID, body: schemas.GenerateReport, p:
 
 
 @router.get("/reports/{report_id}", dependencies=[Depends(_RESOURCE_GUARDS["report_id"])])
-async def get_report(report_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+async def get_report(report_id: uuid.UUID, p: Principal = Depends(require_care_principal)):
     ensure_can_read(p)
     async with workspace_connection(p) as conn:
         row = await reports.get_report(conn, report_id)
@@ -2238,7 +2276,7 @@ async def get_report(report_id: uuid.UUID, p: Principal = Depends(require_worksp
 @router.get("/people/{person_id}/history/search", dependencies=[Depends(person_guard)])
 async def search_history(person_id: uuid.UUID, q: str = Query(..., min_length=1, max_length=200),
                          since: Optional[dt.datetime] = Query(None), until: Optional[dt.datetime] = Query(None),
-                         limit: int = Query(50, ge=1, le=500), p: Principal = Depends(require_workspace_principal)):
+                         limit: int = Query(50, ge=1, le=500), p: Principal = Depends(require_care_principal)):
     """One search across check-in summaries, alerts and (under consent) transcripts. Audited."""
     ensure_can_read(p)
     async with workspace_connection(p) as conn:
@@ -2250,7 +2288,7 @@ async def search_history(person_id: uuid.UUID, q: str = Query(..., min_length=1,
 # ── Operations ───────────────────────────────────────────────────────────────
 
 @router.get("/overview")
-async def overview(p: Principal = Depends(require_workspace_principal)):
+async def overview(p: Principal = Depends(require_care_principal)):
     """The live overview for the care team: who needs attention, visits due or
     overdue, alerts awaiting a response, stale watches (care/overview.py)."""
     ensure_can_read(p)
@@ -2260,7 +2298,7 @@ async def overview(p: Principal = Depends(require_workspace_principal)):
 
 
 @router.get("/ops/status")
-async def ops_status(p: Principal = Depends(require_workspace_principal)):
+async def ops_status(p: Principal = Depends(require_care_principal)):
     """Whether the care jobs are alive. The dashboard shows "monitoring paused" when not."""
     ensure_can_read(p)
     async with workspace_connection(p) as conn:

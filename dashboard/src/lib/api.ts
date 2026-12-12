@@ -1,6 +1,7 @@
 import type { AlertOutcome,
   AccessEntry, AccessSummary, Alert, Checkin, CircleMember, Consent, ConsentList, ConsentAuthority, ConsentRecordBody, Device, Medication, MedicationEvent, Person,
   AccessNotes, HomeUpdate, InvitationOut, InvitationRow, Memory, PlanSummary, OpsStatus, PersonStatus, Reading, Reminder, Report, Routine, SafetySettings, SearchResponse, Transcript, Visit, VisitCreate, VisitDepart, WorkspaceList, CommunicationProfile, Overview, Capability, ActivitySummary, Permissions, CarePlan, CarePlanDraft, SearchHit, Caseload, PlannedVisit, StaffMember,
+ TwoStep,
 } from './types';
 import type { ResearchResult, ResearchSample } from './research';
 import type { AdminMe, Instruction, StepUpResult } from './deviceAdmin';
@@ -31,6 +32,8 @@ export class Api {
   private readonly s: Session;
   /** Told the new access token after a renewal, so the stored session can keep it. */
   onRenewed?: (accessToken: string) => void;
+  /** Called when the server refuses because two-step sign-in must be set up first (D-159). */
+  onTwoStepRequired?: () => void;
 
   // `fetch` is wrapped rather than passed bare: calling the browser's fetch with another `this` throws.
   constructor(session: Session, private readonly f: Fetch = (input, init) => fetch(input, init)) {
@@ -70,15 +73,38 @@ export class Api {
 
   /** Sign in. A cloud deployment signs in by email (/auth/cloud/login); a private
    *  one has no such route (404) and uses the owner account at /auth/token. */
-  static async login(baseUrl: string, username: string, password: string, f: Fetch = (input, init) => fetch(input, init)) {
+  /** Sign in. `code` is the one-time code from the person's authenticator app; the server asks for
+   *  it (401 with `second_factor`) once the password was right and the account has a second factor,
+   *  and `secondFactorWanted` tells the sign-in page to show the code field instead of "wrong
+   *  password" (D-159). */
+  static async login(baseUrl: string, username: string, password: string, f: Fetch = (input, init) => fetch(input, init), code?: string) {
     const form = { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } };
-    let r = await f(`${baseUrl}/auth/cloud/login`, { ...form, body: new URLSearchParams({ email: username, password }).toString() });
+    const extra: Record<string, string> = code ? { totp_code: code } : {};
+    let r = await f(`${baseUrl}/auth/cloud/login`, { ...form, body: new URLSearchParams({ email: username, password, ...extra }).toString() });
     if (r.status === 404) {
-      r = await f(`${baseUrl}/auth/token`, { ...form, body: new URLSearchParams({ username, password, grant_type: 'password' }).toString() });
+      r = await f(`${baseUrl}/auth/token`, { ...form, body: new URLSearchParams({ username, password, grant_type: 'password', ...extra }).toString() });
     }
-    if (!r.ok) throw new ApiError(r.status, r.status === 401 ? 'Wrong username or password.' : await detail(r));
+    if (r.status === 401) {
+      const b = await bodyOf(r);
+      if (secondFactorWanted(b)) throw new ApiError(401, code ? 'That code was not accepted. Enter the current code from your authenticator app.' : 'Enter the code from your authenticator app.', b);
+      throw new ApiError(401, 'Wrong username or password.', b);
+    }
+    if (!r.ok) throw new ApiError(r.status, await detail(r));
     return (await r.json()) as { access_token: string; refresh_token: string };
   }
+
+  /** Whether this account must use two-step sign-in, and by when (GET /care/two-step, D-159). */
+  twoStep() { return this.req<TwoStep>('GET', '/api/v1/care/two-step'); }
+  /** Start enrolling an authenticator: the key to type in, shown once. The password proves it is the account holder. */
+  totpEnroll(password: string, code?: string) {
+    return this.req<{ provisioning_uri: string; secret: string; replaces_active_factor?: boolean; enrolment_token?: string | null }>(
+      'POST', '/auth/totp/enroll', code ? { password, code } : { password }, false);
+  }
+  /** Finish enrolling: a current code from the new authenticator switches the factor on. */
+  totpVerify(code: string, enrolmentToken?: string | null) {
+    return this.req<{ verified: boolean; enabled: boolean }>('POST', '/auth/totp/verify', enrolmentToken ? { code, enrolment_token: enrolmentToken } : { code }, false);
+  }
+  totpStatus() { return this.req<{ enrolled: boolean; enabled: boolean }>('GET', '/auth/totp/status', undefined, false); }
 
   workspaces() { return this.req<WorkspaceList>('GET', '/api/v1/workspaces', undefined, false); }
   people(includeArchived = false) { return this.req<{ people: Person[] }>('GET', `/api/v1/care/people?include_archived=${includeArchived}`).then((o) => o.people); }
@@ -234,10 +260,26 @@ export class Api {
       if (renewed === 'renewed') r = await once();
     }
     if (r.status === 401) throw new ApiError(401, 'Please sign in again.');
-    if (!r.ok) { const b = await bodyOf(r); throw new ApiError(r.status, detailOf(b, r.status), b); }
+    if (!r.ok) {
+      const b = await bodyOf(r);
+      // D-159: after the grace, every care route refuses until two-step sign-in is set up. The
+      // account is taken to the page that sets it up; the refusal is still thrown for the caller.
+      if (r.status === 403 && twoStepRequired(b)) this.onTwoStepRequired?.();
+      throw new ApiError(r.status, detailOf(b, r.status), b);
+    }
     if (r.status === 204) return undefined as T;
     return (await r.json()) as T;
   }
+}
+
+/** A 401 that asks for a second factor rather than saying the password was wrong. */
+export function secondFactorWanted(body: unknown): boolean {
+  return !!body && typeof body === 'object' && typeof (body as { second_factor?: unknown }).second_factor === 'string';
+}
+
+/** A 403 saying two-step sign-in must be set up before the care routes can be used (D-159). */
+export function twoStepRequired(body: unknown): boolean {
+  return !!body && typeof body === 'object' && (body as { error_code?: unknown }).error_code === 'two_step_required';
 }
 
 async function detail(r: Response): Promise<string> {

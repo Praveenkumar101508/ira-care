@@ -313,6 +313,27 @@ jobs:
       - run: pip install ruff
       - run: ruff check .
 
+  dependency-scan:
+    # Safety audit R34 (D-159): the two dependency gates existed as scripts and nothing ran them.
+    # DEP-02: the lock agrees with the manifest. SEC-05: pip-audit over requirements.lock against
+    # the declared advisory position; a scan that could not run is UNKNOWN and fails, never clean.
+    name: Dependency scan
+    needs: detect
+    if: needs.detect.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: supracloud-jarvis/ira
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install pip-audit
+      - run: python scripts/check_dependency_gates.py
+      - run: python scripts/check_advisory_gate.py
+
   watch:
     name: Watch app (Wear OS and AOSP)
     needs: detect
