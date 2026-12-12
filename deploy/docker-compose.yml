@@ -6,6 +6,7 @@ name: ira-care
 x-care-env: &care-env
   IRA_EDITION: cloud
   IRA_ENVIRONMENT: ${IRA_ENVIRONMENT:-production}
+  IRA_BUILD_SHA: ${IRA_BUILD_SHA:-}
   IRA_SECRET_KEY: ${IRA_SECRET_KEY:?set in .env}
   IRA_ADMIN_PASSWORD: ${IRA_ADMIN_PASSWORD:?set in .env}
   IRA_CONNECTOR_ENCRYPTION_KEY: ${IRA_CONNECTOR_ENCRYPTION_KEY:?set in .env}

@@ -41,6 +41,7 @@ PURGED: tuple[tuple[str, str], ...] = (
     ("care_checkins", "scheduled_at"),
     ("care_reports", "generated_at"),
     ("care_conversation_memory", "updated_at"),
+    ("care_model_usage", "at"),
 )
 
 

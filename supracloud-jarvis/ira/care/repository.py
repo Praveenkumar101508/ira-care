@@ -16,7 +16,7 @@ import json
 import logging
 import uuid
 from dataclasses import replace
-from typing import Any, Optional
+from typing import Any, Mapping, Optional
 
 from core.identity.background import background_principal
 from core.identity.db_context import workspace_connection
@@ -981,14 +981,53 @@ async def resolve_alert(principal: Principal, alert_id: uuid.UUID, resolution: s
     """Close the alert with its outcome. Idempotent: a second close at the same
     moment finds it closed and returns it unchanged (the first outcome stands)."""
     async with workspace_connection(principal) as conn:
-        exists = await conn.fetchval("SELECT 1 FROM care_alerts WHERE id = $1", alert_id)
-        if not exists:
+        person_id = await conn.fetchval("SELECT person_id FROM care_alerts WHERE id = $1", alert_id)
+        if person_id is None:
             return None
+        # Who closed it, by name, for the incident report (R41, D-164): the circle member this account is,
+        # else the account's own name, else its role in words. Kept as written at the time.
+        by = await conn.fetchval(
+            "SELECT display_name FROM care_circle_members WHERE person_id = $1 AND user_id = $2 AND active "
+            "ORDER BY tier, priority LIMIT 1", person_id, principal.user_id)
+        if not by:
+            by = await conn.fetchval("SELECT display_name FROM users WHERE id = $1", principal.user_id)
+        if not by:
+            by = {"workspace_admin": "a care manager", "member": "a carer or family member", "viewer": "a viewer"}.get(
+                principal.workspace_role or "", "the care organisation")
         await conn.execute(
             "UPDATE care_alerts SET status = 'resolved', resolved_at = NOW(), resolution = $2, outcome = $3, "
+            "resolved_by_user_id = $4, resolved_by = $5, "
             "next_action_at = NULL, follow_up_due_at = NULL WHERE id = $1 AND status <> 'resolved'",
-            alert_id, resolution, outcome)
+            alert_id, resolution, outcome, principal.user_id, str(by)[:120])
     return await get_alert(principal, alert_id)
+
+
+async def incident_report(principal: Principal, alert_id: uuid.UUID, *, fmt: str) -> Optional[dict]:
+    """The alert's incident report (care/incident.py, D-164), with the export on the access log.
+    `fmt` is what was asked for ("json" or "html") and goes in the log's detail."""
+    from . import incident
+    async with workspace_connection(principal) as conn:
+        report = await incident.for_alert(conn, alert_id)
+        if report is None:
+            return None
+        await _audit.record_access(conn, principal, person_id=uuid.UUID(report["person_id"]), resource_kind="alerts",
+                                  resource_id=alert_id, action="export",
+                                  detail={"event": "incident report", "format": fmt, "events": len(report["events"])})
+    return report
+
+
+async def incident_reports_for_period(principal: Principal, person_id: uuid.UUID, start: dt.datetime, end: dt.datetime,
+                                      *, fmt: str) -> Optional[list[dict]]:
+    """Every closed alert of the person opened in [start, end), each as an incident report; one access-log row."""
+    from . import incident
+    async with workspace_connection(principal) as conn:
+        if not await conn.fetchval("SELECT 1 FROM care_people WHERE id = $1", person_id):
+            return None
+        reports = await incident.for_period(conn, person_id, start, end)
+        await _audit.record_access(conn, principal, person_id=person_id, resource_kind="alerts", action="export",
+                                  detail={"event": "incident reports", "format": fmt, "from": start.isoformat(),
+                                          "to": end.isoformat(), "alerts": len(reports)})
+    return reports
 
 
 # ── Routines ─────────────────────────────────────────────────────────────────
@@ -1190,10 +1229,29 @@ async def list_medication_events(conn, person_id: uuid.UUID, *, limit: int) -> l
 
 # ── Transcripts and consents ─────────────────────────────────────────────────
 
-async def fetch_transcripts(conn, person_id: uuid.UUID, *, limit: int) -> list[dict]:
-    return _ds(await conn.fetch(
-        "SELECT * FROM care_transcripts WHERE person_id = $1 ORDER BY created_at DESC LIMIT $2",
+#: A companion row worth a second look (safety audit R4, D-160): the guard refused a sentence, a promise was refused,
+#: the emergency judge read the turn as urgent, or the recogniser text was unclear and the safety question was asked.
+#: The same predicate as the partial index idx_care_transcripts_review (133).
+TRANSCRIPT_REVIEW_WHERE = ("speaker = 'companion' AND (guard_reason IS NOT NULL OR refused_promise IS NOT NULL "
+                           "OR judge LIKE 'answered:urgent%' OR unclear IS NOT NULL)")
+
+
+def transcript_needs_review(row: Mapping) -> bool:
+    """`TRANSCRIPT_REVIEW_WHERE`, for a row already in hand."""
+    return row.get("speaker") == "companion" and bool(
+        row.get("guard_reason") or row.get("refused_promise") or str(row.get("judge") or "").startswith("answered:urgent")
+        or row.get("unclear"))
+
+
+async def fetch_transcripts(conn, person_id: uuid.UUID, *, limit: int, review: bool = False) -> list[dict]:
+    """The exchange, newest first. With `review`, only IRA's rows that carry a reason to look again."""
+    extra = f" AND {TRANSCRIPT_REVIEW_WHERE}" if review else ""
+    rows = _ds(await conn.fetch(
+        f"SELECT * FROM care_transcripts WHERE person_id = $1{extra} ORDER BY created_at DESC LIMIT $2",
         person_id, limit))
+    for r in rows:
+        r["needs_review"] = transcript_needs_review(r)
+    return rows
 
 
 async def fetch_consents(conn, person_id: uuid.UUID) -> list[dict]:

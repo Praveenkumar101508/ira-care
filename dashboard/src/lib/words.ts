@@ -129,3 +129,19 @@ export const EMPTY = {
   search: 'Nothing found.',
   access: 'Nobody has viewed this record yet.',
 } as const;
+
+/**
+ * Why one of IRA's replies is worth a second look (care_transcripts review fields, 133, D-160). Empty when there is
+ * nothing to say; the guard's reasons are already plain words ("gives advice", "claims to be a person").
+ */
+export const reviewWords = (t: { speaker: string; guard_reason?: string | null; refused_promise?: string | null; judge?: string | null; unclear?: string | null }): string => {
+  if (t.speaker !== 'companion') return '';
+  const parts: string[] = [];
+  if (t.guard_reason) parts.push(`A reply was stopped: ${t.guard_reason}`);
+  if (t.refused_promise === 'help') parts.push('A promise of help was not spoken');
+  if (t.refused_promise === 'secrecy') parts.push('A promise of secrecy was not spoken');
+  if ((t.judge ?? '').startsWith('answered:urgent')) parts.push('The emergency reading was urgent');
+  if (t.unclear === 'nothing heard') parts.push('Nothing was heard: IRA asked again');
+  else if (t.unclear) parts.push(`Unclear speech (${t.unclear}): IRA asked the safety question`);
+  return parts.join('. ');
+};

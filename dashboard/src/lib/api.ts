@@ -128,9 +128,12 @@ export class Api {
   revokeDevice(deviceId: string) { return this.req<Device>('POST', `/api/v1/care/devices/${deviceId}/revoke`, {}); }
   accessNotes(alertId: string) { return this.req<AccessNotes>('GET', `/api/v1/care/alerts/${alertId}/access-notes`); }
   resolve(id: string, resolution: string, outcome: AlertOutcome = 'other') { return this.req<Alert>('POST', `/api/v1/care/alerts/${id}/resolve`, { resolution, outcome }); }
+  /** The printable incident report of one alert (D-164): the server's own HTML page, carrying the
+   *  bearer token the browser would not send on a plain link. Each export is on the access log. */
+  incidentReport(id: string) { return this.req<string>('GET', `/api/v1/care/alerts/${id}/incident-report?format=html`, undefined, true, 'text/html'); }
   vitals(id: string, kind?: string, limit = 500) { return this.req<{ vitals: Reading[] }>('GET', `/api/v1/care/people/${id}/vitals?limit=${limit}${kind ? `&kind=${kind}` : ''}`).then((o) => o.vitals); }
   checkins(id: string) { return this.req<{ checkins: Checkin[]; answers_included: boolean }>('GET', `/api/v1/care/people/${id}/checkins?limit=200`); }
-  transcripts(id: string) { return this.req<{ transcripts: Transcript[] }>('GET', `/api/v1/care/people/${id}/transcripts?limit=500`).then((o) => o.transcripts); }
+  transcripts(id: string, review = false) { return this.req<{ transcripts: Transcript[] }>('GET', `/api/v1/care/people/${id}/transcripts?limit=500${review ? '&review=true' : ''}`).then((o) => o.transcripts); }
   visits(id: string) { return this.req<{ visits: Visit[] }>('GET', `/api/v1/care/people/${id}/visits?limit=200`).then((o) => o.visits); }
   planVisit(id: string, body: VisitCreate) { return this.req<Visit>('POST', `/api/v1/care/people/${id}/visits`, body); }
   arrive(visitId: string) { return this.req<Visit>('POST', `/api/v1/care/visits/${visitId}/arrive`, {}); }
@@ -242,8 +245,8 @@ export class Api {
     return out;
   }
 
-  private async req<T>(method: string, path: string, body?: unknown, workspace = true): Promise<T> {
-    const headers: Record<string, string> = { Authorization: `Bearer ${this.s.accessToken}`, Accept: 'application/json' };
+  private async req<T>(method: string, path: string, body?: unknown, workspace = true, accept = 'application/json'): Promise<T> {
+    const headers: Record<string, string> = { Authorization: `Bearer ${this.s.accessToken}`, Accept: accept };
     if (workspace) {
       if (!this.s.workspaceId) throw new ApiError(0, 'No care organisation selected.');
       headers['X-Workspace-ID'] = this.s.workspaceId;
@@ -274,6 +277,7 @@ export class Api {
       throw new ApiError(r.status, detailOf(b, r.status), b);
     }
     if (r.status === 204) return undefined as T;
+    if (accept === 'text/html') return (await r.text()) as T;
     return (await r.json()) as T;
   }
 }

@@ -395,6 +395,9 @@ class CareForegroundService : LifecycleService() {
             deps.status.value = deps.status.value.copy(talking = false)
             return
         }
+        // Safety audit R5 (D-160): the watch reads the words too. With the server reachable the server's rules decide;
+        // when it cannot be reached, or fails, a call for help in the words is not lost with the reply.
+        val localHelp = care.ira.watch.voice.TalkHelp.looksLikeHelp(heard)
         when (val out = deps.api.talk(heard) { sentence ->
             deps.status.value = deps.status.value.copy(question = sentence)
             kotlinx.coroutines.runBlocking { deps.speaker.speak(sentence, louder = false) }
@@ -408,11 +411,23 @@ class CareForegroundService : LifecycleService() {
                     }
                 }
             }
-            is ApiOutcome.Offline -> deps.speaker.speak("I can't reach anyone right now. I'll keep trying.", louder = false)
-            is ApiOutcome.Unauthorised -> deps.onUnauthorised()
-            is ApiOutcome.Failed -> deps.speaker.speak("Something went wrong. Let's try again later.", louder = false)
+            is ApiOutcome.Offline ->
+                if (localHelp) helpHeardWithoutTheServer() else deps.speaker.speak("I can't reach anyone right now. I'll keep trying.", louder = false)
+            is ApiOutcome.Unauthorised -> { if (localHelp) helpHeardWithoutTheServer(); deps.onUnauthorised() }
+            is ApiOutcome.Failed ->
+                if (localHelp) helpHeardWithoutTheServer() else deps.speaker.speak("Something went wrong. Let's try again later.", louder = false)
         }
         deps.status.value = deps.status.value.copy(talking = false, question = null)
+    }
+
+    /**
+     * The server could not read the words, but the watch heard a call for help in them (TalkHelp, R5). The help
+     * request goes through the outbox exactly as the Help button's does, so a dead connection cannot lose it, and
+     * the person is told the truth: it is being sent, not that help is coming.
+     */
+    private suspend fun helpHeardWithoutTheServer() {
+        deps.speaker.speak(care.ira.watch.voice.TalkHelp.HEARD_WITHOUT_SERVER, louder = true)
+        perform(listOf(CheckinController.Action.RequestHelp("voice")))
     }
 
     /** During a fall countdown the watch also listens: "I'm OK" ends it, "help" asks now (care/personal, phase 7). */

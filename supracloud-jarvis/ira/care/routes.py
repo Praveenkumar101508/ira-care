@@ -58,26 +58,47 @@ DEVICE_TOKEN_HEADER = "X-Device-Token"
 
 # ── Which people a caller may see (D-076) ────────────────────────────────────
 
-async def person_guard(person_id: uuid.UUID, p: Principal = Depends(require_care_principal)) -> None:
+def _route_path(request: Request) -> str:
+    """The route as declared (`/people/{person_id}/status`), never the ids the caller sent."""
+    route = request.scope.get("route")
+    return getattr(route, "path", None) or request.url.path
+
+
+async def person_guard(person_id: uuid.UUID, request: Request, p: Principal = Depends(require_care_principal)) -> None:
     """Every /people/{person_id}/... route: a manager sees everyone in the workspace; anyone
-    else only the people whose circle they belong to. Others are "not found"."""
+    else only the people whose circle they belong to. Others are "not found", and the refused
+    look is on the person's access log (R35, D-166), written before the refusal is raised so the
+    transaction that holds it is not the one the refusal rolls back."""
     async with workspace_connection(p) as conn:
-        if not await authz.may_see_person(conn, p, person_id):
-            raise _not_found("Person not found.")
+        allowed = await authz.may_see_person(conn, p, person_id)
+        if not allowed:
+            await audit.record_refused(conn, p, person_id=person_id, resource_kind="person", resource_id=None,
+                                       method=request.method, route=_route_path(request))
+    if not allowed:
+        raise _not_found("Person not found.")
+
+
+_GUARD_KINDS = {"alert_id": "alerts", "medication_id": "medication", "report_id": "report", "consent_id": "consent"}
 
 
 def resource_guard(table: str, param: str, label: str):
     """The same rule for a route named by one of a person's things (an alert, a visit...):
-    whose it is is looked up first. A thing that does not exist is left to the route."""
+    whose it is is looked up first. A thing that does not exist is left to the route. A refused
+    look is written to the person's access log under the thing's kind (R35, D-166)."""
     async def guard(request: Request, p: Principal = Depends(require_care_principal)) -> None:
         try:
             rid = uuid.UUID(str(request.path_params[param]))
         except (KeyError, ValueError):
             return
+        refused = False
         async with workspace_connection(p) as conn:
             person_id = await conn.fetchval(f"SELECT person_id FROM {table} WHERE id = $1", rid)  # noqa: S608 - fixed names
             if person_id is not None and not await authz.may_see_person(conn, p, person_id):
-                raise _not_found(f"{label} not found.")
+                refused = True
+                await audit.record_refused(conn, p, person_id=person_id, resource_kind=_GUARD_KINDS.get(param, "person"),
+                                           resource_id=rid, method=request.method, route=_route_path(request))
+        if refused:
+            raise _not_found(f"{label} not found.")
     return guard
 
 
@@ -1797,21 +1818,35 @@ async def get_checkins(person_id: uuid.UUID, limit: int = Query(50, ge=1, le=100
 # ── Alerts ───────────────────────────────────────────────────────────────────
 
 @router.get("/alerts")
-async def list_alerts(person_id: Optional[uuid.UUID] = None, open_only: bool = True,
+async def list_alerts(request: Request, person_id: Optional[uuid.UUID] = None, open_only: bool = True,
                       limit: int = Query(100, ge=1, le=1000),
                       p: Principal = Depends(require_care_principal)):
     ensure_can_read(p)
     async with workspace_connection(p) as conn:
         visible = await authz.visible_people(conn, p)
+        if visible is not None and person_id is not None and person_id not in visible:
+            # Asked for one person's alerts and may not see that person: empty, and written down (R35, D-166).
+            await audit.record_refused(conn, p, person_id=person_id, resource_kind="alerts", resource_id=None,
+                                       method="GET", route=_route_path(request))
     if visible is not None and person_id is not None and person_id not in visible:
         return {"alerts": [], "count": 0}
     alerts = await repo.list_alerts(p, person_id=person_id, open_only=open_only, limit=limit,
                                     only_people=visible)
-    # R35 (D-159): a look at the alert list is a look at who needed help and when; it is logged
-    # like every other read, with the count and the filter, never an alert's content.
-    async with workspace_connection(p) as conn:
-        await audit.record_access(conn, p, person_id=person_id, resource_kind="alerts",
-                                  detail={"count": len(alerts), "open_only": open_only, "list": True})
+    # Alert reads are on the access log like every other look at a person's data (R35, D-166): one
+    # row per person whose alerts were listed, never the alerts themselves.
+    people = sorted({uuid.UUID(str(a["person_id"])) for a in alerts}, key=str)
+    if people:
+        async with workspace_connection(p) as conn:
+            for pid in people:
+                await audit.record_access(conn, p, person_id=pid, resource_kind="alerts",
+                                          detail={"event": "alerts listed", "alerts": sum(1 for a in alerts if str(a["person_id"]) == str(pid)),
+                                                  "open_only": open_only})
+    else:
+        # Nothing came back: the look is still written down, against the person asked for if one was
+        # (D-159, D-166).
+        async with workspace_connection(p) as conn:
+            await audit.record_access(conn, p, person_id=person_id, resource_kind="alerts",
+                                      detail={"event": "alerts listed", "alerts": 0, "open_only": open_only})
     return {"alerts": alerts, "count": len(alerts)}
 
 
@@ -1821,9 +1856,9 @@ async def get_alert(alert_id: uuid.UUID, p: Principal = Depends(require_care_pri
     alert = await repo.get_alert(p, alert_id)
     if alert is None:
         raise _not_found("Alert not found.")
-    async with workspace_connection(p) as conn:
-        await audit.record_access(conn, p, person_id=audit._uuid(alert.get("person_id")), resource_kind="alerts",
-                                  resource_id=alert_id, detail={"kind": alert.get("kind")})
+    async with workspace_connection(p) as conn:   # the read is on the access log (R35, D-166)
+        await audit.record_access(conn, p, person_id=uuid.UUID(str(alert["person_id"])), resource_kind="alerts",
+                                  resource_id=alert_id, detail={"event": "alert viewed", "kind": alert.get("kind")})
     return alert
 
 
@@ -1837,6 +1872,51 @@ async def person_access_notes(person_id: uuid.UUID, p: Principal = Depends(requi
     if not out.get("allowed"):
         raise HTTPException(status_code=403, detail="Entry instructions on the profile are shown to managers only; during an alert, tier 1 and 2 recipients see them on the alert.")
     return out
+
+
+@router.get("/alerts/{alert_id}/incident-report", dependencies=[Depends(_RESOURCE_GUARDS["alert_id"])])
+async def alert_incident_report(alert_id: uuid.UUID, p: Principal = Depends(require_workspace_principal),
+                                format: str = Query("json", pattern="^(json|html)$")):
+    """One chronological account of the alert from its records (care/incident.py, D-164): what happened,
+    who was told, what they reported, who answered, who closed it. `format=html` is the printable page.
+    Read-only; every export is on the access log."""
+    from fastapi.responses import HTMLResponse
+
+    from . import incident
+    ensure_can_read(p)
+    report = await repo.incident_report(p, alert_id, fmt=format)
+    if report is None:
+        raise _not_found("Alert not found.")
+    if format == "html":
+        return HTMLResponse(incident.render_html([report]),
+                            headers={"Content-Disposition": f'inline; filename="incident-report-{alert_id}.html"',
+                                     "Cache-Control": "no-store"})
+    return report
+
+
+@router.get("/people/{person_id}/incident-reports", dependencies=[Depends(person_guard)])
+async def person_incident_reports(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal),
+                                  start: dt.date = Query(..., alias="from"), end: dt.date = Query(..., alias="to"),
+                                  format: str = Query("json", pattern="^(json|html)$")):
+    """The incident reports of every closed alert of the person opened from `from` to `to` inclusive (dates in
+    the person's time zone are taken as UTC calendar days here, so a care home's "last month" is one request).
+    Read-only; one access-log row for the export."""
+    from fastapi.responses import HTMLResponse
+
+    from . import incident
+    ensure_can_read(p)
+    if end < start or (end - start).days > 366:
+        raise HTTPException(status_code=422, detail="The period must run forwards and cover at most a year.")
+    start_at = dt.datetime.combine(start, dt.time.min, tzinfo=dt.timezone.utc)
+    end_at = dt.datetime.combine(end + dt.timedelta(days=1), dt.time.min, tzinfo=dt.timezone.utc)
+    reports = await repo.incident_reports_for_period(p, person_id, start_at, end_at, fmt=format)
+    if reports is None:
+        raise _not_found("Person not found.")
+    if format == "html":
+        return HTMLResponse(incident.render_html(reports, period=(start, end)),
+                            headers={"Content-Disposition": f'inline; filename="incident-reports-{start}-{end}.html"',
+                                     "Cache-Control": "no-store"})
+    return {"from": start.isoformat(), "to": end.isoformat(), "count": len(reports), "reports": reports}
 
 
 @router.get("/alerts/{alert_id}/access-notes", dependencies=[Depends(_RESOURCE_GUARDS["alert_id"])])
@@ -2145,9 +2225,13 @@ async def person_memory(person_id: uuid.UUID, p: Principal = Depends(require_car
 
 @router.get("/people/{person_id}/transcripts", dependencies=[Depends(person_guard)])
 async def get_transcripts(person_id: uuid.UUID, limit: int = Query(100, ge=1, le=1000),
+                          review: bool = Query(False, description="Only IRA's replies that carry a reason to look again: "
+                                               "a sentence the guard refused, a refused promise, an urgent reading by the "
+                                               "emergency judge, or unclear speech that was asked about (D-160)."),
                           p: Principal = Depends(require_care_principal)):
-    """What the person said. Only with a recorded consent that covers the caller's
-    role in the care circle; refused otherwise, and every read is logged."""
+    """What the person said, and why IRA answered as it did. Only with a recorded
+    consent that covers the caller's role in the care circle; refused otherwise,
+    and every read is logged."""
     ensure_can_read(p)
     async with workspace_connection(p) as conn:
         if not await conn.fetchval("SELECT 1 FROM care_people WHERE id = $1", person_id):
@@ -2161,10 +2245,10 @@ async def get_transcripts(person_id: uuid.UUID, limit: int = Query(100, ge=1, le
                 status_code=403,
                 detail="Transcripts are private. They can be read only with the person's "
                        "recorded consent for your role in their care circle.")
-        rows = await repo.fetch_transcripts(conn, person_id, limit=limit)
+        rows = await repo.fetch_transcripts(conn, person_id, limit=limit, review=review)
         await audit.record_access(conn, p, person_id=person_id, resource_kind="transcript",
-                                  detail={"rows": len(rows), "circle_role": role})
-    return {"transcripts": rows, "count": len(rows)}
+                                  detail={"rows": len(rows), "circle_role": role, "review": review})
+    return {"transcripts": rows, "count": len(rows), "review": review}
 
 
 @router.get("/people/{person_id}/consents", dependencies=[Depends(person_guard)])

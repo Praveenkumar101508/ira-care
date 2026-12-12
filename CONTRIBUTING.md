@@ -19,8 +19,15 @@
   described as clinically validated.
 - **Merging:** main is protected and its required checks cannot be bypassed, by anyone. A pull request is merged
   only when every check on it is green, including the native checks (Wear OS and AOSP emulators, phone emulator,
-  iOS simulator) when they run; when all are green it is merged without waiting for further approval. Anything
+  iOS simulator) when they run; when all are green a pull request that touches no safety path is merged without waiting for further approval. Anything
   red or still running blocks the merge: fix the cause, or re-run the job if it is an infrastructure flake (for
   example a Maven 429), until it is green. Never merge around a red check, never push an empty commit to
   re-trigger CI, and never change repository settings to get past a check. Each merge is reported in one line
   with why it was safe.
+- **Safety paths need a reviewer.** Green checks are necessary but not sufficient for a change to the alert
+  chain, SOS, fall detection, escalation, delivery, heartbeat and watchdog, medication reminders, consent or
+  data access. The paths are listed in `.github/CODEOWNERS` (safety audit R7, D-165). A pull request that
+  changes any of them is labelled `safety-critical`, is reviewed by the code owner before it merges, and must
+  have the `Safety tests` job green (it runs exactly the safety suites, on every pull request, and cannot be
+  skipped). The owner's ruleset on `main` is what makes GitHub enforce the review
+  (`docs/security/BRANCH_PROTECTION_PROPOSAL.md`); until it is applied, this rule is kept by hand.

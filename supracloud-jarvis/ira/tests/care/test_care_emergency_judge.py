@@ -10,6 +10,7 @@ import pytest
 
 from care import conversation as conv
 from care import emergency_judge as ej
+from care import model_usage
 
 
 def ctx():
@@ -164,14 +165,17 @@ def test_an_unknown_mode_is_off(monkeypatch):
 
 def test_without_configuration_the_judge_asks_the_replys_model():
     reply = JudgeModel()
-    assert ej.judge_model(reply) is reply and not ej.dedicated()
+    judged = ej.judge_model(reply)
+    # The reply's model, counted as the judge's calls (D-162), never a second model.
+    assert model_usage.unwrap(judged) is reply and judged.kind == "judge" and not ej.dedicated()
 
 
 def test_a_judge_url_or_model_gives_it_a_model_of_its_own(monkeypatch):
     monkeypatch.setenv("IRA_CARE_JUDGE_URL", "http://127.0.0.1:11435")
-    m = ej.judge_model(JudgeModel())
+    m = model_usage.unwrap(ej.judge_model(JudgeModel()))
     assert isinstance(m, conv.OllamaModel) and m.base_url == "http://127.0.0.1:11435" and m.name == conv.DEFAULT_SECONDARY
-    assert ej.judge_model(JudgeModel()) is m   # one client, reused
+    assert model_usage.unwrap(ej.judge_model(JudgeModel())) is m   # one client, reused
+    assert ej.judge_model(JudgeModel()).kind == "judge"
     monkeypatch.setenv("IRA_CARE_JUDGE_MODEL", "gemma4:e4b")
     assert ej.judge_model(JudgeModel()).name == "gemma4:e4b"
 
@@ -179,7 +183,7 @@ def test_a_judge_url_or_model_gives_it_a_model_of_its_own(monkeypatch):
 def test_a_judge_model_under_a_refused_licence_falls_back_to_the_replys_model(monkeypatch):
     monkeypatch.setenv("IRA_CARE_JUDGE_MODEL", "gemma3:4b")
     reply = JudgeModel()
-    assert ej.judge_model(reply) is reply
+    assert model_usage.unwrap(ej.judge_model(reply)) is reply
 
 
 class SlowReply(conv.FakeModel):
