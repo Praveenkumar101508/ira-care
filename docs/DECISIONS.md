@@ -3438,3 +3438,36 @@ source `system`) is written, so the dashboard's dose list shows it. Nothing is a
 (16), `tests/care/test_care_checkin_rules.py::test_a_medication_due_now_is_not_the_pickers_to_ask_about`,
 `tests/tenancy/test_care_checkins_db.py` (two tests follow the reminder path); hazard row H14 in
 `docs/compliance/CLINICAL_SAFETY_CASE.md` and row R6 in `docs/safety/RISK_AUDIT.md`.
+
+## D-165 Release safety: the server says its version, a quiet new version is a stop signal, and the safety paths have a gate (12 December 2026)
+
+**Context.** The safety audit (`docs/safety/RISK_AUDIT.md`) found no staged rollout, health check or
+rollback procedure for the watch app or the server (R2: `docs/DEPLOY.md` said `git pull; docker compose up
+-d --build`, and `/health` named no version); no `CODEOWNERS`, no job that fails specifically on the safety
+tests, and a merging rule that let a green pull request merge with no reviewer (R7); and no single list of the
+watch code tied to one device or vendor (R15).
+
+**Decision.** (1) The server names its release: `GET /health` carries `version` (the `VERSION` file, copied
+into the image) and `git_sha` when `IRA_BUILD_SHA` is set. (2) Release health, no migration:
+`care/release_health.py` records the first time each (watch, app version) pair is seen as a
+`care_release_sighting` row in `job_runs`, groups the paired watches by platform and version, and counts those
+that went silent within `IRA_CARE_RELEASE_SILENT_WINDOW_S` (7200) of first reporting a version; more than
+`IRA_CARE_RELEASE_SILENT_THRESHOLD` (2) on one version raises `new_version_silent_watches`. The view is on
+`/care/ops/status` (the caller's workspace), the operator fleet and the Updates page ("Stop the rollout");
+it is read-only and nothing on an alert path imports it. (3) The written procedure,
+`docs/ops/RELEASE_AND_ROLLBACK.md`: tag the image with its version before starting the new one, so a server
+rollback is a retag and a restart checked against `/health`; a 5 % staged rollout, raised on separate days;
+no release outside 09:00 to 15:00 on a weekday; halt in the Play Console when the view says stop; and a drill
+table that is empty until the drill is run. (4) The gate: `.github/CODEOWNERS` names the owner for every
+safety path; the `Safety tests` job runs exactly the safety suites on every pull request and cannot be
+skipped; `CONTRIBUTING.md` says green checks are necessary but not sufficient on a safety path, which is
+labelled `safety-critical` and reviewed by the code owner; the ruleset settings that make GitHub enforce it
+are the founder's (`docs/security/BRANCH_PROTECTION_PROPOSAL.md`, addendum). (5) The list:
+`docs/safety/DEVICE_SPECIFIC_CODE.md` names every device-specific file and the interface a second model
+implements for each; a test keeps it complete. R2 and R7 stay Partly handled: the Play rollout, the drill
+and the ruleset are the founder's; R15 is Handled for the code.
+
+**Evidence.** `tests/care/test_care_release_health.py` (7), `tests/tenancy/test_care_release_health_db.py`
+(4), `tests/readiness/test_safety_gate.py` (8), `tests/readiness/test_device_specific_code.py` (5),
+`dashboard/src/__tests__/operator.test.tsx`; rows R2, R7 and R15 in `docs/safety/RISK_AUDIT.md`.
+

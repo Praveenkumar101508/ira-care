@@ -55,3 +55,21 @@ GET  /repos/Praveenkumar101508/ira-care/rulesets                                
 GET  /repos/Praveenkumar101508/ira-care                                         ->  visibility public, delete_branch_on_merge false
 GET  /repos/Praveenkumar101508/ira-care/actions/workflows/soak.yml/runs         ->  total_count 0
 ```
+
+## Addendum, 12 December 2026: the safety gate (safety audit R7, D-165)
+
+Still nothing applied from here; the token cannot read or write rulesets (403 on 12 December as on 6 December),
+and `POST .../actions/runs/{id}/rerun-failed-jobs` and `.../jobs/{id}/rerun` answer 403 too, so a job that failed
+on the runner's side (the deployment guide binding port 443, run 48971929879) can only be re-run from the Actions
+tab. Two things are now in the repository for the ruleset to require:
+
+1. `.github/CODEOWNERS` names the owner for every safety path (the care modules on the alert chain, the schema,
+   the watch's check-in, outbox, sensors and service code, sign-in, deployment, the workflows and the file itself).
+   In the ruleset: **Require a pull request before merging** with **Require review from Code Owners**.
+2. The `Safety tests` job in `.github/workflows/test.yml` runs exactly the safety suites on every pull request and
+   has no `needs` or `if`, so it cannot be skipped by the change detector. In the ruleset: add **`Safety tests`**
+   to the required status checks named in proposal item 2.
+
+`tests/readiness/test_safety_gate.py` fails the build when CODEOWNERS names a path that is gone, when a safety suite
+is missing or the job's list and the test's list disagree, or when `CONTRIBUTING.md` stops saying what the gate is.
+

@@ -41,7 +41,7 @@ import os
 from collections import deque
 from typing import Optional
 
-from . import providers
+from . import providers, release_health
 
 logger = logging.getLogger("ira.care.ops")
 
@@ -194,6 +194,14 @@ async def status(conn, now: Optional[dt.datetime] = None, *, provider: Optional[
     if alert and needs_alert(report):
         report["ops_alert"] = await maybe_alert(report, now, provider=provider, oncall=oncall, conn=conn)
     report["model"] = model_name()
+    # Safety audit R2 (D-165): watches that went silent soon after reporting a new app version,
+    # with the flag that halts a rollout. A view; it never takes the status page down.
+    try:
+        report["release_health"] = await release_health.status(conn, now)
+    except Exception as exc:  # noqa: BLE001 - the view must never take the status page down
+        logger.exception("care ops: release health could not be read")
+        report["release_health"] = {"versions": [], "new_version_silent_watches": False, "error": type(exc).__name__,
+                                    "checked_at": now.isoformat()}
     return report
 
 

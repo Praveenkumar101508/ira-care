@@ -1,0 +1,40 @@
+# Code owners for the safety paths (safety audit R7, D-165).
+#
+# A pull request that changes any path below is labelled `safety-critical`, is reviewed by the owner
+# named here before it merges, and must have the `Safety tests` job green. Green checks are necessary
+# but not sufficient on these paths. GitHub enforces the review only once the owner's ruleset on
+# `main` requires review from code owners (docs/security/BRANCH_PROTECTION_PROPOSAL.md); until then
+# this file is the written rule and tests/readiness/test_safety_gate.py keeps it complete.
+
+# Alert chain, delivery, monitoring, falls, check-ins, consent, access
+/supracloud-jarvis/ira/care/escalation.py @Praveenkumar101508
+/supracloud-jarvis/ira/care/delivery.py @Praveenkumar101508
+/supracloud-jarvis/ira/care/monitoring.py @Praveenkumar101508
+/supracloud-jarvis/ira/care/falls.py @Praveenkumar101508
+/supracloud-jarvis/ira/care/askfirst.py @Praveenkumar101508
+/supracloud-jarvis/ira/care/checkin_cycle.py @Praveenkumar101508
+/supracloud-jarvis/ira/care/checkins.py @Praveenkumar101508
+/supracloud-jarvis/ira/care/personal.py @Praveenkumar101508
+/supracloud-jarvis/ira/care/repository.py @Praveenkumar101508
+/supracloud-jarvis/ira/care/authz.py @Praveenkumar101508
+/supracloud-jarvis/ira/care/audit.py @Praveenkumar101508
+/supracloud-jarvis/ira/care/consent.py @Praveenkumar101508
+/supracloud-jarvis/ira/care/continuous.py @Praveenkumar101508
+/supracloud-jarvis/ira/care/ops.py @Praveenkumar101508
+/supracloud-jarvis/ira/care/providers.py @Praveenkumar101508
+/supracloud-jarvis/ira/care/push.py @Praveenkumar101508
+
+# The database schema and its row-level security
+/supracloud-jarvis/postgres/ @Praveenkumar101508
+
+# The watch's check-in, outbox, sensors and foreground service
+/watch/app/src/main/java/care/ira/watch/checkin/ @Praveenkumar101508
+/watch/app/src/main/java/care/ira/watch/outbox/ @Praveenkumar101508
+/watch/app/src/main/java/care/ira/watch/sensors/ @Praveenkumar101508
+/watch/app/src/main/java/care/ira/watch/service/ @Praveenkumar101508
+
+# Sign-in, deployment, and the gate itself
+/supracloud-jarvis/ira/auth/ @Praveenkumar101508
+/deploy/ @Praveenkumar101508
+/.github/workflows/ @Praveenkumar101508
+/.github/CODEOWNERS @Praveenkumar101508
