@@ -15,7 +15,7 @@ x-care-env: &care-env
   POSTGRES_USER: ira_app
   POSTGRES_PASSWORD: ${IRA_APP_PASSWORD:?set in .env}
   REDIS_HOST: redis
-  REDIS_PASSWORD: ""
+  REDIS_PASSWORD: ${REDIS_PASSWORD:?set in .env}
   VLLM_API_KEY: unused
   IRA_CARE_PUBLIC_URL: https://${IRA_CARE_DOMAIN:?set in .env}
   # The conversation model: a chain of two free open-weight models served by Ollama on this
@@ -44,7 +44,7 @@ x-care-env: &care-env
   IRA_MAIL_TRANSPORT: ${IRA_MAIL_TRANSPORT:-null}
   IRA_PAYMENT_PROVIDER: ${IRA_PAYMENT_PROVIDER:-}
   IRA_CARE_SMS_PROVIDER: ${IRA_CARE_SMS_PROVIDER:-log}
-  IRA_WORKER_JOBS: care_checkins,care_monitoring,care_reports,care_retention,care_model_warm,care_watchdog
+  IRA_WORKER_JOBS: care_checkins,care_monitoring,care_reports,care_retention,care_model_warm,care_watchdog,care_access_log_verify
   IRA_LEDGER_JOURNAL_DIR: /var/lib/ira/ledger
 
 services:
@@ -69,11 +69,16 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--save", "60", "1", "--appendonly", "yes"]
+    # Redis asks for the password in .env (safety audit R34, D-159): it is on the compose network
+    # only, and a container on that network, or a mistake in its publishing, is not a way to read
+    # the sign-in lockout counters, the rate limits and the live state without a password.
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set in .env}
+    command: ["sh", "-c", "exec redis-server --save 60 1 --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
     volumes:
       - redisdata:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
       interval: 10s
       timeout: 3s
       retries: 10
