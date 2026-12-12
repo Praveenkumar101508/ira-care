@@ -1139,3 +1139,36 @@ def test_the_crash_queue_counts_as_sent_once_its_own_lines_are_gone_whatever_arr
     crash = src[src.index("def journey_crash"):src.index("def confirm_unpair")]
     assert "queue_sent(queued, lines())" in crash, "the crash journey must wait for its queued lines to go, not for an empty file"
     assert "len(lines()) == 0" not in crash
+
+
+class _FakeConsole:
+    """An emulator console as the journey uses it: sends until closed, then refuses like a closed socket."""
+    def __init__(self):
+        self.sent, self.closed = 0, False
+
+    def send(self, line):
+        if self.closed:
+            raise OSError(9, "Bad file descriptor")
+        self.sent += 1
+
+    def close(self):
+        self.closed = True
+
+
+def test_the_walk_can_be_replayed_again_on_the_same_console_and_the_journey_closes_it_after_the_last_round(smoke):
+    # Run 49030015847 (simulated sensors): the line did not show after the six rounds, the three extra rounds
+    # began, and the step died with "OSError: [Errno 9] Bad file descriptor", because the replay closed the
+    # console at the end of the first six rounds and the extra rounds wrote to the closed socket. The replay
+    # must leave the console open; the journey closes it once, after its last use.
+    walk = [(0.0, 0.0, 1.0, 0.0, 0.0, 0.0)] * 4
+    console = _FakeConsole()
+    first = smoke.Smoke.replay_walking(console, walk, rounds=1)
+    extra = smoke.Smoke.replay_walking(console, walk, rounds=1)      # raised OSError before the fix
+    assert first["samples_sent"] == 2 and extra["samples_sent"] == 2
+    assert not console.closed, "the replay must not close the console: the journey may need it again"
+    src = SCRIPT.read_text()
+    activity = src[src.index("def journey_activity(self)"):src.index("def walking_recording")]
+    assert activity.count("console.close()") == 1 and activity.index("console.close()") > activity.index("ACTIVITY_LINE_EXTRA_ROUNDS")
+    hours = src[src.index("def journey_activity_hours"):]
+    hours = hours[:hours.index("\n    def ", 10)]
+    assert hours.count("console.close()") == hours.count("EmulatorConsole.connect("), "activity hours must close each console it opens"
