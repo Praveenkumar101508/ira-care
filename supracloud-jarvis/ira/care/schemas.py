@@ -94,6 +94,11 @@ class CircleMemberCreate(BaseModel):
         return v
 
 
+class VerifyCode(BaseModel):
+    """The six digits a circle member read in the verification text (care/contacts.py)."""
+    code: str = Field(..., min_length=1, max_length=12)
+
+
 class CircleMemberUpdate(BaseModel):
     display_name: Optional[str] = Field(None, min_length=1, max_length=80)
     relationship: Optional[str] = Field(None, max_length=40)
@@ -159,6 +164,12 @@ class SafetySettings(BaseModel):
     connectivity_alert_minutes: int = Field(30, ge=1, le=1440)
     missed_checkins_before_escalation: int = Field(3, ge=1, le=20)
     ack_wait_minutes: int = Field(5, ge=1, le=60)
+    # Safety audit R24 (migration 129, D-156): tiers 2 and 3 may wait their own time before the
+    # chain moves on; unset means the single `ack_wait_minutes` for every tier, as before.
+    ack_wait_tier2_minutes: Optional[int] = Field(None, ge=1, le=60)
+    ack_wait_tier3_minutes: Optional[int] = Field(None, ge=1, le=60)
+    # R26: a clearly worded test message to each circle contact this often; 0 is off.
+    test_alert_every_days: int = Field(90, ge=0, le=365)
     ask_first_wait_s: int = Field(60, ge=15, le=600)
     heart_rate_confirm_readings: int = Field(2, ge=1, le=10)
     heart_rate_confirm_seconds: int = Field(120, ge=0, le=3600)

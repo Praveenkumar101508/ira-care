@@ -17,7 +17,7 @@ import type {
   AccessEntry, Alert, Checkin, CircleMember, ConsentList, Device, HomeUpdate, InvitationOut, Medication, Memory, MedicationEvent, Person, PersonStatus, Reminder, Report, Routine, SafetySettings, SearchResponse, Transcript, Visit, VisitOutcome, CommunicationProfile, Permissions, CarePlan,
 } from '@/lib/types';
 import { VISIT_OUTCOME_WORDS } from '@/lib/types';
-import { VISIT_WORDS, alertWords, byDay, checkinCounts, circleWords, freshness, headline, isSampleDevice, isSampleReading, realWatchesFirst, series, sortAlerts, timeAgo, timeline, visitLine, watchNotes, watchWords, wristState, visitWindowProblem } from '@/lib/view';
+import { VISIT_WORDS, alertWords, byDay, checkinCounts, circleWords, contactWords, freshness, headline, isSampleDevice, isSampleReading, realWatchesFirst, series, sortAlerts, timeAgo, timeline, visitLine, watchNotes, watchWords, wristState, visitWindowProblem } from '@/lib/view';
 import { EMPTY, deviceStatusWords, reportWords, alertStatusWords, checkinKindWords, checkinStatusWords, confirmedViaWords, consentWords, doseWords, freshnessWords, grantedByWords, personStatusWords, readingWords, roleWords, routineWords, severityWords, sourceWords, timezoneWords } from '@/lib/words';
 import { LiveGate, REFRESH_MS, REFUSED_STATUSES, liveWords, settleAll, type LiveStatus } from '@/lib/live';
 import { HEART_RATE_LOCKED_WORDS, heartRateRuleLocked } from '@/lib/heartRateRule';
@@ -391,9 +391,10 @@ export default function PersonPage() {
         <div className="card">
           <strong>The circle</strong>
           {circle.length === 0 ? <p className="muted">{EMPTY.circle}</p> : null}
-          <table><thead><tr><th>Name</th><th>Role</th><th>Called</th><th>Phone</th><th>Active</th></tr></thead><tbody>
-            {circle.map((m) => <tr key={m.id}><td>{m.display_name}{m.relationship ? ` (${m.relationship})` : ''}</td><td>{roleWords(m.role)}</td><td>{circleWords(m.tier).toLowerCase()}</td><td>{m.phone}</td><td>{m.active ? 'yes' : 'no'}</td></tr>)}
+          <table><thead><tr><th>Name</th><th>Role</th><th>Called</th><th>Phone</th><th>Active</th><th>Proved to work</th></tr></thead><tbody>
+            {circle.map((m) => { const c = contactWords(m); return <tr key={m.id}><td>{m.display_name}{m.relationship ? ` (${m.relationship})` : ''}</td><td>{roleWords(m.role)}</td><td>{circleWords(m.tier).toLowerCase()}</td><td>{m.phone}</td><td>{m.active ? 'yes' : 'no'}</td><td data-testid={`contact-${m.id}`} className={c.flagged ? undefined : 'muted'} style={c.flagged ? { color: 'var(--urgent)', fontWeight: 600 } : undefined}>{c.words}</td></tr>; })}
           </tbody></table>
+          <p className="muted">A contact is proved to work by a code they confirm in the app, or by confirming the test message IRA CARE sends them (every {settings?.test_alert_every_days ?? 90} days by default). Three messages in a row that cannot be delivered flag the contact here.</p>
           {manage ? <AddMember onAdd={(b) => act(() => api!.addMember(id, b))} /> : null}
           {manage ? <InviteForm onInvite={(b) => api!.invite(id, b)} /> : null}
           {manage ? (
@@ -661,6 +662,8 @@ function SettingsForm({ settings, manage, onSave }: { settings: SafetySettings; 
         <tr><td>No movement window (s) / movement floor</td><td>{num('no_movement_window_s')} / {num('movement_floor_steps')}</td></tr>
         <tr><td>Off wrist alert (min) / battery alert (%) / no sync alert (min)</td><td>{num('off_wrist_alert_minutes')} / {num('battery_alert_percent')} / {num('sync_alert_minutes')}</td></tr>
         <tr><td>Missed check-ins before escalation / wait for acknowledgement (min)</td><td>{num('missed_checkins_before_escalation')} / {num('ack_wait_minutes')}</td></tr>
+        <tr><td>Wait after the second / third step before moving on (min; blank = the same wait)</td><td>{num('ack_wait_tier2_minutes', true)} / {num('ack_wait_tier3_minutes', true)}<span className="muted"> · a step whose every message fails is moved on at once</span></td></tr>
+        <tr><td>Test message to each contact every (days; 0 = off)</td><td>{num('test_alert_every_days')}</td></tr>
         <tr><td>&quot;Are you OK?&quot; waits (s) before an SOS</td><td>{num('ask_first_wait_s')}</td></tr>
         {rangeLocked ? null : <tr><td>Heart rate counts as outside the range after (readings in a row) over at least (s)</td><td>{num('heart_rate_confirm_readings')} / {num('heart_rate_confirm_seconds')}</td></tr>}
         <tr><td>Watch off the wrist at night: notice after (min)</td><td>{num('night_off_wrist_minutes')}</td></tr>

@@ -1,5 +1,5 @@
 import type { Alert, Checkin, Reading } from '@/lib/types';
-import { visitWindowProblem, alertWords, byDay, checkinCounts, isSampleAlert, isSampleDevice, isSampleReading, polyline, realWatchesFirst, series, watchNotes, sortAlerts, timeAgo, watchWords, worstOpenAlert, seenOnWatchWords } from '@/lib/view';
+import { contactWords, visitWindowProblem, alertWords, byDay, checkinCounts, isSampleAlert, isSampleDevice, isSampleReading, polyline, realWatchesFirst, series, watchNotes, sortAlerts, timeAgo, watchWords, worstOpenAlert, seenOnWatchWords } from '@/lib/view';
 
 const base: Alert = {
   id: 'a', person_id: 'p1', kind: 'low_battery', severity: 'notice', status: 'open', opened_at: '2026-11-21T10:00:00Z',
@@ -193,4 +193,15 @@ test('the watch states it drew are listed in order with their times (G1)', () =>
   expect(seenOnWatchWords({ details }, 'UTC')).toBe('Seen on the watch: help request received 16:07 · on the way 16:09');
   expect(seenOnWatchWords({ details: {} }, 'UTC')).toBeNull();
   expect(seenOnWatchWords({ details: { seen_on_watch: { arrived: 'not a time' } } }, 'UTC')).toBeNull();
+});
+
+test('a circle contact is shown as flagged, verified with the date, test sent, or not yet verified (R26)', () => {
+  expect(contactWords({ flagged_reason: '3 messages in a row could not be delivered to this contact', verified_at: '2026-12-01T10:00:00Z' }))
+    .toEqual({ words: '3 messages in a row could not be delivered to this contact', flagged: true });
+  const v = contactWords({ verified_at: '2026-12-01T10:00:00Z' });
+  expect(v.flagged).toBe(false);
+  expect(v.words).toMatch(/^verified /);
+  expect(v.words).toContain('2026');
+  expect(contactWords({ last_test_alert_at: '2026-12-01T10:00:00Z' })).toEqual({ words: 'test sent, not yet confirmed', flagged: false });
+  expect(contactWords({})).toEqual({ words: 'not yet verified', flagged: false });
 });

@@ -31,7 +31,7 @@ from core.identity.principal import Principal
 
 from . import staff as care_staff
 from . import search as care_search
-from . import activity, authz, audit, checkin_cycle, consent, continuous, health, history, onboarding, ops, personal, plans, push, reports, repository as repo, schemas, sos, visits, watch_codes
+from . import activity, authz, audit, checkin_cycle, consent, contacts, continuous, health, history, onboarding, ops, personal, plans, push, reports, repository as repo, schemas, sos, visits, watch_codes
 from .authz import ensure_can_act, ensure_can_manage, ensure_can_read
 
 # The two care routes anyone can call without signing in (the Twilio callback is the third,
@@ -315,6 +315,89 @@ async def remove_member(member_id: uuid.UUID, p: Principal = Depends(require_wor
     if not await repo.remove_member(p, member_id):
         raise _not_found("Member not found.")
     return None
+
+
+# ── Proving a contact works (safety audit R26, D-156) ────────────────────────
+#
+# A verification code and a test message travel through the same outbox and providers as an
+# alert message (care/contacts.py, care/delivery.py). A manager sends; the member themselves
+# (or a manager typing what the member read back) confirms. The code is never returned by a
+# route and never stored in clear; the circle shows `verified_at`, `last_test_alert_at`,
+# `consecutive_failures` and `flagged_reason`, never the hash.
+
+async def _member_for(conn, p: Principal, member_id: uuid.UUID, *, self_or_manager: bool) -> dict:
+    row = await conn.fetchrow("SELECT * FROM care_circle_members WHERE id = $1", member_id)
+    if row is None:
+        raise _not_found("Member not found.")
+    row = dict(row)
+    if self_or_manager:
+        is_self = p.user_id is not None and row.get("user_id") == p.user_id
+        if not (is_self or authz.can_manage(p)):
+            raise HTTPException(status_code=403, detail="Only this member, or a care manager, can confirm for them.")
+    else:
+        ensure_can_manage(p)
+    return row
+
+
+@router.post("/circle/{member_id}/verify/send", status_code=202, dependencies=[Depends(_RESOURCE_GUARDS["member_id"])])
+async def send_verification(member_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+    """Text (or, with a mail server and no number, email) a six-digit code to this member. Managers only."""
+    now = dt.datetime.now(dt.timezone.utc)
+    async with workspace_connection(p) as conn:
+        member = await _member_for(conn, p, member_id, self_or_manager=False)
+        email_on = bool(getattr(providers_email(), "configured", False))
+        try:
+            queued, _code = await contacts.queue_verification(conn, member, now, email_on=email_on)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        await audit.record_access(conn, p, person_id=member["person_id"], resource_kind="person", action="change",
+                                  detail={"what": "verification code sent to a circle member",
+                                          "member_id": str(member_id), "channel": queued["channel"]})
+    return {"member_id": str(member_id), "channel": queued["channel"], "sent_at": now.isoformat(),
+            "good_for_minutes": contacts.verify_code_minutes()}
+
+
+def providers_email():
+    from . import providers
+    return providers.email_from_env()
+
+
+@router.post("/circle/{member_id}/verify", dependencies=[Depends(_RESOURCE_GUARDS["member_id"])])
+async def verify_member(member_id: uuid.UUID, body: schemas.VerifyCode,
+                        p: Principal = Depends(require_workspace_principal)):
+    """The member types the code they were sent. A wrong, old or spent code is refused."""
+    now = dt.datetime.now(dt.timezone.utc)
+    async with workspace_connection(p) as conn:
+        member = await _member_for(conn, p, member_id, self_or_manager=True)
+        if not await contacts.verify(conn, member, body.code, now):
+            raise HTTPException(status_code=400, detail="That code is not right, has expired, or was already used. "
+                                                        "Ask a care manager to send a new one.")
+        row = contacts.sanitise(dict(await conn.fetchrow("SELECT * FROM care_circle_members WHERE id = $1", member_id)))
+    return row
+
+
+@router.post("/circle/{member_id}/test-alert/send", status_code=202, dependencies=[Depends(_RESOURCE_GUARDS["member_id"])])
+async def send_test_message(member_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+    """A clearly worded test to this member now, whatever the schedule. Managers only. Opens no alert."""
+    now = dt.datetime.now(dt.timezone.utc)
+    async with workspace_connection(p) as conn:
+        member = await _member_for(conn, p, member_id, self_or_manager=False)
+        email_on = bool(getattr(providers_email(), "configured", False))
+        rows = await contacts.queue_test_message(conn, member, now, email_on=email_on)
+        if not rows:
+            raise HTTPException(status_code=400, detail="This member has no way to be reached: no push, text or email is set up for them.")
+    return {"member_id": str(member_id), "channels": [r["channel"] for r in rows], "sent_at": now.isoformat()}
+
+
+@router.post("/circle/{member_id}/test-alert/confirm", dependencies=[Depends(_RESOURCE_GUARDS["member_id"])])
+async def confirm_test_message(member_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
+    """The member says the test reached them: recorded on the message and as a fresh verification."""
+    now = dt.datetime.now(dt.timezone.utc)
+    async with workspace_connection(p) as conn:
+        member = await _member_for(conn, p, member_id, self_or_manager=True)
+        await contacts.confirm_test(conn, member, now)
+        row = contacts.sanitise(dict(await conn.fetchrow("SELECT * FROM care_circle_members WHERE id = $1", member_id)))
+    return row
 
 
 # ── Safety settings ──────────────────────────────────────────────────────────

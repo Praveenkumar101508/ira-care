@@ -58,7 +58,10 @@ export interface Device {
   pairing_code?: string;
 }
 
-export interface Attempt { id: string; tier: number; channel: string; outcome: string; detail: string; attempted_at: string; delivery?: string; delivered_at?: string | null }
+export interface Attempt { id: string; tier: number; channel: string; outcome: string; detail: string; attempted_at: string; delivery?: string; delivered_at?: string | null; member_id?: string | null }
+
+/** Whether an alert reached one of this account's own phones, in the push service's words (safety audit R27). */
+export interface MyDelivery { state: 'delivered' | 'pending' | 'not_delivered' | 'none'; at: string | null; detail: string }
 
 export type AlertOutcome = 'all_well' | 'needed_help' | 'taken_to_hospital' | 'false_alarm' | 'other';
 
@@ -73,6 +76,7 @@ export interface Alert {
   acknowledged_at: string | null;
   acknowledgements?: { id: string; kind: string; note: string; acknowledged_at: string }[];
   attempts?: Attempt[];
+  my_delivery?: MyDelivery;
   follow_up_due_at?: string | null; follow_up_asked_at?: string | null; re_escalations?: number; outcome?: AlertOutcome | '';
   resolved_at: string | null;
   details: Record<string, unknown>;

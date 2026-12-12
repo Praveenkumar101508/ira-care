@@ -8,6 +8,7 @@ import { deviceSummary, timeAgo } from '../model/format';
 import { REMINDER_WORDS, reminderTitle } from '../model/reminders';
 import { visitTitle } from '../model/visits';
 import { calmLine, type LastCheckin } from '../model/calm';
+import { NOT_A_PHONE } from '../pushWords';
 import { BigButton, Body, Card, Muted, Screen, useColors } from '../ui';
 
 /** Shown in place of "No open alerts." while the server cannot be reached (G2.i). */
@@ -17,6 +18,10 @@ export interface HomeData {
   experience: Experience; memberships: Membership[]; people: Person[]; person?: Person; device?: Device;
   alerts: Alert[]; visits: Visit[]; reminders: Reminder[]; lastCheckin?: LastCheckin | null;
   cardOrder: string[]; error: string;
+  /** Whether this phone is registered for alerts (null while checking) and, when not, why in words
+   *  (`mobile/src/push.ts`): a family member or carer whose phone blocks notifications is told on the
+   *  home screen, not only in Settings (safety audit R27, D-156). */
+  pushRegistered?: boolean | null; pushReason?: string | null;
 }
 
 export interface HomeActions {
@@ -33,6 +38,8 @@ export interface HomeActions {
  * order applies, but Help (wearer) and the alerts that need someone (family,
  * carer) are drawn first whatever the order, in the fixed urgent colour.
  */
+export const PUSH_OFF_WORDS = 'This phone is not registered for alerts, so alerts cannot reach it. Open Settings and press Register this phone.';
+
 export function HomeTab({ d, a }: { d: HomeData; a: HomeActions }) {
   const c = useColors();
   const name = d.person ? (d.person.preferred_name || d.person.display_name) : '';
@@ -70,6 +77,17 @@ export function HomeTab({ d, a }: { d: HomeData; a: HomeActions }) {
       <BigButton label="Alerts" color={c.muted} testID="home-alerts" hint="Every alert, open and resolved" onPress={a.onAlerts} />
     </Card>
   );
+
+  // Alerts cannot reach this phone: said where the person looks first, with the words from push.ts and
+  // the way to Settings. Not for the wearer (the watch is theirs, alerts go to others) and not on an
+  // emulator, which is no phone and is already told so in Settings.
+  const pushOff = d.experience !== 'wearer' && d.pushRegistered === false && d.pushReason !== NOT_A_PHONE ? (
+    <Card key="push-off" testID="card-push-off">
+      <Text style={[styles.h, { color: c.urgent }]} maxFontSizeMultiplier={2} accessibilityRole="header">Alerts cannot reach this phone</Text>
+      <Body>{d.pushReason || PUSH_OFF_WORDS}</Body>
+      <BigButton label="Open Settings" color={c.urgent} testID="home-push-settings" hint="Where this phone is registered for alerts" onPress={a.onSettings} />
+    </Card>
+  ) : null;
 
   const render = (key: string): React.ReactNode => {
     switch (key) {
@@ -128,6 +146,7 @@ export function HomeTab({ d, a }: { d: HomeData; a: HomeActions }) {
     <Screen title={title}>
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         {urgentFirst}
+        {pushOff}
         {d.error ? <Text style={{ color: c.sos }}>{d.error}</Text> : null}
         {cards.map(render)}
       </ScrollView>

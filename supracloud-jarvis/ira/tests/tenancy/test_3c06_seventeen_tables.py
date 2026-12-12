@@ -83,6 +83,7 @@ WORKSPACE_SCOPED = (
     "care_reports", "care_conversation_memory", "care_device_events", "care_push_tokens", "care_push_tickets",
     "care_visits", "care_visit_tasks", "care_communication_profiles", "care_reminders", "care_user_preferences",
     "care_medication_event_corrections", "care_alert_dispatch", "care_alert_attempt_events",
+    "care_contact_messages",
     # 116: insert-only (SELECT and INSERT granted, no UPDATE or DELETE). The UPDATE and DELETE
     # probes below accept the refusal; the read and insert probes apply as to every other table.
     "care_plans",
@@ -219,6 +220,8 @@ SPECS: dict[str, Spec] = {
                  "new_source": "literal:carer_report", "reason": "text"},
         parents=(("care_medication_events", "event_id"), ("care_people", "person_id"))),
     "care_alert_dispatch": Spec(parents=(("care_alert_attempts", "attempt_id"),)),
+    "care_contact_messages": Spec(columns={"kind": "literal:contact_test", "channel": "literal:sms"},
+                                  parents=(("care_people", "person_id"), ("care_circle_members", "member_id"))),
     "care_alert_attempt_events": Spec(columns={"outcome": "literal:accepted", "status_rank": "int",
                                                "source": "literal:dispatcher"},
                                       parents=(("care_alert_attempts", "attempt_id"),)),

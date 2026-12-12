@@ -102,7 +102,12 @@ function Shell() {
     c.onRenewed = (accessToken) => { void saveSession({ ...session, accessToken }); };
     client.current = c;
     const mine = generation.current;
-    void registerForPush(c, { baseUrl: session.baseUrl, username: session.username }).then((r) => { if (generation.current === mine) setPushRegistered(r.registered); });
+    void registerForPush(c, { baseUrl: session.baseUrl, username: session.username }).then((r) => {
+      if (generation.current !== mine) return;
+      setPushRegistered(r.registered);
+      // Why it did not register is shown on the home screen as well as in Settings (R27).
+      if (!r.registered) setPushNote(r.reason ?? null);
+    });
   }, [session]);
 
   /** Everything the last account could see, gone: data, selection, overlays, appearance, pending writes. */
@@ -237,7 +242,7 @@ function Shell() {
     <PairWatchScreen client={c} person={person} onBack={() => { setOverlay(null); void refreshPerson(); }} />
   ) : tab === 'home' ? (
     <HomeTab
-      d={{ experience, memberships, people, person, device: status?.devices[0], alerts, visits, reminders, lastCheckin: status?.last_checkin, cardOrder: appearance.card_order, error }}
+      d={{ experience, memberships, people, person, device: status?.devices[0], alerts, visits, reminders, lastCheckin: status?.last_checkin, cardOrder: appearance.card_order, error, pushRegistered, pushReason: pushNote }}
       a={{ onHelp: help, onTalk: () => setOverlay({ name: 'talk' }), onHealth: person && isWearerOf(memberships, person.id) ? () => setOverlay({ name: 'health' }) : undefined, onAlerts: () => setTab('alerts'), onCare: () => setTab('care'), onSettings: () => setTab('settings'),
         onSwitchPerson: switchPerson, onOnMyWay: (al) => { void act(() => c.acknowledge(al.id)); },
         onArrive: (v) => { void act(() => c.arrive(v.id)); }, onDepart: () => setTab('care'),

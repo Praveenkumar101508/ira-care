@@ -87,6 +87,7 @@ cp .env.example .env
 | `IRA_CARE_ERROR_RATE_ALERT_PER_MIN` | 5xx responses in one minute, counted by the API process, at or above which the watchdog pages. | `10` |
 | `IRA_CARE_FLEET_OFFLINE_THRESHOLD`, `IRA_CARE_FLEET_OFFLINE_WINDOW_MINUTES` | Several watches in one workspace going quiet together (R18, D-154): this many watches, already past their own offline limit, that went quiet within this many minutes of each other open one urgent `fleet_offline` alert for the workspace (threshold floor 2). | `3`, `15` |
 | `IRA_CARE_SMS_PROVIDER` | `log` or `twilio`. The adapter never dials emergency numbers. | `log` until you have keys |
+| `IRA_CARE_VERIFY_CODE_MINUTES` | How long the six-digit code texted to a circle contact stays good (D-156): 5 to 60. The code is never stored in clear and never shown; a wrong, old or spent code is refused. | `15` |
 | `IRA_CARE_PUSH_PROVIDER` | `log` or `expo`. Care alerts and reports are pushed only to the phones registered by the members of that person's circle (`care_push_tokens`), never to every phone the server knows. Expo's push service is free; `IRA_CARE_EXPO_ACCESS_TOKEN` is optional (Expo's "enhanced security" setting). | `expo` once the family app is installed on phones |
 | `IRA_MAIL_TRANSPORT` | `null`, `console` or `smtp`. Sign-up confirmations and invitations go this way. With `smtp`, also set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`. | `null` until you have a mail account |
 | `IRA_CLOUD_REGISTRATION_ENABLED` | `true` opens `/care/signup`. | `false` until you are ready |

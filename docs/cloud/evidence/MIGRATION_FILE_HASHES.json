@@ -651,6 +651,11 @@
    "sha256": "7eee6a04592e7033cf80e2b0d3a92471e1e7390e4ab61e4efde14e8489939e01",
    "status": "applied"
   },
+  "129_care_escalation_and_contacts.sql": {
+   "migration_number": 129,
+   "sha256": "9038d59dcdaab2cb0f37cc3c27f7882520af950535ee541cbfea750c990d0e9c",
+   "status": "applied"
+  },
   "init.sql": {
    "migration_number": null,
    "sha256": "a807ea435090483285c04ba3081fc30afa8e6ec93f053933c38ad08f4e226f26",
