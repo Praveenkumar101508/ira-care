@@ -29,6 +29,12 @@ x-care-env: &care-env
   IRA_CARE_CLASSIFIER: ${IRA_CARE_CLASSIFIER:-off}
   IRA_CARE_EMERGENCY_JUDGE: ${IRA_CARE_EMERGENCY_JUDGE:-off}
   IRA_CARE_OPS_PHONE: ${IRA_CARE_OPS_PHONE:-}
+  # Who is paged when the monitoring itself is in trouble (care/ops.py watchdog, D-154). Log-only until set.
+  IRA_CARE_ONCALL_WEBHOOK_URL: ${IRA_CARE_ONCALL_WEBHOOK_URL:-}
+  IRA_CARE_ONCALL_SECRET: ${IRA_CARE_ONCALL_SECRET:-}
+  IRA_CARE_ERROR_RATE_ALERT_PER_MIN: ${IRA_CARE_ERROR_RATE_ALERT_PER_MIN:-10}
+  IRA_CARE_FLEET_OFFLINE_THRESHOLD: ${IRA_CARE_FLEET_OFFLINE_THRESHOLD:-3}
+  IRA_CARE_FLEET_OFFLINE_WINDOW_MINUTES: ${IRA_CARE_FLEET_OFFLINE_WINDOW_MINUTES:-15}
   # The pilot lock on the heart-rate rule (D-148, D-149). Both the server and the worker read it: the worker
   # runs the monitoring that would act on a stored range. Empty means "not set", which a pilot reads as locked.
   IRA_CARE_DEPLOYMENT: ${IRA_CARE_DEPLOYMENT:-}
@@ -38,7 +44,7 @@ x-care-env: &care-env
   IRA_MAIL_TRANSPORT: ${IRA_MAIL_TRANSPORT:-null}
   IRA_PAYMENT_PROVIDER: ${IRA_PAYMENT_PROVIDER:-}
   IRA_CARE_SMS_PROVIDER: ${IRA_CARE_SMS_PROVIDER:-log}
-  IRA_WORKER_JOBS: care_checkins,care_monitoring,care_reports,care_retention,care_model_warm
+  IRA_WORKER_JOBS: care_checkins,care_monitoring,care_reports,care_retention,care_model_warm,care_watchdog
   IRA_LEDGER_JOURNAL_DIR: /var/lib/ira/ledger
 
 services:

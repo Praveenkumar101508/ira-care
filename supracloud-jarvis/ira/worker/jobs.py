@@ -41,6 +41,10 @@ KNOWN_JOBS: frozenset[str] = frozenset({
     # IRA CARE: keeps the conversation model loaded in Ollama between turns, so the
     # first words after a quiet spell do not wait for a model load (care/conversation.py).
     "care_model_warm",
+    # IRA CARE: is the monitoring itself alive? Pages on call when the care jobs
+    # stop, alert messages are not getting out or the API's error rate is high
+    # (care/ops.py, safety audit R44, D-154). Every minute.
+    "care_watchdog",
 })
 
 #: What runs when ``IRA_WORKER_JOBS`` is unset. None of these calls a model.

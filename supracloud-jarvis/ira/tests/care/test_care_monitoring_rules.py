@@ -141,3 +141,119 @@ def test_a_locked_heart_rate_rule_judges_nothing_at_a_missed_checkin(monkeypatch
     assert [o.kind for o in monitoring.evaluate_missed_checkin(CHECKIN, ranged, readings, None, [], NOW)] == []
     monkeypatch.setenv("IRA_CARE_HEART_RATE_RULE", "carer")
     assert [o.kind for o in monitoring.evaluate_missed_checkin(CHECKIN, ranged, readings, None, [], NOW)] == ["heart_rate_outside_range"]
+
+
+# ── Safety audit R1, R8, R17, R18: the server notices when IRA is offline (D-154) ───────────
+
+#: A settings row as migration 127 leaves it: every new column at its default.
+SETTINGS_127 = dict(SETTINGS, offline_alert_minutes=10, offline_alert_severity="urgent", auto_resolve_offline=False,
+                    battery_warn_percent=30, battery_alert_severity="urgent", connectivity_alert_minutes=30)
+QUIET_WATCH = {"status": "paired", "on_wrist": True, "battery_percent": 80, "background_sensor_permission": True}
+
+
+def _silent(minutes, **more):
+    return dict(QUIET_WATCH, last_sync_at=NOW - dt.timedelta(minutes=minutes), **more)
+
+
+def test_a_watch_silent_past_the_offline_limit_is_an_urgent_alert_in_the_persons_name():
+    """R1: 'IRA offline' reaches staff as well as family, with the words the audit asked for."""
+    quiet = monitoring.evaluate_device(_silent(9), SETTINGS_127, "UTC", NOW, person_name="Tess")
+    assert quiet == [], "under the limit nothing is said"
+    obs = monitoring.evaluate_device(_silent(11), SETTINGS_127, "UTC", NOW, person_name="Tess")
+    assert [o.kind for o in obs] == ["watch_offline"] and obs[0].severity == "urgent"
+    assert obs[0].summary == "IRA is offline on Tess's watch: nothing has been heard from it for 11 minutes."
+    assert obs[0].details == {"minutes": 11, "limit": 10, "last_sync_at": _silent(11)["last_sync_at"].isoformat()}
+    assert monitoring.no_diagnosis_words(obs[0].summary)
+    # The severity is the person's setting: a carer may make it a notice for one person.
+    soft = monitoring.evaluate_device(_silent(11), dict(SETTINGS_127, offline_alert_severity="notice"), "UTC", NOW)
+    assert soft[0].severity == "notice" and soft[0].summary.startswith("IRA is offline on the watch:")
+    # It is raised at night too: a watch that has gone quiet is not a charging watch.
+    night = dt.datetime(2026, 11, 21, 23, 30, tzinfo=UTC)
+    at_night = monitoring.evaluate_device(dict(QUIET_WATCH, last_sync_at=night - dt.timedelta(minutes=15)),
+                                          SETTINGS_127, "UTC", night)
+    assert [o.kind for o in at_night] == ["watch_offline"]
+
+
+def test_the_demo_seeds_sample_watch_is_never_offline():
+    """The sample watch never reports (care/sample_data.py): silence from it is not a person
+    without IRA, so none of the silence rules fire for it; the battery rules still would."""
+    from care import sample_data
+    now = dt.datetime(2026, 3, 3, 11, 0, tzinfo=dt.timezone.utc)
+    settings = dict(SETTINGS, offline_alert_minutes=10, sync_alert_minutes=30, connectivity_alert_minutes=30)
+    device = {"status": "paired", "battery_percent": 82, "background_sensor_permission": True, "app_version": sample_data.SAMPLE_APP_VERSION,
+              "last_sync_at": now - dt.timedelta(hours=5), "connectivity_lost_at": now - dt.timedelta(hours=5),
+              "network": "none"}
+    assert monitoring.evaluate_device(device, settings, "Europe/London", now) == []
+    real = dict(device, app_version="1.4.0")
+    kinds = {o.kind for o in monitoring.evaluate_device(real, settings, "Europe/London", now)}
+    assert kinds == {monitoring.WATCH_OFFLINE, monitoring.CONNECTIVITY_FAILURE}
+
+
+def test_the_old_no_sync_notice_is_kept_but_not_raised_beside_the_offline_alert_for_the_same_silence():
+    """One silent watch, one alert: `no_sync` (30 minutes, a notice) still exists for a person
+    whose offline limit is longer than the sync limit, and is shadowed otherwise."""
+    both_due = monitoring.evaluate_device(_silent(45), SETTINGS_127, "UTC", NOW)
+    assert [o.kind for o in both_due] == ["watch_offline"], "the urgent alert covers the silence; no second notice"
+    longer = dict(SETTINGS_127, offline_alert_minutes=60)
+    assert [o.kind for o in monitoring.evaluate_device(_silent(45), longer, "UTC", NOW)] == ["no_sync"]
+    assert [o.kind for o in monitoring.evaluate_device(_silent(61), longer, "UTC", NOW)] == ["watch_offline"]
+    # A settings mapping from before migration 127 behaves as before it (the stored row always has the columns).
+    assert [o.kind for o in monitoring.evaluate_device(_silent(45), SETTINGS, "UTC", NOW)] == ["no_sync"]
+
+
+def test_two_battery_levels_and_the_second_reaches_staff():
+    """R8: 31 -> 29 -> 14 %: a warning notice, then the urgent alert; charging suppresses both."""
+    def battery(pct, **more):
+        return monitoring.evaluate_device(dict(QUIET_WATCH, last_sync_at=NOW, battery_percent=pct, **more),
+                                          SETTINGS_127, "UTC", NOW)
+    assert battery(31) == []
+    warn = battery(29)
+    assert [(o.kind, o.severity) for o in warn] == [("low_battery_warning", "notice")]
+    assert warn[0].summary == "The watch battery is at 29 % (warning under 30 %)."
+    low = battery(14)
+    assert [(o.kind, o.severity) for o in low] == [("low_battery", "urgent")], "not the warning as well"
+    assert low[0].summary == "The watch battery is at 14 % (alert under 15 %)."
+    assert battery(14, charging=True) == [] and battery(29, charging=True) == [], "on the charger: no battery alert"
+    assert [o.kind for o in battery(14, charging=False)] == ["low_battery"]
+    soft = monitoring.evaluate_device(dict(QUIET_WATCH, last_sync_at=NOW, battery_percent=14),
+                                      dict(SETTINGS_127, battery_alert_severity="notice"), "UTC", NOW)
+    assert soft[0].severity == "notice", "a carer may keep the old notice for one person"
+    old_row = monitoring.evaluate_device(dict(QUIET_WATCH, last_sync_at=NOW, battery_percent=14), SETTINGS, "UTC", NOW)
+    assert [(o.kind, o.severity) for o in old_row] == [("low_battery", "notice")], "a pre-127 mapping behaves as before"
+
+
+def test_no_network_or_no_sim_for_too_long_is_a_connectivity_notice():
+    """R17: distinct from silence: the watch is reporting, and says it has no way out."""
+    lost = NOW - dt.timedelta(minutes=31)
+    obs = monitoring.evaluate_device(dict(QUIET_WATCH, last_sync_at=NOW, network="none", connectivity_lost_at=lost),
+                                     SETTINGS_127, "UTC", NOW)
+    assert [(o.kind, o.severity) for o in obs] == [("connectivity_failure", "notice")]
+    assert obs[0].summary == ("The watch has reported no mobile network for 31 minutes (notice after 30): "
+                              "it may not be able to send an alert when it is away from Wi-Fi.")
+    no_sim = monitoring.evaluate_device(dict(QUIET_WATCH, last_sync_at=NOW, network="wifi", sim_state="absent",
+                                             connectivity_lost_at=lost), SETTINGS_127, "UTC", NOW)
+    assert [o.kind for o in no_sim] == ["connectivity_failure"] and "no SIM" in no_sim[0].summary
+    recent = monitoring.evaluate_device(dict(QUIET_WATCH, last_sync_at=NOW, network="none",
+                                             connectivity_lost_at=NOW - dt.timedelta(minutes=10)), SETTINGS_127, "UTC", NOW)
+    assert recent == [], "under the limit: a lift or a tunnel is not a failure"
+    fine = monitoring.evaluate_device(dict(QUIET_WATCH, last_sync_at=NOW, network="cellular", sim_state="ready",
+                                           connectivity_lost_at=None), SETTINGS_127, "UTC", NOW)
+    assert fine == []
+
+
+def test_many_watches_silent_within_the_window_is_one_fleet_event():
+    """R18: three watches that went quiet within fifteen minutes of each other (the home's Wi-Fi or
+    power); two, or three spread over an hour, are not."""
+    t = NOW - dt.timedelta(hours=1)
+    m = lambda n: t + dt.timedelta(minutes=n)  # noqa: E731
+    cluster = monitoring.fleet_offline_cluster([m(0), m(5), m(12), m(40)], threshold=3, window_minutes=15)
+    assert cluster == [m(0), m(5), m(12)]
+    assert monitoring.fleet_offline_cluster([m(0), m(5)], threshold=3, window_minutes=15) is None
+    assert monitoring.fleet_offline_cluster([m(0), m(20), m(40)], threshold=3, window_minutes=15) is None
+    assert monitoring.fleet_offline_cluster([m(15), m(40), m(0), m(7)], threshold=3, window_minutes=15) == [m(0), m(7), m(15)], \
+        "order of arrival does not matter; the window is inclusive; the straggler at 40 is not in it"
+    assert monitoring.fleet_offline_cluster([], threshold=3, window_minutes=15) is None
+    summary = monitoring.fleet_offline_summary(["Ann", "Bert", "Cara"], window_minutes=15)
+    assert summary == ("IRA is offline on 3 watches at once (Ann, Bert, Cara): nothing has been heard from them "
+                       "and they went quiet within 15 minutes of each other. This may be the home's Wi-Fi or power.")
+    assert monitoring.no_diagnosis_words(summary)

@@ -6,7 +6,7 @@ business scans, calendar sync, an architect agent and memory retention, so the c
 could import all of them although it never ran one. This builds only what IRA CARE runs.
 
 Which jobs run is still `IRA_WORKER_JOBS` (the compose file and existing deployments set it). Unset:
-the four care jobs. A job this module does not know, an inherited one included, is refused rather
+the five care jobs (the four of round 13 and the watchdog, D-154). A job this module does not know, an inherited one included, is refused rather
 than ignored, so a deployment that names one learns at start-up that it does not run here.
 
 The liveness tick writes `WORKER_HEARTBEAT_FILE` every 60 s whatever the jobs, as before, so the
@@ -32,9 +32,11 @@ CARE_JOBS: frozenset[str] = frozenset({
     "care_reports",             # daily and weekly reports, hourly at :05 (care/reports.py)
     "care_retention",           # retention purge, daily 03:20 UTC (care/retention.py)
     "care_model_warm",          # keeps the conversation model loaded, every 10 min (care/conversation.py)
+    "care_watchdog",            # is the monitoring itself alive? pages on call, every minute (care/ops.py)
     "token_version_retention",  # erased accounts' logout counters, after 7 days (migration 096)
 })
-DEFAULT_JOBS: frozenset[str] = frozenset({"care_checkins", "care_monitoring", "care_reports", "care_retention"})
+DEFAULT_JOBS: frozenset[str] = frozenset({"care_checkins", "care_monitoring", "care_reports", "care_retention",
+                                          "care_watchdog"})
 
 
 def enabled_jobs(value: str | None = None) -> frozenset[str]:
@@ -87,6 +89,11 @@ async def _care_retention() -> None:
     await _guarded("care retention", run_once)
 
 
+async def _care_watchdog() -> None:
+    from care.ops import watchdog_once
+    await _guarded("care watchdog", watchdog_once)
+
+
 async def _care_model_warm() -> None:
     from care.conversation import warm_configured_model
     await _guarded("care model warm-up", warm_configured_model)
@@ -110,6 +117,7 @@ SCHEDULE = {
     "care_checkins": (_care_checkins, {"trigger": "interval", "seconds": 60}),
     "care_monitoring": (_care_monitoring, {"trigger": "interval", "seconds": 60}),
     "care_model_warm": (_care_model_warm, {"trigger": "interval", "seconds": 600}),
+    "care_watchdog": (_care_watchdog, {"trigger": "interval", "seconds": 60}),
     "care_reports": (_care_reports, {"trigger": "cron", "minute": 5}),
     "care_retention": (_care_retention, {"trigger": "cron", "hour": 3, "minute": 20}),
     "token_version_retention": (_token_version_retention, {"trigger": "cron", "hour": 3, "minute": 15}),

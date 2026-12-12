@@ -12,9 +12,24 @@ thresholds, and an unset range is no rule at all.
                                             -> missed_checkins        (urgent)
     at any time, during waking hours ......................................
       watch off the wrist for M minutes  -> off_wrist                (notice)
-      battery under B %                  -> low_battery              (notice)
+      battery under W % (not charging)   -> low_battery_warning      (notice)
+      battery under B % (not charging)   -> low_battery              (urgent, or notice by setting)
       background sensor permission off   -> sensor_permission_off    (notice)
-      no sync for S minutes              -> no_sync                  (notice)
+      no sync for S minutes              -> no_sync                  (notice; not beside watch_offline)
+    at any time, day and night ............................................
+      nothing heard for O minutes        -> watch_offline            (urgent, or notice by setting)
+      no network or no SIM for C minutes -> connectivity_failure     (notice)
+    across one workspace (care/escalation.py, every pass) ...................
+      N watches silent within M minutes  -> fleet_offline            (urgent, one for the workspace)
+
+Safety audit R1, R8, R17, R18 (D-154): `watch_offline` is the "IRA is offline"
+alert, told to staff as well as family; `no_sync` is kept for people whose
+offline limit is longer than their sync limit and is not raised beside it for
+the same silence. The demo seed's sample watch (care/sample_data.py), which
+never reports, raises none of the silence rules. A settings mapping without the migration-127 columns
+(`offline_alert_minutes`, `battery_warn_percent`, `battery_alert_severity`,
+`connectivity_alert_minutes`) behaves as before 127; a stored row always has
+them, with their defaults (10 minutes urgent, 30 %, urgent, 30 minutes).
 
 "Help" (button or spoken) opens an SOS directly at ingestion (phase 2) and
 never comes through here.
@@ -35,6 +50,12 @@ from . import continuous
 SOS = "sos"
 URGENT = "urgent"
 NOTICE = "notice"
+
+#: Alert kinds added by the safety audit (migration 127).
+WATCH_OFFLINE = "watch_offline"
+LOW_BATTERY_WARNING = "low_battery_warning"
+CONNECTIVITY_FAILURE = "connectivity_failure"
+FLEET_OFFLINE = "fleet_offline"
 
 #: One open alert per kind per person: a rule that keeps firing must not keep
 #: opening alerts while the first is still being dealt with.
@@ -119,11 +140,20 @@ def evaluate_missed_checkin(
     return out
 
 
+def _severity(settings: Mapping, key: str, fallback: str) -> str:
+    value = settings.get(key)
+    return value if value in (NOTICE, URGENT) else fallback
+
+
 def evaluate_device(
     device: Mapping, settings: Mapping, person_timezone: str, now: dt.datetime,
-    off_wrist_since: Optional[dt.datetime] = None,
+    off_wrist_since: Optional[dt.datetime] = None, *, person_name: str = "",
 ) -> list[Observation]:
-    """The quiet, carer-facing checks on the watch itself."""
+    """The quiet, carer-facing checks on the watch itself, and the two that are
+    not quiet: `watch_offline` and `low_battery` (urgent by default, D-154).
+
+    `person_name` is used in the offline wording ("IRA is offline on Tess's
+    watch"); without one the alert says "the watch"."""
     out: list[Observation] = []
     local = rules.local_now(now, person_timezone)
     quiet = rules.in_quiet_hours(local.time(), settings["quiet_start"], settings["quiet_end"])
@@ -148,24 +178,86 @@ def evaluate_device(
                                        f"(alert after {limit}).",
                                        {"minutes": int(minutes), "limit": limit}))
     battery = device.get("battery_percent")
-    if battery is not None and battery < int(settings["battery_alert_percent"]):
-        out.append(Observation("low_battery", NOTICE,
-                               f"The watch battery is at {battery} % (alert under "
-                               f"{int(settings['battery_alert_percent'])} %).",
-                               {"battery_percent": battery}))
+    # On the charger the level is rising: a watch left charging and one dying
+    # must not look the same (R8). Not reported (None) counts as not charging.
+    if battery is not None and device.get("charging") is not True:
+        alert_under = int(settings["battery_alert_percent"])
+        warn_under = settings.get("battery_warn_percent")
+        if battery < alert_under:
+            out.append(Observation("low_battery", _severity(settings, "battery_alert_severity", NOTICE),
+                                   f"The watch battery is at {battery} % (alert under {alert_under} %).",
+                                   {"battery_percent": battery, "limit": alert_under, "charging": device.get("charging")}))
+        elif warn_under is not None and battery < int(warn_under):
+            out.append(Observation(LOW_BATTERY_WARNING, NOTICE,
+                                   f"The watch battery is at {battery} % (warning under {int(warn_under)} %).",
+                                   {"battery_percent": battery, "limit": int(warn_under), "charging": device.get("charging")}))
     if device.get("background_sensor_permission") is False:
         out.append(Observation("sensor_permission_off", NOTICE,
                                "The watch's background sensor permission is switched off, so readings "
                                "cannot be collected between check-ins.", {}))
+    from . import sample_data
+    if sample_data.is_sample_device(device):
+        # The demo seed's sample watch never reports: it is not a watch on anyone's wrist, and
+        # its alerts are "never a reason for attention" (care/overview.py). Silence from it is
+        # not "IRA offline"; the fleet rule leaves it out for the same reason.
+        return out
     last_sync = device.get("last_sync_at") or device.get("paired_at")
     if last_sync is not None:
         minutes = (now - last_sync).total_seconds() / 60
+        offline_after = settings.get("offline_alert_minutes")
+        offline = offline_after is not None and minutes >= int(offline_after)
+        if offline:
+            # R1: "IRA is offline". Day and night: a watch that has gone quiet is
+            # not a charging watch, and a charging watch still reports.
+            whose = f"{person_name}'s watch" if person_name else "the watch"
+            out.append(Observation(WATCH_OFFLINE, _severity(settings, "offline_alert_severity", URGENT),
+                                   f"IRA is offline on {whose}: nothing has been heard from it for {int(minutes)} minutes.",
+                                   {"minutes": int(minutes), "limit": int(offline_after),
+                                    "last_sync_at": last_sync.isoformat()}))
         limit = int(settings["sync_alert_minutes"])
-        if minutes >= limit:
+        if minutes >= limit and not offline:
+            # Kept for people whose offline limit is the longer one; one silence, one alert.
             out.append(Observation("no_sync", NOTICE,
                                    f"The watch has not synced for {int(minutes)} minutes (alert after {limit}).",
                                    {"minutes": int(minutes), "limit": limit}))
+    lost_at = device.get("connectivity_lost_at")
+    connectivity_after = settings.get("connectivity_alert_minutes")
+    if lost_at is not None and connectivity_after is not None:
+        # R17: the watch is reporting (over Wi-Fi) and says it has no way out when it leaves it.
+        minutes = (now - lost_at).total_seconds() / 60
+        limit = int(connectivity_after)
+        if minutes >= limit:
+            what = "no SIM card" if device.get("sim_state") == "absent" else "no mobile network"
+            out.append(Observation(CONNECTIVITY_FAILURE, NOTICE,
+                                   f"The watch has reported {what} for {int(minutes)} minutes (notice after {limit}): "
+                                   f"it may not be able to send an alert when it is away from Wi-Fi.",
+                                   {"minutes": int(minutes), "limit": limit, "network": device.get("network"),
+                                    "sim_state": device.get("sim_state"), "since": lost_at.isoformat()}))
     return out
+
+
+def fleet_offline_cluster(silent_since: Sequence[dt.datetime], *, threshold: int,
+                          window_minutes: int) -> Optional[list[dt.datetime]]:
+    """R18: the earliest group of at least `threshold` silence times that fall within
+    `window_minutes` of each other (inclusive), sorted; None when there is none.
+    `silent_since` are the last-heard times of watches already past their offline limit."""
+    times = sorted(silent_since)
+    if threshold < 1 or len(times) < threshold:
+        return None
+    window = dt.timedelta(minutes=window_minutes)
+    for i in range(len(times) - threshold + 1):
+        j = i
+        while j + 1 < len(times) and times[j + 1] - times[i] <= window:
+            j += 1
+        if j - i + 1 >= threshold:
+            return times[i:j + 1]
+    return None
+
+
+def fleet_offline_summary(names: Sequence[str], *, window_minutes: int) -> str:
+    return (f"IRA is offline on {len(names)} watches at once ({', '.join(names)}): nothing has been heard from "
+            f"them and they went quiet within {window_minutes} minutes of each other. This may be the home's "
+            f"Wi-Fi or power.")
 
 
 def no_diagnosis_words(text: str) -> bool:

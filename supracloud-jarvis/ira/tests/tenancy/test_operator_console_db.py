@@ -173,7 +173,10 @@ async def test_health_updates_and_audit_answer_and_are_audited(client, families,
     body = h.json()
     assert body["database"]["ok"] is True and set(body["jobs"]) == {"care_checkins", "care_monitoring"}
     assert set(body["alerts"]["open_sos_by_age"]) == {"under 5 minutes", "5 to 30 minutes", "over 30 minutes"}
-    assert body["error_rates"]["measured"] is False
+    # The API process counts its own 5xx responses per minute (safety audit R44, D-154).
+    rates = body["error_rates"]
+    assert rates["measured"] is True and isinstance(rates["errors_5xx_last_minute"], int)
+    assert rates["threshold_per_min"] == 10 and rates["over_threshold"] is False
     assert body["providers"]["messages"].startswith("log only")
     u = await client.get(f"{C}/operator/updates")
     assert u.status_code == 200, u.text

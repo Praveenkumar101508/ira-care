@@ -196,6 +196,14 @@ def build_scheduler(jobs: frozenset[str] | None = None) -> AsyncIOScheduler:
         replace_existing=True,
     )
     add(
+        _care_watchdog,
+        trigger="interval",
+        seconds=60,
+        id="care_watchdog",
+        name="IRA CARE watchdog (is the monitoring alive?)",
+        replace_existing=True,
+    )
+    add(
         run_security_scan,
         trigger="interval",
         seconds=60,
@@ -486,6 +494,17 @@ async def _care_retention() -> None:
         logger.info("care retention: %s people, %s rows removed", outcome.people, outcome.total)
     except Exception as e:
         logger.error(f"care retention pass failed: {type(e).__name__}", exc_info=True)
+
+
+async def _care_watchdog() -> None:
+    """Every minute: are the care jobs and alert delivery healthy? Pages on call when
+    not (care/ops.py, safety audit R44). Guarded like the other care passes."""
+    try:
+        from care.ops import watchdog_once
+        report = await watchdog_once()
+        logger.debug("care watchdog: %s", report.get("reasons"))
+    except Exception as e:
+        logger.error(f"care watchdog pass failed: {type(e).__name__}", exc_info=True)
 
 
 async def _liveness_tick() -> None:

@@ -82,11 +82,21 @@ async def test_a_notice_is_told_once_and_does_not_escalate(family, pool):
     from care import escalation, providers, repository as repo
     jp = sim._device_principal(family)
     now = dt.datetime.now(UTC)  # the report below syncs at the real clock
-    await repo.record_report(jp, family.device, {"readings": [], "battery_percent": 9, "on_wrist": True,
+    # The pass half an hour on would find the watch silent for 30 minutes, which since the safety
+    # audit (R1, D-154) is an urgent `watch_offline` alert at the default 10; this test is about a
+    # notice on a watch that is heard from, so the person's offline limit is set long.
+    admin = await asyncpg.connect(ADMIN_DSN)
+    try:
+        await admin.execute("UPDATE care_safety_settings SET offline_alert_minutes = 120 WHERE person_id = $1", family.person_id)
+    finally:
+        await admin.close()
+    # A battery at 25 % is the warning level (safety audit R8, D-154): the notice. (Under 15 % the
+    # alert is urgent by default now, so it is no longer the example of a notice.)
+    await repo.record_report(jp, family.device, {"readings": [], "battery_percent": 25, "on_wrist": True,
                                                   "background_sensor_permission": True})
     provider = providers.LogOnlyProvider()
     out = await escalation.run_workspace(jp, now, provider=provider)
-    assert [o["kind"] for o in out.opened] == ["low_battery"] and out.notices == 1
+    assert [o["kind"] for o in out.opened] == ["low_battery_warning"] and out.notices == 1
     alerts = await repo.list_alerts(sim.admin_principal(family), person_id=family.person_id, open_only=True, limit=10)
     assert len(alerts) == 1 and alerts[0]["next_action_at"] is None and alerts[0]["current_tier"] == 1
     later = await escalation.run_workspace(jp, now + dt.timedelta(minutes=30), provider=provider)

@@ -3263,3 +3263,40 @@ or alert messages are not getting out; "All well" only when none applies. The ov
 failure of that check only withholds "All well".
 
 **Evidence.** `dashboard/src/__tests__/overview_never_all_well.test.tsx` (7); H20 updated in `CLINICAL_SAFETY_CASE.md`.
+
+## D-154 "IRA is offline" is an urgent alert, and a watchdog pages on call without a browser (11 December 2026)
+
+**Context.** The safety audit (`docs/safety/RISK_AUDIT.md`, R1, R8, R17, R18, R44) found that a silent watch
+raised only a `no_sync` notice to the family after 30 minutes and never reached staff; that a flat battery was a
+notice too, raised even on the charger; that the watch's network and SIM state were not reported; that ten watches
+going quiet at once looked like ten unrelated notices; and that the only check on the monitoring itself ran when a
+dashboard polled `/care/ops/status`, kept its throttle in process memory, and fell back to texting a placeholder
+number.
+
+**Decision.** Migration 127. `watch_offline` is raised when nothing has been heard from the watch for
+`offline_alert_minutes` (per person, default 10) at `offline_alert_severity` (default urgent: tiers 1, 2 and 3 until
+acknowledged, so staff hear as well as family); `no_sync` is kept for a person whose offline limit is longer than the
+sync limit and is never raised beside it for the same silence. When the watch reports again the alert is noted
+"watch back online" and a person closes it, unless `auto_resolve_offline` (default off). Two battery levels:
+`battery_warn_percent` (30, a notice) and `battery_alert_percent` (15, now urgent by default, `battery_alert_severity`);
+neither while the watch reports `charging`. The report carries `network` and `sim_state`; no network or no SIM for
+`connectivity_alert_minutes` (30) is a notice. At least `IRA_CARE_FLEET_OFFLINE_THRESHOLD` (3) watches in one workspace
+going quiet within `IRA_CARE_FLEET_OFFLINE_WINDOW_MINUTES` (15) is one urgent `fleet_offline` alert, on the record of
+the person whose watch went quiet last (`care_alerts` needs a person), naming everyone affected. The demo seed's sample
+watch, which never reports, raises none of the silence rules and is not counted by the fleet rule: it is not a watch
+on anyone's wrist, and the overview already treats a sample person's alerts as never a reason for attention. A `care_watchdog`
+job runs every 60 s in the worker and, by default, in the API process too (`IRA_CARE_WATCHDOG_IN_API`), checking job
+heartbeats, delivery in every workspace and the API's own 5xx rate (`IRA_CARE_ERROR_RATE_ALERT_PER_MIN`, 10); it pages
+through an `OnCallProvider` (log-only until `IRA_CARE_ONCALL_WEBHOOK_URL` and `IRA_CARE_ONCALL_SECRET` are set) and
+texts `IRA_CARE_OPS_PHONE` only when one is set; the placeholder number is never a destination; the repeat throttle is
+a `job_runs` row, so a restart does not page again inside 15 minutes.
+
+**Why urgent.** A watch that is not heard from cannot raise anything, and a family notice can go unread; a care
+organisation on tier 2 is the person who can walk to the room. The cost is a louder alert for a flat watch left in
+a drawer, which the "back online" note and the per-person settings are meant to make bearable; the pilot will show
+whether 10 minutes is right.
+
+**Evidence.** `test_care_offline_alerts_db.py` (9), `test_care_watchdog_db.py` (6), `test_care_monitoring_rules.py`
+(5 new), `test_care_watchdog_rules.py` (7), `test_care_oncall_providers.py` (4); H1 and H5 in
+`CLINICAL_SAFETY_CASE.md`. The watch does not yet send `charging`, `network` or `sim_state`: that is the watch
+branch of the audit, and until it does the server treats them as not reported.

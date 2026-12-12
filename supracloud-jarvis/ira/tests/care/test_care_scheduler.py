@@ -13,8 +13,9 @@ from care import scheduler as cs
 IRA = Path(__file__).resolve().parents[2]
 
 
-def test_unset_means_the_four_care_jobs_and_none_means_nothing():
-    assert cs.enabled_jobs("") == {"care_checkins", "care_monitoring", "care_reports", "care_retention"}
+def test_unset_means_the_five_care_jobs_and_none_means_nothing():
+    # The four of round 13 and the watchdog of the safety audit (R44, D-154).
+    assert cs.enabled_jobs("") == {"care_checkins", "care_monitoring", "care_reports", "care_retention", "care_watchdog"}
     assert cs.enabled_jobs("none") == frozenset()
     assert cs.enabled_jobs("all") == cs.CARE_JOBS
 

@@ -19,6 +19,12 @@ kinds of implementation:
   (https) and `IRA_CARE_ARC_SECRET` are set. No centre is contracted (register
   G3.f): this is the interface one would plug into, tested against a stand-in.
 
+* `LogOnlyOnCallProvider` / `WebhookOnCallProvider`: who is paged when the
+  monitoring itself is in trouble (care/ops.py, safety audit R44). Log-only by
+  default; the webhook is ON only when `IRA_CARE_ONCALL_WEBHOOK_URL` (https) and
+  `IRA_CARE_ONCALL_SECRET` are set, and is signed the way the centre's is. No
+  paging service is contracted: this is the interface one would plug into.
+
 Push notifications go through the existing notifier (`worker/notifier.py`),
 not through here.
 
@@ -79,6 +85,14 @@ class EmailProvider(Protocol):
     configured: bool
 
     async def send_email(self, to: str, subject: str, body: str) -> Delivery: ...
+
+
+class OnCallProvider(Protocol):
+    """Pages whoever is on call for the service itself (not a care alert)."""
+    name: str
+    configured: bool
+
+    async def page(self, *, summary: str, detail: dict, dedupe_key: str) -> Delivery: ...
 
 
 class LogOnlyProvider:
@@ -321,3 +335,68 @@ class WebhookMonitoringCentre:
                 pass
             return Delivery("accepted", "accepted by the monitoring centre; not yet confirmed handled", ref)
         return Delivery("failed", f"monitoring centre answered {r.status_code}")
+
+
+# ── On call (the service's own pager) ────────────────────────────────────────
+
+class LogOnlyOnCallProvider:
+    """Records the page, pages nobody. The default until a paging endpoint is set."""
+    name = "log_only"
+    configured = False
+
+    def __init__(self) -> None:
+        self.log: list[tuple[str, str, str]] = []
+
+    async def page(self, *, summary: str, detail: dict, dedupe_key: str) -> Delivery:
+        self.log.append(("page", dedupe_key, summary))
+        logger.warning("care on-call page (log only, nobody paged) %s: %s", dedupe_key, summary)
+        return Delivery("logged", "log-only on-call provider: nobody was paged")
+
+
+class WebhookOnCallProvider:
+    """Pages an on-call endpoint over HTTPS: a signed JSON request (`X-IRA-Timestamp`,
+    `X-IRA-Signature`, the monitoring-centre scheme) with an `Idempotency-Key` that
+    is the same for one condition, so a pager opens one incident however often the
+    watchdog repeats. The body names jobs, counts and the service, never a person."""
+    name = "webhook_oncall"
+    configured = True
+
+    def __init__(self, url: str, secret: str, *, timeout: float = 15.0) -> None:
+        self._url, self._secret, self._timeout = url, secret, timeout
+
+    async def page(self, *, summary: str, detail: dict, dedupe_key: str) -> Delivery:
+        import json
+        import time
+
+        import httpx
+        payload = {"service": "ira-care", "summary": summary[:500], "detail": detail, "dedupe_key": dedupe_key,
+                   "raised_at": int(time.time())}
+        body = json.dumps(payload, separators=(",", ":"), default=str).encode()
+        ts = str(int(time.time()))
+        headers = {"Content-Type": "application/json", "X-IRA-Timestamp": ts,
+                   "X-IRA-Signature": arc_signature(self._secret, ts, body), "Idempotency-Key": dedupe_key}
+        try:
+            async with httpx.AsyncClient(timeout=self._timeout) as client:
+                r = await client.post(self._url, content=body, headers=headers)
+        except Exception as exc:  # noqa: BLE001 - a provider failure is recorded, never raised
+            logger.warning("care on-call page %s failed: %s", dedupe_key, type(exc).__name__)
+            return Delivery("failed", f"on-call endpoint error: {type(exc).__name__}")
+        if r.status_code // 100 == 2:
+            ref = ""
+            try:
+                ref = str(r.json().get("incident_id", ""))[:200]
+            except ValueError:
+                pass
+            return Delivery("accepted", "accepted by the on-call endpoint", ref)
+        return Delivery("failed", f"on-call endpoint answered {r.status_code}")
+
+
+def oncall_from_env(env: Optional[dict] = None) -> OnCallProvider:
+    """The webhook pager when `IRA_CARE_ONCALL_WEBHOOK_URL` (https) and
+    `IRA_CARE_ONCALL_SECRET` are set; otherwise log-only (`configured` False)."""
+    env = os.environ if env is None else env
+    url = (env.get("IRA_CARE_ONCALL_WEBHOOK_URL") or "").strip()
+    secret = (env.get("IRA_CARE_ONCALL_SECRET") or "").strip()
+    if url.startswith("https://") and secret:
+        return WebhookOnCallProvider(url, secret)
+    return LogOnlyOnCallProvider()
