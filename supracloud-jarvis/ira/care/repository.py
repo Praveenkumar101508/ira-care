@@ -923,14 +923,53 @@ async def resolve_alert(principal: Principal, alert_id: uuid.UUID, resolution: s
     """Close the alert with its outcome. Idempotent: a second close at the same
     moment finds it closed and returns it unchanged (the first outcome stands)."""
     async with workspace_connection(principal) as conn:
-        exists = await conn.fetchval("SELECT 1 FROM care_alerts WHERE id = $1", alert_id)
-        if not exists:
+        person_id = await conn.fetchval("SELECT person_id FROM care_alerts WHERE id = $1", alert_id)
+        if person_id is None:
             return None
+        # Who closed it, by name, for the incident report (R41, D-164): the circle member this account is,
+        # else the account's own name, else its role in words. Kept as written at the time.
+        by = await conn.fetchval(
+            "SELECT display_name FROM care_circle_members WHERE person_id = $1 AND user_id = $2 AND active "
+            "ORDER BY tier, priority LIMIT 1", person_id, principal.user_id)
+        if not by:
+            by = await conn.fetchval("SELECT display_name FROM users WHERE id = $1", principal.user_id)
+        if not by:
+            by = {"workspace_admin": "a care manager", "member": "a carer or family member", "viewer": "a viewer"}.get(
+                principal.workspace_role or "", "the care organisation")
         await conn.execute(
             "UPDATE care_alerts SET status = 'resolved', resolved_at = NOW(), resolution = $2, outcome = $3, "
+            "resolved_by_user_id = $4, resolved_by = $5, "
             "next_action_at = NULL, follow_up_due_at = NULL WHERE id = $1 AND status <> 'resolved'",
-            alert_id, resolution, outcome)
+            alert_id, resolution, outcome, principal.user_id, str(by)[:120])
     return await get_alert(principal, alert_id)
+
+
+async def incident_report(principal: Principal, alert_id: uuid.UUID, *, fmt: str) -> Optional[dict]:
+    """The alert's incident report (care/incident.py, D-164), with the export on the access log.
+    `fmt` is what was asked for ("json" or "html") and goes in the log's detail."""
+    from . import incident
+    async with workspace_connection(principal) as conn:
+        report = await incident.for_alert(conn, alert_id)
+        if report is None:
+            return None
+        await _audit.record_access(conn, principal, person_id=uuid.UUID(report["person_id"]), resource_kind="alerts",
+                                  resource_id=alert_id, action="export",
+                                  detail={"event": "incident report", "format": fmt, "events": len(report["events"])})
+    return report
+
+
+async def incident_reports_for_period(principal: Principal, person_id: uuid.UUID, start: dt.datetime, end: dt.datetime,
+                                      *, fmt: str) -> Optional[list[dict]]:
+    """Every closed alert of the person opened in [start, end), each as an incident report; one access-log row."""
+    from . import incident
+    async with workspace_connection(principal) as conn:
+        if not await conn.fetchval("SELECT 1 FROM care_people WHERE id = $1", person_id):
+            return None
+        reports = await incident.for_period(conn, person_id, start, end)
+        await _audit.record_access(conn, principal, person_id=person_id, resource_kind="alerts", action="export",
+                                  detail={"event": "incident reports", "format": fmt, "from": start.isoformat(),
+                                          "to": end.isoformat(), "alerts": len(reports)})
+    return reports
 
 
 # ── Routines ─────────────────────────────────────────────────────────────────

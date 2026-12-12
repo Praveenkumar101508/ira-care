@@ -3438,3 +3438,32 @@ source `system`) is written, so the dashboard's dose list shows it. Nothing is a
 (16), `tests/care/test_care_checkin_rules.py::test_a_medication_due_now_is_not_the_pickers_to_ask_about`,
 `tests/tenancy/test_care_checkins_db.py` (two tests follow the reminder path); hazard row H14 in
 `docs/compliance/CLINICAL_SAFETY_CASE.md` and row R6 in `docs/safety/RISK_AUDIT.md`.
+
+## D-164 One incident report per alert, and who closed it is on the record (12 December 2026)
+
+**Context.** The safety audit (`docs/safety/RISK_AUDIT.md`) found that every step of an alert was kept
+(R41: `care_alerts`, `care_alert_attempts`, `care_alert_attempt_events`, `care_acknowledgements`) but
+nothing put them together: a care home or a family asked "what happened at 3 a.m., who was told, who came"
+had four tables and a dashboard list, and no export (R47). The alert row said when it was closed, not by whom.
+
+**Decision.** (1) Who closed it. Migration 136 adds `resolved_by_user_id` (SET NULL when the account goes)
+and `resolved_by` (the closer's name as the circle knows them, else the account's name, else the role in
+words, kept as written at the time) to `care_alerts`; `resolve_alert` fills both. (2) The report.
+`care/incident.py` loads one alert with its attempts and their delivery reports, acknowledgements (who and
+what they said), the circle's names, and what the watch sent around it (device events that name the alert,
+or fall within `IRA_CARE_INCIDENT_EVENT_WINDOW_S` seconds either side, default 600), and orders them into one
+timeline: Help pressed or fall detected, alert opened, where the person was, what the watch showed, each tier
+reached, each message by channel and whether it arrived, each acknowledgement, re-escalations, the close with
+its outcome and words. Times are written in the person's own time zone, with the zone named.
+`GET /alerts/{id}/incident-report?format=json|html` returns it as data or as a printable page (inline
+styles, no script, escaped text, `Cache-Control: no-store`); `GET /people/{id}/incident-reports?from=&to=`
+returns the reports of every closed alert that opened in the period (up to 366 days) as one document. The
+footer says that the report is generated from IRA CARE's records and that IRA CARE is an extra layer of care,
+not a replacement for people. (3) Every export is on the access log (`care_access_log`, `action = export`,
+with the format, the alert and, for a period, the dates and count), so the person's circle can see who
+printed their incident. (4) The dashboard's closed alerts carry "Closed by {name}" and "Open the incident
+report", which fetches the page with the sign-in and opens it in a new tab for printing; a PDF is the
+browser's print, no PDF writer is added. Read-only; not safety-critical.
+
+**Evidence.** `tests/care/test_care_incident_rules.py` (5), `tests/tenancy/test_care_incident_db.py` (2),
+`dashboard/src/__tests__/alertcard.test.tsx`; rows R47 and R41 in `docs/safety/RISK_AUDIT.md`.

@@ -3,13 +3,16 @@ import { alertStatusWords, severityWords } from '@/lib/words';
 import { OUTCOME_WORDS, type AccessNotes, type Alert, type AlertOutcome, type Person } from '@/lib/types';
 import { alertWords, circleWords, isSampleAlert, reachWords, seenOnWatchWords, timeAgo, whereabouts } from '@/lib/view';
 
-export function AlertCard({ alert, personName, person, onAcknowledge, onArrived, onResolve, onAccessNotes, busy }: {
+export function AlertCard({ alert, personName, person, onAcknowledge, onArrived, onResolve, onAccessNotes, onIncidentReport, busy }: {
   alert: Alert; personName: string; busy: boolean; person?: Person | null;
   onAcknowledge: (a: Alert) => void; onResolve: (a: Alert, outcome: AlertOutcome, resolution: string) => void;
   /** The responder has reached the person: the watch then says "[Name] has arrived". */
   onArrived?: (a: Alert) => void;
   onAccessNotes?: (a: Alert) => Promise<AccessNotes>;
+  /** A closed alert's one account of what happened, who answered and who closed it (D-164). */
+  onIncidentReport?: (a: Alert) => void;
 }) {
+  const closed = alert.status === 'resolved' || alert.status === 'cancelled';
   const open = alert.status === 'open' || alert.status === 'escalating';
   const arrived = (alert.acknowledgements ?? []).some((a) => a.kind === 'arrived' || a.kind === 'checked_in_person');
   const summary = typeof alert.details?.summary === 'string' ? (alert.details.summary as string) : '';
@@ -63,6 +66,8 @@ export function AlertCard({ alert, personName, person, onAcknowledge, onArrived,
         {alert.status !== 'resolved' && !closing ? <button className="grey" disabled={busy} onClick={() => setClosing(true)}>Record the outcome</button> : null}
         {alert.status === 'resolved' && alert.outcome ? <span className="muted">Outcome: {OUTCOME_WORDS[alert.outcome]}</span> : null}
         {alert.status === 'resolved' && alert.resolution ? <span className="muted" data-testid="resolution">{alert.resolution}</span> : null}
+        {alert.status === 'resolved' && alert.resolved_by ? <span className="muted" data-testid="resolved-by">Closed by {alert.resolved_by}</span> : null}
+        {closed && onIncidentReport ? <button className="grey" disabled={busy} onClick={() => onIncidentReport(alert)}>Open the incident report</button> : null}
         {followUpDue ? <span className="muted" data-testid="follow-up">{alert.follow_up_asked_at ? 'Responder asked; the alert is raised again if nobody arrives' : `Arrival or outcome expected by ${followUpDue.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}{alert.re_escalations ? ` · raised again ${alert.re_escalations}×` : ''}</span> : null}
       </div>
       {closing ? (
