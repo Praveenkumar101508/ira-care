@@ -1120,3 +1120,22 @@ def test_quiet_face_still_fails_when_the_face_never_goes_quiet(smoke, monkeypatc
     obj.quiet_face("x")
     name, ok, info = obj.steps[-1]
     assert (name, ok) == ("x_face_quiet", False) and info["resolved_alerts"] == 0 and info["resolved_kinds"] == {}
+
+
+def test_the_crash_queue_counts_as_sent_once_its_own_lines_are_gone_whatever_arrived_since(smoke):
+    # Runs 49018775156 and 48998735901 (the heart-rate branch): the 63 lines queued offline were sent, 358
+    # new readings reached the server, and the step still failed, because it waited for the queue file to be
+    # seen EMPTY at one of its 10 s polls. With the sample wearer's heart-rate range gone from the watch (the
+    # rule locked, D-163) nothing uploads a sample at once any more, the file refills between the 60 s
+    # uploads, and the empty moment is never caught. The property the step is for is that what was queued
+    # went: none of the lines that were on disk when the network came back may still be there.
+    queued = ["s1:AAAA", "s1:BBBB", "s1:CCCC"]
+    assert smoke.queue_sent(queued, [])
+    assert smoke.queue_sent(queued, ["s1:DDDD", "s1:EEEE"])            # samples written since: not a failure
+    assert not smoke.queue_sent(queued, ["s1:CCCC", "s1:DDDD"])        # one queued line still waiting
+    assert not smoke.queue_sent(queued, queued)
+    assert smoke.queue_sent([], ["s1:DDDD"])                           # nothing was queued: nothing to wait for
+    src = SCRIPT.read_text()
+    crash = src[src.index("def journey_crash"):src.index("def confirm_unpair")]
+    assert "queue_sent(queued, lines())" in crash, "the crash journey must wait for its queued lines to go, not for an empty file"
+    assert "len(lines()) == 0" not in crash

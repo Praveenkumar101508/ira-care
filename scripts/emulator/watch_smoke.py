@@ -199,6 +199,17 @@ def wait_for_host_network(probe, *, timeout_s: float = HOST_NETWORK_TIMEOUT_S, c
         sleep(3)
 
 
+def queue_sent(queued: list[str], now: list[str]) -> bool:
+    """True once none of the lines that were in the readings queue when the network came back is still
+    on disk. The watch removes a line only after the server answered 200 for the batch holding it, so
+    this is the proof that what was queued went; lines written since (the sensors keep sampling) are not
+    waited for. Runs 49018775156 and 48998735901 waited for the file to be seen EMPTY at a 10 s poll and
+    failed although every queued line had gone: with no heart-rate range on the watch (the rule locked,
+    D-163) nothing uploads a sample at once, the file refills between the 60 s uploads, and the empty
+    moment was never caught."""
+    return not (set(queued) & set(now))
+
+
 def app_crashes(crash_log: str, package: str) -> list[str]:
     """The crash-buffer lines that start a crash of this app's process."""
     return [ln.strip() for ln in crash_log.splitlines()
@@ -3193,11 +3204,14 @@ class Smoke:
                   kills=kills, unreadable_files=unreadable, lines_on_disk=on_disk)
         t0 = time.time()
         before = {str(r["id"]) for r in self.api("GET", f"/api/v1/care/people/{self.person['id']}/vitals?limit=5000", None, self.h).get("vitals", [])}
+        queued = lines()   # what must go: the lines on disk as the network comes back (sealed, so compared as written)
         w.network(True)
-        drained = self.wait_until(lambda: len(lines()) == 0 or None, 300, every=10)
+        sent = self.wait_until(lambda: queue_sent(queued, lines()), 300, every=10)
+        now = lines()
         after = {str(r["id"]) for r in self.api("GET", f"/api/v1/care/people/{self.person['id']}/vitals?limit=5000", None, self.h).get("vitals", [])}
-        self.step("crash_queue_sent_after", bool(drained) and len(after - before) >= on_disk, t0,
-                  queued=on_disk, new_readings_on_server=len(after - before))
+        self.step("crash_queue_sent_after", bool(sent) and len(after - before) >= len(queued), t0,
+                  queued=len(queued), new_readings_on_server=len(after - before),
+                  still_queued_from_before=len(set(queued) & set(now)), written_since=len(set(now) - set(queued)))
 
     def confirm_unpair(self) -> tuple[str | None, dict]:
         """On the unpair warning: bring its bottom into view and tap Unpair by its own description
