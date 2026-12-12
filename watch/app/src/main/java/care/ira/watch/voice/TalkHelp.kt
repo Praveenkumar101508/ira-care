@@ -11,11 +11,13 @@ package care.ira.watch.voice
  *
  * Pure Kotlin, tested on the JVM (TalkHelpTest). The phrases are the server's `_HELP` and the plainest of its
  * `RED_FLAGS`; "I don't need help" and a question about the Help button are not calls for help, as on the server.
+ * Narrower than the server in one place: the server's rules read "I fell asleep" as a red flag on purpose, because
+ * asking first costs one question; the watch opens a help request, not a question, so "fell asleep" is not a call here.
  */
 object TalkHelp {
     private val HELP = Regex(
         """\b(help|emergency|ambulance|999|can'?t get up|cannot get up|can'?t breathe|cannot breathe|chest pain|""" +
-            """i'?ve fallen|i have fallen|i fell|fallen over|on the floor|bleeding|stroke|heart attack|i'?m hurt|i am hurt|""" +
+            """i'?ve fallen|i have fallen|i fell(?! asleep)|fallen over|on the floor|bleeding|stroke|heart attack|i'?m hurt|i am hurt|""" +
             """it hurts|i'?m stuck|i am stuck|collapsed)\b""",
         RegexOption.IGNORE_CASE,
     )
