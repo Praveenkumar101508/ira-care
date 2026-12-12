@@ -101,6 +101,7 @@ export interface SafetySettings {
   ask_first_wait_s: number; heart_rate_confirm_readings: number; heart_rate_confirm_seconds: number;
   night_off_wrist_minutes: number; usual_wake_time: string; wake_grace_minutes: number; visit_late_minutes?: number; hydration_every_minutes?: number; reading_upload_interval_s?: number; follow_up_minutes?: number; follow_up_grace_minutes?: number;
   fall_detection_enabled: boolean; fall_countdown_s: number; fall_impact_g: number; fall_still_seconds: number; fall_still_threshold_g: number;
+  fall_follow_up_minutes?: number; inactivity_alert_minutes?: number; night_inactivity_alert_minutes?: number;
   /** Present, and `locked`, only when the server's pilot build has switched the heart-rate rule off (D-149). */
   heart_rate_rule?: 'locked';
 }

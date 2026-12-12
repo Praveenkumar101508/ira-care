@@ -296,6 +296,7 @@ _SETTINGS_FIELDS = (
     "hydration_every_minutes",
     "offline_alert_minutes", "offline_alert_severity", "auto_resolve_offline", "battery_warn_percent",
     "battery_alert_severity", "connectivity_alert_minutes",
+    "fall_follow_up_minutes", "inactivity_alert_minutes", "night_inactivity_alert_minutes",
 )
 
 
@@ -1039,6 +1040,35 @@ async def fetch_access_log(principal: Principal, person_id: uuid.UUID, *, limit:
 
 # ── Status ───────────────────────────────────────────────────────────────────
 
+#: The false-alarm rate is over this many days (safety audit R22, D-155).
+FALSE_ALARM_DAYS = 30
+
+#: Which suspected-fall alerts count as false alarms: the carer's outcome, or a "false alarm"
+#: acknowledgement. A fall answered "I'm OK" on the wrist is counted beside them, not among them:
+#: the person said they were fine, which is not the same as nothing having happened.
+_FALSE_ALARM_SQL = """
+    SELECT count(*) AS resolved,
+           count(*) FILTER (WHERE a.outcome = 'false_alarm' OR EXISTS (
+               SELECT 1 FROM care_acknowledgements k WHERE k.alert_id = a.id AND k.kind = 'false_alarm')) AS false_alarms,
+           count(*) FILTER (WHERE a.details->>'outcome' = 'answered_ok') AS answered_ok
+      FROM care_alerts a
+     WHERE a.person_id = $1 AND a.kind = 'suspected_fall' AND a.status = 'resolved' AND a.resolved_at >= $2
+       AND COALESCE(a.details->>'source', '') <> 'fall_follow_up'
+"""
+
+
+async def fall_false_alarm_rate(conn, person_id: uuid.UUID, now: Optional[dt.datetime] = None,
+                                *, days: int = FALSE_ALARM_DAYS) -> dict:
+    """Counts over the last `days`: resolved suspected falls, how many were false alarms, how many
+    were answered OK on the wrist, and false_alarms / resolved (None with nothing to divide). The
+    follow-up question after a fall is not a detection and is left out (R22, D-155)."""
+    now = now or _now()
+    row = await conn.fetchrow(_FALSE_ALARM_SQL, person_id, now - dt.timedelta(days=days))
+    resolved, false_alarms, answered_ok = int(row["resolved"] or 0), int(row["false_alarms"] or 0), int(row["answered_ok"] or 0)
+    return {"days": days, "resolved": resolved, "false_alarms": false_alarms, "answered_ok": answered_ok,
+            "rate": round(false_alarms / resolved, 3) if resolved else None}
+
+
 async def person_status(conn, person_id: uuid.UUID) -> Optional[dict[str, Any]]:
     person = await conn.fetchrow("SELECT * FROM care_people WHERE id = $1", person_id)
     if person is None:
@@ -1065,4 +1095,5 @@ async def person_status(conn, person_id: uuid.UUID) -> Optional[dict[str, Any]]:
         "latest_readings": await latest_vitals(conn, person_id),
         "open_alerts": _ds(open_alerts),
         "last_checkin": _d(last_checkin),
+        "fall_false_alarm_rate": await fall_false_alarm_rate(conn, person_id),
     }

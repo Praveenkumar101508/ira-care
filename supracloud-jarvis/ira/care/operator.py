@@ -42,6 +42,21 @@ NOT_SYNCED_MIN_S = 1800
 #: Open help (SOS) alerts are grouped by how long they have been open.
 SOS_AGE_BUCKETS_S = ((300, "under 5 minutes"), (1800, "5 to 30 minutes"), (None, "over 30 minutes"))
 AUDIT_LIMIT = 200
+#: Suspected falls per watch are counted over this many days (safety audit R22, D-155).
+FALLS_DAYS = 30
+#: Counts only: how many suspected falls a watch raised, how many a carer closed as a false alarm
+#: (outcome or acknowledgement), how many the person answered OK on the wrist. The follow-up
+#: question after a fall is not a detection. No person, no details, no times.
+_FALLS_PER_WATCH_SQL = """
+    SELECT a.details->>'device_id' AS device_id, count(*) AS detected,
+           count(*) FILTER (WHERE a.outcome = 'false_alarm' OR EXISTS (
+               SELECT 1 FROM care_acknowledgements k WHERE k.alert_id = a.id AND k.kind = 'false_alarm')) AS false_alarms,
+           count(*) FILTER (WHERE a.details->>'outcome' = 'answered_ok') AS answered_ok
+      FROM care_alerts a
+     WHERE a.kind = 'suspected_fall' AND a.opened_at >= $1 AND COALESCE(a.details->>'source', '') <> 'fall_follow_up'
+       AND a.details->>'device_id' IS NOT NULL
+     GROUP BY 1
+"""
 
 
 # ── the grant ───────────────────────────────────────────────────────────────────
@@ -211,9 +226,11 @@ async def fleet(principal: Principal, now: Optional[dt.datetime] = None) -> dict
                         "SELECT id, platform, model, status, app_version, paired_at, last_seen_at, last_sync_at, battery_percent, "
                         "on_wrist, background_sensor_permission, expected_report_interval_s, pairing_expires_at, created_at "
                         "FROM care_devices ORDER BY created_at")
+                    falls = {r["device_id"]: r for r in await conn.fetch(_FALLS_PER_WATCH_SQL, now - dt.timedelta(days=FALLS_DAYS))}
             except MissingWorkspaceContext:
                 continue
             for r in rows:
+                f = falls.get(str(r["id"]))
                 synced = r["last_sync_at"]
                 cutoff = _not_synced_cutoff(now, r["expected_report_interval_s"])
                 watches.append({
@@ -226,6 +243,8 @@ async def fleet(principal: Principal, now: Optional[dt.datetime] = None) -> dict
                     "background_sensor_permission": r["background_sensor_permission"],
                     "not_synced": r["status"] == "paired" and (synced is None or synced < cutoff),
                     "pairing_expired": r["status"] == "pending" and r["pairing_expires_at"] is not None and r["pairing_expires_at"] < now,
+                    "falls_30d": {"detected": int(f["detected"]) if f else 0, "false_alarms": int(f["false_alarms"]) if f else 0,
+                                  "answered_ok": int(f["answered_ok"]) if f else 0},
                 })
     order = {"paired": 0, "pending": 1, "revoked": 2}
     watches.sort(key=lambda w: (not (w["not_synced"] or w["pairing_expired"]), order.get(w["status"], 3), w["last_sync_at"] or ""))
@@ -237,6 +256,8 @@ async def fleet(principal: Principal, now: Optional[dt.datetime] = None) -> dict
         "not_synced": sum(1 for w in watches if w["not_synced"]),
         "pairing_expired": sum(1 for w in watches if w["pairing_expired"]),
         "low_battery": sum(1 for w in watches if w["status"] == "paired" and w["battery_percent"] is not None and w["battery_percent"] <= 20),
+        "falls_30d": sum(w["falls_30d"]["detected"] for w in watches),
+        "fall_false_alarms_30d": sum(w["falls_30d"]["false_alarms"] for w in watches),
     }
     return {"watches": watches, "summary": summary, "checked_at": now.isoformat()}
 

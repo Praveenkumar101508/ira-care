@@ -85,7 +85,12 @@ async def test_a_fall_countdown_asks_first_and_im_ok_resolves_it(client, familie
     assert (await client.post(f"{C}/devices/me/fall/ok", headers=p["h"])).status_code == 404
     client.act_as(fam, "member", "member")
     alerts = (await client.get(f"{C}/alerts", params={"open_only": "false"})).json()["alerts"]
-    assert len(alerts) == 1 and "fall check: OK" in alerts[0]["resolution"]
+    # Since D-155 (safety audit R23) "I'm OK" is not silent: beside the resolved fall alert the circle
+    # has an open `fall_answered_ok` notice asking them to check later (test_care_fall_follow_up_db.py).
+    assert len(alerts) == 2 and {a["kind"] for a in alerts} == {"suspected_fall", "fall_answered_ok"}
+    fall = next(a for a in alerts if a["kind"] == "suspected_fall")
+    assert fall["status"] == "resolved" and "fall check: OK" in fall["resolution"]
+    assert next(a for a in alerts if a["kind"] == "fall_answered_ok")["status"] == "open"
 
 
 async def test_help_or_silence_during_the_countdown_opens_the_sos_with_location(client, families):

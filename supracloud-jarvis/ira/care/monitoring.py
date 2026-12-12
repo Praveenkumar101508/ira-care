@@ -19,6 +19,10 @@ thresholds, and an unset range is no rule at all.
     at any time, day and night ............................................
       nothing heard for O minutes        -> watch_offline            (urgent, or notice by setting)
       no network or no SIM for C minutes -> connectivity_failure     (notice)
+    at any time the watch is on the wrist and in touch (D-155) ............
+      no movement for I minutes          -> inactivity               (urgent)
+        by day `inactivity_alert_minutes` (180); in quiet hours
+        `night_inactivity_alert_minutes`, 0 = off (the default, D-026)
     across one workspace (care/escalation.py, every pass) ...................
       N watches silent within M minutes  -> fleet_offline            (urgent, one for the workspace)
 
@@ -60,7 +64,7 @@ FLEET_OFFLINE = "fleet_offline"
 #: One open alert per kind per person: a rule that keeps firing must not keep
 #: opening alerts while the first is still being dealt with.
 ESCALATING_KINDS = frozenset({"no_answer_no_movement", "heart_rate_outside_range",
-                              "off_wrist_during_check", "missed_checkins", "help_requested"})
+                              "off_wrist_during_check", "missed_checkins", "help_requested", "inactivity"})
 
 
 @dataclass(frozen=True)
@@ -236,6 +240,56 @@ def evaluate_device(
     return out
 
 
+def evaluate_inactivity(
+    readings: Iterable[Mapping], device: Optional[Mapping], settings: Mapping, person_timezone: str,
+    now: dt.datetime, *, handled_at: Optional[dt.datetime] = None,
+) -> list[Observation]:
+    """The all-day safety net (safety audit R20, D-155): the person has not moved for longer than
+    their setting while the watch was on the wrist and in touch.
+
+    Settings: `inactivity_alert_minutes` (default 180, 30 to 1440) by day and
+    `night_inactivity_alert_minutes` in quiet hours (default 0 = off: at night no movement raises
+    nothing, D-026; else 30 to 1440). `movement_floor_steps` is the floor the window's movement
+    count is compared with, as for a missed check-in.
+
+    What it will NOT say:
+      * a watch that has not synced within `sync_alert_minutes`, or has no sync at all, is silent:
+        that is the no-sync rule's job, not a still person;
+      * a watch off the wrist is the off-wrist rules' job; an unknown wrist state counts;
+      * no movement reading at all inside the window is unknown, never zero;
+      * the count starts when quiet hours end (or begin): a window that reaches back across the
+        boundary says nothing yet, so nobody is woken at 07:01 for a night's sleep;
+      * a still period a carer already resolved (`handled_at` inside the window) is not raised
+        again until a whole new window has passed.
+    """
+    if device is None or device.get("status") != "paired" or device.get("on_wrist") is False:
+        return []
+    last_sync = device.get("last_sync_at")
+    if last_sync is None or (now - last_sync) > dt.timedelta(minutes=int(settings.get("sync_alert_minutes", 30))):
+        return []
+    local = rules.local_now(now, person_timezone)
+    quiet = rules.in_quiet_hours(local.time(), settings["quiet_start"], settings["quiet_end"])
+    limit = int(settings.get("night_inactivity_alert_minutes", 0) if quiet else settings.get("inactivity_alert_minutes", 180))
+    if limit <= 0:
+        return []
+    since = now - dt.timedelta(minutes=limit)
+    if rules.in_quiet_hours(rules.local_now(since, person_timezone).time(), settings["quiet_start"], settings["quiet_end"]) != quiet:
+        return []
+    if handled_at is not None and handled_at >= since:
+        return []
+    moved = movement_in_window(readings, since)
+    if moved is None:
+        return []
+    floor = int(settings.get("movement_floor_steps", 1))
+    if moved > floor:
+        return []
+    when = "quiet hours" if quiet else "the day"
+    return [Observation(
+        "inactivity", URGENT,
+        f"No movement for {limit} minutes while the watch was on the wrist and in touch (movement count {moved:g}, "
+        f"floor {floor}; the limit set for this person during {when} is {limit} minutes).",
+        {"movement": moved, "floor": floor, "limit_minutes": limit, "quiet_hours": quiet, "since": since.isoformat(),
+         "last_sync_at": last_sync.isoformat()})]
 def fleet_offline_cluster(silent_since: Sequence[dt.datetime], *, threshold: int,
                           window_minutes: int) -> Optional[list[dt.datetime]]:
     """R18: the earliest group of at least `threshold` silence times that fall within

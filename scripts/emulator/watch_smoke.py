@@ -121,7 +121,7 @@ SOS_KINDS = ("help_requested", "suspected_fall")
 #: heart rate outside the range or a check-in with no answer and no movement draws "Help request received"
 #: on the face just as a pressed Help does, so a face is quiet only when none of these is open.
 WRIST_SOS_KINDS = ("help_requested", "suspected_fall", "heart_rate_outside_range", "no_answer_no_movement",
-                   "off_wrist_during_check", "concerning_phrase", "missed_checkins")
+                   "off_wrist_during_check", "concerning_phrase", "missed_checkins", "inactivity")
 UNRESOLVED = ("asking", "open", "escalating", "acknowledged")
 
 #: The project's touch-target rule: every home-screen button is at least 44 dp tall

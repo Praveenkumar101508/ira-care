@@ -58,6 +58,9 @@ class EscalationOutcome:
     repeated_tier3: int = 0
     follow_ups_asked: int = 0
     re_escalated: int = 0
+    #: Fall follow-up questions ("are you still OK after your fall earlier?") whose asking alert this
+    #: pass opened because the watch had not collected the question (care/falls.py, D-155).
+    follow_ups_opened: int = 0
     visits_late: int = 0
     visits_missed: int = 0
     dispatched: int = 0
@@ -127,6 +130,11 @@ def alert_text(person: dict, alert: dict, tier: int) -> tuple[str, str]:
             pass
     if alert["kind"] == "visit_late":
         return f"IRA CARE: a visit to {name} is late", f"{summary} Please check where the carer is."
+    if alert["kind"] == "fall_answered_ok":
+        # The summary already says what to do: check on the person later (D-155).
+        return f"IRA CARE: {name} had a possible fall and says they are OK", summary
+    if alert["kind"] == "watch_knock":
+        return f"IRA CARE: {name}'s watch needs attention", summary
     if alert["kind"] == monitoring.FLEET_OFFLINE:
         from . import location
         body = (f"{summary} {name}'s watch is one of them. Please check the watches and the home's connection "
@@ -335,6 +343,25 @@ async def evaluate_person(conn, person: dict, settings: dict, now: dt.datetime,
             off_since = last_on or device.get("last_sync_at") or device.get("paired_at")
         observations.extend(monitoring.evaluate_device(device, settings, person["timezone"], now, off_since,
                                                        person_name=person.get("display_name") or ""))
+        # The all-day inactivity safety net (R20, D-155): movement readings over the longer of the
+        # two inactivity windows, and when a carer last resolved an inactivity alert.
+        inactivity_window = max(int(settings.get("inactivity_alert_minutes") or 0),
+                                int(settings.get("night_inactivity_alert_minutes") or 0))
+        if inactivity_window > 0:
+            movement = [dict(r) for r in await conn.fetch(
+                "SELECT kind, value, recorded_at FROM care_vitals WHERE person_id = $1 AND kind IN ('steps', 'movement') "
+                "AND recorded_at >= $2", person["id"], now - dt.timedelta(minutes=inactivity_window))]
+            handled = await conn.fetchval(
+                "SELECT max(resolved_at) FROM care_alerts WHERE person_id = $1 AND kind = 'inactivity'", person["id"])
+            observations.extend(monitoring.evaluate_inactivity(movement, device, settings, person["timezone"], now,
+                                                               handled_at=handled))
+    # A fall answered "I'm OK" earlier whose follow-up question is due and was never collected by
+    # the watch: the pass asks it itself, with the server's deadline (care/falls.py, D-155).
+    from . import falls
+    for alert in await falls.open_due_follow_ups(conn, person, settings, now):
+        opened.append(alert)
+        outcome.follow_ups_opened += 1
+        outcome.opened.append({"kind": alert["kind"], "severity": alert["severity"], "id": alert["id"], "status": "asking"})
     for obs in observations:
         alert = await open_from_observation(conn, person["id"], obs, now)
         if alert is not None:
@@ -459,7 +486,7 @@ async def run_once(now: Optional[dt.datetime] = None) -> EscalationOutcome:
                 total.errors += 1
                 continue
             for k in ("alerts_opened", "promoted", "tiers_run", "attempts", "notices", "repeated_tier3",
-                      "follow_ups_asked", "re_escalated", "errors"):
+                      "follow_ups_asked", "follow_ups_opened", "re_escalated", "errors"):
                 setattr(total, k, getattr(total, k) + getattr(out, k))
             total.opened.extend(out.opened)
     from .checkin_cycle import _heartbeat
