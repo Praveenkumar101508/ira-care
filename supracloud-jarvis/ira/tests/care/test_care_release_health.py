@@ -54,6 +54,19 @@ def test_the_version_is_read_once_and_a_missing_file_is_unknown(tmp_path, monkey
     assert server.read_version([]) == "unknown"
 
 
+def test_the_candidates_fit_the_image_layout_as_well_as_a_checkout(monkeypatch):
+    """In the image the module is /app/care/server.py and has no third parent: the import must not
+    raise (it did, in the arm64 image build of 12 December 2026), and /app/VERSION is still found."""
+    from care import server
+
+    monkeypatch.delenv("IRA_VERSION_FILE", raising=False)
+    assert server.version_candidates(Path("/app/care/server.py")) == [Path("/app/VERSION")]
+    here = ROOT / "supracloud-jarvis" / "ira" / "care" / "server.py"
+    assert server.version_candidates(here)[0] == ROOT / "VERSION"
+    monkeypatch.setenv("IRA_VERSION_FILE", "/etc/ira/VERSION")
+    assert server.version_candidates(Path("/app/care/server.py"))[0] == Path("/etc/ira/VERSION")
+
+
 # ── release health ───────────────────────────────────────────────────────────────
 
 def _watch(i: int, version: str, *, last_sync: dt.datetime | None, silent: bool, platform="wearos", status="paired"):

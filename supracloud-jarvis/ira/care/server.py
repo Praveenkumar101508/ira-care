@@ -34,9 +34,22 @@ from fastapi.middleware.cors import CORSMiddleware
 logger = logging.getLogger("ira.care.server")
 
 _HERE = Path(__file__).resolve()
-# The VERSION file: at the repository root in a checkout, beside the package in the image
-# (deploy/Dockerfile.api copies it to /app/VERSION), or wherever IRA_VERSION_FILE points.
-VERSION_CANDIDATES = [Path(p) for p in [os.getenv("IRA_VERSION_FILE") or ""] if p] + [_HERE.parents[3] / "VERSION", _HERE.parents[1] / "VERSION"]
+
+
+def version_candidates(here: Path = _HERE) -> list:
+    """Where the VERSION file may be, in order: wherever IRA_VERSION_FILE points; the repository root in
+    a checkout (three directories above care/server.py); beside the package in the image, where
+    deploy/Dockerfile.api copies it to /app/VERSION. A shallow path such as /app/care/server.py has no
+    third parent, so that candidate is left out rather than raising at import."""
+    out = [Path(p) for p in [os.getenv("IRA_VERSION_FILE") or ""] if p]
+    parents = here.parents
+    for up in (3, 1):
+        if up < len(parents):
+            out.append(parents[up] / "VERSION")
+    return out
+
+
+VERSION_CANDIDATES = version_candidates()
 
 
 def read_version(candidates=None) -> str:
