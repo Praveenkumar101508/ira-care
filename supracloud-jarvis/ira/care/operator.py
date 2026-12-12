@@ -30,7 +30,7 @@ from typing import Any, Optional
 from core.identity.db_context import MissingWorkspaceContext, tenant_connection, workspace_connection
 from core.identity.principal import Principal
 
-from . import deviceadmin, ops, providers
+from . import deviceadmin, model_usage, ops, providers, release_health
 
 logger = logging.getLogger("ira.care.operator")
 
@@ -146,7 +146,7 @@ async def _workspaces_of(tenant_id: uuid.UUID) -> list[dict]:
 
 
 def _not_synced_cutoff(now: dt.datetime, interval_s: int) -> dt.datetime:
-    return now - dt.timedelta(seconds=max(NOT_SYNCED_MIN_S, NOT_SYNCED_INTERVALS * int(interval_s or 300)))
+    return release_health.not_synced_cutoff(now, interval_s)
 
 
 async def _team_numbers(tenant_id: uuid.UUID, workspace_id: uuid.UUID, now: dt.datetime) -> dict:
@@ -259,7 +259,15 @@ async def fleet(principal: Principal, now: Optional[dt.datetime] = None) -> dict
         "falls_30d": sum(w["falls_30d"]["detected"] for w in watches),
         "fall_false_alarms_30d": sum(w["falls_30d"]["false_alarms"] for w in watches),
     }
-    return {"watches": watches, "summary": summary, "checked_at": now.isoformat()}
+    # The per-version view (care/release_health.py, D-165): watches, first seen, how many went
+    # silent soon after the version, and the flag that halts a rollout.
+    try:
+        async with tenant_connection(principal) as conn:   # job_runs is readable from any binding
+            release = await release_health.fleet_view(conn, watches, now)
+    except Exception as exc:  # noqa: BLE001 - the fleet page still answers
+        logger.exception("operator console: release health could not be read")
+        release = {"versions": [], "new_version_silent_watches": False, "error": type(exc).__name__, "checked_at": now.isoformat()}
+    return {"watches": watches, "summary": summary, "release_health": release, "checked_at": now.isoformat()}
 
 
 def versions_in_use(watches: list[dict]) -> list[dict]:
@@ -321,8 +329,11 @@ async def health(principal: Principal, now: Optional[dt.datetime] = None) -> dic
     delivery = {"queued_overdue": 0, "failed_recent": 0}
     open_alerts = 0
     teams_read = 0
+    usage_by_org: list[dict] = []
     for org in orgs:
         tenant_id = uuid.UUID(org["tenant_id"])
+        usage = {"organisation": org["name"], "tenant_id": org["tenant_id"], "calls": 0, "failed": 0, "seconds": 0.0,
+                 "chars_in": 0, "chars_out": 0, "people": 0}
         try:
             teams, _plan = await _workspaces_of(tenant_id)
         except Exception:  # noqa: BLE001
@@ -334,13 +345,18 @@ async def health(principal: Principal, now: Optional[dt.datetime] = None) -> dic
                     ages = await conn.fetch("SELECT opened_at FROM care_alerts WHERE severity = 'sos' AND status IN ('open', 'escalating')")
                     open_alerts += int(await conn.fetchval("SELECT count(*) FROM care_alerts WHERE status IN ('open', 'escalating')") or 0)
                     d = await ops.delivery_health(conn, now)
+                    u = await model_usage.month_summary(conn, now)
             except MissingWorkspaceContext:
                 continue
             teams_read += 1
+            for key in ("calls", "failed", "seconds", "chars_in", "chars_out", "people"):
+                usage[key] += u[key]
             for a in ages:
                 sos_by_age[sos_age_bucket((now - a["opened_at"]).total_seconds())] += 1
             delivery["queued_overdue"] += d["queued_overdue"]
             delivery["failed_recent"] += d["failed_recent"]
+        usage["seconds"] = round(usage["seconds"], 1)
+        usage_by_org.append(usage)
     delivery["delivery_problem"] = bool(delivery["queued_overdue"] or delivery["failed_recent"])
     return {
         "checked_at": now.isoformat(),
@@ -353,6 +369,10 @@ async def health(principal: Principal, now: Optional[dt.datetime] = None) -> dic
                       "monitoring_centre": provider_words(providers.monitoring_centre_from_env())},
         # This API process counts its own 5xx responses (care/server.py, care/ops.py, D-154).
         "error_rates": ops.error_counter.status(now),
+        # The conversation model as this API process has seen it, and each organisation's month of
+        # calls (care/model_usage.py, D-162). The month is what a price has to cover; no price is set here.
+        "model": {"name": ops.model_name(), **ops.model_health(now)},
+        "model_usage": {"month": now.strftime("%Y-%m"), "by_organisation": usage_by_org},
         "care_teams_read": teams_read, "organisations": len(orgs),
     }
 
@@ -369,6 +389,7 @@ async def updates(principal: Principal, now: Optional[dt.datetime] = None) -> di
     return {
         "checked_at": now.isoformat(),
         "versions_in_use": versions_in_use(fl["watches"]),
+        "release_health": fl["release_health"],
         "os_releases": [{"id": str(r["id"]), "version": r["version"], "rollback_index": r["rollback_index"],
                          "rollout_percent": r["rollout_percent"], "withdrawn": r["withdrawn"], "notes": r["notes"],
                          "published_at": r["published_at"].isoformat(), "payload_size": r["payload_size"]} for r in releases],

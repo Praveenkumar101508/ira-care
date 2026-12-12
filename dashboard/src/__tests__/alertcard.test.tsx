@@ -105,3 +105,14 @@ test('the card says what the watch showed and when (G1)', () => {
   render(<AlertCard alert={{ ...alert, id: 'g1', details: { seen_on_watch: { received: '2026-12-10T16:07:00Z' } } }} personName="P" busy={false} onAcknowledge={() => {}} onResolve={() => {}} />);
   expect(screen.getByTestId('seen-on-watch').textContent).toMatch(/^Seen on the watch: help request received \d\d:\d\d$/);
 });
+
+test('a closed alert names who closed it and offers the incident report; an open one does not', () => {
+  const report = vi.fn();
+  const closed: Alert = { ...alert, status: 'resolved', resolved_at: new Date().toISOString(), outcome: 'all_well', resolution: 'Asleep in the chair.', resolved_by: 'Family', details: {} };
+  render(<AlertCard alert={closed} personName="Test Person" busy={false} onAcknowledge={() => {}} onResolve={() => {}} onIncidentReport={report} />);
+  expect(screen.getByTestId('resolved-by').textContent).toBe('Closed by Family');
+  fireEvent.click(screen.getByText('Open the incident report'));
+  expect(report).toHaveBeenCalledWith(closed);
+  render(<AlertCard alert={{ ...alert, details: {} }} personName="P" busy={false} onAcknowledge={() => {}} onResolve={() => {}} onIncidentReport={report} />);
+  expect(screen.getAllByText('Open the incident report')).toHaveLength(1);
+});

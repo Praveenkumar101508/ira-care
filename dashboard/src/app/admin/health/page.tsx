@@ -4,7 +4,7 @@ import { useCallback } from 'react';
 import { Count, OperatorPage } from '@/components/Operator';
 import type { Api } from '@/lib/api';
 import { when } from '@/lib/deviceAdmin';
-import { JOB_WORDS, healthLine, healthTone, words, type Health } from '@/lib/operator';
+import { JOB_WORDS, healthLine, healthTone, modelWords, words, type Health } from '@/lib/operator';
 
 /** The service as a whole: database, message store, jobs, help alerts by age, deliveries, providers (D-137). */
 export default function HealthPage() {
@@ -54,6 +54,23 @@ export default function HealthPage() {
             <section className="card" aria-labelledby="errors-title">
               <h3 id="errors-title">Error rates</h3>
               <p className="muted" data-testid="error-rates">{h.error_rates.measured ? "Measured." : `Not measured. ${h.error_rates.why}`}</p>
+            </section>
+            <section className={`card ${h.model.down ? 'error' : ''}`} aria-labelledby="model-title">
+              <h3 id="model-title">The conversation model</h3>
+              <p data-testid="model-health"><span className={`pill ${h.model.down ? 'sos' : h.model.state === 'failing' ? 'urgent' : 'ok'}`}>{h.model.down ? 'Down' : h.model.state === 'failing' ? 'Failing' : h.model.state === 'answering' ? 'Answering' : h.model.state === 'off' ? 'Off' : 'Quiet'}</span> {modelWords(h.model)}</p>
+              <p className="muted">Down means {h.model.down_after_calls} failed calls in a row over at least {h.model.down_after_minutes} minutes. Every question and reply has set wording to fall back on, so a model outage never stops a check-in or an alert.</p>
+              <h4>This month&apos;s calls ({h.model_usage.month})</h4>
+              {h.model_usage.by_organisation.length === 0 ? <p className="muted">No organisations.</p> : (
+                <table data-testid="model-usage">
+                  <thead><tr><th>Organisation</th><th>Calls</th><th>Failed</th><th>Model seconds</th><th>People</th></tr></thead>
+                  <tbody>
+                    {h.model_usage.by_organisation.map((u) => (
+                      <tr key={u.tenant_id}><td>{u.organisation}</td><td>{u.calls}</td><td>{u.failed}</td><td>{u.seconds}</td><td>{u.people}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              <p className="muted">Counts only; no price is set here. What a month costs to serve is the founders&apos; figure to put against these.</p>
             </section>
           </div>
         </>
