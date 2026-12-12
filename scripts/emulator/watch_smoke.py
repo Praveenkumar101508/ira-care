@@ -199,6 +199,17 @@ def wait_for_host_network(probe, *, timeout_s: float = HOST_NETWORK_TIMEOUT_S, c
         sleep(3)
 
 
+def queue_sent(queued: list[str], now: list[str]) -> bool:
+    """True once none of the lines that were in the readings queue when the network came back is still
+    on disk. The watch removes a line only after the server answered 200 for the batch holding it, so
+    this is the proof that what was queued went; lines written since (the sensors keep sampling) are not
+    waited for. Runs 49018775156 and 48998735901 waited for the file to be seen EMPTY at a 10 s poll and
+    failed although every queued line had gone: with no heart-rate range on the watch (the rule locked,
+    D-163) nothing uploads a sample at once, the file refills between the 60 s uploads, and the empty
+    moment was never caught."""
+    return not (set(queued) & set(now))
+
+
 def app_crashes(crash_log: str, package: str) -> list[str]:
     """The crash-buffer lines that start a crash of this app's process."""
     return [ln.strip() for ln in crash_log.splitlines()
@@ -3030,6 +3041,7 @@ class Smoke:
             # estimate from the same recording, given the time a slow emulator needs.
             extra = self.replay_walking(console, walk, rounds=ACTIVITY_LINE_EXTRA_ROUNDS)
             shown = w.wait_text("On the move today", 60)
+        console.close()
         snap = w.snapshot("activity_line")
         self.step("activity_estimate_shown", shown is not None, t0, **replay, line=(shown or {}).get("text"),
                   question_answered_first=answered, extra_replay=extra, **snap)
@@ -3057,7 +3069,9 @@ class Smoke:
                 console.send(f"sensor set acceleration {ax * STANDARD_GRAVITY:.4f}:{ay * STANDARD_GRAVITY:.4f}:{az * STANDARD_GRAVITY:.4f}")
                 console.send(f"sensor set gyroscope {gx:.4f}:{gy:.4f}:{gz:.4f}")
                 sent += 1
-        console.close()
+        # The console stays open: the caller may replay again (the extra rounds) and closes it after its last
+        # use. Run 49030015847 died with "Bad file descriptor" when the extra rounds wrote to a console this
+        # method had closed.
         return {"samples_sent": sent, "replay_s": round(time.monotonic() - start, 1)}
 
     def journey_activity_hours(self) -> None:
@@ -3081,6 +3095,7 @@ class Smoke:
         if not self.step("activity_hours_prepared", console is not None, t0, error=why):
             return
         replay = self.replay_walking(console, walk, rounds=2)
+        console.close()
         self.adb(*activity_hour_broadcast(self.a.package), timeout=60, check=False)
         time.sleep(90)
         granted = self.api("POST", f"/api/v1/care/people/{pid}/consents",
@@ -3093,6 +3108,8 @@ class Smoke:
         time.sleep(120)   # the watch learns of the consent
         console = EmulatorConsole.connect(self.a.serial)
         replay = self.replay_walking(console, walk, rounds=2) if console else {"samples_sent": 0}
+        if console:
+            console.close()
         self.adb(*activity_hour_broadcast(self.a.package), timeout=60, check=False)
         got = self.wait_until(lambda: (lambda a: a if "simulated" in (a.get("sources") or []) else None)(
             self.api("GET", f"/api/v1/care/people/{pid}/activity?days=1&weeks=1", None, self.h)), 240, every=10)
@@ -3193,11 +3210,14 @@ class Smoke:
                   kills=kills, unreadable_files=unreadable, lines_on_disk=on_disk)
         t0 = time.time()
         before = {str(r["id"]) for r in self.api("GET", f"/api/v1/care/people/{self.person['id']}/vitals?limit=5000", None, self.h).get("vitals", [])}
+        queued = lines()   # what must go: the lines on disk as the network comes back (sealed, so compared as written)
         w.network(True)
-        drained = self.wait_until(lambda: len(lines()) == 0 or None, 300, every=10)
+        sent = self.wait_until(lambda: queue_sent(queued, lines()), 300, every=10)
+        now = lines()
         after = {str(r["id"]) for r in self.api("GET", f"/api/v1/care/people/{self.person['id']}/vitals?limit=5000", None, self.h).get("vitals", [])}
-        self.step("crash_queue_sent_after", bool(drained) and len(after - before) >= on_disk, t0,
-                  queued=on_disk, new_readings_on_server=len(after - before))
+        self.step("crash_queue_sent_after", bool(sent) and len(after - before) >= len(queued), t0,
+                  queued=len(queued), new_readings_on_server=len(after - before),
+                  still_queued_from_before=len(set(queued) & set(now)), written_since=len(set(now) - set(queued)))
 
     def confirm_unpair(self) -> tuple[str | None, dict]:
         """On the unpair warning: bring its bottom into view and tap Unpair by its own description
