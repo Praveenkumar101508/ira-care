@@ -230,6 +230,8 @@ class PhoneSmoke:
         self.out.mkdir(parents=True, exist_ok=True)
         self.steps: list[dict] = []
         self.last_xml = ""
+        #: How many times another app's dialog has been answered, over the whole run.
+        self.recoveries = 0
 
     def adb(self, *args, timeout=300, check=False, binary=False):
         r = subprocess.run([self.a.adb, "-s", self.a.serial, *args], capture_output=True, timeout=timeout)
@@ -290,7 +292,6 @@ class PhoneSmoke:
 
         t0 = time.time()
         problems = ["not checked"]
-        recoveries = 0
         deadline = time.time() + a.ui_timeout
         while time.time() < deadline:
             nodes = self.dump()
@@ -298,19 +299,8 @@ class PhoneSmoke:
             if not problems:
                 break
             # A freshly booted emulator's own apps can hang ("Pixel Launcher isn't responding",
-            # run 45766023517) and their dialog covers the screen; answer Wait and bring the app
-            # back, at most MAX_RECOVERIES times, each noted.
-            other = foreign_anr(nodes)
-            if recoveries < MAX_RECOVERIES and (other or not self.app_in_front()):
-                recoveries += 1
-                answer = anr_answer(recoveries)
-                button = find(nodes, text=answer)
-                if other and button is not None:
-                    self.adb("shell", "input", "tap", *map(str, centre(button)))
-                    time.sleep(2)
-                self.adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
-                print(json.dumps({"note": f"recovered the screen ({recoveries})", "dialog": other,
-                                  "answered": answer if other else None}), flush=True)
+            # run 45766023517) and their dialog covers the screen: answered, and the app brought back.
+            self.recover(nodes, or_when_not_in_front=True)
             time.sleep(3)
         (self.out / "ui_sign_in.xml").write_text(self.last_xml)
         shot = self.shot("sign_in")
@@ -423,12 +413,36 @@ class PhoneSmoke:
         self.adb("shell", "input", "keyevent", "KEYCODE_BACK")   # the keyboard, not the screen
         return True
 
+    def recover(self, nodes: list[dict], or_when_not_in_front: bool = False) -> bool:
+        """Answer another app's "isn't responding" dialog and bring our app to the front, at most
+        MAX_RECOVERIES times over the run, each noted. Wait the first time, Close app after that
+        (anr_answer). With `or_when_not_in_front`, the app is also brought back when nothing covers
+        it but it is not in front (the sign-in screen, after a cold boot). The hung app is never ours
+        (foreign_anr), so nothing of IRA's is closed. True when something was done."""
+        other = foreign_anr(nodes)
+        if self.recoveries >= MAX_RECOVERIES or not (other or (or_when_not_in_front and not self.app_in_front())):
+            return False
+        self.recoveries += 1
+        answer = anr_answer(self.recoveries)
+        button = find(nodes, text=answer)
+        if other and button is not None:
+            self.adb("shell", "input", "tap", *map(str, centre(button)))
+            time.sleep(2)
+        self.adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
+        print(json.dumps({"note": f"recovered the screen ({self.recoveries})", "dialog": other,
+                          "answered": answer if other else None}), flush=True)
+        return True
+
     def wait_for(self, check, seconds: float) -> list[dict]:
-        """Dump until `check(nodes)` is true or the time is up; the last dump either way."""
+        """Dump until `check(nodes)` is true or the time is up; the last dump either way. Another
+        app's "isn't responding" dialog in the way (run 49041261124: the stock Messages app, right
+        after sign-in on Android 15) is answered on the spot, so a hung emulator app cannot fail a
+        step of ours."""
         deadline = time.time() + seconds
         nodes = self.dump()
         while not check(nodes) and time.time() < deadline:
-            time.sleep(3)
+            if not self.recover(nodes):
+                time.sleep(3)
             nodes = self.dump()
         return nodes
 
