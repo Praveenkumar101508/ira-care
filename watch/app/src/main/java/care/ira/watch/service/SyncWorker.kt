@@ -13,6 +13,7 @@ import care.ira.watch.outbox.UrgentEvent
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import care.ira.watch.ui.TextScale
 
 /**
  * Sends what the offline queue holds, every 15 minutes (the shortest period
@@ -61,6 +62,8 @@ class Syncer(private val deps: CareDependencies) {
                 deps.readingSettings = me.value.readings
                 deps.profile = me.value.profile
                 deps.speaker.setRate(me.value.profile.speechRate)
+                deps.speaker.setVolume(me.value.profile.volume)
+                deps.textScale.value = TextScale.clamp(me.value.profile.textScale)
                 deps.applyServerSos(me.value.sos)
                 deps.activitySharing?.setSharing(me.value.activity.sharing)
             }

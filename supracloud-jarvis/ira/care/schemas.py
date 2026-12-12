@@ -44,6 +44,8 @@ class HomeFields(BaseModel):
     home_radius_m: Optional[int] = Field(None, ge=20, le=5000)
     emergency_summary: Optional[str] = Field(None, max_length=2000)
     access_notes: Optional[str] = Field(None, max_length=2000)
+    #: An optional room label (R19, D-161): said first in an SOS message when the person is at home.
+    room: Optional[str] = Field(None, max_length=80)
 
     @model_validator(mode="after")
     def _coordinates_pair(self):
@@ -69,6 +71,10 @@ class PersonUpdate(HomeFields):
     language: Optional[str] = Field(None, pattern=r"^[a-z]{2}(-[A-Za-z]{2,8})?$")
     notes: Optional[str] = Field(None, max_length=4000)
     status: Optional[str] = None
+    #: With status 'paused' (R29, D-161): why, and when check-ins resume by themselves (None: until resumed by hand).
+    #: Pausing stops check-ins, reminders and talk prompts only; Help and falls still open an SOS.
+    paused_reason: Optional[str] = Field(None, max_length=200)
+    paused_until: Optional[dt.datetime] = None
 
     @field_validator("status")
     @classmethod
@@ -564,6 +570,10 @@ class CommunicationProfile(BaseModel):
     topics_avoid: list[str] = Field(default_factory=list, max_length=20)
     familiar_topics: list[str] = Field(default_factory=list, max_length=20)
     redirect_member_id: Optional[uuid.UUID] = None
+    #: R30 (D-161): the watch's speaking volume for ordinary lines (help and fall lines always play at the
+    #: maximum) and its text size as a multiple of the design size. Defaults are the sizes the watch shipped with.
+    volume: float = Field(0.8, ge=0.5, le=1.0)
+    text_scale: float = Field(1.0, ge=1.0, le=1.6)
 
     @field_validator("pace")
     @classmethod

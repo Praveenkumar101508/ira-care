@@ -231,8 +231,14 @@ class EngineSpeaker(
     private var state = 0 // 0 not started, 1 starting, 2 ready, 3 failed
     private val readyWaiters = mutableListOf<(Boolean) -> Unit>()
     private var rate = 0.9f
+    /** Ordinary lines play at this (R30, D-161); louder lines, help and falls, always at 1.0. */
+    private var ordinaryVolume = ORDINARY_VOLUME
 
     companion object {
+        /** The volume ordinary lines shipped with, and the range the profile may set (care/personal.py VOLUME_RANGE). */
+        const val ORDINARY_VOLUME = 0.8f
+        const val MIN_VOLUME = 0.5f
+        const val MAX_VOLUME = 1.0f
         const val READY_TIMEOUT_MS = 4_000L
         /** A sentence may take this long plus PER_CHAR_MS per character, and never more than MAX_UTTERANCE_MS. */
         const val BASE_UTTERANCE_MS = 3_000L
@@ -244,6 +250,10 @@ class EngineSpeaker(
     override fun setRate(rate: Float) {
         this.rate = rate.coerceIn(0.6f, 1.2f)
         if (state == 2) engine.setRate(this.rate)
+    }
+
+    override fun setVolume(volume: Float) {
+        ordinaryVolume = if (volume.isNaN()) ORDINARY_VOLUME else volume.coerceIn(MIN_VOLUME, MAX_VOLUME)
     }
 
     private suspend fun ready(): Boolean = withContext(main) {
@@ -280,7 +290,7 @@ class EngineSpeaker(
                     withTimeoutOrNull(limitFor(text)) {
                         suspendCancellableCoroutine<Unit> { cont ->
                             // Louder lines are help and fall lines: the watch's own voice says them (D-141).
-                            val accepted = engine.speak(text, id, if (louder) 1.0f else 0.8f, { finished ->
+                            val accepted = engine.speak(text, id, if (louder) MAX_VOLUME else ordinaryVolume, { finished ->
                                 if (finished == id && cont.isActive) cont.resume(Unit)
                             }, ownVoice = louder)
                             if (!accepted && cont.isActive) cont.resume(Unit)

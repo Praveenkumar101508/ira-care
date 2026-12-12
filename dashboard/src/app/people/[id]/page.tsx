@@ -15,7 +15,7 @@ import { CarePlanSection } from '@/components/CarePlan';
 import { may } from '@/lib/carePlan';
 import { ApiError, type Reading } from '@/lib/api';
 import type {
-  AccessEntry, AccessSummary, Alert, Checkin, CircleMember, ConsentAuthority, ConsentList, Device, HomeUpdate, InvitationOut, Medication, Memory, MedicationEvent, Person, PersonStatus, Reminder, Report, Routine, SafetySettings, SearchResponse, Transcript, Visit, VisitOutcome, CommunicationProfile, Permissions, CarePlan,
+  AccessEntry, AccessSummary, Alert, Checkin, CircleMember, ConsentAuthority, ConsentList, Device, HomeUpdate, PauseBody, InvitationOut, Medication, Memory, MedicationEvent, Person, PersonStatus, Reminder, Report, Routine, SafetySettings, SearchResponse, Transcript, Visit, VisitOutcome, CommunicationProfile, Permissions, CarePlan,
 } from '@/lib/types';
 import { VISIT_OUTCOME_WORDS } from '@/lib/types';
 import { VISIT_WORDS, alertWords, byDay, checkinCounts, circleWords, contactWords, freshness, headline, isSampleDevice, isSampleReading, realWatchesFirst, series, sortAlerts, timeAgo, timeline, visitLine, watchNotes, watchWords, wristState, visitWindowProblem } from '@/lib/view';
@@ -423,6 +423,7 @@ export default function PersonPage() {
             <li>Keep the app&apos;s ongoing notification: it is what collects readings and asks the questions.</li>
             <li>Within a few minutes the Readings tab shows the first readings and the watch line above says &quot;synced just now&quot;. Then ask IRA to check in now and answer on the watch.</li>
           </ol>
+          {manage && device && device.status === 'paired' && !isSampleDevice(device) ? <UnlinkWatch name={name} busy={busy} onUnlink={() => act(() => api!.revokeDevice(device.id))} /> : null}
           {manage ? (
             <div style={{ marginTop: 8 }}>
               <p className="muted">
@@ -435,6 +436,8 @@ export default function PersonPage() {
           {demoPagesEnabled() ? <p className="muted">No watch to hand? The <a href="/watch">browser watch</a> pairs with the same code.</p> : null}
         </div>
       ) : null}
+
+      {tab === 'profile' ? <PauseCard person={person} name={name} manage={manage} busy={busy} onPause={(b) => act(() => api!.pausePerson(id, b))} onResume={() => act(() => api!.resumePerson(id))} /> : null}
 
       {tab === 'profile' ? <HomeForm person={person} manage={manage} onSave={(b) => act(() => api!.updateHome(id, b))} /> : null}
 
@@ -580,10 +583,50 @@ function AddMember({ onAdd }: { onAdd: (b: { display_name: string; role: string;
   );
 }
 
+/** R29 (D-161): pause check-ins with a reason and an end time; the record says who paused them and why. */
+function PauseCard({ person, name, manage, busy, onPause, onResume }: { person: Person; name: string; manage: boolean; busy: boolean; onPause: (b: PauseBody) => Promise<void>; onResume: () => Promise<void> }) {
+  const [reason, setReason] = useState('');
+  const [until, setUntil] = useState('');
+  const paused = person.status === 'paused';
+  const untilWords = person.paused_until ? `until ${new Date(person.paused_until).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : 'until someone resumes them';
+  return (
+    <div className="card" data-testid="pause-card">
+      <strong>Check-ins</strong>
+      {paused ? (
+        <p data-testid="pause-state">Check-ins are paused {untilWords}{person.paused_by ? `, by ${person.paused_by}` : ''}{person.paused_at ? ` (${timeAgo(person.paused_at)})` : ''}.{person.paused_reason ? ` Reason: ${person.paused_reason}.` : ''}</p>
+      ) : <p className="muted">IRA asks {name} how they are through the day. Pause that for a hospital stay, respite or a holiday: reminders and talk prompts pause too. Help from the watch or the phone and a suspected fall still open an SOS while paused.</p>}
+      {manage ? (paused ? (
+        <button disabled={busy} onClick={() => { void onResume(); }}>Resume check-ins</button>
+      ) : (
+        <form onSubmit={(e) => { e.preventDefault(); void onPause({ paused_reason: reason.trim(), paused_until: until ? new Date(until).toISOString() : null }).then(() => { setReason(''); setUntil(''); }); }}>
+          <label>Reason <input aria-label="Reason for the pause" value={reason} maxLength={200} placeholder="In hospital until Friday" onChange={(e) => setReason(e.target.value)} style={{ width: 260 }} /></label>{' '}
+          <label>Resume at <input aria-label="Resume at" type="datetime-local" value={until} onChange={(e) => setUntil(e.target.value)} /></label>{' '}
+          <span className="muted">(leave empty to resume by hand) </span>
+          <button type="submit" className="grey" disabled={busy}>Pause check-ins</button>
+        </form>
+      )) : null}
+      {paused ? <p className="muted">Help and falls still open an SOS while paused. Resuming needs {name}&apos;s current consent to monitoring.</p> : null}
+    </div>
+  );
+}
+
+/** R38 (D-161): unlink a watch in two steps. Its connection ends at once; it cannot send Help or readings until paired again. */
+function UnlinkWatch({ name, busy, onUnlink }: { name: string; busy: boolean; onUnlink: () => Promise<void> }) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) return <p><button className="grey" disabled={busy} onClick={() => setAsking(true)}>Unlink this watch</button> <span className="muted">if it is lost, stolen or being replaced</span></p>;
+  return (
+    <div data-testid="unlink-confirm" style={{ marginTop: 8 }}>
+      <p>Unlink {name}&apos;s watch? Its connection ends at once: it cannot send Help or readings until a watch is paired again, so do this with {name} or a carer present. Anything already on the watch is small and encrypted to it.</p>
+      <button disabled={busy} onClick={() => { void onUnlink().then(() => setAsking(false)); }}>Unlink the watch</button>{' '}
+      <button className="grey" disabled={busy} onClick={() => setAsking(false)}>Keep it linked</button>
+    </div>
+  );
+}
+
 function HomeForm({ person, manage, onSave }: { person: Person; manage: boolean; onSave: (b: HomeUpdate) => Promise<void> }) {
   const [b, setB] = useState<HomeUpdate>({
     home_address: person.home_address, home_latitude: person.home_latitude, home_longitude: person.home_longitude,
-    home_radius_m: person.home_radius_m, emergency_summary: person.emergency_summary,
+    home_radius_m: person.home_radius_m, emergency_summary: person.emergency_summary, room: person.room ?? '',
   });
   const [notes, setNotes] = useState('');
   const num = (v: string) => (v.trim() === '' ? null : Number(v));
@@ -592,6 +635,10 @@ function HomeForm({ person, manage, onSave }: { person: Person; manage: boolean;
       <p className="muted">Where responders go, and what they need to know on arrival. Free text you control; IRA CARE records no conditions of its own.</p>
       <table><tbody>
         <tr><td>Home address</td><td><input value={b.home_address ?? ''} disabled={!manage} onChange={(e) => setB({ ...b, home_address: e.target.value })} style={{ width: 360 }} /></td></tr>
+        <tr><td>Room (care home, sheltered housing)</td><td>
+          <input aria-label="Room" value={b.room ?? ''} disabled={!manage} maxLength={80} placeholder="Room 12, first floor" onChange={(e) => setB({ ...b, room: e.target.value })} style={{ width: 360 }} />
+          <div className="muted">Said first in a Help or fall message when the person is at home, before the address.</div>
+        </td></tr>
         <tr><td>Home coordinates (latitude, longitude) and radius (m)</td><td>
           <input value={b.home_latitude ?? ''} disabled={!manage} placeholder="51.50000" onChange={(e) => setB({ ...b, home_latitude: num(e.target.value) })} style={{ width: 110 }} />{' '}
           <input value={b.home_longitude ?? ''} disabled={!manage} placeholder="-0.12000" onChange={(e) => setB({ ...b, home_longitude: num(e.target.value) })} style={{ width: 110 }} />{' '}
@@ -745,6 +792,10 @@ function DepartForm({ busy, tasks, onDepart }: { busy: boolean; tasks: string[];
 }
 
 
+/** R30 (D-161): the choices the server accepts (care/personal.py VOLUME_RANGE 0.5 to 1.0, TEXT_SCALE_RANGE 1.0 to 1.6). */
+const VOLUME_CHOICES: [string, string][] = [['0.5', 'Quiet'], ['0.65', 'Quieter than usual'], ['0.8', 'Usual'], ['0.9', 'Louder'], ['1', 'Loudest']];
+const TEXT_SIZE_CHOICES: [string, string][] = [['1', 'Usual'], ['1.2', 'Larger'], ['1.4', 'Large'], ['1.6', 'Largest']];
+
 const PROFILE_WORDS = {
   pace: { slow: 'Slow: IRA speaks more slowly and leaves longer pauses', normal: 'Normal' },
   prompting_level: { light: 'Light: one quiet question, no repeat', standard: 'Standard: one repeat after a minute', full: 'Full: repeats sooner, twice' },
@@ -759,6 +810,17 @@ function ProfileForm({ profile, circle, onSave, busy }: { profile: Communication
       <p className="muted">Set by the person or their representative{profile.updated_by_role ? ` (last changed by the ${profile.updated_by_role})` : ''}. Applied on the watch and the phone.</p>
       <table><tbody>
         <tr><td>Pace</td><td><select aria-label="Pace" value={p.pace} onChange={(e) => setP({ ...p, pace: e.target.value as CommunicationProfile['pace'] })}>{(Object.keys(PROFILE_WORDS.pace) as CommunicationProfile['pace'][]).map((k) => <option key={k} value={k}>{PROFILE_WORDS.pace[k]}</option>)}</select></td></tr>
+        <tr><td>Volume on the watch</td><td>
+          <select aria-label="Volume on the watch" value={String(p.volume ?? 0.8)} onChange={(e) => setP({ ...p, volume: Number(e.target.value) })}>
+            {VOLUME_CHOICES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+          </select>
+          <span className="muted"> · help and fall lines always play at the loudest</span>
+        </td></tr>
+        <tr><td>Text size on the watch</td><td>
+          <select aria-label="Text size on the watch" value={String(p.text_scale ?? 1.0)} onChange={(e) => setP({ ...p, text_scale: Number(e.target.value) })}>
+            {TEXT_SIZE_CHOICES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+          </select>
+        </td></tr>
         <tr><td>Prompting</td><td><select aria-label="Prompting" value={p.prompting_level} onChange={(e) => setP({ ...p, prompting_level: e.target.value as CommunicationProfile['prompting_level'] })}>{(Object.keys(PROFILE_WORDS.prompting_level) as CommunicationProfile['prompting_level'][]).map((k) => <option key={k} value={k}>{PROFILE_WORDS.prompting_level[k]}</option>)}</select></td></tr>
         <tr><td>Channels</td><td>
           <label><input type="checkbox" checked={p.voice_on} onChange={(e) => setP({ ...p, voice_on: e.target.checked })} /> voice</label>{' '}

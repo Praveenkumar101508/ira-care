@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 import uuid
 from dataclasses import replace
 from typing import Any, Optional
@@ -22,6 +23,8 @@ from core.identity.db_context import workspace_connection
 from core.identity.principal import Principal
 
 from . import audit as _audit, consent as _consent, devices as _devices, sample_data
+
+logger = logging.getLogger("ira.care")
 
 
 def _d(row) -> Optional[dict]:
@@ -80,15 +83,15 @@ async def create_person(principal: Principal, body: dict) -> dict:
             """
             INSERT INTO care_people
                 (display_name, preferred_name, date_of_birth, timezone, language, notes, created_by,
-                 home_address, home_latitude, home_longitude, home_radius_m, emergency_summary)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                 home_address, home_latitude, home_longitude, home_radius_m, emergency_summary, room)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
             RETURNING *
             """,
             body["display_name"], body.get("preferred_name", ""), body.get("date_of_birth"),
             body.get("timezone", "Europe/London"), body.get("language", "en"),
             body.get("notes", ""), principal.user_id,
             body.get("home_address") or "", body.get("home_latitude"), body.get("home_longitude"),
-            body.get("home_radius_m") or 150, body.get("emergency_summary") or "",
+            body.get("home_radius_m") or 150, body.get("emergency_summary") or "", (body.get("room") or "").strip(),
         )
         if body.get("access_notes"):
             cols = accessnotes.seal(body["access_notes"], tenant_id=principal.tenant_id, person_id=row["id"])
@@ -121,15 +124,34 @@ async def get_person(principal: Principal, person_id: uuid.UUID) -> Optional[dic
 
 _PERSON_FIELDS = ("display_name", "preferred_name", "date_of_birth", "timezone",
                   "language", "notes", "status", "home_address", "home_latitude", "home_longitude",
-                  "home_radius_m", "emergency_summary")
+                  "home_radius_m", "emergency_summary", "room", "paused_reason", "paused_until")
 
 
 async def update_person(principal: Principal, person_id: uuid.UUID, changes: dict) -> Optional[dict]:
+    """Change what the body names. `status` 'paused' (R29, D-161) also records who paused the
+    person and when, with the reason and the end time the body gave; 'active' clears all four,
+    whether set by hand or by the pass that resumes check-ins at `paused_until`."""
+    changes = dict(changes)
+    if changes.get("status") == "active":
+        changes.update(paused_reason="", paused_until=None)
+    elif changes.get("status") == "paused":
+        # A new pause starts clean: no end time unless this body gives one, no reason unless it says.
+        changes.setdefault("paused_until", None)
+        changes.setdefault("paused_reason", "")
+        if changes["paused_reason"] is None:
+            changes["paused_reason"] = ""
     sets, args = [], []
     for field in _PERSON_FIELDS:
-        if field in changes and changes[field] is not None:
+        if field in changes and (changes[field] is not None or field == "paused_until" and "paused_until" in changes):
             args.append(changes[field])
             sets.append(f"{field} = ${len(args)}")
+    if changes.get("status") == "paused":
+        args.append((await _display_name(principal))[:80])
+        sets.append(f"paused_by = ${len(args)}")
+        sets.append("paused_at = NOW()")
+    elif changes.get("status") == "active":
+        sets.append("paused_by = ''")
+        sets.append("paused_at = NULL")
     notes = changes.get("access_notes")
     if notes is not None:
         from . import accessnotes
@@ -153,6 +175,42 @@ async def update_person(principal: Principal, person_id: uuid.UUID, changes: dic
         return _person(await conn.fetchrow(
             f"UPDATE care_people SET {', '.join(sets)}, updated_at = NOW() "
             f"WHERE id = ${len(args)} RETURNING *", *args))
+
+
+async def _display_name(principal: Principal) -> str:
+    """The caller's name for "paused by {who}": the account's display name, else its email, else "a manager"."""
+    try:
+        from utils.db import get_pool
+        async with get_pool().acquire() as conn:
+            row = await conn.fetchrow("SELECT display_name, email FROM users WHERE id = $1", principal.user_id)
+    except Exception:  # noqa: BLE001 - the name is a courtesy; the pause must still be recorded
+        row = None
+    if row and (row["display_name"] or "").strip():
+        return row["display_name"].strip()
+    if row and (row["email"] or "").strip():
+        return row["email"].strip()
+    return "a manager"
+
+
+async def resume_due(conn, now: dt.datetime) -> int:
+    """Check-ins resume by themselves at `paused_until` (R29, D-161): every person paused until a
+    time that has passed is active again, with the pause record cleared. Called at the start of
+    the check-in and monitoring passes for a workspace. Returns how many were resumed.
+
+    Resuming starts the watch again, so it needs the same consent as pairing (D-157): a person
+    whose monitoring consent was withdrawn during the pause stays paused, with the pause record
+    standing, until a current consent is recorded; the pass then resumes them. Setting them
+    active by hand is refused for the same reason (`update_person`)."""
+    rows = await conn.fetch(
+        f"""
+        UPDATE care_people SET status = 'active', paused_reason = '', paused_until = NULL, paused_by = '',
+               paused_at = NULL, updated_at = NOW()
+         WHERE status = 'paused' AND paused_until IS NOT NULL AND paused_until <= $1
+           AND {_monitoring_consent_sql('care_people.id')}
+        RETURNING id""", now)
+    if rows:
+        logger.info("care: check-ins resumed for %d person(s) at the end of their pause", len(rows))
+    return len(rows)
 
 
 async def open_access_notes(principal: Principal, alert_id: uuid.UUID) -> Optional[dict]:

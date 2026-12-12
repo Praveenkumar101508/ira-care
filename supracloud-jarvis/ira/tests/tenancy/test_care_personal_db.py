@@ -81,7 +81,8 @@ async def test_the_profile_is_edited_by_the_representative_and_reaches_the_watch
     # The watch is told the pace and the prompting, not the topics.
     me = (await client.get(f"{C}/devices/me", headers=p["h"])).json()
     assert me["profile"] == {"pace": "slow", "prompting_level": "light", "speech_rate": 0.8, "repeat_after_s": 90, "repeats": 0,
-                             "voice": True, "touch": True, "vibration": False}
+                             "voice": True, "touch": True, "vibration": False,
+                             "volume": 0.8, "text_scale": 1.0}   # the defaults until the profile sets them (R30, D-161)
     # With the consent recorded, the lists are kept.
     client.act_as(fam, "admin", "workspace_admin")
     r = await client.post(f"{C}/people/{p['id']}/consents", json={"kind": "topics", "granted": True, "granted_by": "person", "granted_by_name": "Tess"})

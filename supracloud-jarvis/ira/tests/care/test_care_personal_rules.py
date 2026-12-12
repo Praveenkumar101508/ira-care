@@ -85,3 +85,15 @@ def test_the_editor_role_is_the_person_the_representative_or_a_carer():
     assert personal.role_for(P(), [{"user_id": "u1", "role": "family", "relationship": "daughter"}]) == "representative"
     assert personal.role_for(P(), [{"user_id": "u1", "role": "carer", "relationship": ""}]) == "carer"
     assert personal.role_for(P(), []) == "admin"
+
+
+def test_the_watch_profile_carries_the_volume_and_the_text_size_within_their_limits():
+    """R30: the person's volume (0.5 to 1.0, default 0.8) and text size (1.0 to 1.6, default 1.0) go to the watch."""
+    default = personal.watch_profile({"pace": "normal", "prompting_level": "standard"})
+    assert (default["volume"], default["text_scale"]) == (0.8, 1.0)
+    chosen = personal.watch_profile({"pace": "slow", "prompting_level": "light", "volume": 0.6, "text_scale": 1.4})
+    assert (chosen["volume"], chosen["text_scale"]) == (0.6, 1.4)
+    # A stored value outside the range (an old row, a hand edit) is clamped, never passed through.
+    odd = personal.watch_profile({"volume": 3.0, "text_scale": 0.2})
+    assert (odd["volume"], odd["text_scale"]) == (1.0, 1.0)
+    assert personal.PROFILE_DEFAULTS["volume"] == 0.8 and personal.PROFILE_DEFAULTS["text_scale"] == 1.0
