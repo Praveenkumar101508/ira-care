@@ -1949,7 +1949,7 @@
       "cache_key_pattern": "ira:{env}:tenant:{tenant_id}:workspace:{workspace_id}:care_alerts:{key}",
       "classification": "WORKSPACE_SCOPED",
       "current": {
-        "column_count": 24,
+        "column_count": 26,
         "has_tenant_id": true,
         "has_user_id": false,
         "has_workspace_id": true,
@@ -1976,7 +1976,7 @@
         "required": false,
         "specification": "not required: no secret or biometric material"
       },
-      "justification": "Safety alerts: what was observed (no answer and no movement, a reading outside the carer-set range, help requested, watch off the wrist, low battery, no sync), the tier reached and the outcome. Workspace-scoped with the person (099). Since 102 it also holds the watch's one-off location at the moment the SOS started and whether that was at home; the location lives and dies with the alert.",
+      "justification": "Safety alerts: what was observed (no answer and no movement, a reading outside the carer-set range, help requested, watch off the wrist, low battery, no sync), the tier reached and the outcome. Workspace-scoped with the person (099). Since 102 it also holds the watch's one-off location at the moment the SOS started and whether that was at home; the location lives and dies with the alert. Since 136 (D-164) it also names who closed the alert (resolved_by_user_id, SET NULL on account deletion, and the name as written at the time), for the incident report.",
       "migration": {
         "done_by": "099_care_foundation.sql",
         "requires_migration": false,

@@ -1806,6 +1806,51 @@ async def person_access_notes(person_id: uuid.UUID, p: Principal = Depends(requi
     return out
 
 
+@router.get("/alerts/{alert_id}/incident-report", dependencies=[Depends(_RESOURCE_GUARDS["alert_id"])])
+async def alert_incident_report(alert_id: uuid.UUID, p: Principal = Depends(require_workspace_principal),
+                                format: str = Query("json", pattern="^(json|html)$")):
+    """One chronological account of the alert from its records (care/incident.py, D-164): what happened,
+    who was told, what they reported, who answered, who closed it. `format=html` is the printable page.
+    Read-only; every export is on the access log."""
+    from fastapi.responses import HTMLResponse
+
+    from . import incident
+    ensure_can_read(p)
+    report = await repo.incident_report(p, alert_id, fmt=format)
+    if report is None:
+        raise _not_found("Alert not found.")
+    if format == "html":
+        return HTMLResponse(incident.render_html([report]),
+                            headers={"Content-Disposition": f'inline; filename="incident-report-{alert_id}.html"',
+                                     "Cache-Control": "no-store"})
+    return report
+
+
+@router.get("/people/{person_id}/incident-reports", dependencies=[Depends(person_guard)])
+async def person_incident_reports(person_id: uuid.UUID, p: Principal = Depends(require_workspace_principal),
+                                  start: dt.date = Query(..., alias="from"), end: dt.date = Query(..., alias="to"),
+                                  format: str = Query("json", pattern="^(json|html)$")):
+    """The incident reports of every closed alert of the person opened from `from` to `to` inclusive (dates in
+    the person's time zone are taken as UTC calendar days here, so a care home's "last month" is one request).
+    Read-only; one access-log row for the export."""
+    from fastapi.responses import HTMLResponse
+
+    from . import incident
+    ensure_can_read(p)
+    if end < start or (end - start).days > 366:
+        raise HTTPException(status_code=422, detail="The period must run forwards and cover at most a year.")
+    start_at = dt.datetime.combine(start, dt.time.min, tzinfo=dt.timezone.utc)
+    end_at = dt.datetime.combine(end + dt.timedelta(days=1), dt.time.min, tzinfo=dt.timezone.utc)
+    reports = await repo.incident_reports_for_period(p, person_id, start_at, end_at, fmt=format)
+    if reports is None:
+        raise _not_found("Person not found.")
+    if format == "html":
+        return HTMLResponse(incident.render_html(reports, period=(start, end)),
+                            headers={"Content-Disposition": f'inline; filename="incident-reports-{start}-{end}.html"',
+                                     "Cache-Control": "no-store"})
+    return {"from": start.isoformat(), "to": end.isoformat(), "count": len(reports), "reports": reports}
+
+
 @router.get("/alerts/{alert_id}/access-notes", dependencies=[Depends(_RESOURCE_GUARDS["alert_id"])])
 async def alert_access_notes(alert_id: uuid.UUID, p: Principal = Depends(require_workspace_principal)):
     """Key safe, door, pets: for tier 1 and 2 recipients while the alert is open.

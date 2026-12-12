@@ -40,6 +40,8 @@ export interface Alert {
   follow_up_due_at?: string | null; follow_up_asked_at?: string | null; re_escalations?: number; outcome?: AlertOutcome | '';
   /** How it ended, in words: written by whoever closed it, or by the server ("The person answered the fall check: OK."). */
   resolution?: string | null;
+  /** Who closed it, by name as the circle knows them, kept as written at the time (D-164). */
+  resolved_by?: string;
 }
 export interface Attempt { id: string; tier: number; channel: string; outcome: string; detail: string; attempted_at: string; delivery?: string; delivered_at?: string | null }
 export interface Acknowledgement { id: string; kind: string; note: string; acknowledged_at: string }
