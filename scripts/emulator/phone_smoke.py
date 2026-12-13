@@ -627,8 +627,11 @@ class PhoneSmoke:
         voice = self.install_voice() if (a.tts_apk or a.recogniser_apk) else None
         if self.sign_in_app(self.wearer, "wearer"):
             t0 = time.time()
-            nodes = self.wait_for(lambda n: find_id(n, "home-talk") is not None, a.ui_timeout)
-            self.tap_id("home-talk", nodes)
+            self.wait_for(lambda n: find_id(n, "home-talk") is not None, a.ui_timeout)
+            # Scrolled to before it is tapped: with a reminder waiting the button sits below the fold
+            # (run 48980119654, API 34: the tap on its last few pixels opened nothing).
+            self.scroll_to_id("home-talk")
+            self.tap_id("home-talk")
             nodes = self.wait_for(lambda n: find_id(n, "talk-input") is not None, a.ui_timeout)
             self.type_into("talk-input", "Hello IRA, I had my breakfast")
             # C-12.a: the demo server sends this reply one line every PACE_GAP_S seconds, as a slow

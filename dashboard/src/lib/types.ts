@@ -40,6 +40,8 @@ export interface Alert {
   follow_up_due_at?: string | null; follow_up_asked_at?: string | null; re_escalations?: number; outcome?: AlertOutcome | '';
   /** How it ended, in words: written by whoever closed it, or by the server ("The person answered the fall check: OK."). */
   resolution?: string | null;
+  /** Who closed it, by name as the circle knows them, kept as written at the time (D-164). */
+  resolved_by?: string;
 }
 export interface Attempt { id: string; tier: number; channel: string; outcome: string; detail: string; attempted_at: string; delivery?: string; delivered_at?: string | null }
 export interface Acknowledgement { id: string; kind: string; note: string; acknowledged_at: string }
@@ -108,7 +110,12 @@ export interface AccessSummary {
   watch_paired: boolean;
 }
 export interface ConsentList { consents: Consent[]; effective: Record<string, boolean>; retention_months: number }
-export interface Transcript { id: string; checkin_id: string | null; speaker: 'person' | 'companion'; text: string; created_at: string }
+export interface Transcript {
+  id: string; checkin_id: string | null; speaker: 'person' | 'companion'; text: string; created_at: string;
+  /** Why IRA answered as it did (133, D-160): on IRA's rows only, each null when there is nothing to say. */
+  source?: string | null; guard_reason?: string | null; judge?: string | null; refused_promise?: 'help' | 'secrecy' | null;
+  unclear?: string | null; needs_review?: boolean;
+}
 export interface SafetySettings {
   quiet_start: string; quiet_end: string; checkin_min_minutes: number; checkin_max_minutes: number;
   repeat_after_s: number; sensor_check_after_s: number; heart_rate_min: number | null; heart_rate_max: number | null;

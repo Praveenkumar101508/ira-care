@@ -1,3 +1,4 @@
+import { when } from '@/lib/deviceAdmin';
 /** The operator console (docs/design/ADMIN_CONSOLE.md, D-137): the shapes the server answers with
  *  and the words the screens use, with no browser in them so they can be tested on their own.
  *
@@ -24,7 +25,12 @@ export interface FleetWatch {
   paired_at: string | null; last_seen_at: string | null; last_sync_at: string | null; battery_percent: number | null; on_wrist: boolean | null;
   background_sensor_permission: boolean | null; not_synced: boolean; pairing_expired: boolean;
 }
-export interface Fleet { watches: FleetWatch[]; summary: { watches: number; paired: number; pending: number; revoked: number; not_synced: number; pairing_expired: number; low_battery: number }; checked_at: string }
+/** The release-health view (care/release_health.py, D-165): the paired watches by platform and app
+ *  version, when each version was first seen, how many of its watches are silent and how many went
+ *  silent soon after first reporting it. `new_version_silent_watches` is the signal to halt a rollout. */
+export interface ReleaseVersion { platform: string; app_version: string; watches: number; first_seen: string | null; silent: number; silent_after_update: number }
+export interface ReleaseHealth { versions: ReleaseVersion[]; new_version_silent_watches: boolean; silent_threshold?: number; silent_window_s?: number; error?: string; checked_at: string }
+export interface Fleet { watches: FleetWatch[]; summary: { watches: number; paired: number; pending: number; revoked: number; not_synced: number; pairing_expired: number; low_battery: number }; release_health?: ReleaseHealth; checked_at: string }
 
 export interface Health {
   checked_at: string;
@@ -36,10 +42,15 @@ export interface Health {
   delivery: { queued_overdue: number; failed_recent: number; delivery_problem: boolean };
   providers: { messages: string; monitoring_centre: string };
   error_rates: { measured: boolean; why: string };
+  /** The conversation model as the API process has seen it (D-162): off, no calls yet, answering, failing or down. */
+  model: { name: string; state: string; down: boolean; consecutive_failures: number; last_ok_at: string | null; failing_since: string | null; down_after_minutes: number; down_after_calls: number };
+  /** Each organisation's month of model calls: what a price has to cover (R46). */
+  model_usage: { month: string; by_organisation: ModelUsage[] };
   care_teams_read: number; organisations: number;
 }
+export interface ModelUsage { organisation: string; tenant_id: string; calls: number; failed: number; seconds: number; chars_in: number; chars_out: number; people: number }
 export interface Release { id: string; version: string; rollback_index: number; rollout_percent: number; withdrawn: boolean; notes: string; published_at: string; payload_size: number }
-export interface Updates { checked_at: string; versions_in_use: { platform: string; app_version: string; watches: number }[]; os_releases: Release[] }
+export interface Updates { checked_at: string; versions_in_use: { platform: string; app_version: string; watches: number }[]; release_health?: ReleaseHealth; os_releases: Release[] }
 export interface Lookup { matches: Organisation[]; count: number; checked_at: string }
 export interface AuditEntry { id: string; operator_user_id: string; operator_email: string; page: string; action: string; reason: string; with_query: boolean; organisations: number; detail: Record<string, unknown>; at: string }
 
@@ -108,7 +119,7 @@ export function planLine(plan: Plan | null): string {
 
 export function healthTone(h: Health): 'ok' | 'urgent' | 'sos' {
   if (!h.database.ok || h.monitoring_paused) return 'sos';
-  if (!h.redis.ok || h.delivery.delivery_problem || Object.values(h.alerts.open_sos_by_age).some((n) => n > 0)) return 'urgent';
+  if (!h.redis.ok || h.delivery.delivery_problem || Object.values(h.alerts.open_sos_by_age).some((n) => n > 0) || h.model?.down) return 'urgent';
   return 'ok';
 }
 
@@ -118,7 +129,20 @@ export function healthLine(h: Health): string {
   if (h.monitoring_paused) return 'Monitoring paused: the care jobs have not run recently.';
   if (!h.redis.ok) return 'The message store is not answering.';
   if (h.delivery.delivery_problem) return 'Some alert messages are queued or failed.';
+  if (h.model?.down) return 'The conversation model is down: questions and replies are coming from the set wording.';
   return 'Help alerts are open; see the ages below.';
+}
+
+/** The model's state in plain words (D-162). Templates are a chosen mode, not a failure. */
+export function modelWords(m: Health['model']): string {
+  switch (m.state) {
+    case 'off': return 'Off by choice: set questions and replies only.';
+    case 'no calls yet': return `${m.name}: no calls yet since this process started.`;
+    case 'answering': return `${m.name}: answering.`;
+    case 'failing': return `${m.name}: the last ${m.consecutive_failures} ${m.consecutive_failures === 1 ? 'call' : 'calls'} failed; set wording is being used meanwhile.`;
+    case 'down': return `${m.name}: down. ${m.consecutive_failures} calls in a row have failed since ${m.failing_since ? when(m.failing_since) : 'the first call'}; the on-call contact has been paged. People still get set questions and replies.`;
+    default: return `${m.name}: ${m.state}.`;
+  }
 }
 
 export function rolloutWords(r: Release): string {
@@ -145,4 +169,16 @@ export function lookupProblems(query: string, reason: string): string[] {
 export function auditLine(e: AuditEntry): string {
   const what = e.action === 'lookup' ? `looked up ${e.organisations === 1 ? 'one organisation' : `${e.organisations} organisations`}` : `looked at ${words(PAGE_WORDS, e.page)}`;
   return e.reason ? `${what}: ${e.reason}` : what;
+}
+
+/** The release-health line: the words the Updates page shows above the table. */
+export function releaseHealthWords(r: ReleaseHealth | undefined): { tone: 'ok' | 'urgent' | 'grey'; line: string } {
+  if (!r) return { tone: 'grey', line: 'Release health is not available.' };
+  if (r.error) return { tone: 'grey', line: 'Release health could not be read this time.' };
+  const bad = r.versions.filter((v) => v.silent_after_update > (r.silent_threshold ?? 2));
+  if (r.new_version_silent_watches && bad.length) {
+    const hours = Math.round((r.silent_window_s ?? 7200) / 360) / 10;
+    return { tone: 'urgent', line: `Stop the rollout: ${bad.map((v) => `${v.silent_after_update} ${v.platform} watches went quiet within ${hours} hours of reporting ${v.app_version || 'an unknown version'}`).join('; ')}.` };
+  }
+  return { tone: 'ok', line: `No new version has gone quiet (more than ${r.silent_threshold ?? 2} watches silent soon after an update would say so).` };
 }
