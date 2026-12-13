@@ -733,13 +733,24 @@ async def resolve_alert(principal: Principal, alert_id: uuid.UUID, resolution: s
     """Close the alert with its outcome. Idempotent: a second close at the same
     moment finds it closed and returns it unchanged (the first outcome stands)."""
     async with workspace_connection(principal) as conn:
-        exists = await conn.fetchval("SELECT 1 FROM care_alerts WHERE id = $1", alert_id)
-        if not exists:
+        person_id = await conn.fetchval("SELECT person_id FROM care_alerts WHERE id = $1", alert_id)
+        if person_id is None:
             return None
+        # Who closed it, by name, for the incident report (R41): the circle member this account is,
+        # else the account's own name, else its role.
+        by = await conn.fetchval(
+            "SELECT display_name FROM care_circle_members WHERE person_id = $1 AND user_id = $2 AND active "
+            "ORDER BY tier, priority LIMIT 1", person_id, principal.user_id)
+        if not by:
+            by = await conn.fetchval("SELECT display_name FROM users WHERE id = $1", principal.user_id)
+        if not by:
+            by = {"workspace_admin": "a care manager", "member": "a carer or family member", "viewer": "a viewer"}.get(
+                principal.workspace_role or "", "the care organisation")
         await conn.execute(
             "UPDATE care_alerts SET status = 'resolved', resolved_at = NOW(), resolution = $2, outcome = $3, "
+            "resolved_by_user_id = $4, resolved_by = $5, "
             "next_action_at = NULL, follow_up_due_at = NULL WHERE id = $1 AND status <> 'resolved'",
-            alert_id, resolution, outcome)
+            alert_id, resolution, outcome, principal.user_id, str(by)[:120])
     return await get_alert(principal, alert_id)
 
 
@@ -1016,10 +1027,13 @@ async def person_status(conn, person_id: uuid.UUID) -> Optional[dict[str, Any]]:
     last_checkin = await conn.fetchrow(
         "SELECT id, scheduled_at, status, question_kind, answered_at, answer_summary "
         "FROM care_checkins WHERE person_id = $1 ORDER BY scheduled_at DESC LIMIT 1", person_id)
+    from . import usage
     return {
         "person": _person(person),
         "devices": _ds(devices),
         "latest_readings": await latest_vitals(conn, person_id),
         "open_alerts": _ds(open_alerts),
         "last_checkin": _d(last_checkin),
+        # How often the model was asked for this person this month: a count, never the words (R46).
+        "model_use": await usage.person_month(conn, person_id),
     }

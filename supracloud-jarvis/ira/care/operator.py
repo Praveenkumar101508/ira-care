@@ -30,7 +30,7 @@ from typing import Any, Optional
 from core.identity.db_context import MissingWorkspaceContext, tenant_connection, workspace_connection
 from core.identity.principal import Principal
 
-from . import deviceadmin, ops, providers
+from . import deviceadmin, ops, providers, usage
 
 logger = logging.getLogger("ira.care.operator")
 
@@ -300,6 +300,8 @@ async def health(principal: Principal, now: Optional[dt.datetime] = None) -> dic
     delivery = {"queued_overdue": 0, "failed_recent": 0}
     open_alerts = 0
     teams_read = 0
+    # Model use this month, per care team (R46): calls, failures, characters and seconds; never a person.
+    model_use = {"month": usage.month_bounds(now)[2], "teams": [], "totals": usage.empty_totals()}
     for org in orgs:
         tenant_id = uuid.UUID(org["tenant_id"])
         try:
@@ -313,6 +315,7 @@ async def health(principal: Principal, now: Optional[dt.datetime] = None) -> dic
                     ages = await conn.fetch("SELECT opened_at FROM care_alerts WHERE severity = 'sos' AND status IN ('open', 'escalating')")
                     open_alerts += int(await conn.fetchval("SELECT count(*) FROM care_alerts WHERE status IN ('open', 'escalating')") or 0)
                     d = await ops.delivery_health(conn, now)
+                    use = await usage.workspace_month(conn, now)
             except MissingWorkspaceContext:
                 continue
             teams_read += 1
@@ -320,6 +323,10 @@ async def health(principal: Principal, now: Optional[dt.datetime] = None) -> dic
                 sos_by_age[sos_age_bucket((now - a["opened_at"]).total_seconds())] += 1
             delivery["queued_overdue"] += d["queued_overdue"]
             delivery["failed_recent"] += d["failed_recent"]
+            model_use["teams"].append({"organisation": org["name"], "tenant_id": org["tenant_id"],
+                                       "care_team": team["name"], "workspace_id": team["workspace_id"],
+                                       **{k: v for k, v in use.items() if k != "month"}})
+            usage.add_totals(model_use["totals"], use)
     delivery["delivery_problem"] = bool(delivery["queued_overdue"] or delivery["failed_recent"])
     return {
         "checked_at": now.isoformat(),
@@ -330,6 +337,7 @@ async def health(principal: Principal, now: Optional[dt.datetime] = None) -> dic
         "delivery": delivery,
         "providers": {"messages": provider_words(providers.provider_from_env()),
                       "monitoring_centre": provider_words(providers.monitoring_centre_from_env())},
+        "model_use": model_use,
         # There is no request counter in the service yet (api/middleware/request_context.py logs each
         # request; nothing adds them up). Said plainly rather than guessed.
         "error_rates": {"measured": False, "why": "The service logs every request but does not add them up yet."},

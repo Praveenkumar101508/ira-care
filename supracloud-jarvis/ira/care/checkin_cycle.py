@@ -392,13 +392,17 @@ def _public_checkin(row: dict) -> dict:
 async def _compose(conn, person: dict, choice: rules.QuestionChoice, template: str, now) -> tuple[str, str]:
     """The model composes the question from the person's context (D-033); the
     template is what is asked when the model fails, is slow, or fails the guard."""
-    try:
-        from . import conversation, talk
-        ctx = await talk.build_context(conn, person, now)
-        return await conversation.compose_checkin(ctx, choice.kind, template, subject=choice.subject)
-    except Exception as exc:  # noqa: BLE001 - the template is always there
-        logger.info("care check-ins: composing with the model failed (%s); template used", type(exc).__name__)
-        return template, "template"
+    from . import usage
+    with usage.metering(person["id"]) as meter:
+        try:
+            from . import conversation, talk
+            ctx = await talk.build_context(conn, person, now)
+            return await conversation.compose_checkin(ctx, choice.kind, template, subject=choice.subject)
+        except Exception as exc:  # noqa: BLE001 - the template is always there
+            logger.info("care check-ins: composing with the model failed (%s); template used", type(exc).__name__)
+            return template, "template"
+        finally:
+            await usage.flush(conn, meter)   # the calls made, success or failure, on the record (R46)
 
 
 async def mark_repeated(principal: Principal, device: dict, checkin_id: uuid.UUID,
@@ -446,11 +450,15 @@ async def record_answer(principal: Principal, device: dict, checkin_id: uuid.UUI
                 med = _medication_asked_about(meds, row["question_text"])
             subject = med["name"] if med else None
             others = tuple(m["name"] for m in meds)
-        from . import conversation
-        merged = await conversation.read_answer(row["question_kind"], row["question_text"] or "", text, subject=subject,
-                                                language=(await conn.fetchval(
-                                                    "SELECT language FROM care_people WHERE id = $1", person_id)) or "en-GB",
-                                                other_medications=others)
+        from . import conversation, usage
+        with usage.metering(person_id) as meter:
+            try:
+                merged = await conversation.read_answer(row["question_kind"], row["question_text"] or "", text, subject=subject,
+                                                        language=(await conn.fetchval(
+                                                            "SELECT language FROM care_people WHERE id = $1", person_id)) or "en-GB",
+                                                        other_medications=others)
+            finally:
+                await usage.flush(conn, meter)
         reading = merged.reading
         safety_outcome = None
         if row["question_kind"] == "safety":

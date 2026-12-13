@@ -112,6 +112,8 @@ class Judge:
         t0 = time.monotonic()
         if model is None or not hasattr(model, "complete_json"):
             return self._done("unavailable", None, t0)
+        from . import usage
+        model = usage.metered(model, "judge")   # counted as the judge's call, never as the reply's (R46)
         if self.waiting >= self.max_waiting:
             return self._done("shed", None, t0)
         self.waiting += 1

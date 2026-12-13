@@ -5,8 +5,9 @@ number of months; without one the default is 12 (care/consent.py). The purge
 removes, per person, everything older than that:
 
     readings, activity estimates, check-ins, transcripts, medication events,
-    reports, and alerts that are resolved or cancelled (with their attempts and
-    acknowledgements, by cascade).
+    reports, model-usage counts, and alerts that are resolved or cancelled (with
+    their attempts and acknowledgements, by cascade). Model-usage rows made for
+    no particular person go after the default period (`purge_unattributed`).
 
 It never removes an alert that is still open, acknowledged or escalating, and
 never touches the access log: that is audit evidence with its own retention,
@@ -41,6 +42,7 @@ PURGED: tuple[tuple[str, str], ...] = (
     ("care_checkins", "scheduled_at"),
     ("care_reports", "generated_at"),
     ("care_conversation_memory", "updated_at"),
+    ("care_model_usage", "recorded_at"),
 )
 
 
@@ -97,6 +99,17 @@ async def purge_person(conn, principal: Principal, person: dict, now: dt.datetim
     return outcome
 
 
+async def purge_unattributed(conn, now: dt.datetime, outcome: Optional[RetentionOutcome] = None) -> int:
+    """Model-usage rows that name no person (a call made for the care team as a whole) go after
+    the default retention period; a person's own rows go with the person's period above."""
+    cutoff = cutoff_for([], now)
+    tag = await conn.execute("DELETE FROM care_model_usage WHERE person_id IS NULL AND recorded_at < $1", cutoff)
+    n = _count(tag)
+    if outcome is not None and n:
+        outcome.add("care_model_usage", n)
+    return n
+
+
 async def run_workspace(principal: Principal, now: Optional[dt.datetime] = None) -> RetentionOutcome:
     from core.identity.db_context import workspace_connection
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -109,6 +122,11 @@ async def run_workspace(principal: Principal, now: Optional[dt.datetime] = None)
             except Exception:  # noqa: BLE001
                 logger.exception("care retention: purge failed for a person")
                 outcome.errors += 1
+        try:
+            await purge_unattributed(conn, now, outcome)
+        except Exception:  # noqa: BLE001
+            logger.exception("care retention: purge of unattributed model usage failed")
+            outcome.errors += 1
     return outcome
 
 

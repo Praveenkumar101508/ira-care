@@ -157,7 +157,11 @@ async def exchange(principal: Principal, person_id: uuid.UUID, text: str, *, sou
     # Sentences are handed to the client as they are spoken: the acknowledgement
     # at once, then each of the model's sentences as it completes (round 4).
     queue: asyncio.Queue = asyncio.Queue()
-    task = asyncio.ensure_future(conv.talk(text, ctx, recent=recent, on_sentence=queue.put_nowait))
+    # The meter is installed before the task is made, so the task (and the judge's task inside it)
+    # inherits it; the calls are written with the transcript below (care/usage.py, R46).
+    from . import usage
+    with usage.metering(person_id) as meter:
+        task = asyncio.ensure_future(conv.talk(text, ctx, recent=recent, on_sentence=queue.put_nowait))
     task.add_done_callback(lambda _t: queue.put_nowait(None))
     while True:
         item = await queue.get()
@@ -167,6 +171,7 @@ async def exchange(principal: Principal, person_id: uuid.UUID, text: str, *, sou
     turn = await task
     action = dict(turn.action) if turn.action else None
     async with workspace_connection(principal) as conn:
+        await usage.flush(conn, meter)
         await conn.execute(
             "INSERT INTO care_transcripts (person_id, checkin_id, speaker, text) VALUES ($1, NULL, 'companion', $2)",
             person_id, " ".join(turn.spoken)[:8000])
