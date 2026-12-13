@@ -175,6 +175,44 @@ def test_an_empty_screen_reading_is_tried_again_and_never_stale(monkeypatch, tmp
     assert s.dump() == []
 
 
+
+def test_a_launch_that_aborts_right_after_install_is_tried_again(monkeypatch, tmp_path):
+    """Run 49125148095: monkey aborted a moment after `adb install` ("Events injected: 0"), and the
+    launch step failed although the app then opened. The launch now waits for the launcher activity
+    to resolve and tries again; it still fails when every try aborts."""
+    import argparse
+    import importlib.util
+    import sys
+    sys.path.insert(0, str(ROOT / "scripts" / "emulator"))
+    spec = importlib.util.spec_from_file_location("phone_smoke_launch", ROOT / "scripts" / "emulator" / "phone_smoke.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    monkeypatch.setattr(mod.time, "sleep", lambda *_: None)
+    s = mod.PhoneSmoke(argparse.Namespace(out=str(tmp_path)))
+    aborted = "bash arg: 1\n** Monkey aborted due to error.\nEvents injected: 0\n"
+    started = "bash arg: 1\nEvents injected: 1\n## Network stats: elapsed time=40ms\n"
+    monkeys, calls = iter([aborted, started]), []
+
+    def fake_adb(*args, **kw):
+        calls.append(args)
+        if "monkey" in args:
+            return next(monkeys)
+        if "resolve-activity" in args:
+            return "care.ira.family/.MainActivity\n"
+        return ""
+
+    s.adb = fake_adb
+    ok, out = s.launch()
+    assert ok and "Events injected: 1" in out
+    assert sum(1 for c in calls if "monkey" in c) == 2
+    assert any("resolve-activity" in c for c in calls), "it waits for the launcher activity first"
+    # negative control: a launch that aborts every time is still a failure
+    monkeys = iter([aborted] * mod.PhoneSmoke.LAUNCH_TRIES)
+    ok, out = s.launch()
+    assert not ok and "aborted" in out
+    assert mod.monkey_launched(started) and not mod.monkey_launched(aborted) and not mod.monkey_launched("")
+
+
 # --------------------------------------------------------------------------- C-12.a, the paced reply
 
 def _phone():
