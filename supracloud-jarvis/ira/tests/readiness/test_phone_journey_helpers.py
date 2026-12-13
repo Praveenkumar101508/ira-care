@@ -510,3 +510,69 @@ def test_my_health_scrolls_to_back_and_confirms_the_home_screen_after_reading():
     assert "self.go_home()" in tail and tail.index("self.go_home()") > tail.index('self.tap_id("health-back")')
     go_home = src[src.index("    def go_home(self)"):src.index("    def person_tab_presses")]
     assert 'find_id(nodes, "health-back")' in go_home
+
+
+def _smoke(monkeypatch, tmp_path, screens: list[str]):
+    """A PhoneSmoke whose screen readings come from `screens` in turn (the last one repeats), with
+    every adb call recorded and no real sleeping."""
+    import argparse
+    import importlib.util
+    import sys
+    sys.path.insert(0, str(ROOT / "scripts" / "emulator"))
+    spec = importlib.util.spec_from_file_location("phone_smoke_anr", ROOT / "scripts" / "emulator" / "phone_smoke.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    monkeypatch.setattr(mod.time, "sleep", lambda *_: None)
+    s = mod.PhoneSmoke(argparse.Namespace(out=str(tmp_path), ui_timeout=5))
+    calls: list[tuple] = []
+    left = list(screens)
+
+    def fake_adb(*args, **kw):
+        calls.append(args)
+        if args[:2] == ("exec-out", "cat"):
+            return left.pop(0) if len(left) > 1 else left[0]
+        return ""
+
+    s.adb = fake_adb
+    return mod, s, calls
+
+
+ANR = ('<hierarchy><node text="Messages isn\'t responding" package="android" bounds="[0,0][100,10]"/>'
+       '<node text="Close app" package="android" bounds="[0,20][50,30]"/>'
+       '<node text="Wait" package="android" bounds="[60,20][100,30]"/></hierarchy>')
+HOME = '<hierarchy><node resource-id="tab-home" text="Home" package="care.ira.family" bounds="[0,0][10,10]"/></hierarchy>'
+
+
+def test_another_apps_not_responding_dialog_is_answered_during_any_wait(monkeypatch, tmp_path):
+    """Run 49041261124 (Android 15): the stock Messages app hung right after sign-in and its
+    dialog covered the home screen, so family_signed_in failed although the app was fine. The
+    sign-in screen already answered such a dialog; now every wait does: Wait the first time, the
+    app brought back, and the recovery noted."""
+    mod, s, calls = _smoke(monkeypatch, tmp_path, [ANR, HOME])
+    nodes = s.wait_for(lambda n: mod.find_id(n, "tab-home") is not None, 5)
+    assert mod.find_id(nodes, "tab-home") is not None
+    taps = [c for c in calls if c[:3] == ("shell", "input", "tap")]
+    assert taps == [("shell", "input", "tap", "80", "25")], "the Wait button, and only that"
+    assert any(c[:3] == ("shell", "monkey", "-p") for c in calls), "the app is brought to the front"
+    assert s.recoveries == 1
+
+
+def test_our_own_dialog_and_an_ordinary_wait_are_left_alone(monkeypatch, tmp_path):
+    ours = ANR.replace("Messages", "IRA CARE")
+    mod, s, calls = _smoke(monkeypatch, tmp_path, [ours])
+    s.wait_for(lambda n: mod.find_id(n, "tab-home") is not None, 0.01)
+    assert not [c for c in calls if c[:3] == ("shell", "input", "tap")]
+    assert s.recoveries == 0
+    mod, s, calls = _smoke(monkeypatch, tmp_path, [HOME])
+    s.wait_for(lambda n: mod.find_id(n, "tab-home") is not None, 5)
+    assert not [c for c in calls if c[:3] == ("shell", "input", "tap")] and s.recoveries == 0
+
+
+def test_recoveries_are_counted_across_the_whole_run(monkeypatch, tmp_path):
+    """Three answers in all, Wait once and then Close app, wherever the dialog turns up; past that
+    the wait just runs out, so a hung emulator cannot keep the journey tapping for ever."""
+    mod, s, calls = _smoke(monkeypatch, tmp_path, [ANR, ANR, ANR, ANR, ANR])
+    s.wait_for(lambda n: mod.find_id(n, "tab-home") is not None, 0.5)
+    answered = [c for c in calls if c[:3] == ("shell", "input", "tap")]
+    assert len(answered) == mod.MAX_RECOVERIES == s.recoveries
+    assert [c[3:] for c in answered] == [("80", "25"), ("25", "25"), ("25", "25")], "Wait, then Close app"
