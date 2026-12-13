@@ -147,17 +147,23 @@ LICENCE_FILE = re.compile(r"(^|/)(licen[cs]e|copying|notice|copyright)([._-][^/]
 _DISCLAIMER = re.compile(r"\b(liable|warrant|holders? (and|or|be)\b|owner or contributors|"
                          r"notice and this permission|notices?,? (this|and)\b)", re.I)
 _YEAR = re.compile(r"\b(19|20)\d\d\b")
+#: A font's licence file may give one statement per font file on a single line
+#: ("Copyright ... Figtree-Italic[wght].ttf: Copyright ..."): each is read on its own.
+_FONT_FILE_SPLIT = re.compile(r"\s+\S+\.(?:ttf|otf|woff2?):\s+", re.I)
 
 
 def copyright_lines(text: str, limit: int = 6) -> list[str]:
     """Copyright statements in a licence file. Licence prose that merely starts with the word
     ("copyright license to reproduce", "(c) You must retain") is skipped."""
     out: list[str] = []
-    for line in text.splitlines()[:400]:
+    for line in (piece for raw in text.splitlines()[:400] for piece in _FONT_FILE_SPLIT.split(raw)):
         if not _COPYRIGHT.match(line):
             continue
         clean = " ".join(line.replace("\t", " ").split()).strip(" *#/;")
         after = re.sub(r"^(copyright|\(c\)|©)\s*", "", clean, flags=re.I)
+        # The Open Font License's own prose ("Copyright Holder(s) and the Author(s)...").
+        if after.lower().startswith("holder"):
+            continue
         if after[:1].islower() or (not clean.lower().startswith("copyright")
                                    and not _YEAR.search(clean)):
             continue
@@ -1477,7 +1483,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{eco}: {len(data[eco])} packages, {have} with a copyright or author line")
         if not problems:
             COPYRIGHTS.parent.mkdir(parents=True, exist_ok=True)
-            COPYRIGHTS.write_text(dumps(data), encoding="utf-8")
+            # Names keep their own letters (Nicolò, Bizău), as the committed file has them.
+            COPYRIGHTS.write_text(json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+                                  encoding="utf-8")
     elif a.cmd == "licence-texts":
         need = {t for art in ARTEFACTS for t in needed_licence_texts(artefact_components(art))}
         missing = fetch_licence_texts(need)

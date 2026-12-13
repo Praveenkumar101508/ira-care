@@ -130,6 +130,11 @@ libgomp) are GPL-3.0-or-later with the GCC Runtime Library Exception 3.1, which 
 any program can ship with them: `GPL-3.0-or-later WITH GCC-exception-3.1` is allowed. Other
 `WITH` clauses (Classpath, say) are not, and a GPL-2.0 id with the GCC exception is not either.
 
+Fonts shipped inside an artefact may be under the SIL Open Font License 1.1 (OFL-1.1): the dashboard
+bundles Figtree, the website's typeface, this way. The OFL allows a font to be bundled with any
+software, sold or not; it forbids only selling the font on its own and giving a modified font a
+reserved name. Its notice and licence text travel in the dashboard's third-party notices.
+
 SPDX expressions are evaluated: `A OR B` is allowed when either option is allowed, and we take
 that option. For example, node-forge is `BSD-3-Clause OR GPL-2.0`, so we use it under BSD.
 `A AND B` is allowed only when both are.

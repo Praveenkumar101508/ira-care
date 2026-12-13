@@ -22,6 +22,7 @@ import care.ira.watch.queue.WearerWindow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import care.ira.watch.checkin.CheckinController
+import care.ira.watch.checkin.CheckinDue
 import care.ira.watch.checkin.FallCountdown
 import care.ira.watch.checkin.HelpConfirm
 import care.ira.watch.checkin.PendingHelp
@@ -339,7 +340,12 @@ class CareForegroundService : LifecycleService() {
                 when (val due = deps.api.dueCheckin()) {
                     is ApiOutcome.Ok -> {
                         deps.status.value = deps.status.value.copy(online = true)
-                        due.value?.let { perform(controller.ask(it.id, it.questionText, it.safety, ReminderButtons.reminderKindOf(it), it.questionKind)) }
+                        // An answer still on its way (outbox) leaves the server offering the same check-in:
+                        // the person has answered it, so it is not put back on the face (CheckinDue). If the
+                        // outbox cannot be read, the question is asked as before: never dropped for that.
+                        val settled = runCatching { deps.outbox.pending().map { p -> p.path } }.getOrDefault(emptyList())
+                        due.value?.takeUnless { CheckinDue.settledOnWatch(settled, it.id) }
+                            ?.let { perform(controller.ask(it.id, it.questionText, it.safety, ReminderButtons.reminderKindOf(it), it.questionKind)) }
                     }
                     is ApiOutcome.Unauthorised -> deps.onUnauthorised()
                     is ApiOutcome.Offline -> deps.status.value = deps.status.value.copy(online = false)

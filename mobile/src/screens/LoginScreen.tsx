@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
+import { Text } from '../appearance/Text';
 import { ApiError, CareClient } from '../api/client';
 import type { Workspace } from '../api/types';
 import { BigButton, Card, Muted, Screen , useColors, type Palette } from '../ui';

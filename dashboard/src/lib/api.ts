@@ -4,6 +4,7 @@ import type { AlertOutcome,
   TwoStep,
 } from './types';
 import type { ResearchResult, ResearchSample } from './research';
+import type { ExperienceResponse } from './audience';
 import type { AdminMe, Instruction, StepUpResult } from './deviceAdmin';
 import type { AuditEntry, Fleet, Health, Lookup, Organisations, Updates } from './operator';
 
@@ -167,6 +168,8 @@ export class Api {
   profileAccessNotes(id: string) { return this.req<{ allowed: boolean; access_notes: string; home_address: string; emergency_summary: string }>('GET', `/api/v1/care/people/${id}/access-notes`); }
   opsStatus() { return this.req<OpsStatus>('GET', '/api/v1/care/ops/status'); }
   permissions() { return this.req<Permissions>('GET', '/api/v1/care/me/permissions'); }
+  /** Which dashboard this account gets (lib/audience.ts): its care circles and whether it manages. */
+  experience() { return this.req<ExperienceResponse>('GET', '/api/v1/care/me/experience'); }
   /** Research mode (D-086): recorded or simulated signals only; nothing is stored. */
   researchSamples() { return this.req<{ notice: string; samples: ResearchSample[] }>('GET', '/api/v1/care/research/heart/samples'); }
   runResearch(body: { sample: string } | { recording: unknown }) { return this.req<ResearchResult>('POST', '/api/v1/care/research/heart/run', body); }

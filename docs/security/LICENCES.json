@@ -1100,6 +1100,14 @@
     },
     "npm-dashboard": {
       "packages": {
+        "@fontsource-variable/figtree@5.3.1": {
+          "declared": "OFL-1.1",
+          "licence": "OFL-1.1",
+          "name": "@fontsource-variable/figtree",
+          "source": "package.json license",
+          "status": "allowed",
+          "version": "5.3.1"
+        },
         "@img/colour@1.1.0": {
           "declared": "MIT",
           "licence": "MIT",
@@ -2354,6 +2362,14 @@
           "source": "package.json license",
           "status": "allowed",
           "version": "7.29.15"
+        },
+        "@expo-google-fonts/figtree@0.4.1": {
+          "declared": "MIT AND OFL-1.1",
+          "licence": "MIT AND OFL-1.1",
+          "name": "@expo-google-fonts/figtree",
+          "source": "package.json license",
+          "status": "allowed",
+          "version": "0.4.1"
         },
         "@expo/bunyan@4.0.1": {
           "declared": "MIT",

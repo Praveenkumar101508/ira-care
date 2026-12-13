@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Text } from '../appearance/Text';
 import type { Person } from '../api/types';
 import {
   HEALTH_KINDS, KIND_WORDS, SPO2_NOTE, daily, latest, shareNow, sourceWords, trend, valueWords,

@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { canManage, useApi } from '@/components/useApi';
+import { useAudience } from '@/components/useAudience';
+import { singlePerson } from '@/lib/audience';
 import { ApiError } from '@/lib/api';
 import type { Alert, Overview, Person } from '@/lib/types';
 import type { OpsStatus } from '@/lib/types';
@@ -12,6 +14,10 @@ import { severityWords, timezoneWords } from '@/lib/words';
 /** The live overview: who needs attention now, visits due or overdue, alerts awaiting a response, stale watches. Refreshes every 30 seconds. */
 export default function OverviewPage() {
   const { api, session, ready } = useApi();
+  const who = useAudience(session);
+  // Family and the person themself: the home page is the one record they may see, not a list of one.
+  const only = who ? singlePerson(who.audience, who.memberships) : undefined;
+  useEffect(() => { if (only) window.location.replace(`/people/${only}`); }, [only]);
   const [people, setPeople] = useState<Person[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [ov, setOv] = useState<Overview | null>(null);
@@ -31,16 +37,17 @@ export default function OverviewPage() {
 
   useEffect(() => { void load(); const t = setInterval(() => { void load(); }, 30_000); return () => clearInterval(t); }, [load]);
 
-  if (!ready) return null;
+  if (!ready || only) return null;
+  const heading = who?.audience === 'family' ? 'Your family' : who?.audience === 'carer' ? 'Your people' : 'Overview';
   const open = alerts.filter((a) => a.status === 'open' || a.status === 'escalating');
   return (
     <>
-      <h2>Overview</h2>
+      <h2>{heading}</h2>
       <p className="muted">{people.length} people · {open.length} alerts waiting for someone · {alerts.length - open.length} acknowledged{at ? ` · live, updated ${timeAgo(at.toISOString())}` : ''}</p>
       {error ? <p className="error">{error}</p> : null}
       {ov ? (
         <div className="grid" data-testid="overview">
-          <section className="card" aria-labelledby="attention">
+          <section className={`card${ov.attention.length > 0 ? ' card-attention' : ''}`} aria-labelledby="attention" data-testid="attention-card">
             <strong id="attention">Needs attention now</strong>
             {ov.attention.length === 0 ? <p className="muted">Nobody, right now.</p> : (
               <ul>{ov.attention.map((x) => <li key={x.person_id}><Link href={`/people/${x.person_id}`}>{x.person_name}</Link>: {x.reasons.join('; ')}</li>)}</ul>

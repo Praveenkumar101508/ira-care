@@ -1,40 +1,56 @@
-/* IRA CARE design system (docs/design/DESIGN_SYSTEM.md). The same tokens as the phone's theme (mobile/src/appearance/theme.ts). */
-:root { --bg: #FAF8F4; --card: #FFFFFF; --text: #1F2A24; --muted: #5B6B63; --border: #E1DED8; --sos: #B3261E; --urgent: #B35C00; --notice: #2F5D8A; --ok: #2E7D32; --focus: #1A5FB4;
+/* IRA CARE design system (docs/design/DESIGN_SYSTEM.md), in the live website's brand (iracare.pages.dev):
+   care teal, warm coral used sparingly, deep ink text on paper, Figtree. The same tokens as the phone's
+   theme (mobile/src/appearance/theme.ts). Red stays for SOS: an emergency never wears the brand colour. */
+:root { --bg: #F7F5F0; --card: #FFFFFF; --text: #14302F; --muted: #4B5D5B; --border: #E3DFD5; --sos: #B3261E; --urgent: #A84A30; --notice: #0B6564; --ok: #2E7D32; --focus: #A84A30;
+  --teal-dark: #084C4B; --teal-soft: #DCEBE9; --coral: #E8775A; --coral-soft: #FBE8E1; --mint: #8FCFC7; --ink: #14302F;
   /* Text tokens are separate from fill tokens: a colour that makes a good button behind white text
      (fill) is rarely readable as text on a dark card. Every pair is checked by accessibility.test.tsx. */
-  --fill-muted: #5B6B63; --sos-text: #B3261E; --notice-text: #2F5D8A; color-scheme: light dark; }
-@media (prefers-color-scheme: dark) { :root { --bg: #14181B; --card: #1D2327; --text: #EEF1F0; --muted: #A6B3AC; --border: #2C343A; --sos: #D32F2F; --urgent: #B35C00; --notice: #2F5D8A; --ok: #2E7D32; --focus: #8AB6E0;
-  --fill-muted: #4F5B55; --sos-text: #FF8A80; --notice-text: #8AB6E0; } }
+  --fill-muted: #4B5D5B; --sos-text: #B3261E; --notice-text: #0B6564; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg: #14302F; --card: #1C3D3B; --text: #F2F7F6; --muted: #C9DAD8; --border: #2F5552; --sos: #C62828; --urgent: #A84A30; --notice: #0B6564; --ok: #2E7D32; --focus: #E8775A;
+  --teal-soft: #1F4A47; --coral-soft: #3A2A25;
+  --fill-muted: #4F5B55; --sos-text: #FF8A80; --notice-text: #8FCFC7; } }
 * { box-sizing: border-box; }
-body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 16px; line-height: 1.45; }
+body { margin: 0; font-family: 'Figtree Variable', Figtree, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+h2 { font-size: clamp(26px, 3vw, 34px); font-weight: 800; letter-spacing: -0.02em; margin: 8px 0 6px; }
+h3 { font-size: 20px; font-weight: 700; margin: 24px 0 10px; }
 a { color: var(--notice-text); text-decoration: none; }
 /* A link inside text is underlined: colour alone does not tell it apart (WCAG 1.4.1; axe found it on the
    home page's attention list, round 10). Navigation and tab pills keep their own look. */
 p a, li a, td a, dd a { text-decoration: underline; text-underline-offset: 2px; }
-header.top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 10px 16px; background: var(--card); border-bottom: 1px solid var(--border); }
+header.top { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 20px; min-height: 68px; padding: 10px 24px; background: var(--card); border-bottom: 1px solid var(--border); }
 header.top .who { margin-left: auto; font-size: 14px; }
 @media (max-width: 600px) { header.top .who { order: 3; flex-basis: 100%; margin-left: 0; } header.top nav a { margin-right: 10px; } }
-header.top h1 { font-size: 18px; margin: 0; }
-header.top nav a { margin-right: 14px; }
-main { max-width: 1100px; margin: 0 auto; padding: 20px; }
-.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+header.top h1 { font-size: 22px; margin: 0; letter-spacing: -0.01em; color: var(--notice-text); }
+header.top h1 .brand-ira { font-weight: 800; } header.top h1 .brand-care { font-weight: 500; }
+header.top h1 .brand-dot { display: inline-block; width: 8px; height: 8px; margin: 0 6px 3px 2px; border-radius: 50%; background: var(--coral); }
+header.top nav { display: flex; flex-wrap: wrap; gap: 4px; }
+header.top nav a { color: var(--text); font-weight: 500; padding: 8px 14px; border-radius: 999px; }
+header.top nav a:hover { background: var(--teal-soft); }
+header.top nav a[aria-current="page"] { background: var(--teal-soft); color: var(--text); font-weight: 700; }
+main { max-width: 1140px; margin: 0 auto; padding: 28px 24px 40px; }
+.card { display: block; background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 20px 22px; margin-bottom: 14px; color: var(--text); }
+a.card { transition: border-color .15s, box-shadow .15s; } a.card:hover { border-color: var(--notice); box-shadow: 0 6px 20px rgba(20, 48, 47, 0.08); }
+/* Someone needs attention: the website's alert row, coral-soft with a coral edge (iracare.pages.dev, "15:10 fall"). */
+.card.card-attention { background: var(--coral-soft); border-color: var(--coral); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
 .muted { color: var(--muted); }
-.pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; color: #fff; }
+.pill { display: inline-block; padding: 3px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #fff; }
 .pill.sos { background: var(--sos); } .pill.urgent { background: var(--urgent); } .pill.notice { background: var(--notice); } .pill.ok { background: var(--ok); } .pill.grey { background: var(--fill-muted); }
-button { border: 0; border-radius: 10px; padding: 9px 14px; font-size: 14px; cursor: pointer; color: #fff; background: var(--notice); }
+button { border: 0; border-radius: 999px; padding: 9px 20px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; color: #fff; background: var(--notice); }
+button:hover:not(:disabled) { filter: brightness(0.9); }
 button.ok { background: var(--ok); } button.grey { background: var(--fill-muted); } button.sos { background: var(--sos); }
 button:disabled { opacity: 0.5; cursor: default; }
-input, select, textarea { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 14px; background: var(--card); color: var(--text); }
+input, select, textarea { border: 1.5px solid #CBC6BA; border-radius: 12px; padding: 10px 14px; font: inherit; font-size: 16px; background: var(--card); color: var(--text); }
+input:focus, select:focus, textarea:focus { border-color: var(--notice); }
 table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .tabs a { display: inline-block; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); margin-right: 6px; margin-bottom: 8px; background: var(--card); color: var(--muted); }
-.tabs a.on { background: var(--notice); color: #fff; border-color: var(--notice); }
+.tabs a { font-weight: 600; } .tabs a.on { background: var(--notice); color: #fff; border-color: var(--notice); }
 .error { color: var(--sos-text); }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 
 /* Accessibility: a visible focus ring everywhere, large targets, a skip link, and no motion for those who ask. */
-:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-button, .tabs a, input, select, textarea { min-height: 40px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+button, .tabs a, input, select, textarea { min-height: 44px; }
 .skip-link { position: absolute; left: -999px; top: 8px; background: var(--text); color: var(--bg); padding: 8px 12px; border-radius: 8px; z-index: 100; }
 .skip-link:focus { left: 8px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
@@ -44,7 +60,7 @@ button, .tabs a, input, select, textarea { min-height: 40px; }
 
 /* Open-source licences (/licences): the notices file as it is, wrapped, in a box that scrolls. */
 pre.notices { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; max-height: 70vh; overflow: auto; }
-footer.site-footer { max-width: 1100px; margin: 0 auto; padding: 8px 20px 24px; font-size: 14px; }
+footer.site-footer { max-width: 1140px; margin: 0 auto; padding: 8px 24px 28px; font-size: 14px; }
 
 /* Advanced settings a carer rarely needs (the care server's address) stay folded away. */
 details.advanced { margin: 8px 0 14px; } details.advanced summary { cursor: pointer; }

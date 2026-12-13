@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../appearance/Text';
 import { TABS, TAB_WORDS, type Tab } from '../model/experience';
 import { useColors, useTextScale } from '../ui';
 import { useInsets } from './SafeFrame';
