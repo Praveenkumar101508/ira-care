@@ -1172,3 +1172,21 @@ def test_the_walk_can_be_replayed_again_on_the_same_console_and_the_journey_clos
     hours = src[src.index("def journey_activity_hours"):]
     hours = hours[:hours.index("\n    def ", 10)]
     assert hours.count("console.close()") == hours.count("EmulatorConsole.connect("), "activity hours must close each console it opens"
+
+
+def test_a_cancelled_help_is_found_although_it_is_a_notice(smoke):
+    """R10 (D-169): "No, I'm fine" is recorded as a resolved `help_cancelled` notice. `new_alerts` leaves
+    notices out on purpose, so the help_confirm group looked there and never saw it (run 49107033735);
+    `new_records` finds a new record of one kind whatever its severity."""
+    before = {"a1"}
+    alerts = [
+        {"id": "a1", "kind": "help_cancelled", "severity": "notice", "status": "resolved"},   # there before
+        {"id": "a2", "kind": "help_cancelled", "severity": "notice", "status": "resolved", "resolved_by": "Tess, on the watch"},
+        {"id": "a3", "kind": "help_requested", "severity": "urgent", "status": "open"},
+        {"id": "a4", "kind": "battery_low", "severity": "notice", "status": "open"},
+    ]
+    assert smoke.new_alerts(before, alerts) == [alerts[2]], "notices are left out of new_alerts, as before"
+    assert smoke.new_records(before, alerts, "help_cancelled") == [alerts[1]]
+    assert smoke.new_records(before, alerts, "help_requested") == [alerts[2]]
+    assert smoke.new_records(before, alerts, "sos_test_failed") == []
+    assert smoke.new_records(set(), [], "help_cancelled") == []
