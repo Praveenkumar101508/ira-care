@@ -1120,3 +1120,55 @@ def test_quiet_face_still_fails_when_the_face_never_goes_quiet(smoke, monkeypatc
     obj.quiet_face("x")
     name, ok, info = obj.steps[-1]
     assert (name, ok) == ("x_face_quiet", False) and info["resolved_alerts"] == 0 and info["resolved_kinds"] == {}
+
+
+def test_the_crash_queue_counts_as_sent_once_its_own_lines_are_gone_whatever_arrived_since(smoke):
+    # Runs 49018775156 and 48998735901 (the heart-rate branch): the 63 lines queued offline were sent, 358
+    # new readings reached the server, and the step still failed, because it waited for the queue file to be
+    # seen EMPTY at one of its 10 s polls. With the sample wearer's heart-rate range gone from the watch (the
+    # rule locked, D-163) nothing uploads a sample at once any more, the file refills between the 60 s
+    # uploads, and the empty moment is never caught. The property the step is for is that what was queued
+    # went: none of the lines that were on disk when the network came back may still be there.
+    queued = ["s1:AAAA", "s1:BBBB", "s1:CCCC"]
+    assert smoke.queue_sent(queued, [])
+    assert smoke.queue_sent(queued, ["s1:DDDD", "s1:EEEE"])            # samples written since: not a failure
+    assert not smoke.queue_sent(queued, ["s1:CCCC", "s1:DDDD"])        # one queued line still waiting
+    assert not smoke.queue_sent(queued, queued)
+    assert smoke.queue_sent([], ["s1:DDDD"])                           # nothing was queued: nothing to wait for
+    src = SCRIPT.read_text()
+    crash = src[src.index("def journey_crash"):src.index("def confirm_unpair")]
+    assert "queue_sent(queued, lines())" in crash, "the crash journey must wait for its queued lines to go, not for an empty file"
+    assert "len(lines()) == 0" not in crash
+
+
+class _FakeConsole:
+    """An emulator console as the journey uses it: sends until closed, then refuses like a closed socket."""
+    def __init__(self):
+        self.sent, self.closed = 0, False
+
+    def send(self, line):
+        if self.closed:
+            raise OSError(9, "Bad file descriptor")
+        self.sent += 1
+
+    def close(self):
+        self.closed = True
+
+
+def test_the_walk_can_be_replayed_again_on_the_same_console_and_the_journey_closes_it_after_the_last_round(smoke):
+    # Run 49030015847 (simulated sensors): the line did not show after the six rounds, the three extra rounds
+    # began, and the step died with "OSError: [Errno 9] Bad file descriptor", because the replay closed the
+    # console at the end of the first six rounds and the extra rounds wrote to the closed socket. The replay
+    # must leave the console open; the journey closes it once, after its last use.
+    walk = [(0.0, 0.0, 1.0, 0.0, 0.0, 0.0)] * 4
+    console = _FakeConsole()
+    first = smoke.Smoke.replay_walking(console, walk, rounds=1)
+    extra = smoke.Smoke.replay_walking(console, walk, rounds=1)      # raised OSError before the fix
+    assert first["samples_sent"] == 2 and extra["samples_sent"] == 2
+    assert not console.closed, "the replay must not close the console: the journey may need it again"
+    src = SCRIPT.read_text()
+    activity = src[src.index("def journey_activity(self)"):src.index("def walking_recording")]
+    assert activity.count("console.close()") == 1 and activity.index("console.close()") > activity.index("ACTIVITY_LINE_EXTRA_ROUNDS")
+    hours = src[src.index("def journey_activity_hours"):]
+    hours = hours[:hours.index("\n    def ", 10)]
+    assert hours.count("console.close()") == hours.count("EmulatorConsole.connect("), "activity hours must close each console it opens"

@@ -30,6 +30,7 @@ if not DSN or not ADMIN_DSN:
     pytest.skip("IRA_TEST_DATABASE_DSN / IRA_TEST_ADMIN_DSN not set", allow_module_level=True)
 
 from tests.tenancy._care_fixtures import consent_to_monitoring, _principal, client, pool  # noqa: E402,F401
+from tests.tenancy._journey_times import tablet_time  # noqa: E402
 from tests.tenancy.test_care_delivery_db import Recording  # noqa: E402
 from tests.tenancy.test_care_push_db import FakePush  # noqa: E402
 
@@ -259,10 +260,11 @@ async def _steps_4_to_22(client, watch, net, fam, pid, h, device, jp, daughter, 
     r = await client.post(f"{C}/people/{pid}/routines", json={"name": "Morning walk", "kind": "activity", "time_of_day": "10:00"})
     assert r.status_code == 201, r.text
     later = now + dt.timedelta(hours=3)
-    # The tablet is due three hours from now (Edith's zone is UTC), never during this test: since D-158 a dose that
+    # The tablet is due hours from now (Edith's zone is UTC), never during this test: since D-158 a dose that
     # falls due is asked by its own reminder first, and step 5 is about the ordinary question IRA composes. Step 7
-    # asks about the tablet through a carer's reminder, as before. Past midnight the dose is simply tomorrow's.
-    med_time = later.strftime("%H:%M") if later.date() == now.date() else "23:59"
+    # asks about the tablet through a carer's reminder, as before. Near midnight the time is three hours back,
+    # which rolls to tomorrow (tests/tenancy/_journey_times.py; 23:59 fell due inside the test, run 49041261124).
+    med_time = tablet_time(now)
     r = await client.post(f"{C}/people/{pid}/medications", json={"name": "Blue tablet", "dose": "1", "times": [med_time]})
     assert r.status_code == 201, r.text
     med = r.json()
