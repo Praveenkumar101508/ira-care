@@ -90,10 +90,12 @@ class SensorManagerSensorSource(
 class SensorEventMapper(private val batcher: ReadingBatcher = ReadingBatcher()) {
     private var lastTotal: Float = -1f
 
-    /** Android's SENSOR_STATUS_UNRELIABLE is 0 and NO_CONTACT is -1: neither is a heart rate. */
+    /** Android's SENSOR_STATUS_UNRELIABLE is 0 and NO_CONTACT is -1: neither is a heart rate. ACCURACY_LOW (1)
+     *  is sent as a "poor" signal (D-163): shown as such, never fed to the heart-rate rule. MEDIUM and HIGH are "ok". */
     fun heartRate(bpm: Float, accuracy: Int, atMillis: Long): Reading? {
         if (accuracy <= 0 || bpm < 25f || bpm > 250f) return null
-        return batcher.heartRate(bpm.toDouble(), atMillis)
+        val quality = if (accuracy == 1) Reading.QUALITY_POOR else Reading.QUALITY_OK
+        return batcher.heartRate(bpm.toDouble(), atMillis, quality)
     }
 
     fun stepCounter(total: Float, atMillis: Long): Reading? {

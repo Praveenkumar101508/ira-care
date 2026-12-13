@@ -525,7 +525,14 @@ async def record_report(principal: Principal, device: dict, report: dict, *, sou
     anything a device sends; only the demo seed records "simulator" (sample data)."""
     if source not in READING_SOURCES:
         raise ValueError(f"unknown reading source {source!r}")
-    readings = report.get("readings") or []
+    from . import continuous
+    # D-163 (R14): a heart-rate reading the sensor itself marked as poor signal must never reach the heart-rate
+    # rule, which reads care_vitals back. care_vitals has no column for the quality yet (that needs a
+    # migration, recorded as open in D-163), so a poor heart-rate reading is counted and not stored rather than
+    # stored indistinguishably from a good one. The other kinds are stored whatever their quality says.
+    readings = [r for r in (report.get("readings") or [])
+                if not (r.get("kind") == "heart_rate" and continuous.poor_signal(r))]
+    poor_signal = len(report.get("readings") or []) - len(readings)
     async with workspace_connection(principal) as conn:
         inserted = 0
         if readings:
@@ -581,7 +588,9 @@ async def record_report(principal: Principal, device: dict, report: dict, *, sou
         await note_watch_back_online(conn, device["person_id"], report.get("now") or _now())
         # Every batch is checked as it arrives, day and night (care/continuous.py).
         asked = await evaluate_arrivals(conn, device["person_id"], now=report.get("now"))
-    out = {"accepted": len(readings), "stored": inserted}
+    out = {"accepted": len(readings) + poor_signal, "stored": inserted}
+    if poor_signal:
+        out["poor_signal"] = poor_signal
     if asked is not None:
         out["safety_check"] = {"alert_id": str(asked["id"]), "kind": asked["kind"]}
     return out

@@ -7,24 +7,29 @@ no rule. Nothing here knows about the time of day: the night rules differ only
 in what happens next (ask first, then the escalation chain), and that is
 decided where the rule fires.
 
-`IRA_CARE_HEART_RATE_RULE` is the pilot lock (D-148, hardened by D-149). `carer`, the
-default, is today's behaviour: a carer may set a range and the rule runs. `locked`
-is for a pilot build until the regulatory adviser has ruled on the rule
-(`docs/compliance/BORDERLINE_FEATURES.md` section 1): no range can be set, a
-range already stored drives nothing anywhere, and the watch is told there is
-none. The lock changes no other safety behaviour.
+`IRA_CARE_HEART_RATE_RULE` is the lock on that rule (D-148, hardened by D-149, made the default
+everywhere by D-163). `locked`, the default in EVERY deployment, means: no range can be set, a
+range already stored drives nothing anywhere, and the watch is told there is none. `carer` means
+a carer may set a range and the rule runs; it is accepted only with the recorded decision that
+unlocked it. The lock changes no other safety behaviour.
 
-Failing safe (D-149). The rule is unlocked only by an explicit, recognised
-setting:
+Failing safe (D-149, D-163). The rule is unlocked only by an explicit, recognised setting, in a
+pilot and in a standard deployment alike:
 
-- `IRA_CARE_DEPLOYMENT=pilot` (or any value other than empty or `standard`,
-  which is read as a pilot) locks the rule unless BOTH
-  `IRA_CARE_HEART_RATE_RULE=carer` AND `IRA_CARE_HEART_RATE_RULE_DECISION=<the
-  recorded decision reference>` are set. A pilot that forgets the lock, or
-  mistypes it, starts locked.
-- Any other deployment keeps today's behaviour when the setting is absent or
-  `carer`, and `locked` locks it. A value that is neither (a typo such as
-  `lokced`) locks the rule rather than silently running it.
+- Unset or empty: locked.
+- `carer` alone: locked (the setting names no decision).
+- `carer` AND `IRA_CARE_HEART_RATE_RULE_DECISION=<the recorded decision reference>` (not blank):
+  the rule runs. This is the only way to unlock it.
+- `locked`: locked, whatever else is set.
+- Any other value (a typo such as `lokced`): locked rather than silently running an unreviewed
+  physiological rule.
+
+`IRA_CARE_DEPLOYMENT` no longer changes the outcome (it did under D-149, when a standard
+deployment ran the rule by default); it is still read so the reason can say which kind of
+deployment decided, and an unreadable value is still named as a pilot.
+
+Poor signal (D-163, R14). A reading may carry `quality` (`ok`, `poor` or `unknown`). A heart-rate
+reading whose quality is `poor` is never counted by `confirmed_outside_range`, locked or not.
 
 `heart_rate_rule_state()` never raises and says why it decided what it did.
 """
@@ -38,14 +43,18 @@ from typing import Mapping, Optional, Sequence
 
 logger = logging.getLogger("ira.care.continuous")
 
-LOCKED_MESSAGE = ("A heart-rate range cannot be set in this build: the heart-rate rule is locked until the "
-                  "regulatory adviser's decision (IRA_CARE_HEART_RATE_RULE=locked).")
+LOCKED_MESSAGE = ("A heart-rate range cannot be set: the heart-rate rule is locked in every deployment until a "
+                  "recorded decision unlocks it (IRA_CARE_HEART_RATE_RULE=carer with "
+                  "IRA_CARE_HEART_RATE_RULE_DECISION naming the decision).")
 
 
 RULE_ENV = "IRA_CARE_HEART_RATE_RULE"
 DEPLOYMENT_ENV = "IRA_CARE_DEPLOYMENT"
 DECISION_ENV = "IRA_CARE_HEART_RATE_RULE_DECISION"
 _STANDARD_DEPLOYMENTS = ("", "standard")
+#: The values a reading's `quality` may take (schemas.Reading). Anything else is refused at the door.
+READING_QUALITIES = ("ok", "poor", "unknown")
+POOR_SIGNAL = "poor"
 _warned: set[str] = set()
 
 
@@ -61,28 +70,24 @@ class RuleState:
 
 
 def heart_rate_rule_state() -> RuleState:
-    """The one place the lock is decided (D-148, D-149). Never raises; an unreadable or unrecognised
-    configuration locks the rule."""
+    """The one place the lock is decided (D-148, D-149, D-163). Never raises; an unreadable, missing or
+    unrecognised configuration locks the rule. Only `carer` together with a named decision unlocks it, in
+    any deployment."""
     rule = (os.getenv(RULE_ENV) or "").strip().lower()
     deployment = (os.getenv(DEPLOYMENT_ENV) or "").strip().lower()
     decision = (os.getenv(DECISION_ENV) or "").strip()
-    pilot = deployment not in _STANDARD_DEPLOYMENTS
+    where = "pilot deployment" if deployment not in _STANDARD_DEPLOYMENTS else "standard deployment"
     if rule == "locked":
         state = RuleState(True, f"{RULE_ENV}=locked")
-    elif pilot:
-        if rule == "carer" and decision:
-            state = RuleState(False, f"pilot deployment with the rule unlocked by decision {decision}")
-        elif rule == "carer":
-            state = RuleState(True, f"pilot deployment: {RULE_ENV}=carer needs {DECISION_ENV} naming the "
-                                    "recorded decision, so the rule stays locked")
-        elif rule == "":
-            state = RuleState(True, f"pilot deployment with {RULE_ENV} not set: locked")
-        else:
-            state = RuleState(True, f"pilot deployment with an unrecognised {RULE_ENV} value: locked")
-    elif rule in ("", "carer"):
-        state = RuleState(False, "standard deployment: a carer may set a range (today's behaviour)")
+    elif rule == "carer" and decision:
+        state = RuleState(False, f"{where} with the rule unlocked by decision {decision}")
+    elif rule == "carer":
+        state = RuleState(True, f"{where}: {RULE_ENV}=carer needs {DECISION_ENV} naming the "
+                                "recorded decision, so the rule stays locked")
+    elif rule == "":
+        state = RuleState(True, f"{where} with {RULE_ENV} not set: locked (the default everywhere, D-163)")
     else:
-        state = RuleState(True, f"unrecognised {RULE_ENV} value: locked rather than run unreviewed")
+        state = RuleState(True, f"unrecognised {RULE_ENV} value in a {where}: locked rather than run unreviewed")
     if state.locked and state.reason not in _warned and state.reason != f"{RULE_ENV}=locked":
         _warned.add(state.reason)
         logger.warning("heart-rate rule locked by failing safe: %s", state.reason)
@@ -90,7 +95,7 @@ def heart_rate_rule_state() -> RuleState:
 
 
 def heart_rate_rule_locked() -> bool:
-    """True when the heart-rate rule is locked: a pilot build, or a configuration that failed safe."""
+    """True when the heart-rate rule is locked: the default, or a configuration that failed safe."""
     return heart_rate_rule_state().locked
 
 
@@ -138,16 +143,25 @@ def _outside(value: float, low: Optional[int], high: Optional[int]) -> bool:
     return (low is not None and value < low) or (high is not None and value > high)
 
 
+def poor_signal(reading: Mapping) -> bool:
+    """True when the sensor itself marked the reading as poor (`quality: "poor"`, D-163). A reading with no
+    quality, or any other quality, is not poor: only the sensor's own word takes a reading out of the rule."""
+    return reading.get("quality") == POOR_SIGNAL
+
+
 def confirmed_outside_range(readings: Sequence[Mapping], settings: Mapping) -> Optional[RangeBreach]:
     """The newest heart-rate readings, if the trailing run of readings outside
     the range is at least N long and spans long enough. One reading back inside
-    the range ends the run. `readings` may be in any order and any kind."""
+    the range ends the run. `readings` may be in any order and any kind. A
+    reading the sensor marked as poor signal is left out entirely (D-163): it
+    neither extends the run nor ends it."""
     low, high = heart_rate_range(settings)
     if low is None and high is None:
         return None
     n = max(1, int(settings.get("heart_rate_confirm_readings", 2)))
     span_needed = int(settings.get("heart_rate_confirm_seconds", 120))
-    hr = sorted((r for r in readings if r["kind"] == "heart_rate"), key=lambda r: r["recorded_at"])
+    hr = sorted((r for r in readings if r["kind"] == "heart_rate" and not poor_signal(r)),
+                key=lambda r: r["recorded_at"])
     tail: list = []
     for r in reversed(hr):
         if not _outside(float(r["value"]), low, high):
