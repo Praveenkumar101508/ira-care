@@ -30,6 +30,8 @@ header.top nav a[aria-current="page"] { background: var(--teal-soft); color: var
 main { max-width: 1140px; margin: 0 auto; padding: 28px 24px 40px; }
 .card { display: block; background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 20px 22px; margin-bottom: 14px; color: var(--text); }
 a.card { transition: border-color .15s, box-shadow .15s; } a.card:hover { border-color: var(--notice); box-shadow: 0 6px 20px rgba(20, 48, 47, 0.08); }
+/* Someone needs attention: the website's alert row, coral-soft with a coral edge (iracare.pages.dev, "15:10 fall"). */
+.card.card-attention { background: var(--coral-soft); border-color: var(--coral); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
 .muted { color: var(--muted); }
 .pill { display: inline-block; padding: 3px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #fff; }

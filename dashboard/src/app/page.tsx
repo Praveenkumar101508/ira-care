@@ -47,7 +47,7 @@ export default function OverviewPage() {
       {error ? <p className="error">{error}</p> : null}
       {ov ? (
         <div className="grid" data-testid="overview">
-          <section className="card" aria-labelledby="attention">
+          <section className={`card${ov.attention.length > 0 ? ' card-attention' : ''}`} aria-labelledby="attention" data-testid="attention-card">
             <strong id="attention">Needs attention now</strong>
             {ov.attention.length === 0 ? <p className="muted">Nobody, right now.</p> : (
               <ul>{ov.attention.map((x) => <li key={x.person_id}><Link href={`/people/${x.person_id}`}>{x.person_name}</Link>: {x.reasons.join('; ')}</li>)}</ul>
