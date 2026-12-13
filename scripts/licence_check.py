@@ -87,6 +87,10 @@ ALLOWED = frozenset(s.lower() for s in (
     "FTL", "IJG", "libtiff", "libpng-2.0", "PostgreSQL", "OLDAP-2.8",
     "BSD-Attribution-HPND-disclaimer", "curl", "blessing", "bzip2-1.0.6", "MIT-open-group",
     "ICU", "Unicode-3.0",
+    # The SIL Open Font License for fonts shipped inside an artefact (the dashboard's Figtree,
+    # the website's typeface). It allows bundling with any software, commercial included; it only
+    # forbids selling the font on its own and reusing a reserved name for a modified font.
+    "OFL-1.1",
 ))
 
 #: Licence exceptions (the SPDX "WITH" clause) that make a GPL id acceptable to link: the GCC

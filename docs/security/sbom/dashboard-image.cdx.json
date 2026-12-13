@@ -46,6 +46,29 @@
       "version": "1.11.3"
     },
     {
+      "bom-ref": "pkg:npm/%40fontsource-variable/figtree@5.3.1",
+      "copyright": "Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)",
+      "licenses": [
+        {
+          "expression": "OFL-1.1"
+        }
+      ],
+      "name": "@fontsource-variable/figtree",
+      "properties": [
+        {
+          "name": "ira:licence-status",
+          "value": "allowed"
+        },
+        {
+          "name": "ira:where",
+          "value": "bundled into the built JavaScript (.next)"
+        }
+      ],
+      "purl": "pkg:npm/%40fontsource-variable/figtree@5.3.1",
+      "type": "library",
+      "version": "5.3.1"
+    },
+    {
       "bom-ref": "pkg:npm/%40img/colour@1.1.0",
       "licenses": [
         {
@@ -1048,6 +1071,7 @@
       "dependsOn": [
         "binary:Node.js (base image)",
         "pkg:npm/%40emnapi/runtime@1.11.3",
+        "pkg:npm/%40fontsource-variable/figtree@5.3.1",
         "pkg:npm/%40img/colour@1.1.0",
         "pkg:npm/%40img/sharp-libvips-linux-x64@1.3.4",
         "pkg:npm/%40img/sharp-libvips-linuxmusl-x64@1.3.4",

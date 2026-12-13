@@ -317,6 +317,9 @@
     ]
   },
   "npm-dashboard": {
+    "@fontsource-variable/figtree@5.3.1": [
+      "Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)"
+    ],
     "@img/colour@1.1.0": [
       "Copyright (c) 2012 Heather Arthur",
       "Copyright (c) 2015 Dmitry Ivanov"
