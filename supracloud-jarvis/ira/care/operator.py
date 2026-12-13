@@ -30,7 +30,7 @@ from typing import Any, Optional
 from core.identity.db_context import MissingWorkspaceContext, tenant_connection, workspace_connection
 from core.identity.principal import Principal
 
-from . import deviceadmin, ops, providers
+from . import deviceadmin, ops, providers, release_health
 
 logger = logging.getLogger("ira.care.operator")
 
@@ -131,7 +131,7 @@ async def _workspaces_of(tenant_id: uuid.UUID) -> list[dict]:
 
 
 def _not_synced_cutoff(now: dt.datetime, interval_s: int) -> dt.datetime:
-    return now - dt.timedelta(seconds=max(NOT_SYNCED_MIN_S, NOT_SYNCED_INTERVALS * int(interval_s or 300)))
+    return release_health.not_synced_cutoff(now, interval_s)
 
 
 async def _team_numbers(tenant_id: uuid.UUID, workspace_id: uuid.UUID, now: dt.datetime) -> dict:
@@ -192,7 +192,9 @@ async def organisations(principal: Principal, now: Optional[dt.datetime] = None)
 # ── the fleet ───────────────────────────────────────────────────────────────────
 
 async def fleet(principal: Principal, now: Optional[dt.datetime] = None) -> dict:
-    """Every watch, with its care team's name and no person. Sorted so trouble comes first."""
+    """Every watch, with its care team's name and no person. Sorted so trouble comes first.
+    `release_health` is the per-version view (care/release_health.py): watches, first seen, how
+    many went silent soon after the version, and the flag that halts a rollout."""
     now = now or dt.datetime.now(dt.timezone.utc)
     orgs = await organisations_registry(principal)
     watches: list[dict] = []
@@ -238,7 +240,13 @@ async def fleet(principal: Principal, now: Optional[dt.datetime] = None) -> dict
         "pairing_expired": sum(1 for w in watches if w["pairing_expired"]),
         "low_battery": sum(1 for w in watches if w["status"] == "paired" and w["battery_percent"] is not None and w["battery_percent"] <= 20),
     }
-    return {"watches": watches, "summary": summary, "checked_at": now.isoformat()}
+    try:
+        async with tenant_connection(principal) as conn:   # job_runs is readable from any binding
+            release = await release_health.fleet_view(conn, watches, now)
+    except Exception as exc:  # noqa: BLE001 - the fleet page still answers
+        logger.exception("operator console: release health could not be read")
+        release = {"versions": [], "new_version_silent_watches": False, "error": type(exc).__name__, "checked_at": now.isoformat()}
+    return {"watches": watches, "summary": summary, "release_health": release, "checked_at": now.isoformat()}
 
 
 def versions_in_use(watches: list[dict]) -> list[dict]:
@@ -349,6 +357,7 @@ async def updates(principal: Principal, now: Optional[dt.datetime] = None) -> di
     return {
         "checked_at": now.isoformat(),
         "versions_in_use": versions_in_use(fl["watches"]),
+        "release_health": fl["release_health"],
         "os_releases": [{"id": str(r["id"]), "version": r["version"], "rollback_index": r["rollback_index"],
                          "rollout_percent": r["rollout_percent"], "withdrawn": r["withdrawn"], "notes": r["notes"],
                          "published_at": r["published_at"].isoformat(), "payload_size": r["payload_size"]} for r in releases],

@@ -9,6 +9,14 @@ operations contact and provider keys are configured), at most once every
 
 The check runs in the API process (the dashboard polls `/care/ops/status`), so
 it does not depend on the worker that it is watching.
+
+The same report carries two more views (safety audit, risks R2 and R3): `release_health`
+(care/release_health.py: watches that went silent soon after reporting a new app version, with
+the flag that halts a rollout) and `model` (care/model_health.py: whether the conversation
+model's server answers, and for how long it has not). When the model server has not answered
+for `IRA_CARE_MODEL_DOWN_ALERT_S` (default 600 s), the operations contact is told through the
+same provider path as the "monitoring paused" notice, at most once every `REPEAT_ALERT_S`. It is
+a notice to the operations contact, not a care alert: no row in the care tables, no kind.
 """
 from __future__ import annotations
 
@@ -18,7 +26,7 @@ import logging
 import os
 from typing import Optional
 
-from . import providers
+from . import model_health, providers, release_health
 
 logger = logging.getLogger("ira.care.ops")
 
@@ -66,7 +74,21 @@ async def status(conn, now: Optional[dt.datetime] = None, *, provider: Optional[
     report["delivery"] = await delivery_health(conn, now)
     if report["monitoring_paused"] and alert:
         report["ops_alert"] = await maybe_alert(report, now, provider=provider)
-    report["model"] = model_name()
+    try:
+        report["release_health"] = await release_health.status(conn, now)
+    except Exception as exc:  # noqa: BLE001 - the view must never take the status page down
+        logger.exception("care ops: release health could not be read")
+        report["release_health"] = {"versions": [], "new_version_silent_watches": False, "error": type(exc).__name__,
+                                    "checked_at": now.isoformat()}
+    report["model"] = await model_status(now, provider=provider, alert=alert)
+    return report
+
+
+async def model_status(now: dt.datetime, *, provider: Optional[providers.MessageProvider] = None, alert: bool = True) -> dict:
+    """The model probe, and the notice to the operations contact once it has been down long enough."""
+    report = await model_health.probe(now)
+    if alert and model_health.alert_due(report):
+        report["ops_alert"] = await maybe_model_alert(report, now, provider=provider)
     return report
 
 
@@ -122,6 +144,27 @@ async def maybe_alert(report: dict, now: dt.datetime, *, provider: Optional[prov
     _last_alert_at["ops"] = now
     logger.error("care ops: %s (%s)", text, delivery.outcome)
     return {"sent": delivery.outcome in ("sent", "logged"), "outcome": delivery.outcome, "text": text}
+
+
+async def maybe_model_alert(model: dict, now: dt.datetime, *, provider: Optional[providers.MessageProvider] = None) -> dict:
+    """Tell the operations contact that the model server is not answering, at most once per
+    REPEAT_ALERT_S, on its own clock (a monitoring notice does not silence it, nor it one). The
+    same log-only-until-configured provider as `maybe_alert`; no care alert is opened."""
+    last = _last_alert_at.get("model")
+    if last is not None and (now - last).total_seconds() < REPEAT_ALERT_S:
+        return {"sent": False, "kind": "model_unreachable", "reason": "already alerted recently"}
+    provider = provider or providers.provider_from_env()
+    to = (os.getenv("IRA_CARE_OPS_PHONE") or "").strip() or "+440000000000"
+    minutes = max(1, int(model.get("down_for_s") or 0) // 60)
+    text = (f"IRA CARE: the conversation model server ({model.get('name') or 'unknown'}) has not answered for "
+            f"{minutes} minutes. Check-ins use the set questions meanwhile; alerts are unaffected.")
+    try:
+        delivery = await provider.send_sms(to, text)
+    except providers.EmergencyNumberRefused as exc:
+        delivery = providers.Delivery("skipped", str(exc)[:200])
+    _last_alert_at["model"] = now
+    logger.error("care ops: %s (%s)", text, delivery.outcome)
+    return {"sent": delivery.outcome in ("sent", "logged"), "kind": "model_unreachable", "outcome": delivery.outcome, "text": text}
 
 
 def reset_alert_memory() -> None:

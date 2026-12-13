@@ -19,11 +19,38 @@ import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Optional
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 logger = logging.getLogger("ira.care.server")
+
+_HERE = Path(__file__).resolve()
+# The VERSION file: at the repository root in a checkout, beside the package in the image
+# (deploy/Dockerfile.api copies it to /app/VERSION), or wherever IRA_VERSION_FILE points.
+VERSION_CANDIDATES = [Path(p) for p in [os.getenv("IRA_VERSION_FILE") or ""] if p] + [_HERE.parents[3] / "VERSION", _HERE.parents[1] / "VERSION"]
+
+
+def read_version(candidates=None) -> str:
+    """The first readable VERSION file's first line, or "unknown". Read once, at import."""
+    for path in (VERSION_CANDIDATES if candidates is None else candidates):
+        try:
+            text = Path(path).read_text(encoding="utf-8").strip().splitlines()
+        except OSError:
+            continue
+        if text and text[0].strip():
+            return text[0].strip()
+    return "unknown"
+
+
+VERSION = read_version()
+
+
+def build_sha() -> Optional[str]:
+    """The commit the running image was built from, when the deployment sets IRA_BUILD_SHA."""
+    return (os.getenv("IRA_BUILD_SHA") or "").strip() or None
 
 
 def allowed_origins() -> list[str]:
@@ -85,9 +112,14 @@ def create_care_app() -> FastAPI:
 
     @app.get("/health")
     async def health():
-        """Liveness and readiness in one: the process, the database, Redis."""
+        """Liveness and readiness in one: the process, the database, Redis. Also which release
+        this is (`version`, the VERSION file; `git_sha` when IRA_BUILD_SHA is set), so a rollback
+        can be checked from outside (docs/ops/RELEASE_AND_ROLLBACK.md)."""
         from utils.db import acquire
-        out = {"status": "ok", "service": "ira-care", "database": "ok", "redis": "ok"}
+        out = {"status": "ok", "service": "ira-care", "version": VERSION, "database": "ok", "redis": "ok"}
+        sha = build_sha()
+        if sha:
+            out["git_sha"] = sha
         try:
             async with acquire() as conn:
                 await conn.fetchval("SELECT 1")
