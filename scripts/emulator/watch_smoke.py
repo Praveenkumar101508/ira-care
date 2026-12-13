@@ -721,6 +721,12 @@ def new_alerts(before_ids: set, alerts: list[dict]) -> list[dict]:
     return [a for a in alerts if str(a.get("id")) not in before_ids and a.get("severity") != "notice"]
 
 
+def new_records(before_ids: set, alerts: list[dict], kind: str) -> list[dict]:
+    """Records of one kind that were not there before, notices included: "No, I'm fine" is recorded as a
+    resolved `help_cancelled` notice (R10, D-169), which `new_alerts` leaves out (run 49107033735)."""
+    return [a for a in alerts if str(a.get("id")) not in before_ids and a.get("kind") == kind]
+
+
 def detections(alert: dict | None) -> list[dict]:
     return list(((alert or {}).get("details") or {}).get("detections") or [])
 
@@ -2278,17 +2284,19 @@ class Smoke:
         t0 = time.time()
         time.sleep(2)   # past the moment in which a No is taken for a tap still meant for Help
         no = w.tap(HELP_CONFIRM_NO)
-        cancelled = self.wait_until(lambda: [x for x in new_alerts(before, self.person_alerts())
-                                             if x.get("kind") == "help_cancelled"] or None, 120) or []
+        cancelled = self.wait_until(lambda: new_records(before, self.person_alerts(), "help_cancelled") or None, 120) or []
         # Past the end of the window the press had: a request sent by silence would be on the server by now.
         time.sleep(max(0.0, JOURNEY_HELP_CONFIRM_S + 15 - (time.time() - t0)))
-        arrived = new_alerts(before, self.person_alerts())
+        everything = self.person_alerts()
+        arrived = new_alerts(before, everything)
         sent = [x for x in arrived if x.get("kind") == "help_requested"]
         snap = w.snapshot("help_cancelled")
         row = cancelled[0] if cancelled else {}
         self.step("help_confirm_no_sends_nothing", no is not None and len(cancelled) == 1 and not sent
                   and row.get("status") == "resolved" and bool(row.get("resolved_by")), t0,
-                  kinds=[x.get("kind") for x in arrived], resolved_by=row.get("resolved_by"),
+                  kinds=[x.get("kind") for x in arrived],
+                  new_notices=[x.get("kind") for x in new_records(before, everything, "help_cancelled")],
+                  resolved_by=row.get("resolved_by"),
                   cancelled_by=(row.get("details") or {}).get("cancelled_by"),
                   confirm_window_s=(row.get("details") or {}).get("confirm_window_s"), **snap)
         t0 = time.time()
