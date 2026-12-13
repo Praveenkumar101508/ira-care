@@ -331,6 +331,9 @@ class CareForegroundService : LifecycleService() {
                 listenDuringFall()
             }
             perform(controller.tick())
+            // R16 (D-170): Help or a fall start still in the outbox past `fallback_after_s` goes to the
+            // fallback channel too (log-only in every build); the outbox keeps retrying either way.
+            runCatching { deps.fallback.consider(deps.outbox.pending()) }.getOrNull()?.let { WearEvents.record(WearEvents.FALLBACK_HANDED) }
             if (controller.openCheckinId() == null && now - lastPoll >= POLL_MS) {
                 lastPoll = now
                 when (val due = deps.api.dueCheckin()) {

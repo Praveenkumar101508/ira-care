@@ -57,7 +57,7 @@ a row names them as merged only once they are. The Proof column names the test t
 | R2 | A bad update breaks every watch at once | Partly handled | Partly handled (code) | D-165 (PR 318, merged) | `tests/tenancy/test_care_release_health_db.py` (4), `tests/care/test_care_release_health.py` (7); scenario 8. Gap: the staged rollout and the drill are the founder's. |
 | R5 | AI misses "help" or distress | Partly handled | Partly handled | D-160 (PR 313, merged) | `tests/care/test_care_talk_unclear_rules.py`, `tests/care/test_care_round13_rules.py`, `tests/tenancy/test_care_safety_answers_db.py`, watch `TalkHelpTest`. Gap: recogniser accuracy in a room needs a watch. |
 | R8 | Battery dies and nobody notices | Partly handled | Handled (code) | D-154 (PR 306, merged); D-168 (PR 327) | `test_care_offline_alerts_db.py::test_battery_31_29_14_raises_the_warning_then_the_alert_once_each`; scenario 6; the watch now says whether it is charging (watch `DeviceReportFieldsTest`). Gap: the real drain curve needs a watch. |
-| R16 | No 4G signal when help is needed | Partly handled | Partly handled | none (on hold, Praveen's area) | Scenario 5 proves the family side (text and call beside push). The watch-side fallback channel is not built. |
+| R16 | No 4G signal when help is needed | Partly handled | Partly handled | D-170 (PR 329) | Scenario 5 proves the family side (text and call beside push). The watch hands Help or a fall start still undelivered after `fallback_after_s` (120 s) to a fallback channel: `platform/FallbackChannelTest.kt` (9), `tests/tenancy/test_care_watch_fallback_db.py` (3). Gap: the only channel logs and sends nothing; a real medium (SMS, SIM, number) is a founder decision. |
 | R20 | Real fall missed | Partly handled | Partly handled | D-155 (PR 308, merged) | `tests/tenancy/test_care_fall_follow_up_db.py`, `FallDetectorTest`; scenario 1. Gap: real-world accuracy needs a watch. |
 | R21 | Person falls and cannot respond | Handled | Handled | unchanged | `tests/tenancy/test_care_fall_db.py::test_help_or_silence_during_the_countdown_opens_the_sos_with_location`; scenario 1. |
 | R24 | Alert sent but nobody responds | Partly handled | Handled | D-156 (PR 309, merged) | `tests/tenancy/test_care_escalation_timing_db.py`; scenarios 1 and 5. |
@@ -121,8 +121,9 @@ a row names them as merged only once they are. The Proof column names the test t
 | After D-168 and D-169 (PRs 327 and 328) | 33 | 11 | 0 | 2 | 1 |
 
 After D-169 nothing is Missing. R10 (the confirm step for the Help button) and R9 (the Help-button
-test) are built and tested in code; R16's watch-side fallback channel is the last of Praveen's areas
-(D-170). R31 stays Partly handled because only a pilot can measure it;
+test) are built and tested in code. R16 stays Partly handled after D-170: the watch now hands Help or a
+fall start that has not got through in `fallback_after_s` to a fallback channel, but the only channel logs and
+sends nothing, so with no signal nobody is reached sooner than before. R31 stays Partly handled because only a pilot can measure it;
 the rest of the Partly handled rows wait on a watch or on a founder (sections 4 and 5).
 
 ## 3. The design decisions a founder should confirm
@@ -165,7 +166,7 @@ order the audit put them:
 2. **CI re-runs.** The development token cannot re-run jobs (403). Failures from outside the code (a runner with port 443 in use, Maven Central and Hugging Face answering 429) were cleared by the next real push, never by merging around a red check; the owner can re-run a job from the Actions tab.
 3. **Review of their own pull requests** by Sravani and Uday: every commit is pushed from the owner's token, so the author names are attributions, not proof of who typed; the review is.
 4. **Insurance and terms** (R41), **ICO registration** (R42), **an on-call rota** (R44), **a SIM supplier** (R17), **pricing** (R46), **Cyber Essentials** (R34), **IP67** (R13), **the Play staged rollout** (R2), **a second watch supplier** (R15, R45), **the clinical review of the fixed scripts** (R4), **the identity line** (R32), **the twelve alert lines** (R28) and **marketing copy** (R43).
-5. **Praveen's areas:** the watch-side reports (D-168) and the Help button's confirm step and test (R10, R9; D-169) are built; the watch-side fallback channel (R16, D-170) is the last.
+5. **Praveen's areas:** the watch-side reports (D-168) and the Help button's confirm step and test (R10, R9; D-169) are built; the watch-side fallback channel (R16, D-170) is built as an interface with a log-only channel; choosing a real second medium (an SMS to which number, a SIM in the watch, who pays) is the founder's decision.
 6. **Deleting** the superseded branches and worktrees once the Phase 3 pull requests are merged (`docs/progress/BRANCH_CLEANUP.md`).
 
 ## 6. Remaining risks, bluntly
@@ -177,5 +178,6 @@ order the audit put them:
 - **Test faults found while merging, each fixed with a test first:** the contacts test's "next Saturday" landing on today (PR 312); the care journey's tablet time a few minutes from midnight UTC, which made the composed question a template (PR 324); another app's "isn't responding" dialog covering the family app in the Android 15 phone journey (PR 325); the Talk step and the Wear OS journey on the emulators (PRs 320 and 321).
 - **The deployment-guide CI job is flaky** on shared runners (port 443). It is not a product fault, and it should not be merged around; it should be re-run.
 - **The Help button now asks first.** "Do you need help?" sends when nobody answers (D-169), so an accidental press reaches the carers 10 s later unless the wearer says No. That is the audit's chosen shape: a frightened person is never stopped by a question. Whether the screen suits a real wearer is section 4's work. R16's watch-side fallback channel (D-170) stays Partly handled until it is built.
+- **The fallback channel sends nothing yet.** With no signal, Help and a possible fall wait in the watch's outbox and are retried until they get through, as before (D-170). After `fallback_after_s` (120 s) the watch hands them to its fallback channel, and the only channel there is writes a line in the watch's log. That is the hook a real second route plugs into, not a second route: an SMS needs a SIM in the watch, the `SEND_SMS` permission, a chosen number and a decision on cost, all the founder's.
 - **Encryption at rest** of the database volume, **two-step enrolment for family members** (only managers and administrators are required to enrol) and a **quarterly run of `scripts/care_grant_review.py`** are operator duties, not code; the audit's section 4 and the runbooks name them.
 - **The follow-up question after "I'm OK"** (D-155) escalates to an SOS if it is not answered. Scenario 3 shows this is by design, not a fault: a person who said "I'm OK" and then cannot answer ten minutes later is exactly who the follow-up is for. A family should be told this in the setup guide so the second question does not surprise them.

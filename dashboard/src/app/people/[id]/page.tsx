@@ -740,6 +740,7 @@ function SettingsForm({ settings, manage, onSave }: { settings: SafetySettings; 
         <tr><td>&quot;Are you OK?&quot; waits (s) before an SOS</td><td>{num('ask_first_wait_s')}</td></tr>
         <tr data-testid="help-confirm-row"><td>After the Help button the watch asks &quot;Do you need help?&quot; for (s; 0 = sends at once)</td><td>{num('help_confirm_s')}<span className="muted"> · no answer sends help; only &quot;No, I&apos;m fine&quot; cancels, and that is recorded with who and when</span></td></tr>
         <tr data-testid="sos-test-row"><td>Help-button test every (days; 0 = off)</td><td>{num('sos_test_every_days')}<span className="muted"> · by day, the watch asks the person to press Help; a test that is not passed is a notice to the circle</span></td></tr>
+        <tr data-testid="fallback-row"><td>Help or a possible fall not yet delivered: use the fallback after (s; 30 to 900)</td><td>{num('fallback_after_s')}<span className="muted"> · the watch keeps trying the internet either way; the fallback only records it on the watch, nothing is sent by another route yet</span></td></tr>
         {rangeLocked ? null : <tr><td>Heart rate counts as outside the range after (readings in a row) over at least (s)</td><td>{num('heart_rate_confirm_readings')} / {num('heart_rate_confirm_seconds')}</td></tr>}
         <tr><td>Watch off the wrist at night: notice after (min)</td><td>{num('night_off_wrist_minutes')}</td></tr>
         <tr><td>Fall detection (the watch asks first, then an SOS with location)</td><td>

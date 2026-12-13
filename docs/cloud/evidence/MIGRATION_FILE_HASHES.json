@@ -706,6 +706,11 @@
    "sha256": "e2fe4243dad7bf6a56af8fb66293b4823ee8c49b6e0895a6e63178fbf3a26b6e",
    "status": "applied"
   },
+  "140_care_watch_fallback.sql": {
+   "migration_number": 140,
+   "sha256": "2fa09268a1c19c10a8ebe53754122c75604608bbe55b2c89d73f1b4058246f0c",
+   "status": "applied"
+  },
   "init.sql": {
    "migration_number": null,
    "sha256": "a807ea435090483285c04ba3081fc30afa8e6ec93f053933c38ad08f4e226f26",
