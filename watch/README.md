@@ -23,15 +23,15 @@ connection; no Firebase). `IRA_WATCH_SIMULATED_SENSORS=1` at build time swaps in
 | Package | What it holds |
 | --- | --- |
 | `api` | `CareApi`: the device endpoints (pair, report, due check-in, repeated, answer, missed, help, the SOS state and its held stream); urgent sends carry an idempotency key |
-| `outbox` | `Outbox`: Help, falls, "I'm OK" and answers on disk, each with its own key, retried with backoff and sent before readings; `SosState`: the words the wrist shows, which only the server can turn into "received", "[Name] is on the way" or "[Name] has arrived" |
-| `checkin` | `CheckinController`: the ask, repeat, answer, miss state machine, no Android in it |
+| `outbox` | `Outbox`: Help, falls, "I'm OK", answers and a cancelled Help on disk, each with its own key, sealed, retried with backoff (5 s to 5 min) and sent before readings; `SosState`: the words the wrist shows, which only the server can turn into "received", "[Name] is on the way" or "[Name] has arrived" |
+| `checkin` | `CheckinController`: the ask, repeat, answer, miss state machine, no Android in it; `HelpConfirm` and `PendingHelp`: "Do you need help?" after the Help button, sent when nobody answers and kept on disk so a crash still sends (D-169); `SosTestWords`: the monthly Help-button test |
 | `sensors` | `SensorSource` (interface), `HealthServicesSensorSource` (wearos flavour), `SensorManagerSensorSource` with `SensorEventMapper` (aosp flavour; also runs on Wear OS), `SimulatedSensorSource`, `ReadingBatcher` (every heart-rate sample at its own time) |
-| `platform` | `Haptics`, `Connectivity`, `ServerChannel`, `SpeechCapabilities`; `PlatformDrivers` (one per flavour) picks the sensor driver |
+| `platform` | `Haptics`, `Connectivity`, `ServerChannel`, `SpeechCapabilities`; `PlatformDrivers` (one per flavour) picks the sensor driver; `FallbackChannel`: Help or a fall start still undelivered after `fallback_after_s` is handed to it, and the only channel in any build logs and sends nothing (D-170) |
 | `queue` | `OfflineQueue`: readings on disk until the backend acknowledges them |
 | `pairing` | `PairingStore`: the device token and ids |
 | `voice` | `Speaker` and `Listener` interfaces with Android implementations |
 | `service` | `CareForegroundService` (the day-long loop: readings every `reading_upload_interval_s`, an out-of-range heart rate at once), `SyncWorker`, `BootReceiver` |
-| `ui` | Pairing, permission and home screens: the question, "I'm OK", "Help" |
+| `ui` | Pairing, permission and home screens: the question, "I'm OK", "Help", the fall countdown, "Do you need help?" with Yes and No, who is coming, reminders |
 
 The sensor source is an interface on purpose: a vendor sensor SDK can be added behind it
 once partner approval exists, without touching the rest of the app.
