@@ -787,6 +787,10 @@
     "@babel/types@7.29.15": [
       "Copyright (c) 2014-present Sebastian McKenzie and other contributors"
     ],
+    "@expo-google-fonts/figtree@0.4.1": [
+      "Copyright (c) 2020 Expo",
+      "Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)"
+    ],
     "@expo/bunyan@4.0.1": [
       "Copyright 2016 Trent Mick",
       "Copyright 2016 Joyent Inc."
@@ -868,9 +872,6 @@
     ],
     "@ide/backoff@1.0.0": [
       "Copyright (c) 2019 James Ide"
-    ],
-    "@isaacs/fs-minipass@4.0.1": [
-      "Copyright (c) Isaac Z. Schlueter and Contributors"
     ],
     "@isaacs/nonrecursive-glob-match@1.1.0": [],
     "@isaacs/ttlcache@1.4.1": [
@@ -1023,6 +1024,9 @@
     ],
     "aggregate-error@3.1.0": [
       "Author (package.json): Sindre Sorhus"
+    ],
+    "ajv@8.20.0": [
+      "Copyright (c) 2015-2021 Evgeny Poberezkin"
     ],
     "anser@1.4.10": [
       "Author (package.json): Ionică Bizău"
@@ -1219,9 +1223,6 @@
       "Copyright © 2011, Paul Vorbach. All rights reserved.",
       "Copyright © 2009, Jeff Mott. All rights reserved."
     ],
-    "chownr@3.0.0": [
-      "Author (package.json): Isaac Z. Schlueter"
-    ],
     "chrome-launcher@0.15.2": [
       "Copyright 2014 Google Inc."
     ],
@@ -1307,10 +1308,7 @@
     "cross-fetch@3.2.0": [
       "Copyright (c) 2017 Leonardo Quixadá"
     ],
-    "cross-spawn@6.0.6": [
-      "Author (package.json): André Cruz"
-    ],
-    "cross-spawn@7.0.6": [
+    "cross-spawn@7.1.2": [
       "Author (package.json): André Cruz"
     ],
     "crypt@0.0.2": [
@@ -1523,6 +1521,9 @@
     "exponential-backoff@3.1.3": [
       "Copyright 2019 Coveo Solutions Inc."
     ],
+    "fast-deep-equal@3.1.3": [
+      "Copyright (c) 2017 Evgeny Poberezkin"
+    ],
     "fast-glob@3.3.3": [
       "Copyright (c) Denis Malinochkin"
     ],
@@ -1532,6 +1533,9 @@
     ],
     "fast-loops@1.1.4": [
       "Copyright (c) 2017 Robin Frischmann"
+    ],
+    "fast-uri@3.1.9": [
+      "Copyright (c) 2011-2021, Gary Court until https://github.com/garycourt/uri-js/commit/a1acf730b4bba3f1097c9f52e7d9d3aba8cdcaae"
     ],
     "fastq@1.20.3": [
       "Author (package.json): Matteo Collina"
@@ -1869,6 +1873,9 @@
     "json-parse-better-errors@1.0.2": [
       "Copyright 2017 Kat Marchán"
     ],
+    "json-schema-traverse@1.0.0": [
+      "Copyright (c) 2017 Evgeny Poberezkin"
+    ],
     "json5@2.2.3": [
       "Author (package.json): Aseem Kishore"
     ],
@@ -2010,11 +2017,6 @@
     "minipass@7.1.3": [
       "Author (package.json): Isaac Z. Schlueter"
     ],
-    "minizlib@3.1.0": [
-      "Copyright (c) 2017-2023 Isaac Z. Schlueter and Contributors",
-      "Copyright (c) 2017-2023 Node.js contributors. All rights reserved.",
-      "Copyright (c) 2017-2023 Joyent, Inc. and other Node contributors. All rights reserved."
-    ],
     "mkdirp@0.5.6": [
       "Copyright 2010 James Halliday (mail@substack.net)"
     ],
@@ -2049,16 +2051,13 @@
     "nested-error-stacks@2.0.1": [
       "Author (package.json): Matt Lavin"
     ],
-    "nice-try@1.0.5": [
-      "Copyright (c) 2018 Tobias Reich"
-    ],
     "node-dir@0.1.17": [
       "Author (package.json): Nathan Cartwright"
     ],
     "node-fetch@2.7.0": [
       "Copyright (c) 2016 David Frank"
     ],
-    "node-forge@1.4.3": [
+    "node-forge@1.4.4": [
       "Copyright (c) 2010, Digital Bazaar, Inc.",
       "Copyright (C) 1989, 1991 Free Software Foundation, Inc."
     ],
@@ -2401,14 +2400,8 @@
     "shallow-clone@3.0.1": [
       "Copyright (c) 2015-present, Jon Schlinkert."
     ],
-    "shebang-command@1.2.0": [
-      "Author (package.json): Kevin Martensson"
-    ],
     "shebang-command@2.0.0": [
       "Author (package.json): Kevin Mårtensson"
-    ],
-    "shebang-regex@1.0.0": [
-      "Author (package.json): Sindre Sorhus"
     ],
     "shebang-regex@3.0.0": [
       "Author (package.json): Sindre Sorhus"
@@ -2505,7 +2498,7 @@
     "supports-preserve-symlinks-flag@1.0.0": [
       "Copyright (c) 2022 Inspect JS"
     ],
-    "tar@7.5.23": [
+    "tar@8.1.2": [
       "Author (package.json): Isaac Z. Schlueter"
     ],
     "temp-dir@2.0.0": [
@@ -2662,9 +2655,6 @@
     "which-typed-array@1.1.24": [
       "Copyright (c) 2015 Jordan Harband"
     ],
-    "which@1.3.1": [
-      "Copyright (c) Isaac Z. Schlueter and Contributors"
-    ],
     "which@2.0.2": [
       "Copyright (c) Isaac Z. Schlueter and Contributors"
     ],
@@ -2716,9 +2706,6 @@
     ],
     "yallist@4.0.0": [
       "Copyright (c) Isaac Z. Schlueter and Contributors"
-    ],
-    "yallist@5.0.0": [
-      "Author (package.json): Isaac Z. Schlueter"
     ],
     "yargs-parser@21.1.1": [
       "Copyright (c) 2016, Contributors"

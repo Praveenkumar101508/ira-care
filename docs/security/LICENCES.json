@@ -2363,6 +2363,14 @@
           "status": "allowed",
           "version": "7.29.15"
         },
+        "@expo-google-fonts/figtree@0.4.1": {
+          "declared": "MIT AND OFL-1.1",
+          "licence": "MIT AND OFL-1.1",
+          "name": "@expo-google-fonts/figtree",
+          "source": "package.json license",
+          "status": "allowed",
+          "version": "0.4.1"
+        },
         "@expo/bunyan@4.0.1": {
           "declared": "MIT",
           "licence": "MIT",
