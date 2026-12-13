@@ -343,6 +343,13 @@ class DeviceReport(BaseModel):
     charging: Optional[bool] = None
     network: Optional[str] = Field(None, pattern="^(cellular|wifi|none|unknown)$")
     sim_state: Optional[str] = Field(None, pattern="^[a-z_]{1,24}$")
+    #: Safety audit R1, watch side (migration 138, D-168): the app's last crash, as the watch recorded
+    #: it before Android restarted the service: when, and the exception's class as a bare name. Never
+    #: the message or the stack, which can carry a name, a position or words the person said, so
+    #: anything but a bare class name is refused. And whether the battery saver leaves IRA running.
+    last_crash_at: Optional[dt.datetime] = None
+    last_crash_kind: Optional[str] = Field(None, pattern=r"^[A-Za-z_$][A-Za-z0-9_$]{0,79}$")
+    battery_optimisation_ignored: Optional[bool] = None
 
 
 class HealthReading(BaseModel):

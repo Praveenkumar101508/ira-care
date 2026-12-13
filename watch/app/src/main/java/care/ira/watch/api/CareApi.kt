@@ -48,6 +48,23 @@ data class DeviceReport(
     /** G4: Talk's last failure (TalkFailure.code), and when, as an ISO time. */
     @SerialName("talk_last_error") val talkLastError: String? = null,
     @SerialName("talk_last_error_at") val talkLastErrorAt: String? = null,
+    /** R8 (D-154): on the charger, so a charging watch under the battery level is not alerted on. */
+    val charging: Boolean? = null,
+    /** R17 (D-154): which network carries the traffic ("cellular", "wifi", "none", "unknown") and the SIM ("ready", "absent", "unknown"). */
+    val network: String? = null,
+    @SerialName("sim_state") val simState: String? = null,
+    /** R1 (D-168): the app's last crash (CrashRecorder): when, and the exception's class. Never the message or the stack. */
+    @SerialName("last_crash_at") val lastCrashAt: String? = null,
+    @SerialName("last_crash_kind") val lastCrashKind: String? = null,
+    /** R1 (D-168): whether Android's battery saver leaves IRA running in the background. */
+    @SerialName("battery_optimisation_ignored") val batteryOptimisationIgnored: Boolean? = null,
+)
+
+/** A hard knock while the watch was off the wrist (R12, D-155): a device event the server turns into a notice, never a fall. */
+@Serializable
+data class ImpactOffWrist(
+    @SerialName("peak_g") val peakG: Double,
+    @SerialName("recorded_at") val recordedAt: String,
 )
 
 @Serializable
@@ -503,6 +520,7 @@ class CareApi(
         const val PATH_WATCH_CODE_CHECK = "/api/v1/care/devices/pair/check"
         const val PATH_HELP_LOCATION = "/api/v1/care/devices/me/help/location"
         const val PATH_FALL = "/api/v1/care/devices/me/fall"
+        const val PATH_IMPACT_OFF_WRIST = "/api/v1/care/devices/me/impact-off-wrist"
         const val PATH_FALL_OK = "/api/v1/care/devices/me/fall/ok"
         const val PATH_ACTIVITY = "/api/v1/care/devices/me/activity"
         const val PATH_HEALTH = "/api/v1/care/devices/me/health"

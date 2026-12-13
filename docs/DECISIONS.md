@@ -3764,3 +3764,35 @@ so the scenarios either pin the watch's last report or lengthen those limits; th
 
 **Evidence.** `tests/tenancy/test_care_safety_scenarios_db.py` (10), `tests/readiness/test_safety_gate.py`,
 `tests/readiness/test_hazard_log_traceability.py`; `docs/safety/SAFETY_REPORT.md`; `docs/progress/STATUS.md`.
+
+## D-168 The watch says when it last crashed, whether the battery saver may stop it, whether it is charging, its network and SIM, and a knock off the wrist (13 December 2026)
+
+**Context.** The server side of R1, R8, R17 and R12 was merged in D-154 and D-155, but the watch never sent the fields
+it reads: `charging`, `network` and `sim_state` reached the report as nothing, so a charging watch under 15 % was still
+alerted on and the "no network or no SIM" rule never fired; no crash was ever recorded, so a watch that died and
+restarted looked healthy; and the off-wrist knock route was never called.
+
+**Decision.** (1) An uncaught exception is written to a small file before the process ends: when, and the exception's
+class as a bare name. Never the message or the stack, which can carry a name, a position or words the person said. The
+previous handler still runs, so the process ends and Android restarts the sticky service exactly as before
+(`core/CrashRecorder.kt`, installed in `CareApplication`). (2) Every report carries the last crash, whether Android's
+battery saver leaves IRA running (`PowerManager.isIgnoringBatteryOptimizations`), `charging` from the battery
+broadcast's `EXTRA_PLUGGED`, `network` from `ConnectivityManager` (Wi-Fi when both carry traffic, `none` without a
+network, `unknown` when Android will not say) and `sim_state` from `TelephonyManager` (`ready`, `absent`, otherwise
+`unknown`). The report is built in one place, `DeviceState.report`, and tested field by field. `ACCESS_NETWORK_STATE`, a
+normal permission granted at install, joins the manifest. (3) Migration 138 adds `last_crash_at`, `last_crash_kind` and
+`battery_optimisation_ignored` to `care_devices`; the server refuses a crash kind that is not a bare class name (the
+schema and the column hold the same rule), so no message can travel in it, and a report without the fields keeps the
+last values. The watch card says "IRA restarted after an error at 04:05 on 13 Dec (IllegalStateException)" for a week,
+and tells the carer when the battery saver may stop IRA. (4) The watch reports a hard knock (2.5 g, one per knock within
+5 s) while it is known to be off the wrist, on the fall detector's samples whether or not fall detection is on, through
+the outbox under a key from its time, so a retry is the same event; the server's `watch_knock` notice (D-155) does the
+rest.
+
+**What was not done, and why.** The watch does not ask for the battery-saver exemption itself: a system dialog on the
+wrist would interrupt an older person, and would stop the emulator journeys at an unexpected screen. The carer is told
+on the watch card instead. Asking during set-up is a founder decision. Nothing here ran on a real watch.
+
+**Evidence.** Watch: `CrashRecorderTest` (3), `LinkInfoTest` (3), `OffWristImpactTest` (3), `DeviceReportFieldsTest` (4);
+server: `tests/tenancy/test_care_watch_reports_db.py` (6); dashboard: `dashboard/src/__tests__/view.test.ts`; rows R1,
+R8, R17 and R12 in `docs/safety/RISK_AUDIT.md`.

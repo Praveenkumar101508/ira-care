@@ -188,6 +188,19 @@ test('the watch card says what the wrist knows (G2, G4, G5)', () => {
     .toEqual(['Talk last failed: an unexpected error']);
 });
 
+test('the watch card says when IRA last restarted after a crash, and when the battery saver may stop it (R1, D-168)', () => {
+  const now = new Date('2026-12-13T12:00:00Z');
+  expect(watchNotes({ last_crash_at: '2026-12-13T04:05:00Z', last_crash_kind: 'IllegalStateException' }, 'UTC', now))
+    .toEqual(['IRA restarted after an error at 04:05 on 13 Dec (IllegalStateException)']);
+  // A crash more than a week old is history, not news: the card no longer carries it.
+  expect(watchNotes({ last_crash_at: '2026-12-05T11:00:00Z', last_crash_kind: 'IllegalStateException' }, 'UTC', now)).toEqual([]);
+  expect(watchNotes({ last_crash_at: 'not a time', last_crash_kind: 'IllegalStateException' }, 'UTC', now)).toEqual([]);
+  expect(watchNotes({ battery_optimisation_ignored: false }, 'UTC', now))
+    .toEqual(["the watch's battery saver may stop IRA in the background: allow IRA to run in the background in the watch's battery settings"]);
+  expect(watchNotes({ battery_optimisation_ignored: true }, 'UTC', now)).toEqual([]);
+  expect(watchNotes({ battery_optimisation_ignored: null }, 'UTC', now)).toEqual([]);
+});
+
 test('the watch states it drew are listed in order with their times (G1)', () => {
   const details = { seen_on_watch: { on_the_way: '2026-12-10T16:09:00+00:00', received: '2026-12-10T16:07:30+00:00', asking: 'x' } };
   expect(seenOnWatchWords({ details }, 'UTC')).toBe('Seen on the watch: help request received 16:07 · on the way 16:09');
