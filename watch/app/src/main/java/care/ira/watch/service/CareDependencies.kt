@@ -84,6 +84,8 @@ data class WatchStatus(
     val online: Boolean = true,
     /** Seconds left in a fall countdown, or null when none is running. */
     val fallCountdown: Int? = null,
+    /** Seconds left to answer "Do you need help?" after the Help button (R10), or null when it is not asked. */
+    val helpConfirm: Int? = null,
     /** A "Talk to IRA" exchange is in progress. */
     val talking: Boolean = false,
     /** The open question is a reminder of this kind: the screen shows its buttons (ReminderButtons). */
@@ -174,6 +176,8 @@ class CareDependencies private constructor(context: Context) {
     @Volatile var readingSettings: ReadingSettingsDto = ReadingSettingsDto()
     /** How IRA speaks to this person (pace, prompting, channels), from the server. */
     @Volatile var profile: ProfileDto = ProfileDto()
+    /** The person's "Do you need help?" window (R10, D-169), from the server; 10 s until it says otherwise. */
+    @Volatile var helpSettings: care.ira.watch.api.HelpSettingsDto = care.ira.watch.api.HelpSettingsDto()
     /** The person's text size on the face (R30, D-161), applied by MainActivity as it changes. */
     val textScale = MutableStateFlow(TextScale.DEFAULT)
     private val json = Json { ignoreUnknownKeys = true }

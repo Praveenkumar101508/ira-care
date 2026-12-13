@@ -124,7 +124,8 @@ class MainActivity : ComponentActivity() {
                 when {
                     about -> AboutScreen(onBack = { about = false })
                     // Never over a fall countdown or a Help request: those always come first.
-                    bloodOxygen && status.fallCountdown == null && (status.sos is SosState.Idle || status.sos is SosState.Closed) ->
+                    bloodOxygen && status.fallCountdown == null && status.helpConfirm == null &&
+                        (status.sos is SosState.Idle || status.sos is SosState.Closed) ->
                         BloodOxygenScreen(deps, onBack = { deps.spo2.cancel(); bloodOxygen = false })
                     testServer && !status.paired && addressScreen != null -> addressScreen { testServer = false }
                     !status.paired -> {
@@ -142,6 +143,9 @@ class MainActivity : ComponentActivity() {
                         fallCountdown = status.fallCountdown,
                         onOk = { CareForegroundService.send(this, CareForegroundService.ACTION_OK) },
                         onHelp = { CareForegroundService.send(this, CareForegroundService.ACTION_HELP) },
+                        helpConfirm = status.helpConfirm,
+                        onHelpYes = { CareForegroundService.send(this, CareForegroundService.ACTION_HELP_YES) },
+                        onHelpNo = { CareForegroundService.send(this, CareForegroundService.ACTION_HELP_NO) },
                         onTalk = { CareForegroundService.send(this, CareForegroundService.ACTION_TALK) },
                         onNotOk = { CareForegroundService.send(this, CareForegroundService.ACTION_NOT_OK) },
                         sosSinceMillis = status.sosSinceMillis,
@@ -430,6 +434,9 @@ fun HomeScreen(
     onNotOk: () -> Unit = {},
     sosSinceMillis: Long? = null,
     onSosShown: (SosState) -> Unit = {},
+    helpConfirm: Int? = null,
+    onHelpYes: () -> Unit = onHelp,
+    onHelpNo: () -> Unit = {},
 ) {
     val mainLine = FaceText.main(fallCountdown, sos.text(), question, lastAnswer, visit.text(), online)
     // G1: the server's state is on the face now (a fall countdown would be drawn instead): say so once.
@@ -439,9 +446,10 @@ fun HomeScreen(
     WatchScreen {
         when {
             fallCountdown != null -> FallScreen(mainLine, fallCountdown, caption, onOk, onHelp)
+            helpConfirm != null -> HelpConfirmScreen(helpConfirm, caption, onHelpYes, onHelpNo)
             sosOpen -> SosScreen(mainLine, sos, sosSinceMillis, caption, online, onOk, onHelp, onTalk, talking)
             question != null && reminderChoices.isNotEmpty() -> ReminderScreen(mainLine, caption, reminderChoices, onChoice, onHelp)
-            question != null -> QuestionScreen(mainLine, caption, listening, onOk, onNotOk, onHelp)
+            question != null -> QuestionScreen(mainLine, caption, listening, onOk, onNotOk, onHelp, onHelpYes)
             else -> FaceScreen(mainLine, caption, listening, online, activityLine, onOk, onHelp, onTalk, talking, onUnpair, onAbout, onBloodOxygen)
         }
     }
@@ -553,6 +561,24 @@ private fun FallScreen(mainLine: String, secondsLeft: Int, caption: String?, onO
     Passing(mainLine, caption)
 }
 
+/**
+ * "Do you need help?" after the Help button (R10, D-169): Yes, the tallest button, then No under it. No answer
+ * sends at the end of the seconds shown; a No in the first moment is ignored (HelpConfirm.NO_GUARD_MS), so a
+ * tap still meant for Help never lands as "I'm fine".
+ */
+@Composable
+private fun HelpConfirmScreen(secondsLeft: Int, caption: String?, onYes: () -> Unit, onNo: () -> Unit) {
+    KeepAwake()
+    val line = care.ira.watch.checkin.HelpConfirm.screenLine(secondsLeft)
+    MainLine(line)
+    Spacer(Modifier.height(WatchTokens.Gap))
+    BigButton(label = "Yes, send help", description = "Yes, send help. Tells your family and carers you need them now.",
+        colour = WatchTokens.Sos, onClick = onYes, height = WatchTokens.BigTarget)
+    Spacer(Modifier.height(WatchTokens.Gap))
+    BigButton(label = "No, I'm fine", description = "No, I'm fine. Nothing is sent.", colour = WatchTokens.Grey, onClick = onNo)
+    Passing(line, caption)
+}
+
 /** A Help request: the server's word on who is coming, since when, and what happens next. */
 @Composable
 private fun SosScreen(
@@ -578,15 +604,17 @@ private fun SosScreen(
 
 /** A check-in question, read aloud by the service: I'm OK, or Not OK, which first asks whether help is wanted. */
 @Composable
-private fun QuestionScreen(mainLine: String, caption: String?, listening: Boolean, onOk: () -> Unit, onNotOk: () -> Unit, onHelp: () -> Unit) {
+private fun QuestionScreen(mainLine: String, caption: String?, listening: Boolean, onOk: () -> Unit, onNotOk: () -> Unit, onHelp: () -> Unit,
+                           onHelpYes: () -> Unit = onHelp) {
     KeepAwake()
     var asking by remember(mainLine) { mutableStateOf(false) }
     if (asking) {
         Text(NotOk.ASK, fontSize = WatchTokens.TextTitle, textAlign = TextAlign.Center, color = WatchTokens.Text,
             modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Assertive })
         Spacer(Modifier.height(WatchTokens.Gap))
+        // Already asked here: sent at once, never asked "Do you need help?" a second time (R10).
         BigButton(label = "Yes, send help", description = "Yes, send help. Tells your family and carers you need them now.",
-            colour = WatchTokens.Sos, onClick = onHelp, height = WatchTokens.BigTarget)
+            colour = WatchTokens.Sos, onClick = onHelpYes, height = WatchTokens.BigTarget)
         Spacer(Modifier.height(WatchTokens.Gap))
         BigButton(label = "No, but I'm not OK", description = "No help, but I am not OK. Your family will see it.",
             colour = WatchTokens.Urgent, onClick = { asking = false; onNotOk() }, height = WatchTokens.BigTarget)

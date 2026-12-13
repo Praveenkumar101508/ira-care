@@ -24,7 +24,9 @@ confirmed in two steps; a check-in asked by a family member and answered by
 touch; a synthetic fall (the debug build's broadcast receiver) whose countdown
 lapses into one alert, with a second detection attached rather than a second
 alert (D-092); Help pressed during a fall countdown (one alert) and the
-responder's "on the way" on the wrist; a Help queued offline and delivered once;
+responder's "on the way" on the wrist; Help answered "No, I'm fine" at "Do you need help?" (nothing
+sent, the cancellation recorded on the server) and then "Yes, send help" (sent); a Help queued offline and
+delivered once;
 a reboot after which monitoring resumes and the queue drains; the sensor
 permission revoked (shown and reported) and granted again; unpairing with its
 warning, the dead token, and pairing again; and the accessibility of the
@@ -66,7 +68,7 @@ PERMISSIONS = ("android.permission.BODY_SENSORS", "android.permission.ACTIVITY_R
 #: The home column's Unpair button: its text, and the description Compose exposes in its place
 #: (watch/.../ui/MainActivity.kt).
 UNPAIR_BUTTON = ("Unpair watch", "Unpair this watch")
-GROUPS = ("medication", "checkin", "fall", "help_during_fall", "offline", "reboot", "server_errors", "permission", "visit", "storage",
+GROUPS = ("medication", "checkin", "fall", "help_during_fall", "help_confirm", "offline", "reboot", "server_errors", "permission", "visit", "storage",
           "storage_fault", "crash", "buttons", "unpair", "accessibility")
 #: The buttons group (Task B, December 2026) presses every button no other group presses, each for its visible
 #: result. On the pairing screen, before pairing (pairing_screen_buttons): the debug build's Test server screen
@@ -103,6 +105,13 @@ VISIT_CARER = "Uday"
 
 #: The words the wrist shows (FaceText, SosState, the screens in MainActivity), matched by substring.
 HELP_RECEIVED = "Help request received."
+#: "Do you need help?" after the Help button (R10, D-169: watch HelpConfirm.screenLine), and its two buttons.
+HELP_CONFIRM_LINE = "Do you need help?"
+HELP_CONFIRM_YES = "Yes, send help"
+HELP_CONFIRM_NO = "No, I'm fine"
+#: The window the extended groups give the watch (seconds): long enough for slow UI dumps to reach No in time.
+#: Every later Help tap in the groups is then sent after this much silence, inside their own waits.
+JOURNEY_HELP_CONFIRM_S = 30
 #: How long "Thank you." stays after an answer (CareForegroundService.THANK_YOU_MS).
 THANK_YOU_S = 30
 WAITING_FOR_CONNECTION = "Waiting for connection. Help request saved."
@@ -710,6 +719,12 @@ def wrist_alerts(alerts: list[dict], person_id: str) -> list[dict]:
 def new_alerts(before_ids: set, alerts: list[dict]) -> list[dict]:
     """Alerts (not notices) that were not there before."""
     return [a for a in alerts if str(a.get("id")) not in before_ids and a.get("severity") != "notice"]
+
+
+def new_records(before_ids: set, alerts: list[dict], kind: str) -> list[dict]:
+    """Records of one kind that were not there before, notices included: "No, I'm fine" is recorded as a
+    resolved `help_cancelled` notice (R10, D-169), which `new_alerts` leaves out (run 49107033735)."""
+    return [a for a in alerts if str(a.get("id")) not in before_ids and a.get("kind") == kind]
 
 
 def detections(alert: dict | None) -> list[dict]:
@@ -2036,9 +2051,12 @@ class Smoke:
         current = self.api("GET", f"/api/v1/care/people/{pid}/settings", None, self.h)
         body = {k: v for k, v in current.items() if k not in ("person_id", "tenant_id", "workspace_id", "set_by", "updated_at")}
         body.update(quiet_start="00:00:00", quiet_end="00:00:00", checkin_min_minutes=240, checkin_max_minutes=240)
+        if "help_confirm_s" in current:
+            body["help_confirm_s"] = JOURNEY_HELP_CONFIRM_S
         after = self.api("PUT", f"/api/v1/care/people/{pid}/settings", body, self.h)
         self.step("journey_settings", after.get("quiet_start") == after.get("quiet_end") and after.get("checkin_min_minutes") == 240, t0,
-                  previous={k: current.get(k) for k in ("quiet_start", "quiet_end", "checkin_min_minutes", "checkin_max_minutes")},
+                  previous={k: current.get(k) for k in ("quiet_start", "quiet_end", "checkin_min_minutes", "checkin_max_minutes", "help_confirm_s")},
+                  help_confirm_s=after.get("help_confirm_s"),
                   fall_countdown_s=after.get("fall_countdown_s"), fall_detection_enabled=after.get("fall_detection_enabled"))
         self.countdown_s = int(after.get("fall_countdown_s") or 30)
         # A question left open by an earlier run would hide a reminder's buttons: answer it first.
@@ -2244,6 +2262,58 @@ class Smoke:
         shown = w.wait_text(SOS_CLOSED, self.a.ui_timeout)
         snap = w.snapshot("help_closed")
         self.step("help_closed_on_wrist", shown is not None, t0, expected=SOS_CLOSED, **snap)
+
+    def journey_help_confirm(self) -> None:
+        """R10 (D-169): the Help button asks "Do you need help?". "No, I'm fine" sends nothing, and the server
+        records the cancellation, already resolved, with who cancelled; "Yes, send help" sends. That silence
+        sends is the core journey's own Help, which is never answered."""
+        t0 = time.time()
+        if self.a.api_only:
+            self.step("help_confirm", True, t0, skipped=True, reason="the question is on the watch's screen; the emulator run checks it")
+            return
+        w = self.wrist
+        self.quiet_face("help_confirm")   # with an SOS open the press is sent at once, by design
+        t0 = time.time()
+        before = self.alert_ids()
+        tapped = w.tap("Help")
+        asked = w.wait_text(HELP_CONFIRM_LINE, 60) if tapped else None
+        snap = w.snapshot("help_confirm")
+        if not self.step("help_confirm_asked", tapped is not None and asked is not None, t0,
+                         line=(asked or {}).get("text"), **snap):
+            return
+        t0 = time.time()
+        time.sleep(2)   # past the moment in which a No is taken for a tap still meant for Help
+        no = w.tap(HELP_CONFIRM_NO)
+        cancelled = self.wait_until(lambda: new_records(before, self.person_alerts(), "help_cancelled") or None, 120) or []
+        # Past the end of the window the press had: a request sent by silence would be on the server by now.
+        time.sleep(max(0.0, JOURNEY_HELP_CONFIRM_S + 15 - (time.time() - t0)))
+        everything = self.person_alerts()
+        arrived = new_alerts(before, everything)
+        sent = [x for x in arrived if x.get("kind") == "help_requested"]
+        snap = w.snapshot("help_cancelled")
+        row = cancelled[0] if cancelled else {}
+        self.step("help_confirm_no_sends_nothing", no is not None and len(cancelled) == 1 and not sent
+                  and row.get("status") == "resolved" and bool(row.get("resolved_by")), t0,
+                  kinds=[x.get("kind") for x in arrived],
+                  new_notices=[x.get("kind") for x in new_records(before, everything, "help_cancelled")],
+                  resolved_by=row.get("resolved_by"),
+                  cancelled_by=(row.get("details") or {}).get("cancelled_by"),
+                  confirm_window_s=(row.get("details") or {}).get("confirm_window_s"), **snap)
+        t0 = time.time()
+        before = self.alert_ids()
+        tapped = w.tap("Help")
+        asked = w.wait_text(HELP_CONFIRM_LINE, 60) if tapped else None
+        yes = w.tap(HELP_CONFIRM_YES) if asked else None
+        tapped_yes_at = time.time()
+        sent = self.wait_until(lambda: [x for x in new_alerts(before, self.person_alerts())
+                                        if x.get("kind") == "help_requested"] or None, 120) or []
+        on_server_s = round(time.time() - tapped_yes_at, 1)
+        received = w.wait_text(HELP_RECEIVED, self.a.ui_timeout) if sent else None
+        snap = w.snapshot("help_confirm_yes")
+        self.step("help_confirm_yes_sends", yes is not None and len(sent) == 1 and received is not None, t0,
+                  seconds_from_yes_to_server=on_server_s, **snap)
+        for x in sent:
+            self.resolve(x["id"])
 
     def journey_fall_doubt(self) -> None:
         """C-5.a: a fall countdown answered by voice with a negative, a doubt and trouble never ends as
@@ -3433,7 +3503,7 @@ class Smoke:
         dpi = self.wrist.density()
         min_px = min_target_px(dpi)
         wanted = ("pairing", "test_server", "home", "reminder", "reminder_confirm", "reminder_skip", "checkin", "fall", "fall_alert",
-                  "help_during_fall", "responder", "after_help", "permission", "about", "unpair")
+                  "help_during_fall", "help_confirm", "responder", "after_help", "permission", "about", "unpair")
         screens = {label: app_nodes(parse_nodes(self.dumps[label]), self.a.package) for label in wanted if label in self.dumps}
         unlabelled = {label: unlabelled_clickables_xml(self.dumps[label], self.a.package) for label in screens}
         small = {label: small_targets(nodes, min_px) for label, nodes in screens.items()}

@@ -701,6 +701,11 @@
    "sha256": "caf860f4854959973d1e5b74cc0a2d5a4be073ccf2575cd7c26ab0b2c4c86289",
    "status": "applied"
   },
+  "139_care_sos_confirm_and_test.sql": {
+   "migration_number": 139,
+   "sha256": "e2fe4243dad7bf6a56af8fb66293b4823ee8c49b6e0895a6e63178fbf3a26b6e",
+   "status": "applied"
+  },
   "init.sql": {
    "migration_number": null,
    "sha256": "a807ea435090483285c04ba3081fc30afa8e6ec93f053933c38ad08f4e226f26",

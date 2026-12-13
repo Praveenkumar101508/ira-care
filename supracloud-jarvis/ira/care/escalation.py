@@ -142,6 +142,7 @@ WHAT_TO_DO = {
     "off_wrist": "Please check the watch is on {name}'s wrist.",
     "sensor_permission_off": "Please open the watch app and allow body sensors.",
     "watch_unpaired": "Please pair the watch again when you are with {name}.",
+    "sos_test_failed": "Please check the watch's Help button with {name}.",
 }
 GENERAL_WHAT_TO_DO = "Please check {name} is all right."
 

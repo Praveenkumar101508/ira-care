@@ -9,7 +9,7 @@ providers: a fall nobody answers reaching family, care home and monitoring centr
 accidental SOS cancelled or closed as a false alarm; the model down during a fall; no data on the phone during an SOS;
 the battery dying; the watch taken off; a bad update going quiet; family A refused resident B everywhere and logged; a
 medication due in the clock-change hour. `docs/safety/SAFETY_REPORT.md` holds the before-and-after table for R1 to R47
-(at the audit 4 Handled, 32 Partly handled, 8 Missing; with every Phase 3 pull request merged, as on `main` on 13 December 2026, 29, 14, 1; 2 not a code issue and 1 needing a real watch throughout), which test
+(at the audit 4 Handled, 32 Partly handled, 8 Missing; with every Phase 3 pull request merged, as on `main` on 13 December 2026, 29, 14, 1; after Praveen's watch reports and the Help button's confirm step and test, D-168 and D-169, 33, 11, 0; 2 not a code issue and 1 needing a real watch throughout), which test
 proves each fix, what needs a real watch with the test numbers of the phone-first guide, what needs the founder, and
 the remaining risks. The hazard log cites the scenarios in H1, H2, H4, H5, H10, H11 and H14. Branch
 `test/ira-safety-scenarios`, author Sravani Perni. Nothing ran on a watch; no message went through a real provider.

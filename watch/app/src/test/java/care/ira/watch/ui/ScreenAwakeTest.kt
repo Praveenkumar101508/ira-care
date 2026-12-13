@@ -22,8 +22,9 @@ class ScreenAwakeTest {
     }
 
     @Test
-    fun `the fall countdown, a Help request, a question and a reminder keep the screen awake`() {
-        for (screen in listOf("FallScreen", "SosScreen", "QuestionScreen", "ReminderScreen")) {
+    fun `the fall countdown, the Help question, a Help request, a question and a reminder keep the screen awake`() {
+        // HelpConfirmScreen: "Do you need help? Help is sent in 10 s" must stay readable until it is answered or sent (R10).
+        for (screen in listOf("FallScreen", "HelpConfirmScreen", "SosScreen", "QuestionScreen", "ReminderScreen")) {
             assertTrue("$screen lets the screen dim", body(screen).contains("KeepAwake()"))
         }
     }
@@ -33,7 +34,7 @@ class ScreenAwakeTest {
         for (screen in listOf("FaceScreen", "Passing")) {
             assertFalse("$screen keeps the screen awake", body(screen).contains("KeepAwake()"))
         }
-        assertEquals("KeepAwake is called from exactly four screens", 4, Regex("""\n\s+KeepAwake\(\)""").findAll(main).count())
+        assertEquals("KeepAwake is called from exactly five screens", 5, Regex("""\n\s+KeepAwake\(\)""").findAll(main).count())
     }
 
     @Test

@@ -60,6 +60,7 @@ class Syncer(private val deps: CareDependencies) {
                 deps.fallSettings = me.value.fall
                 deps.readingSettings = me.value.readings
                 deps.profile = me.value.profile
+                deps.helpSettings = me.value.help
                 deps.speaker.setRate(me.value.profile.speechRate)
                 deps.speaker.setVolume(me.value.profile.volume)
                 deps.textScale.value = TextScale.clamp(me.value.profile.textScale)

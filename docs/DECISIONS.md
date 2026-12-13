@@ -3796,3 +3796,44 @@ on the watch card instead. Asking during set-up is a founder decision. Nothing h
 **Evidence.** Watch: `CrashRecorderTest` (3), `LinkInfoTest` (3), `OffWristImpactTest` (3), `DeviceReportFieldsTest` (4);
 server: `tests/tenancy/test_care_watch_reports_db.py` (6); dashboard: `dashboard/src/__tests__/view.test.ts`; rows R1,
 R8, R17 and R12 in `docs/safety/RISK_AUDIT.md`.
+
+## D-169 The Help button asks "Do you need help?" and sends when nobody answers; the watch asks for a Help-button test every month (13 December 2026)
+
+**Context.** Safety audit R10 (Missing): Help was a plain tap that sent at once, so a sleeve, a grandchild or a
+mistaken press opened an SOS and messaged the circle, and nothing let the wearer stop it. R9 (Partly handled): nothing
+checked that the button, the app and the link to the server still worked between incidents, so a broken Help would be
+found only when it was needed. The audit chose the shape for R10 itself: "no answer means the alert is sent", because
+the button must stay easy for a frightened person.
+
+**Decision.** (1) A tap on Help asks "Do you need help? Tap Yes to send help, or No if you are fine. If you do not
+answer, help is sent in N seconds." with "Yes, send help" (the tallest button) and "No, I'm fine" under it, for the
+person's `help_confirm_s` (care_safety_settings, migration 139; 10 s by default, 0 to 30; 0 sends at once, as before).
+Silence sends at the deadline on its own 250 ms timer, not the main loop's 5 s; Yes or a second tap sends at once. The
+press is written to disk while the question is open, so a process that dies in the window sends when it starts again,
+and an unreadable record sends too (`watch/checkin/HelpConfirm.kt`, `PendingHelp.kt`). A No in the first 1.5 s is
+ignored: the screen changes under a finger that may still be tapping Help. Not questioned: spoken help, a fall
+countdown's Help, the Not OK screen's "Yes, send help" (it has already asked) and a press while an SOS is open. (2) "No,
+I'm fine" goes through the outbox to `POST /devices/me/help/cancelled` and is recorded as a `help_cancelled` alert,
+already resolved, with who cancelled ("<name>, on the watch"), when and the window; nobody is messaged, because nothing
+was asked for. The dashboard and the family app name it in words. (3) Every `sos_test_every_days` (30 by default, 0 is
+off) the check-in pass schedules a check-in of kind `sos_test`: "This is a test. Please press Help now." Only from
+10:00 to 18:00 local time and outside quiet hours, only for a person with a paired watch, never while an urgent or SOS
+alert is unresolved; the clock runs from the last test or from the pairing (`care/sostest.py`). The Help press during
+it is the test's answer (choice `help`, refused for any other question): recorded as passed, never an alert, and the
+watch says "Thank you. Your Help button works. If you need help now, press Help again." No press, an answer without the
+press, or a test the watch never collected opens one `sos_test_failed` notice to the circle (a text and a push, never
+a call); later failures are recorded on the open one. (4) The emulator journey gains the `help_confirm` group (No sends
+nothing and the server records it; Yes sends) and gives the watch a 30 s window for the extended groups, so slow screen
+dumps can reach No in time; the core journey's Help, never answered, shows that silence sends.
+
+**What was not done, and why.** The hold-to-press alternative was not built: the audit offered it as an alternative,
+and a hold is harder for a shaking hand than a tap. Help pressed after the first request has gone still opens another
+alert, as before; de-duplicating repeated presses is a separate decision. A Help press during the test that was meant
+as a real request is recorded as the test; the watch's words then say to press again. Nothing here ran on a real watch:
+where the buttons fall under a finger on a 1.2-inch face is for the founder's watch test (`docs/safety/SAFETY_REPORT.md`
+section 4).
+
+**Evidence.** Watch: `HelpConfirmTest` (12), `SosTestCheckinTest` (4), `HelpWireTest` (3); server:
+`tests/tenancy/test_care_sos_confirm_and_test_db.py` (8); dashboard: `dashboard/src/__tests__/sos_confirm_settings.test.tsx`
+(2); family app: `mobile/src/__tests__/model.test.ts`; emulator group `help_confirm` (`scripts/emulator/watch_smoke.py`);
+rows R10 and R9 in `docs/safety/RISK_AUDIT.md`.

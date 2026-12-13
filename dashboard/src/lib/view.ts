@@ -25,6 +25,8 @@ export const ALERT_WORDS: Record<string, string> = {
   fall_answered_ok: 'Possible fall; said they were OK. Check on them later',
   inactivity: 'No movement for too long',
   watch_knock: 'Watch knocked while off the wrist; may be damaged',
+  sos_test_failed: 'Help-button test not passed: check the watch and its Help button',
+  help_cancelled: "Help pressed, then cancelled on the watch (\"No, I'm fine\")",
 };
 
 export const alertWords = (a: Alert) => ALERT_WORDS[a.kind] ?? a.kind.replace(/_/g, ' ');
