@@ -201,7 +201,15 @@ data class DeviceMe(
     val profile: ProfileDto = ProfileDto(),
     val activity: ActivitySettingsDto = ActivitySettingsDto(),
     val help: HelpSettingsDto = HelpSettingsDto(),
+    val fallback: FallbackSettingsDto = FallbackSettingsDto(),
 )
+
+/**
+ * How long Help or the start of a fall may wait in the outbox, not yet delivered, before the fallback
+ * channel is used (R16, D-170), as `GET /devices/me` returns it. 120 s when the server says nothing.
+ */
+@Serializable
+data class FallbackSettingsDto(@SerialName("fallback_after_s") val afterS: Int = 120)
 
 /**
  * The Help button's "Do you need help?" window (R10, D-169), as `GET /devices/me` returns it. 10 s when the

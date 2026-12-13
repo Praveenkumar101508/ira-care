@@ -140,6 +140,8 @@ export interface SafetySettings {
   help_confirm_s?: number;
   /** R9 (D-169): how often the watch asks the person to press Help as a test (days; 0 = off). */
   sos_test_every_days?: number;
+  /** R16 (D-170): seconds Help or a fall start may wait on the watch, not yet delivered, before the watch uses its fallback channel (log-only so far). */
+  fallback_after_s?: number;
   /** Present, and `locked`, only while the server has the heart-rate rule switched off: the default in every deployment until a recorded decision unlocks it (D-149, D-163). */
   heart_rate_rule?: 'locked';
 }

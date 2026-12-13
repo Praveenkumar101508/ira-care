@@ -244,5 +244,20 @@ def watch_settings(settings: dict) -> dict:
     }
 
 
-__all__ = ["state_of", "current", "current_for_device", "stream", "replay", "remember", "watch_settings",
+FALLBACK_AFTER_S_DEFAULT = 120
+FALLBACK_AFTER_S_RANGE = (30, 900)
+
+
+def watch_fallback(settings: dict) -> dict:
+    """How long Help or the start of a fall may wait in the watch's outbox, not yet delivered, before
+    the watch hands it to its fallback channel (safety audit R16, D-170). The channel in every build
+    logs and sends nothing; the outbox keeps retrying regardless. Clamped, so a bad row can never
+    switch the fallback off or put it hours away."""
+    low, high = FALLBACK_AFTER_S_RANGE
+    value = settings.get("fallback_after_s")
+    after = FALLBACK_AFTER_S_DEFAULT if value is None else min(max(int(value), low), high)
+    return {"fallback_after_s": after}
+
+
+__all__ = ["state_of", "current", "current_for_device", "stream", "replay", "remember", "watch_settings", "watch_fallback",
            "IDEMPOTENCY_HEADER", "EVENT_KINDS", "SOS_KINDS", "Duplicate"]

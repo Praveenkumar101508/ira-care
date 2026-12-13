@@ -623,6 +623,7 @@ async def device_me(d: tuple[Principal, dict] = Depends(require_device)):
     out["fall"] = falls.watch_settings(dict(settings) if settings else {})
     out["readings"] = sos.watch_settings(dict(settings) if settings else {})
     out["help"] = sostest.watch_settings(dict(settings) if settings else {})
+    out["fallback"] = sos.watch_fallback(dict(settings) if settings else {})
     out["sos"] = state
     out["profile"] = personal.watch_profile(profile)
     out["activity"] = activity.device_settings(activity_sharing)

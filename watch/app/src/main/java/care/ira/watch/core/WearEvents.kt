@@ -3,7 +3,8 @@ package care.ira.watch.core
 /**
  * Counts of what the care pathway did on this watch, for the ordinary-wear protocol
  * (docs/device/ORDINARY_WEAR_PROTOCOL.md): a suspected fall, a countdown cancelled, a fall escalated, Help
- * pressed or cancelled at "Do you need help?", an urgent event delivered or left waiting for a connection, the service started.
+ * pressed or cancelled at "Do you need help?", an urgent event delivered or left waiting for a connection, an urgent event
+ * handed to the fallback channel, the service started.
  *
  * Only the kind of event and the time are recorded: no reading, no position, no words, no name. The main app
  * records to whatever sink is installed; release builds install none, so nothing is written. The debug build
@@ -20,6 +21,8 @@ object WearEvents {
     const val URGENT_DELIVERED = "urgent_delivered"
     const val URGENT_WAITING = "urgent_waiting"
     const val SERVICE_STARTED = "service_started"
+    /** Help or a fall start waited past `fallback_after_s` undelivered and went to the fallback channel (R16, D-170). */
+    const val FALLBACK_HANDED = "fallback_handed"
 
     interface Sink {
         fun record(kind: String, atMs: Long)

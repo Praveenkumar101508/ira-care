@@ -186,6 +186,9 @@ class SafetySettings(BaseModel):
     help_confirm_s: int = Field(10, ge=0, le=30)
     # R9: the watch asks the person to press Help as a test this often; 0 is off (care/sostest.py).
     sos_test_every_days: int = Field(30, ge=0, le=365)
+    # R16 (migration 140, D-170): how long Help or the start of a fall may wait on the watch, not yet
+    # delivered, before the watch hands it to its fallback channel (log-only in every build).
+    fallback_after_s: int = Field(120, ge=30, le=900)
     ask_first_wait_s: int = Field(60, ge=15, le=600)
     heart_rate_confirm_readings: int = Field(2, ge=1, le=10)
     heart_rate_confirm_seconds: int = Field(120, ge=0, le=3600)

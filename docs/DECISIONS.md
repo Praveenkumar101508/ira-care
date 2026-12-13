@@ -3837,3 +3837,33 @@ section 4).
 `tests/tenancy/test_care_sos_confirm_and_test_db.py` (8); dashboard: `dashboard/src/__tests__/sos_confirm_settings.test.tsx`
 (2); family app: `mobile/src/__tests__/model.test.ts`; emulator group `help_confirm` (`scripts/emulator/watch_smoke.py`);
 rows R10 and R9 in `docs/safety/RISK_AUDIT.md`.
+
+## D-170 A fallback channel on the watch for Help that cannot get through; the only channel logs and sends nothing (13 December 2026)
+
+**Context.** Safety audit R16 (Partly handled): with no signal, Help and the start of a fall wait in the watch's
+outbox and are retried until the server has them, but there was no second way out, not even an interface or a stub
+(the audit searched for `SmsManager`, `ACTION_CALL` and `tel:`). The audit's fix: "a `FallbackChannel` interface on
+the watch with a log-only implementation, used when the outbox has an urgent event older than a configurable age",
+and it said plainly that a real SMS needs a SIM and a founder decision on the number.
+
+**Decision.** (1) `watch/.../platform/FallbackChannel.kt`: a `FallbackChannel` interface; `LogOnlyFallbackChannel`,
+the only channel in any build, which writes one line to the watch's log (the kind of event and how long it waited,
+never a name, a place or a key) and returns "not sent"; and `FallbackPolicy`, which hands Help or a fall start
+(`help`, `fall_started`) to the channel once it has been in the outbox `fallback_after_s` after it was raised, once
+per event, the oldest first. Still being in the outbox is the proof it has not reached the server, whatever the cause.
+The outbox keeps retrying regardless: the fallback is in addition to the request, never instead of it. (2) The
+service checks every 5 s, in its main loop. (3) `fallback_after_s` is per person (care_safety_settings, migration
+140): 120 s by default, 30 to 900, refused out of range by the API and the database, sent to the watch in
+`/devices/me` as `fallback`, clamped again on the watch, and set on the dashboard's safety settings, whose row says
+that nothing is sent by another route yet. (4) The words a channel that can reach a person would carry are defined
+and tested: one SMS long, the time, "has not reached the carers yet", "Please check on them", and nothing medical.
+
+**What was not done, and why.** No SMS, no call: the work-in-progress SMS channel and its build flag were left out,
+because no SMS may be sent from this project, no build may ask for `SEND_SMS` (a test checks every manifest), and the
+number, the SIM and who pays are the founder's to choose. So R16 stays Partly handled: with no signal, nobody is reached
+sooner than before; the circle hears when the watch reconnects or when the offline alert fires (D-154). Nothing here
+ran on a real watch.
+
+**Evidence.** Watch: `FallbackChannelTest` (9); server: `tests/tenancy/test_care_watch_fallback_db.py` (3);
+dashboard: `dashboard/src/__tests__/watch_fallback_settings.test.tsx`; hazard H28 in
+`docs/compliance/CLINICAL_SAFETY_CASE.md`; row R16 in `docs/safety/RISK_AUDIT.md`.
