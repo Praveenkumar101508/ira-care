@@ -8,6 +8,7 @@ import { ApiError, CareClient } from './api/client';
 import { streamingFetch } from './api/stream';
 import type { Alert, CircleMember, ConsentList, Person, PersonStatus, Reminder, Visit, Workspace } from './api/types';
 import { ThemeProvider } from './appearance/ThemeContext';
+import { FontsProvider, useFigtree } from './appearance/Text';
 import { DEFAULT_APPEARANCE, normaliseAppearance, type Appearance } from './appearance/theme';
 import { alertBadge, isWearerOf, pickPerson, type Experience, type Membership, type Tab } from './model/experience';
 import { probe } from './journeyProbe';
@@ -56,7 +57,10 @@ export async function signOutOnServer(c: CareClient | null, timeoutMs = 3000): P
 const NO_METRICS: Metrics = { frame: { x: 0, y: 0, width: 0, height: 0 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
 
 export default function App() {
-  return <SafeAreaProvider initialMetrics={initialWindowMetrics ?? NO_METRICS}><Shell /></SafeAreaProvider>;
+  // Figtree, bundled with the app (appearance/Text.tsx). The app draws at once in the system font
+  // and switches when the fonts are ready; it never waits for them.
+  const fontsReady = useFigtree();
+  return <FontsProvider value={fontsReady}><SafeAreaProvider initialMetrics={initialWindowMetrics ?? NO_METRICS}><Shell /></SafeAreaProvider></FontsProvider>;
 }
 
 function Shell() {

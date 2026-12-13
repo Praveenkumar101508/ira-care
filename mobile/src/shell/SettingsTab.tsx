@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Text } from '../appearance/Text';
 import type { CircleMember, ConsentList, Device, Person } from '../api/types';
 import { BUILT_IN_IMAGES, WALLPAPER_COLOURS, moveCard, orderCards, type Appearance } from '../appearance/theme';
 import { HOME_CARDS, type Experience } from '../model/experience';

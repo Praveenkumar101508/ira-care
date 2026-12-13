@@ -1,5 +1,6 @@
 import React from 'react';
-import { FlatList, StyleSheet, Text } from 'react-native';
+import { FlatList, StyleSheet } from 'react-native';
+import { Text } from '../appearance/Text';
 import { BigButton, Muted, useColors, useTextScale } from '../ui';
 
 /**

@@ -1,5 +1,6 @@
 import React from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../appearance/Text';
 import type { Alert, Person } from '../api/types';
 import { needsSomeone, sortAlerts } from '../model/alerts';
 import { BigButton, Card, Muted, Screen , useColors, type Palette } from '../ui';

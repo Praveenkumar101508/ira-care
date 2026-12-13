@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { FlatList, Linking, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Linking, StyleSheet, View } from 'react-native';
+import { Text } from '../appearance/Text';
 import type { AccessNotes, Alert, AlertOutcome, Person } from '../api/types';
 import { alertTitle, awaitingArrival, deliveryLine, needsSomeone, showCall999, sortAlerts, whereabouts } from '../model/alerts';
 import { timeAgo } from '../model/format';

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../appearance/Text';
 import type { Alert, Device, Person, Reminder, Visit } from '../api/types';
 import { orderCards } from '../appearance/theme';
 import { alertTitle, needsSomeone, sortAlerts } from '../model/alerts';

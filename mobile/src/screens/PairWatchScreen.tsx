@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { ScrollView, StyleSheet, TextInput } from 'react-native';
+import { Text } from '../appearance/Text';
 import type { CareClient } from '../api/client';
 import type { Device, Person } from '../api/types';
 import { timeAgo } from '../model/format';

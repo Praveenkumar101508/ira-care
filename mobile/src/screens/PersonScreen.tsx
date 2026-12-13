@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from '../appearance/Text';
 import type { CareClient } from '../api/client';
 import { ApiError } from '../api/client';
 import type { CarePlan, Checkin, CircleMember, CommunicationProfile, Consent, ConsentList, Device, Medication, Memory, Person, PersonStatus, Reminder, Report, Visit, VisitOutcome } from '../api/types';

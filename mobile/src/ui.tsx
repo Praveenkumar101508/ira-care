@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './appearance/Text';
 import { Wallpaper, useTheme } from './appearance/ThemeContext';
 
 /** The palette as the screens name it. `sos` is the fixed Help colour of the current theme. */

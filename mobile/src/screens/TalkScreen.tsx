@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from '../appearance/Text';
 import type { Person, TalkReply } from '../api/types';
 import { telLink } from '../model/format';
 import { BigButton, Card, Muted, Screen , useColors, type Palette } from '../ui';
