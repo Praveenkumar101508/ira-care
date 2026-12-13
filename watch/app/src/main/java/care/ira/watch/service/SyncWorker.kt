@@ -7,7 +7,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import care.ira.watch.api.ApiOutcome
-import care.ira.watch.api.DeviceReport
 import care.ira.watch.outbox.SosState
 import care.ira.watch.outbox.UrgentEvent
 import java.util.concurrent.TimeUnit
@@ -114,8 +113,7 @@ class Syncer(private val deps: CareDependencies) {
             val state = deps.deviceState()
             if (batch.isEmpty() && !sentAnything) {
                 // Nothing queued: still tell the server the watch is alive and its state.
-                return when (deps.api.report(DeviceReport(emptyList(), state.battery, state.onWrist, state.permission, state.appVersion,
-                    state.outboxPending, state.microphone, state.talkLastError, state.talkLastErrorAt))) {
+                return when (deps.api.report(state.report(emptyList()))) {
                     is ApiOutcome.Ok -> { deps.activitySharing?.sync(deps.clock.nowMillis()); SyncResult.NothingToSend }
                     is ApiOutcome.Offline -> SyncResult.Offline
                     is ApiOutcome.Unauthorised -> { deps.onUnauthorised(); SyncResult.Unauthorised }
@@ -127,8 +125,7 @@ class Syncer(private val deps: CareDependencies) {
                 deps.activitySharing?.sync(deps.clock.nowMillis())
                 return SyncResult.Done
             }
-            when (deps.api.report(DeviceReport(batch, state.battery, state.onWrist, state.permission, state.appVersion,
-                    state.outboxPending, state.microphone, state.talkLastError, state.talkLastErrorAt))) {
+            when (deps.api.report(state.report(batch))) {
                 is ApiOutcome.Ok -> { deps.queue.drop(batch.size); sentAnything = true }
                 is ApiOutcome.Offline -> return SyncResult.Offline
                 is ApiOutcome.Unauthorised -> { deps.onUnauthorised(); return SyncResult.Unauthorised }

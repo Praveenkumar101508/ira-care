@@ -313,8 +313,9 @@ const TALK_ERROR_WORDS: Record<string, string> = {
  * waiting on the watch, the microphone permission, and when Talk last failed and why. Empty when
  * there is nothing to say (or the watch has not reported it yet).
  */
-export function watchNotes(device: Pick<Device, 'outbox_pending' | 'microphone_permission' | 'talk_last_error' | 'talk_last_error_at'>,
-  timeZone?: string): string[] {
+export function watchNotes(device: Pick<Device, 'outbox_pending' | 'microphone_permission' | 'talk_last_error' | 'talk_last_error_at'
+  | 'last_crash_at' | 'last_crash_kind' | 'battery_optimisation_ignored'>,
+  timeZone?: string, now: Date = new Date()): string[] {
   const out: string[] = [];
   const n = device.outbox_pending ?? 0;
   if (n > 0) out.push(n === 1 ? '1 urgent event waiting on the watch to be sent' : `${n} urgent events waiting on the watch to be sent`);
@@ -326,8 +327,21 @@ export function watchNotes(device: Pick<Device, 'outbox_pending' | 'microphone_p
       ? ` at ${t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone })}` : '';
     out.push(`Talk last failed${at}: ${TALK_ERROR_WORDS[err] ?? TALK_ERROR_WORDS.other}`);
   }
+  // R1 (D-168): the app's last crash, for a week; the watch sends only the time and the error's class.
+  const crash = device.last_crash_at ? new Date(device.last_crash_at) : null;
+  if (crash && !Number.isNaN(crash.getTime()) && now.getTime() - crash.getTime() <= CRASH_NOTE_DAYS * 86_400_000) {
+    const time = crash.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone });
+    const day = crash.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone });
+    out.push(`IRA restarted after an error at ${time} on ${day}${device.last_crash_kind ? ` (${device.last_crash_kind})` : ''}`);
+  }
+  if (device.battery_optimisation_ignored === false) {
+    out.push("the watch's battery saver may stop IRA in the background: allow IRA to run in the background in the watch's battery settings");
+  }
   return out;
 }
+
+/** How long the watch card keeps saying that IRA restarted after an error. */
+const CRASH_NOTE_DAYS = 7;
 
 /** The SOS states the watch reports as drawn on its screen (G1, POST /devices/me/sos/seen). */
 const SEEN_WORDS: Record<string, string> = {

@@ -171,7 +171,11 @@ class CareForegroundService : LifecycleService() {
         var detector = newFallDetector(configured)
         val confirmation = FallConfirmation()
         var pending: FallEvent.SuspectedFall? = null
+        val knocks = care.ira.watch.sensors.OffWristImpact()
         deps.accelerometer.samples().onEach { sample ->
+            // R12 (D-155): a hard knock while the watch is known to be off the wrist is a device event, never a
+            // fall; it is reported whether or not fall detection is on, so somebody checks the watch still works.
+            knocks.feed(sample, deps.lastOnWrist)?.let { reportKnock(it) }
             val wanted = fallSettings()
             if (wanted != configured) { configured = wanted; detector = newFallDetector(wanted) }
             if (!deps.fallSettings.enabled) return@onEach
@@ -193,6 +197,14 @@ class CareForegroundService : LifecycleService() {
                 if (decision.confirm) onSuspectedFall(held)
             }
         }.collect()
+    }
+
+    /** R12: the knock goes to the server through the outbox, under a key from its time, so a retry is the same event. */
+    private fun reportKnock(event: care.ira.watch.sensors.OffWristImpact.Event) {
+        val body = kotlinx.serialization.json.Json.encodeToString(care.ira.watch.api.ImpactOffWrist.serializer(),
+            care.ira.watch.api.ImpactOffWrist(event.peakG, java.time.Instant.ofEpochMilli(event.atMillis).toString()))
+        deps.outbox.enqueue(care.ira.watch.outbox.Outbox.KIND_IMPACT_OFF_WRIST, care.ira.watch.api.CareApi.PATH_IMPACT_OFF_WRIST,
+            body, care.ira.watch.sensors.OffWristImpact.key(event))
     }
 
     /**

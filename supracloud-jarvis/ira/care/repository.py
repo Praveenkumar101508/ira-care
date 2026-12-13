@@ -633,14 +633,19 @@ async def record_report(principal: Principal, device: dict, report: dict, *, sou
                        WHEN $11::text IS NULL AND $12::text IS NULL THEN connectivity_lost_at
                        WHEN COALESCE($11, network) = 'none' OR COALESCE($12, sim_state) = 'absent'
                             THEN COALESCE(connectivity_lost_at, $13)
-                       ELSE NULL END
+                       ELSE NULL END,
+                   -- R1, watch side (138): the last crash and the battery saver; kept when unsaid.
+                   last_crash_at = CASE WHEN $14::text IS NULL THEN last_crash_at ELSE COALESCE($15, NOW()) END,
+                   last_crash_kind = COALESCE($14, last_crash_kind),
+                   battery_optimisation_ignored = COALESCE($16, battery_optimisation_ignored)
              WHERE id = $1
             """,
             device["id"], report.get("battery_percent"), report.get("on_wrist"),
             report.get("background_sensor_permission"), report.get("app_version"),
             report.get("outbox_pending"), report.get("microphone_permission"),
             report.get("talk_last_error"), report.get("talk_last_error_at"),
-            report.get("charging"), report.get("network"), report.get("sim_state"), report.get("now") or _now())
+            report.get("charging"), report.get("network"), report.get("sim_state"), report.get("now") or _now(),
+            report.get("last_crash_kind"), report.get("last_crash_at"), report.get("battery_optimisation_ignored"))
         # R1: the watch is back. An open "IRA is offline" alert is told so on its record; a
         # person closes it, unless this person's settings say to resolve it automatically.
         await note_watch_back_online(conn, device["person_id"], report.get("now") or _now())
@@ -1438,6 +1443,7 @@ async def person_status(conn, person_id: uuid.UUID) -> Optional[dict[str, Any]]:
     devices = [dict(r) for r in await conn.fetch(
         "SELECT id, platform, model, app_version, status, battery_percent, on_wrist, background_sensor_permission, "
         "outbox_pending, microphone_permission, talk_last_error, talk_last_error_at, "
+        "last_crash_at, last_crash_kind, battery_optimisation_ignored, "
         "last_sync_at, last_seen_at FROM care_devices WHERE person_id = $1 AND status = 'paired' "
         "ORDER BY (app_version = $2), last_sync_at DESC NULLS LAST", person_id, sample_data.SAMPLE_APP_VERSION)]
     for d in devices:

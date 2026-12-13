@@ -23,6 +23,8 @@ export interface Device {
   background_sensor_permission: boolean | null; last_sync_at: string | null; pairing_code?: string;
   /** G2, G4, G5: urgent events still waiting on the wrist, the microphone permission, and Talk's last failure. */
   outbox_pending?: number | null; microphone_permission?: boolean | null; talk_last_error?: string; talk_last_error_at?: string | null;
+  /** R1 (D-168): the app's last crash on the watch (when, the error's class) and whether the battery saver leaves IRA running. */
+  last_crash_at?: string | null; last_crash_kind?: string | null; battery_optimisation_ignored?: boolean | null;
   /** The watch's own model name, when it said; the seed's sample watch is "Sample watch". */
   model?: string; app_version?: string;
   /** The demo seed's sample watch (care/sample_data.py): shown after a real watch and labelled. */

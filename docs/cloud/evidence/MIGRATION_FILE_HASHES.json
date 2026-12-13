@@ -696,6 +696,11 @@
    "sha256": "741e6020067eedeb72f6df72da6b60242aeb21353d04b8129868b514841e0cbf",
    "status": "applied"
   },
+  "138_care_watch_crash_and_battery_saver.sql": {
+   "migration_number": 138,
+   "sha256": "caf860f4854959973d1e5b74cc0a2d5a4be073ccf2575cd7c26ab0b2c4c86289",
+   "status": "applied"
+  },
   "init.sql": {
    "migration_number": null,
    "sha256": "a807ea435090483285c04ba3081fc30afa8e6ec93f053933c38ad08f4e226f26",

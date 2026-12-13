@@ -50,7 +50,18 @@ data class DeviceState(
     /** G2, G4, G5: urgent events waiting, the microphone permission, Talk's last failure and when (ISO). */
     val outboxPending: Int? = null, val microphone: Boolean? = null,
     val talkLastError: String? = null, val talkLastErrorAt: String? = null,
-)
+    /** R8, R17 (D-154): on the charger; the network carrying the traffic; the SIM. */
+    val charging: Boolean? = null, val network: String? = null, val simState: String? = null,
+    /** R1 (D-168): the last crash CrashRecorder kept (when, the exception's class) and the battery saver's answer. */
+    val lastCrashAt: String? = null, val lastCrashKind: String? = null,
+    val batteryOptimisationIgnored: Boolean? = null,
+) {
+    /** The report the server takes (`/devices/me/report`): these readings and every field of this state. */
+    fun report(readings: List<care.ira.watch.api.Reading>): care.ira.watch.api.DeviceReport = care.ira.watch.api.DeviceReport(
+        readings, battery, onWrist, permission, appVersion, outboxPending, microphone, talkLastError, talkLastErrorAt,
+        charging = charging, network = network, simState = simState,
+        lastCrashAt = lastCrashAt, lastCrashKind = lastCrashKind, batteryOptimisationIgnored = batteryOptimisationIgnored)
+}
 
 /** What the watch is showing right now, for the screen. */
 data class WatchStatus(
@@ -193,10 +204,31 @@ class CareDependencies private constructor(context: Context) {
 
     fun deviceState(): DeviceState {
         val failure = talkFailure
+        val crash = crashRecorder.last()
         return DeviceState(batteryPercent(), lastOnWrist, sensors.backgroundPermissionGranted(), BuildConfig.VERSION_NAME,
             outboxPending = outbox.size(), microphone = microphoneAllowed(),
-            talkLastError = failure?.first, talkLastErrorAt = failure?.second?.let { java.time.Instant.ofEpochMilli(it).toString() })
+            talkLastError = failure?.first, talkLastErrorAt = failure?.second?.let { java.time.Instant.ofEpochMilli(it).toString() },
+            charging = charging(), network = linkInfo.network(), simState = linkInfo.simState(),
+            lastCrashAt = crash?.at, lastCrashKind = crash?.kind, batteryOptimisationIgnored = batteryOptimisationIgnored())
     }
+
+    /** R17: the network and the SIM, as closed words ("unknown" when Android will not say). */
+    private val linkInfo = care.ira.watch.platform.AndroidLinkInfo(appContext)
+
+    /** R1: the record CareApplication's crash handler keeps (when, the exception's class). */
+    private val crashRecorder = care.ira.watch.core.CrashRecorder(
+        java.io.File(appContext.filesDir, care.ira.watch.core.CrashRecorder.FILE_NAME))
+
+    /** R8: on the charger, from the system's last battery broadcast; null when there is none. */
+    private fun charging(): Boolean? = runCatching {
+        appContext.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+            ?.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1)?.takeIf { it >= 0 }
+    }.getOrNull().let { BatteryLevel.charging(it) }
+
+    /** R1: whether Android's battery saver leaves IRA running; null when the platform will not say. */
+    private fun batteryOptimisationIgnored(): Boolean? = runCatching {
+        appContext.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(appContext.packageName)
+    }.getOrNull()
 
     /** The battery level: the battery property where the device supports it, else the system's last
      *  battery broadcast (level / scale). Some devices, the emulator among them, answer the property with
