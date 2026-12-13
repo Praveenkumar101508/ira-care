@@ -43,7 +43,7 @@ in force until the operator adopts it and names the people in it.
    without re-sealing the access notes, which is a development task); for a safety issue,
    check the person is safe first.
 3. **Classify** (Clinical Safety Officer for safety; data protection contact for data):
-   severity and likelihood on the hazard log scale; whether an existing hazard (H1 to H13)
+   severity and likelihood on the hazard log scale; whether an existing hazard in the log
    covers it or a new row is needed.
 4. **Notify** as the law and contracts require: the people affected; the ICO within 72
    hours for a personal-data breach likely to result in a risk; the commissioning

@@ -352,7 +352,8 @@ jobs:
             tests/tenancy/test_care_follow_up_db.py \
             tests/tenancy/test_care_person_access_db.py \
             tests/tenancy/test_care_isolation_rls.py \
-            tests/tenancy/test_care_safety_answers_db.py 2>&1 | tee safety-tests.log
+            tests/tenancy/test_care_safety_answers_db.py \
+            tests/tenancy/test_care_safety_scenarios_db.py 2>&1 | tee safety-tests.log
       - name: Test summary
         if: always()
         run: |
