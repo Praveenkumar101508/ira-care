@@ -26,7 +26,7 @@ describe('every stored code has plain words, and an unknown code still reads', (
     expect(alertStatusWords('acknowledged')).toBe('Someone is on the way');
     expect(alertStatusWords('open')).toContain('nobody has responded');
     expect(personStatusWords('active')).toBe('being looked after');
-    expect(personStatusWords('paused')).toBe('monitoring paused');
+    expect(personStatusWords('paused')).toBe('check-ins paused');
     expect(timezoneWords('Europe/London')).toBe('London time');
     expect(timezoneWords('America/New_York')).toBe('New York time');
     expect(timezoneWords('UTC')).toBe('UTC');

@@ -44,6 +44,8 @@ class CaptioningSpeaker(
 
     override fun setRate(rate: Float) = inner.setRate(rate)
 
+    override fun setVolume(volume: Float) = inner.setVolume(volume)
+
     override fun shutdown() {
         show(null)
         inner.shutdown()

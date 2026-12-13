@@ -148,3 +148,26 @@ until everything that depended on it has expired.
 | `OFFSITE_S3_ACCESS_KEY`, `OFFSITE_S3_SECRET_KEY` | Writing backups to the off-site bucket | Make a new key pair at the provider, set it, `docker compose up -d backup`, then delete the old pair | Nothing, if the new pair is set before the old one is deleted. |
 
 Connector credentials have their own tool: `supracloud-jarvis/ira/scripts/rotate_connector_keys.py`.
+
+## 6. A lost or stolen watch
+
+What is on the watch: its pairing token and small, encrypted files for the wearer (no transcripts,
+no readings beyond the unsent queue). The token is what matters, and it is ended from the server.
+
+1. **Unlink it now.** On the person's page, Health tab, a care manager presses "Unlink this watch"
+   and confirms. The server revokes the device (`POST /api/v1/care/devices/{device_id}/revoke`): the
+   watch's token stops working at once, so nothing it sends is accepted and nothing new reaches it.
+   Do this before anything else; it needs no developer.
+2. **The person is now without a watch.** Until a watch is paired again they cannot press Help or be
+   asked how they are. Say so to the care circle and arrange a visit or a phone check in the meantime;
+   if the gap will be long, pause check-ins with the reason (Profile tab) so the missed check-ins are
+   not read as a problem with the person.
+3. **Pair a replacement** with the person or a carer present (Health tab, "Pair a watch, step by
+   step"). Pairing needs the person's current consent to monitoring (D-157).
+4. **Record it** in the incident record (section 1) if anyone's data may have been exposed: the data
+   protection officer decides whether it is reportable. A watch's files are encrypted to that watch,
+   and the watch has no screen lock by design, so treat an unlocked watch as readable until it is
+   wiped.
+5. **Wipe**, where the person who holds it will cooperate: unpair from the watch's own About screen.
+   A remote wipe is not built (`docs/os/DEVICE_POLICY.md`): the app is not a device owner, and the
+   signed factory reset (`care/deviceadmin.py`) reaches only a watch that is still paired and online.

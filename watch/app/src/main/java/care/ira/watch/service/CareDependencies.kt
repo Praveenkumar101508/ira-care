@@ -43,6 +43,7 @@ import care.ira.watch.voice.Listener
 import care.ira.watch.voice.Speaker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import care.ira.watch.ui.TextScale
 
 data class DeviceState(
     val battery: Int?, val onWrist: Boolean?, val permission: Boolean?, val appVersion: String,
@@ -162,6 +163,8 @@ class CareDependencies private constructor(context: Context) {
     @Volatile var readingSettings: ReadingSettingsDto = ReadingSettingsDto()
     /** How IRA speaks to this person (pace, prompting, channels), from the server. */
     @Volatile var profile: ProfileDto = ProfileDto()
+    /** The person's text size on the face (R30, D-161), applied by MainActivity as it changes. */
+    val textScale = MutableStateFlow(TextScale.DEFAULT)
     private val json = Json { ignoreUnknownKeys = true }
     /** Every sentence spoken is also captioned on the face (CaptioningSpeaker; `status` is read when it speaks). */
     val speaker: Speaker = care.ira.watch.voice.CaptioningSpeaker(

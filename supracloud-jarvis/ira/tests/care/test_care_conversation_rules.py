@@ -125,7 +125,7 @@ def test_talk_answers_from_the_record_before_any_model():
     a = run(conv.talk("should I take another tablet?", ctx, model=conv.FakeModel()))
     assert a.sentences == ["I can't advise on that, Tess. Shall I let Sam know?"]
     h = run(conv.talk("I've fallen and I can't get up", ctx, model=conv.FakeModel()))
-    assert h.needs_help and h.red_flag and "getting help" in h.sentences[0]
+    assert h.needs_help and h.red_flag and "asking for help" in h.sentences[0]
 
 
 def test_talk_streams_guarded_sentences_from_the_model_and_falls_back_when_it_misbehaves(monkeypatch):

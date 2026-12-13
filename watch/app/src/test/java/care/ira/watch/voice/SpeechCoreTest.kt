@@ -255,6 +255,7 @@ class SpeechCoreTest {
 
     private class FakeEngine(var answersReady: Boolean? = true, var finishes: Boolean = true) : SpeechEngine {
         val spoken = mutableListOf<String>()
+        val volumes = mutableListOf<Float>()
         var readyCallback: ((Boolean) -> Unit)? = null
         var stops = 0
         val pending = mutableListOf<Pair<String, (String) -> Unit>>()
@@ -262,6 +263,7 @@ class SpeechCoreTest {
         override fun setRate(rate: Float) {}
         override fun speak(text: String, id: String, volume: Float, onDone: (String) -> Unit): Boolean {
             spoken += text
+            volumes += volume
             if (finishes) onDone(id) else pending += id to onDone
             return true
         }
@@ -277,6 +279,23 @@ class SpeechCoreTest {
     }
 
     private fun TestScope.speaker(e: SpeechEngine, v: VolumeControl? = null) = EngineSpeaker(e, v, StandardTestDispatcher(testScheduler))
+
+    @Test
+    fun `ordinary lines play at the profile volume and help lines always at the maximum`() = runTest {
+        val e = FakeEngine()
+        val s = speaker(e, FakeVolume())
+        s.speak("Good morning.", louder = false)
+        assertEquals("the volume the watch shipped with, until the profile says", listOf(EngineSpeaker.ORDINARY_VOLUME), e.volumes)
+        s.setVolume(0.6f)
+        s.speak("How are you?", louder = false)
+        s.speak("Sending your request for help.", louder = true)
+        assertEquals(listOf(0.8f, 0.6f, 1.0f), e.volumes)
+        // Outside the server's range (care/personal.py VOLUME_RANGE) it is clamped, never passed through; NaN is the default.
+        s.setVolume(0.1f); s.speak("a", louder = false)
+        s.setVolume(3f); s.speak("b", louder = false)
+        s.setVolume(Float.NaN); s.speak("c", louder = false)
+        assertEquals(listOf(EngineSpeaker.MIN_VOLUME, EngineSpeaker.MAX_VOLUME, EngineSpeaker.ORDINARY_VOLUME), e.volumes.takeLast(3))
+    }
 
     @Test
     fun `louder raises the volume for that sentence only and puts it back`() = runTest {

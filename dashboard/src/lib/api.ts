@@ -1,7 +1,7 @@
 import type { AlertOutcome,
   AccessEntry, AccessSummary, Alert, Checkin, CircleMember, Consent, ConsentList, ConsentAuthority, ConsentRecordBody, Device, Medication, MedicationEvent, Person,
-  AccessNotes, HomeUpdate, InvitationOut, InvitationRow, Memory, PlanSummary, OpsStatus, PersonStatus, Reading, Reminder, Report, Routine, SafetySettings, SearchResponse, Transcript, Visit, VisitCreate, VisitDepart, WorkspaceList, CommunicationProfile, Overview, Capability, ActivitySummary, Permissions, CarePlan, CarePlanDraft, SearchHit, Caseload, PlannedVisit, StaffMember,
- TwoStep,
+  AccessNotes, HomeUpdate, PauseBody, InvitationOut, InvitationRow, Memory, PlanSummary, OpsStatus, PersonStatus, Reading, Reminder, Report, Routine, SafetySettings, SearchResponse, Transcript, Visit, VisitCreate, VisitDepart, WorkspaceList, CommunicationProfile, Overview, Capability, ActivitySummary, Permissions, CarePlan, CarePlanDraft, SearchHit, Caseload, PlannedVisit, StaffMember,
+  TwoStep,
 } from './types';
 import type { ResearchResult, ResearchSample } from './research';
 import type { AdminMe, Instruction, StepUpResult } from './deviceAdmin';
@@ -120,6 +120,12 @@ export class Api {
   askNow(personId: string, kind = 'wellbeing') { return this.req<Checkin>('POST', `/api/v1/care/people/${personId}/checkins/ask-now`, { kind }); }
   acknowledge(id: string, note: string, kind: 'on_my_way' | 'arrived' = 'on_my_way') { return this.req<Alert>('POST', `/api/v1/care/alerts/${id}/acknowledge`, { kind, note }); }
   updateHome(personId: string, body: HomeUpdate) { return this.req<Person>('PATCH', `/api/v1/care/people/${personId}`, body); }
+  /** Pause check-ins, reminders and talk prompts (R29). Help and falls still open an SOS while paused. */
+  pausePerson(personId: string, body: PauseBody) { return this.req<Person>('PATCH', `/api/v1/care/people/${personId}`, { status: 'paused', ...body }); }
+  /** Resume by hand. 409 without the person's current monitoring consent (D-157). */
+  resumePerson(personId: string) { return this.req<Person>('PATCH', `/api/v1/care/people/${personId}`, { status: 'active' }); }
+  /** Unlink a watch (R38): its token stops working at once; it cannot send Help or readings until paired again. */
+  revokeDevice(deviceId: string) { return this.req<Device>('POST', `/api/v1/care/devices/${deviceId}/revoke`, {}); }
   accessNotes(alertId: string) { return this.req<AccessNotes>('GET', `/api/v1/care/alerts/${alertId}/access-notes`); }
   resolve(id: string, resolution: string, outcome: AlertOutcome = 'other') { return this.req<Alert>('POST', `/api/v1/care/alerts/${id}/resolve`, { resolution, outcome }); }
   /** The printable incident report of one alert (D-164): the server's own HTML page, carrying the

@@ -164,11 +164,12 @@ async def attach(conn, alert: dict, record: dict) -> dict:
 async def start(principal: Principal, device: dict, body: dict) -> Optional[dict]:
     """A detection from the watch's countdown. Opens the asking alert, or, when a fall alert is
     already unresolved for the person, attaches the detection to it (D-092). None only when the
-    person is not active or has no settings."""
+    person is archived or has no settings. A person whose check-ins are paused (D-161) is still
+    asked and still escalated: pausing never pauses falls."""
     now = body.get("now") or _now()
     async with workspace_connection(principal) as conn:
         await lock_person(conn, device["person_id"])
-        person = await conn.fetchrow("SELECT * FROM care_people WHERE id = $1 AND status = 'active'", device["person_id"])
+        person = await conn.fetchrow("SELECT * FROM care_people WHERE id = $1 AND status IN ('active', 'paused')", device["person_id"])
         settings = await conn.fetchrow("SELECT * FROM care_safety_settings WHERE person_id = $1", device["person_id"])
         if person is None or settings is None:
             return None

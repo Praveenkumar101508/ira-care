@@ -21,6 +21,8 @@ interface Speaker {
     suspend fun speak(text: String, louder: Boolean)
     /** The person's pace (care/personal.py): 0.8 slow, 0.9 normal. */
     fun setRate(rate: Float) {}
+    /** The person's volume for ordinary lines (care/personal.py VOLUME_RANGE, R30): help and fall lines ignore it. */
+    fun setVolume(volume: Float) {}
     fun shutdown() {}
 }
 

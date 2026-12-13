@@ -66,9 +66,21 @@ SNOOZE_MINUTES = 10
 #: A reminder nobody answered is asked again once, then marked missed.
 MAX_ASKS = 2
 
+#: R30 (D-161): the watch's speaking volume for ordinary lines and its text size, with their limits. Help and fall
+#: lines always play at the maximum whatever the volume here (watch/voice/SpeechCore.kt).
+VOLUME_RANGE = (0.5, 1.0)
+TEXT_SCALE_RANGE = (1.0, 1.6)
 PROFILE_DEFAULTS = {"pace": "normal", "prompting_level": "standard", "voice_on": True, "touch_on": True,
                     "vibration_on": True, "topics_avoid": [], "familiar_topics": [], "redirect_member_id": None,
-                    "updated_by_role": "", "updated_at": None}
+                    "volume": 0.8, "text_scale": 1.0, "updated_by_role": "", "updated_at": None}
+
+
+def _clamp(value, lo_hi, default) -> float:
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return default
+    return round(min(lo_hi[1], max(lo_hi[0], v)), 2)
 
 
 def _public(row) -> dict:
@@ -77,6 +89,10 @@ def _public(row) -> dict:
         if k in ("tenant_id", "workspace_id"):
             continue
         out[k] = v.isoformat() if isinstance(v, dt.datetime) else str(v) if isinstance(v, uuid.UUID) else v
+    # REAL columns come back as single precision (0.6000000238…): two decimals is what was set.
+    for k in ("volume", "text_scale"):
+        if isinstance(out.get(k), float):
+            out[k] = round(out[k], 2)
     return out
 
 
@@ -122,21 +138,24 @@ async def put_profile(principal: Principal, person_id: uuid.UUID, body: dict, *,
             """
             INSERT INTO care_communication_profiles
                 (person_id, pace, prompting_level, voice_on, touch_on, vibration_on, topics_avoid, familiar_topics,
-                 redirect_member_id, updated_by, updated_by_role, updated_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW())
+                 redirect_member_id, updated_by, updated_by_role, updated_at, volume, text_scale)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), $12, $13)
             ON CONFLICT (person_id) DO UPDATE SET
                 pace = EXCLUDED.pace, prompting_level = EXCLUDED.prompting_level, voice_on = EXCLUDED.voice_on,
                 touch_on = EXCLUDED.touch_on, vibration_on = EXCLUDED.vibration_on, topics_avoid = EXCLUDED.topics_avoid,
                 familiar_topics = EXCLUDED.familiar_topics, redirect_member_id = EXCLUDED.redirect_member_id,
-                updated_by = EXCLUDED.updated_by, updated_by_role = EXCLUDED.updated_by_role, updated_at = NOW()
+                updated_by = EXCLUDED.updated_by, updated_by_role = EXCLUDED.updated_by_role, updated_at = NOW(),
+                volume = EXCLUDED.volume, text_scale = EXCLUDED.text_scale
             """, person_id, body.get("pace", "normal"), body.get("prompting_level", "standard"),
             bool(body.get("voice_on", True)), bool(body.get("touch_on", True)), bool(body.get("vibration_on", True)),
-            avoid, familiar, member, principal.user_id, role)
+            avoid, familiar, member, principal.user_id, role,
+            _clamp(body.get("volume"), VOLUME_RANGE, 0.8), _clamp(body.get("text_scale"), TEXT_SCALE_RANGE, 1.0))
         return await get_profile(conn, person_id)
 
 
 def watch_profile(profile: dict) -> dict:
-    """What the watch applies: the speech rate, how much it prompts, which channels."""
+    """What the watch applies: the speech rate, how much it prompts, which channels, the volume
+    and the text size."""
     pace = profile.get("pace", "normal")
     level = profile.get("prompting_level", "standard")
     return {
@@ -147,6 +166,9 @@ def watch_profile(profile: dict) -> dict:
         "repeats": {"light": 0, "standard": 1, "full": 2}[level],
         "voice": bool(profile.get("voice_on", True)), "touch": bool(profile.get("touch_on", True)),
         "vibration": bool(profile.get("vibration_on", True)),
+        # R30: ordinary lines at this volume (help and fall lines at the maximum); text at this scale.
+        "volume": _clamp(profile.get("volume"), VOLUME_RANGE, 0.8),
+        "text_scale": _clamp(profile.get("text_scale"), TEXT_SCALE_RANGE, 1.0),
     }
 
 

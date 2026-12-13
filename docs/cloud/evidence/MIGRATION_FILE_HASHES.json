@@ -676,6 +676,11 @@
    "sha256": "af3e6ee4c3201a8c52fd100f50f2bd68fb48c5e073317d2710155c128aacc5d7",
    "status": "applied"
   },
+  "134_care_pause_room_and_profile_sizes.sql": {
+   "migration_number": 134,
+   "sha256": "e1ec83fc4f1c366d08b7ca3df145d4eaa116ce1069e48fb6b52249185a65bb43",
+   "status": "applied"
+  },
   "135_care_model_usage.sql": {
    "migration_number": 135,
    "sha256": "10f991bbe7ef4d5c7087c7154183461a9d82b31a98e88b98ff6d7b59124148dd",
