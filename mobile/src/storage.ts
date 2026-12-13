@@ -57,7 +57,7 @@ export async function clearAppearance(): Promise<void> {
 export async function saveAppearance(a: object): Promise<void> {
   try {
     const copy: Record<string, unknown> = { ...(a as Record<string, unknown>) };
-    if (copy.wallpaper_kind === 'photo') { copy.wallpaper_kind = 'colour'; copy.wallpaper_value = '#FAF8F4'; copy.photo_on_server = true; }
+    if (copy.wallpaper_kind === 'photo') { copy.wallpaper_kind = 'colour'; copy.wallpaper_value = '#F7F5F0'; copy.photo_on_server = true; }
     await SecureStore.setItemAsync(APPEARANCE_KEY, JSON.stringify(copy));
   } catch {
     // Not fatal: the server copy is the one that counts.

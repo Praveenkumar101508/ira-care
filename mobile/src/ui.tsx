@@ -9,8 +9,8 @@ export interface Palette {
 
 /** The light palette, for anything built before the theme existed; prefer `useColors()`. */
 export const colors: Palette = {
-  bg: '#FAF8F4', card: '#FFFFFF', text: '#1F2A24', muted: '#5B6B63',
-  sos: '#B3261E', urgent: '#B35C00', notice: '#2F5D8A', ok: '#2E7D32', border: '#E1DED8',
+  bg: '#F7F5F0', card: '#FFFFFF', text: '#14302F', muted: '#4B5D5B',
+  sos: '#B3261E', urgent: '#A84A30', notice: '#0B6564', ok: '#2E7D32', border: '#E3DFD5',
 };
 
 /** The current theme's palette: follows the person's appearance (dark, contrast, wallpaper). */

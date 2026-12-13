@@ -26,7 +26,7 @@ export interface Appearance {
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
-  wallpaper_kind: 'colour', wallpaper_value: '#FAF8F4', mode: 'system', text_scale: 1.0,
+  wallpaper_kind: 'colour', wallpaper_value: '#F7F5F0', mode: 'system', text_scale: 1.0,
   high_contrast: false, reduce_motion: false, card_order: [], selected_person_id: null,
 };
 
@@ -38,20 +38,22 @@ export const BUILT_IN_IMAGES: Record<string, { name: string; from: string; to: s
   sea: { name: 'Sea', from: '#D6ECF3', to: '#2F5D8A' },
 };
 
-export const WALLPAPER_COLOURS = ['#FAF8F4', '#F3EFE6', '#E8F0F7', '#EAF3EA', '#F7E9E4', '#1F2A24', '#14181B', '#2F3A52'];
+export const WALLPAPER_COLOURS = ['#F7F5F0', '#DCEBE9', '#FBE8E1', '#E8F0F7', '#EAF3EA', '#14302F', '#14181B', '#2F3A52'];
 
 export interface ThemeColors {
   bg: string; card: string; text: string; muted: string; border: string; accent: string;
   ok: string; notice: string; urgent: string; help: string; onHelp: string; scrim: string;
 }
 
+// The live website's brand (iracare.pages.dev): care teal, deep ink on paper, warm coral sparingly.
+// The same tokens as the dashboard (dashboard/src/app/globals.css). Help stays red in every theme.
 const LIGHT: ThemeColors = {
-  bg: '#FAF8F4', card: '#FFFFFF', text: '#1F2A24', muted: '#5B6B63', border: '#E1DED8', accent: '#2F5D8A',
-  ok: '#2E7D32', notice: '#2F5D8A', urgent: '#B35C00', help: '#B3261E', onHelp: '#FFFFFF', scrim: 'rgba(255,255,255,0.72)',
+  bg: '#F7F5F0', card: '#FFFFFF', text: '#14302F', muted: '#4B5D5B', border: '#E3DFD5', accent: '#0B6564',
+  ok: '#2E7D32', notice: '#0B6564', urgent: '#A84A30', help: '#B3261E', onHelp: '#FFFFFF', scrim: 'rgba(255,255,255,0.72)',
 };
 const DARK: ThemeColors = {
-  bg: '#14181B', card: '#1D2327', text: '#EEF1F0', muted: '#A6B3AC', border: '#2C343A', accent: '#8AB6E0',
-  ok: '#7BC67E', notice: '#8AB6E0', urgent: '#F0A868', help: '#D32F2F', onHelp: '#FFFFFF', scrim: 'rgba(0,0,0,0.62)',
+  bg: '#14302F', card: '#1C3D3B', text: '#F2F7F6', muted: '#C9DAD8', border: '#2F5552', accent: '#8FCFC7',
+  ok: '#7BC67E', notice: '#8FCFC7', urgent: '#F0A868', help: '#D32F2F', onHelp: '#FFFFFF', scrim: 'rgba(0,0,0,0.62)',
 };
 
 /** Relative luminance of a #rrggbb colour, 0 (black) to 1 (white). */
