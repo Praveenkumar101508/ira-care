@@ -22,6 +22,7 @@ import care.ira.watch.queue.WearerWindow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import care.ira.watch.checkin.CheckinController
+import care.ira.watch.checkin.CheckinDue
 import care.ira.watch.checkin.FallCountdown
 import care.ira.watch.core.WearEvents
 import care.ira.watch.checkin.ReminderButtons
@@ -317,7 +318,10 @@ class CareForegroundService : LifecycleService() {
                 when (val due = deps.api.dueCheckin()) {
                     is ApiOutcome.Ok -> {
                         deps.status.value = deps.status.value.copy(online = true)
-                        due.value?.let { perform(controller.ask(it.id, it.questionText, it.safety, ReminderButtons.reminderKindOf(it))) }
+                        // An answer still on its way (outbox) leaves the server offering the same check-in:
+                        // the person has answered it, so it is not put back on the face (CheckinDue).
+                        due.value?.takeUnless { CheckinDue.settledOnWatch(deps.outbox.pending().map { p -> p.path }, it.id) }
+                            ?.let { perform(controller.ask(it.id, it.questionText, it.safety, ReminderButtons.reminderKindOf(it))) }
                     }
                     is ApiOutcome.Unauthorised -> deps.onUnauthorised()
                     is ApiOutcome.Offline -> deps.status.value = deps.status.value.copy(online = false)
