@@ -7,7 +7,9 @@ import { Api } from '@/lib/api';
 import { loadSession, saveSession, type StoredSession } from '@/lib/session';
 import { cacheKey, cachedAdmin, rememberAdmin } from '@/lib/deviceAdmin';
 import { PILOT_LABEL, pilotBuild } from '@/lib/pilotBuild';
-import type { OpsStatus, Permissions, TwoStep } from '@/lib/types';
+import type { OpsStatus, TwoStep } from '@/lib/types';
+import { audienceWords, navFor, pageAllowed } from '@/lib/audience';
+import { forgetAudiences, useAudience } from './useAudience';
 
 /** The role in a person's words, not the workspace's. */
 export function roleWords(role: string): string {
@@ -19,7 +21,6 @@ export function TopBar() {
   const [session, setSession] = useState<StoredSession | null>(null);
   const [ops, setOps] = useState<OpsStatus | null>(null);
   const [deploymentAdmin, setDeploymentAdmin] = useState(false);
-  const [research, setResearch] = useState(false);
   const [twoStep, setTwoStep] = useState<TwoStep | null>(null);
   useEffect(() => { setSession(loadSession()); }, []);
   // Two-step sign-in (D-159): a care manager who signed in on a password alone is told, on every
@@ -33,16 +34,16 @@ export function TopBar() {
       .catch(() => { if (!gone) setTwoStep(null); });
     return () => { gone = true; };
   }, [session]);
-  // The Research link only where research mode exists: care managers on the private edition. The
-  // commercial edition's server reports the action as not allowed and answers 404 for the route (D-144).
+  // Which dashboard this account gets (lib/audience.ts): a care organisation, a carer, family or the
+  // person themself. The Research link only where research mode exists: care managers on the private
+  // edition. The commercial edition's server reports the action as not allowed and answers 404 (D-144).
+  const who = useAudience(session);
+  const research = session?.role === 'workspace_admin' && who?.permissions?.actions?.run_heart_research === true;
+  // Family and the person themself have no use for the care team's pages: they go home instead.
+  // The server would show them nothing of anyone else's anyway; this keeps the menu honest.
   useEffect(() => {
-    if (!session || session.role !== 'workspace_admin') { setResearch(false); return; }
-    let gone = false;
-    new Api(session).permissions()
-      .then((p: Permissions) => { if (!gone) setResearch(p?.actions?.run_heart_research === true); })
-      .catch(() => { if (!gone) setResearch(false); });
-    return () => { gone = true; };
-  }, [session]);
+    if (who && pathname && !pageAllowed(who.audience, pathname)) window.location.replace('/');
+  }, [who, pathname]);
   // Whether this account is a deployment administrator (D-085): asked once per sign-in and
   // kept in memory only, so the link appears for administrators and for nobody else.
   useEffect(() => {
@@ -92,19 +93,13 @@ export function TopBar() {
       <h1>IRA CARE</h1>
       {session ? (
         <>
-          <nav aria-label="Main">
-            <Link href="/">People</Link>
-            <Link href="/alerts">Alerts</Link>
-            <Link href="/visits">Visit plan</Link>
-            <Link href="/team">Caseload</Link>
-            <Link href="/search">Search</Link>
-        {session.role === 'workspace_admin' ? <Link href="/billing">Plan</Link> : null}
-        {research ? <Link href="/research/heart">Research</Link> : null}
-        {deploymentAdmin ? <Link href="/admin" data-testid="nav-operator">Operator</Link> : null}
-        {deploymentAdmin ? <Link href="/admin/devices" data-testid="nav-deployment">Deployment</Link> : null}
+          <nav aria-label="Main" data-audience={who?.audience ?? 'loading'}>
+            {who ? navFor(who.audience, { plan: session.role === 'workspace_admin', research, operator: deploymentAdmin }).map((l) => (
+              <Link key={l.href} href={l.href} data-testid={l.testId} aria-current={pathname === l.href ? 'page' : undefined}>{l.label}</Link>
+            )) : null}
           </nav>
-          <span className="muted who">{session.workspaceName} · {roleWords(session.role)}</span>
-          <button className="grey" onClick={() => { saveSession(null); window.location.href = '/login'; }}>Sign out</button>
+          <span className="muted who">{session.workspaceName} · {who && who.audience !== 'organisation' ? audienceWords(who.audience, who.memberships) : roleWords(session.role)}</span>
+          <button className="grey" onClick={() => { saveSession(null); forgetAudiences(); window.location.href = '/login'; }}>Sign out</button>
         </>
       ) : null}
     </header>
