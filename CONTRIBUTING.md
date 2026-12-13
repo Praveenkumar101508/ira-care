@@ -1,4 +1,45 @@
-# Rules for anyone (person or tool) committing to this repository
+# Contributing to IRA CARE
+
+These are the rules for anyone, person or tool, who changes this repository. They exist because IRA CARE
+looks after people who may need help: a change is finished when it is proved, not when it compiles.
+
+## The team
+
+| Member | GitHub | No-reply address for commits |
+| --- | --- | --- |
+| Praveen Kamineti | [@Praveenkumar101508](https://github.com/Praveenkumar101508) | `214716371+Praveenkumar101508@users.noreply.github.com` |
+| Sravani Perni | [@sravaniperni](https://github.com/sravaniperni) | `60149412+sravaniperni@users.noreply.github.com` |
+| Uday Kumar Dandaveni | [@UdayKumar08](https://github.com/UdayKumar08) | `91680711+UdayKumar08@users.noreply.github.com` |
+
+What each member owns is in the [README](README.md#the-team). The owner decides who is recorded as the
+author of a piece of work. In the safety and risk audit of December 2026 the audit itself is Sravani Perni's;
+its fixes are shared by area, as the plan in `docs/safety/RISK_AUDIT.md` records: the safety engine is Uday
+Kumar Dandaveni's, consent, sign-in, release safety and incident reports are Sravani Perni's, and the
+watch-side fixes (the watch's reports, the Help confirm step and test, the fallback channel) are Praveen
+Kamineti's.
+
+## How a change goes in
+
+1. **Branch from the latest `main`**, named after the work: `feat/ira-…`, `fix/ira-…`, `test/ira-…`,
+   `docs/ira-…` or `feature/…`. One branch and one pull request per piece of work.
+2. **Write the failing test first** for a fix or a feature, and see it fail for the right reason.
+3. **Run the checks for what you changed** before you push:
+
+   | Part | Command |
+   | --- | --- |
+   | Backend | `cd supracloud-jarvis/ira && python -m pytest -q` (the database suites need the setup in the README) and `ruff check .` |
+   | A new migration | `python -m scripts.check_migration_integrity --update`, and a rollback script in `postgres/rollback/` |
+   | Watch | `cd watch && ./gradlew assembleWearosDebug assembleAospDebug testWearosDebugUnitTest testAospDebugUnitTest` |
+   | Dashboard | `cd dashboard && npm run typecheck && npm test` |
+   | Phone app | `cd mobile && npm run typecheck && npm test` |
+   | Documents | `python3 scripts/check_docs_truth.py` |
+
+   Report any test that was already failing before your change; never hide one.
+4. **Open a draft pull request** against `main` that says what changed, why, how it was proved, and what is
+   not proved. Mark it ready when every check is green.
+5. **Merge** only as the merging rules below allow, with a merge commit.
+
+## The rules
 
 - **No AI attribution, anywhere.** Commit messages, branch names, pull request titles and descriptions, and
   comments describe the work only. They never mention an AI tool or assistant by name, and never carry
@@ -6,24 +47,24 @@
   No tool's name appears in a file or folder name either. A footer a tool adds is removed by hand before the
   commit; the pull request footer workflow removes one that reaches a description, and the readiness test
   `test_no_tool_names.py` fails the build if such a name is tracked.
-- **Author:** a named member of the team, with that person's GitHub no-reply address: Praveen Kamineti
-  (`214716371+Praveenkumar101508@users.noreply.github.com`), Sravani Perni
-  (`60149412+sravaniperni@users.noreply.github.com`) or Uday Kumar Dandaveni
-  (`91680711+UdayKumar08@users.noreply.github.com`). The owner decides who is recorded as the author of a piece
-  of work (11 December 2026: the safety audit is Sravani Perni's, its fixes are Uday Kumar Dandaveni's). No
-  personal email address in any commit.
-- **Branches** are named after the work: `feat/ira-…`, `fix/ira-…`, `test/ira-…`, `docs/ira-…`, `feature/…`.
+- **Author:** a named member of the team, with that person's GitHub no-reply address from the table above. No
+  personal email address in any commit, and no history rewriting of a branch that has been pushed.
+- **Secrets:** no password, key or token in the repository, a log or a pull request. The secret scan runs on
+  every pull request; local test credentials stay in ignored files.
 - **Data:** raw datasets, dataset archives and processed arrays are never committed (`docs/datasets/LICENCES.md`,
   `scripts/ci/check_staged_files.py`).
-- **Evidence:** numbers are reported exactly as measured. Failures are not hidden, and the product is never
-  described as clinically validated.
+- **Evidence:** numbers are reported exactly as measured. Failures are not hidden, a risk is marked Handled
+  only when code exists and a test proves it, and the product is never described as clinically validated.
+  IRA CARE stays non-medical: no diagnosis and no medical advice in the product or its words.
+- **Configurable timings, safe defaults.** A safety timing (a wait, a window, a threshold) is a setting with a
+  safe default and a checked range, in the database and in the API.
 - **Merging:** main is protected and its required checks cannot be bypassed, by anyone. A pull request is merged
   only when every check on it is green, including the native checks (Wear OS and AOSP emulators, phone emulator,
-  iOS simulator) when they run; when all are green a pull request that touches no safety path is merged without waiting for further approval. Anything
-  red or still running blocks the merge: fix the cause, or re-run the job if it is an infrastructure flake (for
-  example a Maven 429), until it is green. Never merge around a red check, never push an empty commit to
-  re-trigger CI, and never change repository settings to get past a check. Each merge is reported in one line
-  with why it was safe.
+  iOS simulator) when they run; when all are green a pull request that touches no safety path is merged without
+  waiting for further approval. Anything red or still running blocks the merge: fix the cause, or re-run the job
+  if it is an infrastructure flake (for example a Maven 429), until it is green. Never merge around a red check,
+  never push an empty commit to re-trigger CI, and never change repository settings to get past a check. Each
+  merge is reported in one line with why it was safe.
 - **Safety paths need a reviewer.** Green checks are necessary but not sufficient for a change to the alert
   chain, SOS, fall detection, escalation, delivery, heartbeat and watchdog, medication reminders, consent or
   data access. The paths are listed in `.github/CODEOWNERS` (safety audit R7, D-165). A pull request that
@@ -31,3 +72,10 @@
   have the `Safety tests` job green (it runs exactly the safety suites, on every pull request, and cannot be
   skipped). The owner's ruleset on `main` is what makes GitHub enforce the review
   (`docs/security/BRANCH_PROTECTION_PROPOSAL.md`); until it is applied, this rule is kept by hand.
+- **Decisions are written down.** A change that settles a question of design or safety adds a numbered entry to
+  `docs/DECISIONS.md` (context, decision, what was not done and why, evidence), and the safety documents
+  (`docs/safety/`, `docs/compliance/CLINICAL_SAFETY_CASE.md`) are updated in the same pull request.
+
+## Security problems
+
+Do not open a public issue for a vulnerability. [SECURITY.md](SECURITY.md) says how to report one.

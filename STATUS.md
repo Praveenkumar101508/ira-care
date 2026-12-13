@@ -1,9 +1,12 @@
 # IRA CARE: Status
 
-**What is built, how it is proved, and what is not** (updated 11 December 2026, final completion programme). Nothing
+**What is built, how it is proved, and what is not** (updated 13 December 2026, after the safety and risk audit). Nothing
 here is rounded up. The measures come from `scripts/completion_summary.py` over the requirements
-register (`docs/progress/requirements.json`). Further detail:
+register (`docs/progress/requirements.json`), run on 13 December 2026. Further detail:
 
+- the safety and risk audit (R1 to R47) and its fixes, D-154 to D-170: [docs/safety/RISK_AUDIT.md](docs/safety/RISK_AUDIT.md)
+  (33 Handled, 11 Partly handled, 0 Missing, 2 not a code issue, 1 needing a real watch) and
+  [docs/safety/SAFETY_REPORT.md](docs/safety/SAFETY_REPORT.md) (the ten end-to-end safety scenarios);
 - what each open item waits for: [docs/progress/OPEN_ITEMS.md](docs/progress/OPEN_ITEMS.md)
   (generated from the register);
 - the closure report of the final completion programme: [docs/progress/CLOSURE_REPORT_2026-12-11.md](docs/progress/CLOSURE_REPORT_2026-12-11.md); what every outstanding requirement waits for: [docs/progress/REQUIREMENTS_RECONCILIATION_2026-12-11.md](docs/progress/REQUIREMENTS_RECONCILIATION_2026-12-11.md); what only the founders can do: [docs/launch/FOUNDER_HANDOVER.md](docs/launch/FOUNDER_HANDOVER.md);
@@ -24,7 +27,7 @@ register (`docs/progress/requirements.json`). Further detail:
 | OS development (accepted, hardware-independent) | 19 / 29, 65.5 % |
 | Hardware integration | 0 / 14 |
 | External and commercial readiness | 3 / 34, 8.8 % |
-| Completed requirements (accepted or better) | 182 / 258 |
+| Completed requirements (accepted or better) | 186 / 263 |
 
 ## What runs, and where it was proved
 
@@ -42,6 +45,7 @@ register (`docs/progress/requirements.json`). Further detail:
 | Fall detection on the watch (low-impact setting, D-115) | Shipped model v3 (trained on BITS-2 and UCI HAR) | on UMAFall v8, a set nothing was tuned on: 200 of 208 falls, 52 of 538 daily trials alarmed, clapping 37 of 42 (`docs/ai/fall/UMAFALL_EVAL.md`); the optional confirmation stage **failed** its gate and stays off (D-110) |
 | Licence registers | Re-read at source | 45 sources agree, none differ (`docs/legal/LICENCE_SOURCE_CHECK.md`); non-commercial weights refused in the commercial edition (D-109) |
 | Operations runbooks | Drilled | the worker-stopped and key-rotation sections run against the production server and worker, 10 of 10, after making the deployment's backups private (`docs/evidence/ops/DRILLS_ROUND10.md`) |
+| Safety and risk audit (47 risks) | Carried through to code; 33 Handled, 11 Partly handled, 0 Missing | every row with its code and test in `docs/safety/RISK_AUDIT.md`; the ten end-to-end safety scenarios run as database tests (`tests/tenancy/test_care_safety_scenarios_db.py`); **none of it has run on a real watch** |
 | IRA CARE OS (AOSP product layer) | Host-checked; boot animation shown on an emulator | 76 host tests; the boot animation drawn by Android's own player (`docs/evidence/os/BOOT_ANIMATION_EMULATOR_RUN.md`); **the IRA image has not been built or booted** |
 
 ## Not done, and why

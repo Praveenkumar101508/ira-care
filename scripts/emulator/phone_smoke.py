@@ -223,6 +223,11 @@ def streaming_problems(seen: list[dict], lines: list[dict]) -> list[str]:
     return problems
 
 
+def monkey_launched(out: str) -> bool:
+    """Whether `adb shell monkey … 1` started the app: it reports one injected event, and no abort."""
+    return "Events injected: 1" in out and "aborted" not in out
+
+
 class PhoneSmoke:
     def __init__(self, a):
         self.a = a
@@ -263,6 +268,28 @@ class PhoneSmoke:
             time.sleep(2)
         return nodes
 
+    #: How often the first launch is tried. Run 49125148095: a moment after `adb install`, monkey
+    #: aborted ("Events injected: 0") although the app then opened; the launcher activity was not yet
+    #: known to the package manager.
+    LAUNCH_TRIES = 4
+
+    def launch(self) -> tuple[bool, str]:
+        out = ""
+        for attempt in range(self.LAUNCH_TRIES):
+            if attempt:
+                time.sleep(5)
+            # Wait for the launcher activity to resolve before asking monkey to start it.
+            for _ in range(10):
+                resolved = self.adb("shell", "cmd", "package", "resolve-activity", "--brief",
+                                    "-c", "android.intent.category.LAUNCHER", PACKAGE, timeout=60)
+                if f"{PACKAGE}/" in resolved:
+                    break
+                time.sleep(2)
+            out = self.adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
+            if monkey_launched(out):
+                return True, out
+        return False, out
+
     def app_in_front(self) -> bool:
         focus = self.adb("shell", "dumpsys", "window", "displays", timeout=60)
         return any(PACKAGE in ln for ln in focus.splitlines() if "mCurrentFocus" in ln)
@@ -287,8 +314,8 @@ class PhoneSmoke:
 
         self.adb("logcat", "-c")
         t0 = time.time()
-        out = self.adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1", timeout=120)
-        self.step("launch", "Events injected: 1" in out, t0, monkey=out.strip()[-160:])
+        launched, out = self.launch()
+        self.step("launch", launched, t0, monkey=out.strip()[-160:])
 
         t0 = time.time()
         problems = ["not checked"]
