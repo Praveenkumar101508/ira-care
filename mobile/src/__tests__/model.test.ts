@@ -24,6 +24,11 @@ test('alert words describe what was observed', () => {
   }
 });
 
+test('a failed Help-button test and a cancelled Help press are named in words (R9, R10, D-169)', () => {
+  expect(alertTitle({ ...base, kind: 'sos_test_failed' })).toBe('Help-button test not passed: check the watch and its Help button');
+  expect(alertTitle({ ...base, kind: 'help_cancelled' })).toBe('Help pressed, then cancelled on the watch ("No, I\'m fine")');
+});
+
 test('a notice never needs someone to go, an open SOS does, an acknowledged one no longer', () => {
   expect(needsSomeone(base)).toBe(false);
   expect(needsSomeone({ ...base, severity: 'sos' })).toBe(true);

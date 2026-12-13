@@ -185,6 +185,8 @@ class Outbox(
         const val KIND_MISSED = "checkin_missed"
         /** A hard knock while off the wrist (R12, D-155): a device event the server turns into a notice, never a fall. */
         const val KIND_IMPACT_OFF_WRIST = "impact_off_wrist"
+        /** The person answered No to "Do you need help?" (R10, D-169): recorded on the server, nothing sent. */
+        const val KIND_HELP_CANCELLED = "help_cancelled"
 
         /** Kinds that only add to an event already waiting: queued behind a back-off, they wait it out. */
         val FOLLOWS_QUEUE = setOf(KIND_HELP_LOCATION)

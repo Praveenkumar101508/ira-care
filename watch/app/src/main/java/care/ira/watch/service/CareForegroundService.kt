@@ -24,6 +24,9 @@ import kotlinx.serialization.json.Json
 import care.ira.watch.checkin.CheckinController
 import care.ira.watch.checkin.CheckinDue
 import care.ira.watch.checkin.FallCountdown
+import care.ira.watch.checkin.HelpConfirm
+import care.ira.watch.checkin.PendingHelp
+import care.ira.watch.checkin.SosTestWords
 import care.ira.watch.core.WearEvents
 import care.ira.watch.checkin.ReminderButtons
 import care.ira.watch.checkin.NotOk
@@ -62,6 +65,10 @@ class CareForegroundService : LifecycleService() {
     private lateinit var deps: CareDependencies
     private lateinit var controller: CheckinController
     private lateinit var fallCountdown: FallCountdown
+    /** "Do you need help?" after the Help button (R10, D-169); its own timer, so the deadline is never late. */
+    private lateinit var helpConfirm: HelpConfirm
+    private var confirmTimer: Job? = null
+    private val timerLock = Any()
     private var loop: Job? = null
     private var listening: Job? = null
     private val json = Json { explicitNulls = false }
@@ -72,6 +79,7 @@ class CareForegroundService : LifecycleService() {
         deps = CareDependencies.get(this)
         controller = CheckinController(deps.clock)
         fallCountdown = FallCountdown(deps.clock)
+        helpConfirm = HelpConfirm(deps.clock, PendingHelp(java.io.File(filesDir, PendingHelp.FILE_NAME)))
         // A failed send wakes the drain when its back-off ends (C-20.b), one wait at a time.
         deps.onRetryAt = { at -> scheduleRetry(at) }
         startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH)
@@ -89,6 +97,8 @@ class CareForegroundService : LifecycleService() {
         }
         lifecycleScope.launch(Dispatchers.IO) { followSosState() }
         loop = lifecycleScope.launch(Dispatchers.IO) { mainLoop() }
+        // A Help press whose "Do you need help?" was cut short by the process dying is sent now: no answer sends.
+        lifecycleScope.launch(Dispatchers.IO) { performConfirm(helpConfirm.recover()) }
         // Anything still in the outbox from before a restart or a reboot goes first.
         deps.status.value = deps.status.value.copy(urgentPending = deps.outbox.size())
         if (deps.outbox.size() > 0) lifecycleScope.launch(Dispatchers.IO) { syncNow() }
@@ -120,8 +130,17 @@ class CareForegroundService : LifecycleService() {
             }
             ACTION_HELP -> lifecycleScope.launch(Dispatchers.IO) {
                 if (fallCountdown.state is FallCountdown.State.Counting) performFall(fallCountdown.helpPressed())
-                else perform(controller.helpPressed())
+                else helpButton()
             }
+            // "Yes, send help": on the "Do you need help?" screen, or on the Not OK screen, which has already asked.
+            ACTION_HELP_YES -> lifecycleScope.launch(Dispatchers.IO) {
+                when {
+                    helpConfirm.state is HelpConfirm.State.Asking -> performConfirm(helpConfirm.yesPressed())
+                    fallCountdown.state is FallCountdown.State.Counting -> performFall(fallCountdown.helpPressed())
+                    else -> perform(listOf(CheckinController.Action.RequestHelp(HelpConfirm.VIA_BUTTON)))
+                }
+            }
+            ACTION_HELP_NO -> lifecycleScope.launch(Dispatchers.IO) { performConfirm(helpConfirm.noPressed()) }
             ACTION_SYNC -> lifecycleScope.launch(Dispatchers.IO) { syncNow() }
             ACTION_TALK -> lifecycleScope.launch(Dispatchers.IO) { talk() }
         }
@@ -313,15 +332,20 @@ class CareForegroundService : LifecycleService() {
                 listenDuringFall()
             }
             perform(controller.tick())
+            // R16 (D-170): Help or a fall start still in the outbox past `fallback_after_s` goes to the
+            // fallback channel too (log-only in every build); the outbox keeps retrying either way.
+            runCatching { deps.fallback.consider(deps.outbox.pending()) }.getOrNull()?.let { WearEvents.record(WearEvents.FALLBACK_HANDED) }
             if (controller.openCheckinId() == null && now - lastPoll >= POLL_MS) {
                 lastPoll = now
                 when (val due = deps.api.dueCheckin()) {
                     is ApiOutcome.Ok -> {
                         deps.status.value = deps.status.value.copy(online = true)
                         // An answer still on its way (outbox) leaves the server offering the same check-in:
-                        // the person has answered it, so it is not put back on the face (CheckinDue).
-                        due.value?.takeUnless { CheckinDue.settledOnWatch(deps.outbox.pending().map { p -> p.path }, it.id) }
-                            ?.let { perform(controller.ask(it.id, it.questionText, it.safety, ReminderButtons.reminderKindOf(it))) }
+                        // the person has answered it, so it is not put back on the face (CheckinDue). If the
+                        // outbox cannot be read, the question is asked as before: never dropped for that.
+                        val settled = runCatching { deps.outbox.pending().map { p -> p.path } }.getOrDefault(emptyList())
+                        due.value?.takeUnless { CheckinDue.settledOnWatch(settled, it.id) }
+                            ?.let { perform(controller.ask(it.id, it.questionText, it.safety, ReminderButtons.reminderKindOf(it), it.questionKind)) }
                     }
                     is ApiOutcome.Unauthorised -> deps.onUnauthorised()
                     is ApiOutcome.Offline -> deps.status.value = deps.status.value.copy(online = false)
@@ -351,7 +375,8 @@ class CareForegroundService : LifecycleService() {
                     // A reminder's button goes the same way, with its own idempotency key: never lost offline.
                     deps.outbox.enqueue(Outbox.KIND_ANSWER, CareApi.pathAnswer(action.checkinId),
                         json.encodeToString(CheckinAnswer(action.text, action.via, action.choice)))
-                    val label = ReminderChoice.entries.firstOrNull { it.wire == action.choice }?.label
+                    val label = if (action.choice == SosTestWords.CHOICE) SosTestWords.PRESSED_LABEL
+                        else ReminderChoice.entries.firstOrNull { it.wire == action.choice }?.label
                     deps.status.value = deps.status.value.copy(question = null, listening = false, reminderKind = null,
                         lastAnswer = label ?: action.text.ifBlank { getString(R.string.im_ok) }, urgentPending = deps.outbox.size())
                     controller.reset()
@@ -387,7 +412,71 @@ class CareForegroundService : LifecycleService() {
                     deps.speaker.speak("Sending your request for help. Stay where you are.", louder = true)
                     deps.status.value.sos.text()?.let { deps.speaker.speak(it, louder = true) }
                 }
+                CheckinController.Action.TestPassed -> deps.speaker.speak(SosTestWords.PASSED, louder = false)
                 CheckinController.Action.Nothing -> {}
+            }
+        }
+    }
+
+    /**
+     * The Help button, with no fall countdown running. During the Help-button test the press answers the test
+     * (CheckinController). Otherwise it goes through "Do you need help?" for the person's window (R10), except
+     * while a Help request or a fall SOS is already open: then it is sent at once, as before.
+     */
+    private suspend fun helpButton() {
+        for (action in controller.helpPressed()) {
+            if (action is CheckinController.Action.RequestHelp && action.via == HelpConfirm.VIA_BUTTON) {
+                val sos = deps.status.value.sos
+                val window = if (sos !is SosState.Idle && sos !is SosState.Closed) 0 else deps.helpSettings.confirmS
+                performConfirm(helpConfirm.helpPressed(action.via, window))
+            } else perform(listOf(action))
+        }
+    }
+
+    private suspend fun performConfirm(actions: List<HelpConfirm.Action>) {
+        // The screen first: speaking the question takes seconds, and the buttons must be there while it does.
+        showConfirm()
+        ensureConfirmTimer()
+        for (action in actions) {
+            when (action) {
+                HelpConfirm.Action.Vibrate -> vibrate()
+                is HelpConfirm.Action.Speak -> deps.speaker.speak(action.text, louder = true)
+                is HelpConfirm.Action.Send -> { showConfirm(); perform(listOf(CheckinController.Action.RequestHelp(action.via))) }
+                is HelpConfirm.Action.Cancelled -> {
+                    WearEvents.record(WearEvents.HELP_CANCELLED)
+                    // Through the outbox, like every urgent event: the carers see the No even if the link is down now.
+                    deps.outbox.enqueue(Outbox.KIND_HELP_CANCELLED, CareApi.PATH_HELP_CANCELLED, json.encodeToString(
+                        care.ira.watch.api.HelpCancelled(java.time.Instant.ofEpochMilli(action.atMillis).toString(), action.windowS)))
+                    showConfirm()
+                    deps.status.value = deps.status.value.copy(urgentPending = deps.outbox.size())
+                    deps.sync.drainOutbox()
+                }
+            }
+        }
+        showConfirm()
+    }
+
+    private fun showConfirm() {
+        val left = helpConfirm.secondsLeft
+        if (deps.status.value.helpConfirm != left) deps.status.value = deps.status.value.copy(helpConfirm = left)
+    }
+
+    /** One timer at a time while the question is open; it sends at the deadline even if the main loop is busy. */
+    private fun ensureConfirmTimer() {
+        synchronized(timerLock) {
+            if (helpConfirm.state !is HelpConfirm.State.Asking || confirmTimer != null) return
+            confirmTimer = lifecycleScope.launch(Dispatchers.IO) {
+                while (true) {
+                    delay(CONFIRM_TICK_MS)
+                    val due = helpConfirm.tick()
+                    showConfirm()
+                    if (due.isNotEmpty()) performConfirm(due)
+                    val stop = synchronized(timerLock) {
+                        if (helpConfirm.state !is HelpConfirm.State.Asking) { confirmTimer = null; true } else false
+                    }
+                    if (stop) break
+                }
+                showConfirm()
             }
         }
     }
@@ -422,7 +511,7 @@ class CareForegroundService : LifecycleService() {
                 val kind = (out.value.action?.get("kind") as? kotlinx.serialization.json.JsonPrimitive)?.content
                 if (kind == "safety_check") {
                     when (val due = deps.api.dueCheckin()) {
-                        is ApiOutcome.Ok -> due.value?.let { perform(controller.ask(it.id, it.questionText, it.safety, ReminderButtons.reminderKindOf(it))) }
+                        is ApiOutcome.Ok -> due.value?.let { perform(controller.ask(it.id, it.questionText, it.safety, ReminderButtons.reminderKindOf(it), it.questionKind)) }
                         else -> {}
                     }
                 }
@@ -552,6 +641,10 @@ class CareForegroundService : LifecycleService() {
         const val NOTIFICATION_ID = 1
         const val ACTION_OK = "care.ira.watch.OK"
         const val ACTION_HELP = "care.ira.watch.HELP"
+        const val ACTION_HELP_YES = "care.ira.watch.HELP_YES"
+        const val ACTION_HELP_NO = "care.ira.watch.HELP_NO"
+        /** How often the "Do you need help?" window is checked: its deadline is never more than this late. */
+        const val CONFIRM_TICK_MS = 250L
         const val ACTION_NOT_OK = "care.ira.watch.NOT_OK"
         const val ACTION_SYNC = "care.ira.watch.SYNC"
         const val ACTION_TALK = "care.ira.watch.TALK"

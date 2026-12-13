@@ -384,6 +384,7 @@ _SETTINGS_FIELDS = (
     "battery_alert_severity", "connectivity_alert_minutes",
     "fall_follow_up_minutes", "inactivity_alert_minutes", "night_inactivity_alert_minutes",
     "ack_wait_tier2_minutes", "ack_wait_tier3_minutes", "test_alert_every_days",
+    "help_confirm_s", "sos_test_every_days", "fallback_after_s",
 )
 
 

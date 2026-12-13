@@ -200,6 +200,29 @@ data class DeviceMe(
     val sos: SosStateDto = SosStateDto(),
     val profile: ProfileDto = ProfileDto(),
     val activity: ActivitySettingsDto = ActivitySettingsDto(),
+    val help: HelpSettingsDto = HelpSettingsDto(),
+    val fallback: FallbackSettingsDto = FallbackSettingsDto(),
+)
+
+/**
+ * How long Help or the start of a fall may wait in the outbox, not yet delivered, before the fallback
+ * channel is used (R16, D-170), as `GET /devices/me` returns it. 120 s when the server says nothing.
+ */
+@Serializable
+data class FallbackSettingsDto(@SerialName("fallback_after_s") val afterS: Int = 120)
+
+/**
+ * The Help button's "Do you need help?" window (R10, D-169), as `GET /devices/me` returns it. 10 s when the
+ * server says nothing; 0 sends at once. Silence always sends (HelpConfirm).
+ */
+@Serializable
+data class HelpSettingsDto(@SerialName("help_confirm_s") val confirmS: Int = 10)
+
+/** The person answered No ("I'm fine") to "Do you need help?" (R10): when, and the window they were given. */
+@Serializable
+data class HelpCancelled(
+    @SerialName("cancelled_at") val cancelledAt: String,
+    @SerialName("confirm_window_s") val confirmWindowS: Int,
 )
 
 /** Whether the person's `activity_sharing` consent is granted. Missing means no: nothing is sent. */
@@ -519,6 +542,7 @@ class CareApi(
         const val PATH_WATCH_CODE = "/api/v1/care/devices/pair/start"
         const val PATH_WATCH_CODE_CHECK = "/api/v1/care/devices/pair/check"
         const val PATH_HELP_LOCATION = "/api/v1/care/devices/me/help/location"
+        const val PATH_HELP_CANCELLED = "/api/v1/care/devices/me/help/cancelled"
         const val PATH_FALL = "/api/v1/care/devices/me/fall"
         const val PATH_IMPACT_OFF_WRIST = "/api/v1/care/devices/me/impact-off-wrist"
         const val PATH_FALL_OK = "/api/v1/care/devices/me/fall/ok"

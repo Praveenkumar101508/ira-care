@@ -45,17 +45,19 @@ Status words are those of `docs/safety/RISK_AUDIT.md` section 1. "PR" names the 
 changed the status; **merged** means on `main` (every one named here was merged by 13 December
 2026). The pull requests are 312 (D-159), 313
 (D-160), 314 (D-161), 315 (D-162), 316 (D-163), 317 (D-164), 318 (D-165) and 319 (D-166); the merge
-order is that of the numbers, because each later migration follows the earlier one. The Proof column names the test that fails without the fix.
+order is that of the numbers, because each later migration follows the earlier one. Praveen's watch-side
+work followed: 327 (D-168, the watch's reports) and 328 (D-169, the Help button's confirm step and test);
+a row names them as merged only once they are. The Proof column names the test that fails without the fix.
 
 ### Critical
 
 | ID | Risk | At the audit | Now | Changed by | Proof |
 |---|---|---|---|---|---|
-| R1 | App crashes or freezes and nobody knows | Partly handled | Partly handled | D-154 (PR 306, merged) | `tests/tenancy/test_care_offline_alerts_db.py`, `tests/tenancy/test_care_watchdog_db.py`; scenario 6. Gap: 24 h background survival needs a watch (section 4). |
+| R1 | App crashes or freezes and nobody knows | Partly handled | Partly handled | D-154 (PR 306, merged); D-168 (PR 327) | `tests/tenancy/test_care_offline_alerts_db.py`, `tests/tenancy/test_care_watchdog_db.py`; scenario 6. Watch side (D-168): the last crash (time and exception class only) and whether the battery saver may stop IRA reach the watch card: `tests/tenancy/test_care_watch_reports_db.py`, watch `CrashRecorderTest`, `DeviceReportFieldsTest`. Gap: 24 h background survival needs a watch (section 4). |
 | R2 | A bad update breaks every watch at once | Partly handled | Partly handled (code) | D-165 (PR 318, merged) | `tests/tenancy/test_care_release_health_db.py` (4), `tests/care/test_care_release_health.py` (7); scenario 8. Gap: the staged rollout and the drill are the founder's. |
 | R5 | AI misses "help" or distress | Partly handled | Partly handled | D-160 (PR 313, merged) | `tests/care/test_care_talk_unclear_rules.py`, `tests/care/test_care_round13_rules.py`, `tests/tenancy/test_care_safety_answers_db.py`, watch `TalkHelpTest`. Gap: recogniser accuracy in a room needs a watch. |
-| R8 | Battery dies and nobody notices | Partly handled | Partly handled | D-154 (PR 306, merged) | `test_care_offline_alerts_db.py::test_battery_31_29_14_raises_the_warning_then_the_alert_once_each`; scenario 6. Gap: real drain curve needs a watch. |
-| R16 | No 4G signal when help is needed | Partly handled | Partly handled | none (on hold, Praveen's area) | Scenario 5 proves the family side (text and call beside push). The watch-side fallback channel is not built. |
+| R8 | Battery dies and nobody notices | Partly handled | Handled (code) | D-154 (PR 306, merged); D-168 (PR 327) | `test_care_offline_alerts_db.py::test_battery_31_29_14_raises_the_warning_then_the_alert_once_each`; scenario 6; the watch now says whether it is charging (watch `DeviceReportFieldsTest`). Gap: the real drain curve needs a watch. |
+| R16 | No 4G signal when help is needed | Partly handled | Partly handled | D-170 (PR 329) | Scenario 5 proves the family side (text and call beside push). The watch hands Help or a fall start still undelivered after `fallback_after_s` (120 s) to a fallback channel: `platform/FallbackChannelTest.kt` (9), `tests/tenancy/test_care_watch_fallback_db.py` (3). Gap: the only channel logs and sends nothing; a real medium (SMS, SIM, number) is a founder decision. |
 | R20 | Real fall missed | Partly handled | Partly handled | D-155 (PR 308, merged) | `tests/tenancy/test_care_fall_follow_up_db.py`, `FallDetectorTest`; scenario 1. Gap: real-world accuracy needs a watch. |
 | R21 | Person falls and cannot respond | Handled | Handled | unchanged | `tests/tenancy/test_care_fall_db.py::test_help_or_silence_during_the_countdown_opens_the_sos_with_location`; scenario 1. |
 | R24 | Alert sent but nobody responds | Partly handled | Handled | D-156 (PR 309, merged) | `tests/tenancy/test_care_escalation_timing_db.py`; scenarios 1 and 5. |
@@ -72,11 +74,11 @@ order is that of the numbers, because each later migration follows the earlier o
 | R4 | AI says something wrong or harmful | Partly handled | Handled | D-160 (PR 313, merged) | `tests/tenancy/test_care_talk_review_db.py`, `tests/care/test_care_transcript_review.py`. Founder: clinical review of the fixed scripts. |
 | R6 | Medication reminder at the wrong time, or a double dose | Partly handled | Handled | D-158 (PR 311, merged) | `tests/tenancy/test_care_medication_schedule_db.py`, `tests/care/test_care_clock_change_rules.py`; scenario 10. |
 | R7 | Bugs in safety code from unreviewed changes | Partly handled | Partly handled (code) | D-165 (PR 318, merged) | `tests/readiness/test_safety_gate.py` (8). Gap: the ruleset is the founder's (section 5). |
-| R9 | SOS button broken | Partly handled | Partly handled | none (on hold, Praveen's area) | The monthly self-test is not built. |
+| R9 | SOS button broken | Partly handled | Handled (code) | D-169 (PR 328) | `tests/tenancy/test_care_sos_confirm_and_test_db.py`: the Help-button test is asked when due and passed by the press with no alert; a missed test tells the circle once by text, never a call; a test the watch never collected fails; none at night, without a watch, during an open SOS or when off. Watch `SosTestCheckinTest`. Gap: a real watch and wearer (section 4). |
 | R11 | Watch removed or not worn | Needs real-device testing | Needs real-device testing | unchanged | Scenario 7 proves the server side; the sensor needs a watch (section 4, test 8). |
 | R14 | Wrong heart-rate or SpO2 readings | Partly handled | Partly handled | D-163 (PR 316, merged) | `tests/tenancy/test_care_continuous_db.py::test_a_poor_signal_heart_rate_reading_is_accepted_counted_and_never_fed_to_the_rule`. Gap: no "poor signal" label on screen yet. |
 | R15 | Watch model discontinued | Partly handled | Handled (code) | D-165 (PR 318, merged) | `tests/readiness/test_device_specific_code.py` (5). Founder: a second supplier. |
-| R17 | SIM or data plan stops working | Missing | Partly handled | D-154 (PR 306, merged) | `test_care_offline_alerts_db.py::test_no_network_or_no_sim_for_too_long_is_a_connectivity_notice_and_clears_when_back`. Founder: the plan supplier. |
+| R17 | SIM or data plan stops working | Missing | Handled (code) | D-154 (PR 306, merged); D-168 (PR 327) | `test_care_offline_alerts_db.py::test_no_network_or_no_sim_for_too_long_is_a_connectivity_notice_and_clears_when_back`; the watch now reports its network and SIM state (watch `LinkInfoTest`, `DeviceReportFieldsTest`). Founder: the plan supplier. |
 | R23 | Person says "I'm fine" but is not | Partly handled | Handled | D-155 (PR 308, merged) | `test_care_fall_follow_up_db.py::test_im_ok_after_a_fall_tells_the_circle_exactly_once_and_schedules_the_follow_up`; scenarios 2 and 3. |
 | R25 | Alarm fatigue | Partly handled | Handled | D-156 (PR 309, merged) | `tests/care/test_care_severity_never_lowered.py`, `tests/tenancy/test_care_severity_db.py`; scenario 3 (a false alarm sends nothing more). |
 | R26 | Wrong or old phone numbers | Missing | Handled | D-156 (PR 309, merged) | `tests/tenancy/test_care_contacts_db.py`. |
@@ -95,8 +97,8 @@ order is that of the numbers, because each later migration follows the earlier o
 
 | ID | Risk | At the audit | Now | Changed by | Proof |
 |---|---|---|---|---|---|
-| R10 | SOS pressed by accident | Missing | Missing | none (on hold, Praveen's area) | Scenario 3 proves the closing side only (cancel on the wrist during a fall countdown; false alarm by the family). The confirm step for the Help button is not built. |
-| R12 | Watch dropped while off the wrist | Missing | Handled | D-155 (PR 308, merged) | `test_care_fall_follow_up_db.py::test_a_hard_knock_off_the_wrist_is_a_watch_notice_and_never_a_fall`. |
+| R10 | SOS pressed by accident | Missing | Handled (code) | D-169 (PR 328) | Watch `HelpConfirmTest`: no answer sends at the deadline, Yes or a second tap sends, No cancels, a No in the first 1.5 s is ignored, a press cut short by the app dying is sent on restart. `test_care_sos_confirm_and_test_db.py::test_no_im_fine_is_recorded_resolved_with_who_and_when_and_nobody_is_messaged`; emulator group `help_confirm`. Scenario 3 proves the closing side. Gap: where the buttons fall under a finger on a real face (section 4). |
+| R12 | Watch dropped while off the wrist | Missing | Handled | D-155 (PR 308, merged); watch side D-168 (PR 327) | `test_care_fall_follow_up_db.py::test_a_hard_knock_off_the_wrist_is_a_watch_notice_and_never_a_fall`; the watch's knock detector, watch `OffWristImpactTest`. |
 | R13 | Water or heat damage | Not a code issue | Not a code issue | unchanged | Founder: IP67 in the approved-watch list. |
 | R18 | Care-home Wi-Fi or power down | Partly handled | Handled | D-154 (PR 306, merged) | `test_care_offline_alerts_db.py::test_three_watches_silent_at_once_is_one_fleet_alert_for_the_workspace`; scenario 6. |
 | R19 | Wrong location with SOS | Partly handled | Handled | D-161 (PR 314, merged) | `tests/care/test_care_location_rules.py::test_the_room_comes_first_when_the_person_is_at_home`. |
@@ -116,10 +118,12 @@ order is that of the numbers, because each later migration follows the earlier o
 | At the audit (11 December) | 4 | 32 | 8 | 2 | 1 |
 | `main` on 12 December (D-154 to D-158 merged) | 16 | 24 | 4 | 2 | 1 |
 | `main` on 13 December (every Phase 3 pull request merged) | 29 | 14 | 1 | 2 | 1 |
+| After D-168 and D-169 (PRs 327 and 328) | 33 | 11 | 0 | 2 | 1 |
 
-The one still Missing (R10, the confirm step for the Help button) and two of the Partly handled
-(R9's monthly self-test, R16's watch-side fallback channel) are Praveen's areas, put on hold by the
-founders' own decision on 12 December. R31 stays Partly handled because only a pilot can measure it;
+After D-169 nothing is Missing. R10 (the confirm step for the Help button) and R9 (the Help-button
+test) are built and tested in code. R16 stays Partly handled after D-170: the watch now hands Help or a
+fall start that has not got through in `fallback_after_s` to a fallback channel, but the only channel logs and
+sends nothing, so with no signal nobody is reached sooner than before. R31 stays Partly handled because only a pilot can measure it;
 the rest of the Partly handled rows wait on a watch or on a founder (sections 4 and 5).
 
 ## 3. The design decisions a founder should confirm
@@ -150,6 +154,7 @@ watch's model number and what was seen.
 | R5, R30 | That the speaker is loud enough and the recogniser hears "help" and ordinary answers in a room | Tests 9 and 10 at the three volumes (0.5, 0.8, 1.0) and with the television on; test 11 for a check-in; say the phrasings of trouble that `tests/care/test_care_talk_unclear_rules.py` lists and note which were heard. |
 | R6 | That a reminder speaks at the local time on the watch | Test 12 with a reminder five minutes ahead; the clock-change cases are proven on the server (scenario 10) and cannot be staged on a watch outside the two nights. |
 | R27, R24 | That a real phone receives the push, the text and the call | Test 21 with the log-only providers replaced by a trial account the founder opens (spend: the founder's decision). |
+| R10, R9 | That "Do you need help?" is seen and heard, that Yes and No sit where a finger reaches them on a real face, that a repeated tap on Help never lands on No, and that the wearer can do the Help-button test | On the watch: press Help and touch nothing; expect "Do you need help? Help is sent in 10 s." and then the Help request on the dashboard. Press Help, wait two seconds, tap "No, I'm fine"; expect nothing sent and a resolved "Help pressed, then cancelled" in the alert history with the wearer's name. Press Help twice fast; expect the request sent at once (the second tap is a Yes) and no cancellation recorded. Set the Help-button test to 1 day on the dashboard; the next day between 10:00 and 18:00 the watch asks "This is a test. Please press Help now."; press Help and expect the check-in "Pressed Help: the Help button works." and no alert. |
 | R2 | That a staged rollout can be halted and rolled back | The drill in `docs/ops/RELEASE_AND_ROLLBACK.md`, timed, on the pilot machine; write the time into its drill table. |
 
 ## 5. What needs the founder
@@ -161,7 +166,7 @@ order the audit put them:
 2. **CI re-runs.** The development token cannot re-run jobs (403). Failures from outside the code (a runner with port 443 in use, Maven Central and Hugging Face answering 429) were cleared by the next real push, never by merging around a red check; the owner can re-run a job from the Actions tab.
 3. **Review of their own pull requests** by Sravani and Uday: every commit is pushed from the owner's token, so the author names are attributions, not proof of who typed; the review is.
 4. **Insurance and terms** (R41), **ICO registration** (R42), **an on-call rota** (R44), **a SIM supplier** (R17), **pricing** (R46), **Cyber Essentials** (R34), **IP67** (R13), **the Play staged rollout** (R2), **a second watch supplier** (R15, R45), **the clinical review of the fixed scripts** (R4), **the identity line** (R32), **the twelve alert lines** (R28) and **marketing copy** (R43).
-5. **Praveen's areas, on hold** (R9, R10, R16 watch side, watch-side reports).
+5. **Praveen's areas:** the watch-side reports (D-168) and the Help button's confirm step and test (R10, R9; D-169) are built; the watch-side fallback channel (R16, D-170) is built as an interface with a log-only channel; choosing a real second medium (an SMS to which number, a SIM in the watch, who pays) is the founder's decision.
 6. **Deleting** the superseded branches and worktrees once the Phase 3 pull requests are merged (`docs/progress/BRANCH_CLEANUP.md`).
 
 ## 6. Remaining risks, bluntly
@@ -172,6 +177,7 @@ order the audit put them:
 - **The gate is kept by hand until the ruleset exists.** `CODEOWNERS` and the `Safety tests` job are in the repository; GitHub enforces neither until the owner's ruleset says so.
 - **Test faults found while merging, each fixed with a test first:** the contacts test's "next Saturday" landing on today (PR 312); the care journey's tablet time a few minutes from midnight UTC, which made the composed question a template (PR 324); another app's "isn't responding" dialog covering the family app in the Android 15 phone journey (PR 325); the Talk step and the Wear OS journey on the emulators (PRs 320 and 321).
 - **The deployment-guide CI job is flaky** on shared runners (port 443). It is not a product fault, and it should not be merged around; it should be re-run.
-- **Praveen's areas** (SOS confirm, monthly self-test, watch-side fallback channel) are on hold; R10 stays Missing and R9 and R16 stay Partly handled until they are built.
+- **The Help button now asks first.** "Do you need help?" sends when nobody answers (D-169), so an accidental press reaches the carers 10 s later unless the wearer says No. That is the audit's chosen shape: a frightened person is never stopped by a question. Whether the screen suits a real wearer is section 4's work. R16's watch-side fallback channel (D-170) stays Partly handled until it is built.
+- **The fallback channel sends nothing yet.** With no signal, Help and a possible fall wait in the watch's outbox and are retried until they get through, as before (D-170). After `fallback_after_s` (120 s) the watch hands them to its fallback channel, and the only channel there is writes a line in the watch's log. That is the hook a real second route plugs into, not a second route: an SMS needs a SIM in the watch, the `SEND_SMS` permission, a chosen number and a decision on cost, all the founder's.
 - **Encryption at rest** of the database volume, **two-step enrolment for family members** (only managers and administrators are required to enrol) and a **quarterly run of `scripts/care_grant_review.py`** are operator duties, not code; the audit's section 4 and the runbooks name them.
 - **The follow-up question after "I'm OK"** (D-155) escalates to an SOS if it is not answered. Scenario 3 shows this is by design, not a fault: a person who said "I'm OK" and then cannot answer ten minutes later is exactly who the follow-up is for. A family should be told this in the setup guide so the second question does not surprise them.

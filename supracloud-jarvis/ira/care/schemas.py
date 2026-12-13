@@ -181,6 +181,14 @@ class SafetySettings(BaseModel):
     ack_wait_tier3_minutes: Optional[int] = Field(None, ge=1, le=60)
     # R26: a clearly worded test message to each circle contact this often; 0 is off.
     test_alert_every_days: int = Field(90, ge=0, le=365)
+    # Safety audit R10 (migration 139, D-169): the watch asks "Do you need help?" for this long after the
+    # Help button and sends when nobody answers; 0 sends at once. Only "No, I'm fine" cancels.
+    help_confirm_s: int = Field(10, ge=0, le=30)
+    # R9: the watch asks the person to press Help as a test this often; 0 is off (care/sostest.py).
+    sos_test_every_days: int = Field(30, ge=0, le=365)
+    # R16 (migration 140, D-170): how long Help or the start of a fall may wait on the watch, not yet
+    # delivered, before the watch hands it to its fallback channel (log-only in every build).
+    fallback_after_s: int = Field(120, ge=30, le=900)
     ask_first_wait_s: int = Field(60, ge=15, le=600)
     heart_rate_confirm_readings: int = Field(2, ge=1, le=10)
     heart_rate_confirm_seconds: int = Field(120, ge=0, le=3600)
@@ -410,6 +418,12 @@ class HelpRequest(BaseModel):
     location: Optional[LocationFix] = None
     #: The fall incident, when the request is a fall countdown's (D-092).
     incident_id: Optional[str] = Field(None, pattern=INCIDENT_ID)
+
+
+class HelpCancelled(BaseModel):
+    """The person answered No ("I'm fine") to "Do you need help?" on the watch (R10, D-169)."""
+    cancelled_at: Optional[dt.datetime] = None
+    confirm_window_s: int = Field(..., ge=0, le=30)
 
 
 class PushRegistration(BaseModel):
@@ -811,7 +825,9 @@ class CheckinAnswer(BaseModel):
     via: str = Field("voice", pattern=r"^(voice|button|phone)$")
     #: A reminder's button on the wrist: "done", "later" or "skip" ("not today"). Only for a
     #: check-in that asks about a reminder; anything else is refused (care/checkin_cycle.py).
-    choice: Optional[str] = Field(None, pattern=r"^(done|later|skip)$")
+    #: "help" is the Help button pressed during the Help-button test (`sos_test`, R9, D-169): the
+    #: test's pass. Refused for any other question.
+    choice: Optional[str] = Field(None, pattern=r"^(done|later|skip|help)$")
 
 
 class AskNow(BaseModel):

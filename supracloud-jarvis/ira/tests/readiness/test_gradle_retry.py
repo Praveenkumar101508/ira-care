@@ -61,5 +61,9 @@ def test_a_download_that_keeps_failing_stops_after_three_tries(tmp_path):
 
 def test_the_gradle_builds_in_ci_go_through_it():
     wf = ROOT / ".github" / "workflows"
-    for name, n in (("test.yml", 3), ("phone-emulator.yml", 1), ("emulator.yml", 1)):
+    for name, n in (("test.yml", 3), ("phone-emulator.yml", 2), ("emulator.yml", 1)):
         assert (wf / name).read_text(encoding="utf-8").count('bash "$GITHUB_WORKSPACE/scripts/ci/gradle_retry.sh"') == n, name
+    # The Health Connect writer for the phone journey too: Maven Central's 429 failed it unretried (run 49110953775).
+    phone = (wf / "phone-emulator.yml").read_text(encoding="utf-8")
+    assert "watch/gradlew -p scripts/emulator/hc-writer" not in phone
+    assert '-p ../scripts/emulator/hc-writer assembleDebug' in phone

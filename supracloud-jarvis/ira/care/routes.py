@@ -613,7 +613,7 @@ async def device_me(d: tuple[Principal, dict] = Depends(require_device)):
     runs with the person's thresholds (or not at all), the heart-rate range the
     watch checks each sample against, and how often ordinary readings go up."""
     principal, device = d
-    from . import falls
+    from . import falls, sostest
     async with workspace_connection(principal) as conn:
         settings = await conn.fetchrow("SELECT * FROM care_safety_settings WHERE person_id = $1", device["person_id"])
         state = await sos.current(conn, device["person_id"])
@@ -622,6 +622,8 @@ async def device_me(d: tuple[Principal, dict] = Depends(require_device)):
     out = dict(device)
     out["fall"] = falls.watch_settings(dict(settings) if settings else {})
     out["readings"] = sos.watch_settings(dict(settings) if settings else {})
+    out["help"] = sostest.watch_settings(dict(settings) if settings else {})
+    out["fallback"] = sos.watch_fallback(dict(settings) if settings else {})
     out["sos"] = state
     out["profile"] = personal.watch_profile(profile)
     out["activity"] = activity.device_settings(activity_sharing)
@@ -1068,6 +1070,23 @@ async def device_help(body: schemas.HelpRequest, d: tuple[Principal, dict] = Dep
     return await _idempotent(principal, device, key, "help", 201, work)
 
 
+@router.post("/devices/me/help/cancelled", status_code=201)
+async def device_help_cancelled(body: schemas.HelpCancelled, d: tuple[Principal, dict] = Depends(require_device),
+                                key: Optional[str] = Header(default=None, alias=sos.IDEMPOTENCY_HEADER)):
+    """The person pressed Help and answered No ("I'm fine") to "Do you need help?" on the watch (R10,
+    D-169): recorded as a `help_cancelled` alert, already resolved, with who cancelled and when. No SOS
+    was sent and nobody is messaged. Idempotent like the other device events."""
+    from . import sostest
+    principal, device = d
+
+    async def work():
+        alert = await sostest.help_cancelled(principal, device, body.model_dump())
+        if alert is None:
+            raise HTTPException(status_code=409, detail="No record can be made for this watch's person.")
+        return alert
+    return await _idempotent(principal, device, key, "help_cancelled", 201, work)
+
+
 @router.post("/devices/me/help/location")
 async def device_help_location(body: schemas.LocationFix, d: tuple[Principal, dict] = Depends(require_device)):
     """The watch's position, when it had none at the moment Help was sent: attached to the person's
@@ -1213,7 +1232,8 @@ async def device_checkin_answer(checkin_id: uuid.UUID, body: schemas.CheckinAnsw
             row = await checkin_cycle.record_answer(principal, device, checkin_id, body.text, via=body.via,
                                                     choice=body.choice)
         except checkin_cycle.ChoiceNotAllowed:
-            raise HTTPException(status_code=422, detail="Only a reminder can be answered with Done, Later or Not today.")
+            raise HTTPException(status_code=422, detail="Only a reminder can be answered with Done, Later or Not today, "
+                                                        "and only the Help-button test with Help.")
         if row is None:
             raise _not_found("No open check-in with that id.")
         return row
