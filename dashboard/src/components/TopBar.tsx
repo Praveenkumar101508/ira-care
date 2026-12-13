@@ -90,7 +90,7 @@ export function TopBar() {
       </div>
     ) : null}
     <header className="top" role="banner">
-      <h1>IRA CARE</h1>
+      <h1 aria-label="IRA CARE"><span className="brand-ira">IRA</span><span className="brand-dot" aria-hidden="true" /><span className="brand-care">CARE</span></h1>
       {session ? (
         <>
           <nav aria-label="Main" data-audience={who?.audience ?? 'loading'}>
