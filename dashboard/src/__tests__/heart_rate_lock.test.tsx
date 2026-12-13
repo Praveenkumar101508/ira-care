@@ -55,6 +55,13 @@ test('the helper reads only the server word "locked"; an older server reads as u
   expect(heartRateRuleLocked(null)).toBe(false);
 });
 
+test('the switched-off words fit every deployment, not only a trial build, and promise no checking (D-163)', () => {
+  expect(HEART_RATE_LOCKED_WORDS).toMatch(/switched off until a recorded decision/);
+  expect(HEART_RATE_LOCKED_WORDS).not.toMatch(/trial|pilot/i);
+  expect(HEART_RATE_LOCKED_WORDS).toMatch(/nothing is checked against one/);
+  expect(HEART_RATE_LOCKED_WORDS).not.toMatch(/\d/);
+});
+
 test('a locked server: no range fields, no range numbers, and the words say it is switched off (D-149)', async () => {
   perms = level('workspace_admin');
   settingsNow = { ...base, heart_rate_min: null, heart_rate_max: null, heart_rate_rule: 'locked' };
