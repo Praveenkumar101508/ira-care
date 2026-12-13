@@ -3737,3 +3737,30 @@ help line as its template: changing training data needs the founder's approval a
 `dashboard/src/__tests__/pause_room_watch.test.tsx` (6), `watch/app/src/test/java/care/ira/watch/voice/SpeechCoreTest.kt`
 (+1), `watch/app/src/test/java/care/ira/watch/ui/TextScaleTest.kt` (2); R29, R19, R28 and R43 Handled, R30 and R38
 narrowed in `docs/safety/RISK_AUDIT.md`; H26 in `CLINICAL_SAFETY_CASE.md`; `docs/ops/RUNBOOKS.md` section 6.
+
+## D-167 Ten end-to-end safety scenarios, a safety report, and the scenarios join the safety gate (12 December 2026)
+
+**Context.** Phase 4 of the safety and risk audit (`docs/safety/RISK_AUDIT.md`). The unit and database suites prove
+each rule on its own; nothing ran the chain from the watch's route to the last tier in one test, and nothing said in
+one place what each risk's status was before and after the Phase 3 pull requests, which test proves each fix, and what
+still needs a watch or a founder.
+
+**Decision.** (1) `tests/tenancy/test_care_safety_scenarios_db.py` holds ten scenarios against a real database with
+the log-only providers: a fall nobody answers (family, care home, monitoring centre); a fall answered "I'm fine"; an
+accidental SOS cancelled on the wrist or closed as a false alarm; the conversation model down during a fall; no data
+on the phone during an SOS; the battery dying; the watch taken off; a bad update going quiet; family A opening
+resident B; a medication due in the clock-change hour. Each checks what opened, who was told by which channel, the
+access log where it applies, and that the software dialled no emergency number. (2) `docs/safety/SAFETY_REPORT.md`
+is the before-and-after table for R1 to R47, with the pull request and the proving test for each change and the
+state of each pull request when it was written, the exact steps that need a watch (by test number of the phone-first
+guide), what needs the founder, and the remaining risks. (3) The scenario suite joins `SAFETY_SUITES` and the
+`Safety tests` job (D-165), so a change on a safety path cannot skip it. (4) The hazard log cites the scenarios in
+H1, H2, H4, H5, H10, H11 and H14 and its incident process no longer names "H1 to H13" as the whole log.
+
+**What the scenarios showed.** No fault on a safety path. One design point worth telling families: after "I'm OK"
+to a fall, the follow-up question of D-155 is itself a help check, and no answer to it ten minutes later escalates
+to an SOS (scenario 3 answers it). A watch that never reports is an offline and a no-sync notice within the defaults,
+so the scenarios either pin the watch's last report or lengthen those limits; the defaults are unchanged.
+
+**Evidence.** `tests/tenancy/test_care_safety_scenarios_db.py` (10), `tests/readiness/test_safety_gate.py`,
+`tests/readiness/test_hazard_log_traceability.py`; `docs/safety/SAFETY_REPORT.md`; `docs/progress/STATUS.md`.

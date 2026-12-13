@@ -43,6 +43,7 @@ SAFETY_SUITES = (
     "tests/tenancy/test_care_person_access_db.py",
     "tests/tenancy/test_care_isolation_rls.py",
     "tests/tenancy/test_care_safety_answers_db.py",
+    "tests/tenancy/test_care_safety_scenarios_db.py",
 )
 
 # The safety paths an owner must review (the audit's list, plus the gate itself).

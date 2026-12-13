@@ -152,4 +152,6 @@ confirmation of the **AI self-disclosure wording** (D-160 refines D-130: IRA say
 | 15 | `fix/ira-refused-access-logged` | R35 | `safety-critical` |
 
 Each pull request carries its own failure-injection tests and updates this table as the status
-changes. Phase 4 adds the ten end-to-end scenarios and `docs/safety/SAFETY_REPORT.md`.
+changes. Phase 4 (`test/ira-safety-scenarios`) added the ten end-to-end scenarios
+(`tests/tenancy/test_care_safety_scenarios_db.py`) and `docs/safety/SAFETY_REPORT.md`, which holds the
+before-and-after table for every risk and says which pull requests were merged when it was written.
