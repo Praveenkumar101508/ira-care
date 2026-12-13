@@ -38,6 +38,7 @@ from core.identity.principal import Principal
 
 from . import checkins as rules
 from . import repository as repo
+from . import sostest
 
 logger = logging.getLogger("ira.care.checkins")
 
@@ -74,6 +75,8 @@ class CycleOutcome:
     #: Dose reminders never asked and written down as missed this pass.
     missed_never_asked: int = 0
     prepared: int = 0
+    #: Help-button tests scheduled this pass (care/sostest.py, D-169).
+    sos_tests: int = 0
     errors: int = 0
 
 
@@ -196,6 +199,8 @@ async def _advance_person(conn, person, settings, now, outcome: CycleOutcome, rn
                     c["id"], "Not delivered: the watch did not collect this check-in.")
                 if c["reminder_id"]:
                     await personal.missed(conn, dict(c), now)
+                if c["question_kind"] == sostest.KIND:
+                    await sostest.failed(conn, dict(c), now, sostest.WHY_NOT_COLLECTED)
                 outcome.missed += 1
             else:
                 continue  # due; the watch will collect it
@@ -208,10 +213,15 @@ async def _advance_person(conn, person, settings, now, outcome: CycleOutcome, rn
                     c["id"], "No answer.")
                 if c["reminder_id"]:
                     await personal.missed(conn, dict(c), now)
+                if c["question_kind"] == sostest.KIND:
+                    await sostest.failed(conn, dict(c), now, sostest.WHY_NO_ANSWER)
                 outcome.missed += 1
             else:
                 continue
     await _morning_check(conn, person, settings, now, outcome)
+    # The Help-button test (R9, D-169): due every `sos_test_every_days`, by day, never during an alert.
+    if await sostest.schedule_due(conn, dict(person), dict(settings), now) is not None:
+        outcome.sos_tests += 1
     still_open = await conn.fetchval(
         "SELECT count(*) FROM care_checkins WHERE person_id = $1 AND status IN ('scheduled', 'asked', 'repeated')",
         person["id"])
@@ -461,7 +471,11 @@ async def record_answer(principal: Principal, device: dict, checkin_id: uuid.UUI
             checkin_id, person_id)
         if row is None:
             return None
-        if choice is not None and row["reminder_id"] is None:
+        if choice == "help":
+            # The Help button as an answer is the Help-button test's pass, and nothing else's (R9, D-169).
+            if row["question_kind"] != sostest.KIND:
+                raise ChoiceNotAllowed("Help was sent as the answer to a check-in that is not the Help-button test")
+        elif choice is not None and row["reminder_id"] is None:
             # "Done" means nothing to "How are you?" or "Are you OK?": only a reminder has buttons.
             raise ChoiceNotAllowed("a reminder's choice was sent for a check-in that is not a reminder")
         subject = None
@@ -502,6 +516,14 @@ async def record_answer(principal: Principal, device: dict, checkin_id: uuid.UUI
             # "No answer." (8 December 2026, Galaxy Watch 4). Nothing is read into it beyond that.
             reading = rules.AnswerReading(summary="Pressed I'm OK.", said=reading.said, signals=reading.signals,
                                           asked_for_help=reading.asked_for_help, dose=reading.dose)
+        test_passed = None
+        if row["question_kind"] == sostest.KIND:
+            # The Help-button test (R9): only the Help press passes it. Words or "I'm OK" are a reply,
+            # but they do not show the button works, so the circle is told (sostest.failed, below).
+            test_passed = choice == "help"
+            reading = rules.AnswerReading(summary=sostest.PASSED_SUMMARY if test_passed else sostest.NOT_PRESSED_SUMMARY,
+                                          said="yes" if test_passed else "unclear", signals=reading.signals,
+                                          asked_for_help=reading.asked_for_help)
         reminder_result = None
         if row["reminder_id"] is not None:
             from . import personal
@@ -525,6 +547,8 @@ async def record_answer(principal: Principal, device: dict, checkin_id: uuid.UUI
             await conn.execute(
                 "INSERT INTO care_transcripts (person_id, checkin_id, speaker, text) VALUES ($1, $2, 'person', $3)",
                 person_id, checkin_id, text[:8000])
+        if test_passed is False:
+            await sostest.failed(conn, dict(row), now, sostest.WHY_ANSWERED)
         # A reminder's check-in records its dose through the two-step confirmation in
         # `personal.apply_answer`, never through the schedule: one "yes" is not yet a dose.
         # Only a clear "yes" (taken) or "not today" (skipped) is written, and only
@@ -678,6 +702,8 @@ async def mark_missed(principal: Principal, device: dict, checkin_id: uuid.UUID,
         if row is not None and row["reminder_id"] is not None:
             from . import personal
             await personal.missed(conn, dict(row), now)
+        if row is not None and row["question_kind"] == sostest.KIND:
+            await sostest.failed(conn, dict(row), now, sostest.WHY_NO_ANSWER)
     return _public_checkin(dict(row)) if row else None
 
 

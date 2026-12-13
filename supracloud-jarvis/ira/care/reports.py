@@ -43,6 +43,7 @@ ALERT_WORDS = {
     "connectivity_failure": "watch without network or SIM", "fleet_offline": "several watches offline at once",
     "fall_answered_ok": "possible fall, answered OK; check later", "inactivity": "no movement for too long",
     "watch_knock": "watch knocked while off the wrist",
+    "sos_test_failed": "help-button test not passed", "help_cancelled": "help pressed, then cancelled on the watch",
 
     "consent_withdrawn": "consent to monitoring withdrawn; check-ins paused",
 }

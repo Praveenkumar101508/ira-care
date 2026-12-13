@@ -38,7 +38,8 @@ from core.identity.principal import Principal
 logger = logging.getLogger("ira.care.sos")
 
 IDEMPOTENCY_HEADER = "X-Idempotency-Key"
-EVENT_KINDS = ("help", "fall_started", "fall_ok", "checkin_answer", "checkin_missed", "impact_off_wrist")
+EVENT_KINDS = ("help", "fall_started", "fall_ok", "checkin_answer", "checkin_missed", "impact_off_wrist",
+               "help_cancelled")
 #: Alert kinds the wrist shows as an SOS it is waiting on.
 SOS_KINDS = ("help_requested", "suspected_fall", "heart_rate_outside_range", "no_answer_no_movement",
              "off_wrist_during_check", "concerning_phrase", "missed_checkins", "inactivity")

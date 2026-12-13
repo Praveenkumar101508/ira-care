@@ -136,6 +136,10 @@ export interface SafetySettings {
   fall_detection_enabled: boolean; fall_countdown_s: number; fall_impact_g: number; fall_still_seconds: number; fall_still_threshold_g: number;
   fall_follow_up_minutes?: number; inactivity_alert_minutes?: number; night_inactivity_alert_minutes?: number;
   ack_wait_tier2_minutes?: number | null; ack_wait_tier3_minutes?: number | null; test_alert_every_days?: number;
+  /** R10 (D-169): seconds the watch asks "Do you need help?" after the Help button before it sends anyway; 0 sends at once. */
+  help_confirm_s?: number;
+  /** R9 (D-169): how often the watch asks the person to press Help as a test (days; 0 = off). */
+  sos_test_every_days?: number;
   /** Present, and `locked`, only while the server has the heart-rate rule switched off: the default in every deployment until a recorded decision unlocks it (D-149, D-163). */
   heart_rate_rule?: 'locked';
 }
