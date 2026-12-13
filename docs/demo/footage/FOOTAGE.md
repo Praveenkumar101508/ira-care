@@ -29,11 +29,15 @@ demonstration: GO, with the same conditions"), and every video ends on a card th
 
 ## The videos
 
-| File | Size | Shows |
-|---|---|---|
-| `ira_care_watch.mp4` | 1080 × 1080 | Pairing, a spoken wellbeing check-in, Talk to IRA, a medication reminder, a suspected fall answered with I'm OK, the Help button, the family's "on my way" and "arrived" reaching the wrist, the alert closed with an outcome, and a planned visit. |
-| `ira_care_phone.mp4` | 585 × 1080 | The family app: home, the care tab (plan, medicines, next visit, readings), a Help alert arriving, I'm on my way, arrived, the alert resolved, what the family can see, settings and privacy. |
-| `ira_care_laptop.mp4` | 1920 × 1080 | The coordinator's dashboard: the caseload, one person's record (overview, health, alerts, timeline, care, reports), the alert board, visits, the team, the IRA tab, and the operator's health and update pages. |
+| File | Picture | Length | Shows |
+|---|---|---|---|
+| `ira_care_watch.mp4` | 1080 × 1080, 4.9 MB | 2 min 42 s | Pairing, a spoken wellbeing check-in, Talk to IRA, a medication reminder, a suspected fall answered with I'm OK, the Help button, the family's "on my way" and "arrived" reaching the wrist, the alert closed with an outcome, a planned visit. |
+| `ira_care_phone.mp4` | 586 × 1080, 1.8 MB | 1 min 18 s | The family app: home, the care tab (plan, medicines, next visit, readings), a Help alert arriving with where he is and how to get in, I'm on my way, arrived, the alert resolved, settings and privacy. |
+| `ira_care_laptop.mp4` | 1920 × 1080, 6.6 MB | 2 min 14 s | The coordinator's dashboard: the caseload, one person's record (overview, health, timeline, care), a Help press arriving on the alert board, the family's answer, the outcome on the record, the daily report, visits, the team, the IRA tab, the access log. |
+
+The finished MP4 files are not in Git: the repository allows no tracked file over 1 MiB
+without a named exception (`scripts/check_staged_files.py`), so they are handed over as files
+and can be rebuilt from the recordings with the scripts below.
 
 Second-by-second shot lists, with every line IRA speaks, are in `SHOT_LIST.md`. The videos
 are silent with burned-in captions: this machine has no speech voice installed, so the

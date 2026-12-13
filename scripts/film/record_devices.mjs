@@ -301,7 +301,7 @@ await scene('phone', { viewport: PHONE, isMobile: true }, async (page) => {
 // ===================================================================================== THE LAPTOP
 await scene('laptop', {}, async (page) => {
   await dashboardSignIn(page);
-  await page.getByRole('link', { name: new RegExp(person.name.split(' ')[0]) }).first().waitFor({ timeout: 20000 }).catch(() => null);
+  await page.getByRole('link', { name: new RegExp((person.preferred_name || person.display_name || 'Praveen').split(' ')[0]) }).first().waitFor({ timeout: 20000 }).catch(() => null);
   await pause(page, 1500);
   await say('The care coordinator’s dashboard: everyone at a glance, who needs attention and why.');
   await pause(page, 5000);

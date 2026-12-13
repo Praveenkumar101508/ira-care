@@ -38,30 +38,39 @@ Lines IRA speaks in this scene (the fake model stand-in, `IRA_CARE_MODEL=fake`; 
 
 ## ira_care_phone.mp4 (the family phone)
 
-Length 0:41 including the closing card.
+Length 1:12 including the closing card.
 
 | Time | What is on screen |
 |---|---|
-
-**Recording error at 0:36:** locator.click: Timeout 30000ms exceeded.
+| 0:09 | Sravani’s phone: the family app. Home shows the people she cares for and what needs her. |
+| 0:14 | Care: the plan, the medicines, the next visit and today’s readings, in the order a carer needs them. |
+| 0:23 | Alerts. Praveen presses Help on his wrist… |
+| 0:37 | …and within seconds the alert is on her phone, with where he is and how to get in. |
+| 0:42 | I’m on my way. The wrist is told, and so is everyone else in the circle. |
+| 0:46 | She has arrived. Praveen’s watch says so. |
+| 0:50 | The alert is closed with what she found. Every alert ends with an outcome on the record. |
+| 0:57 | Settings: trusted contacts, what this phone is told, and privacy: what is shared, with whose consent, and what IRA remembers. |
+| 1:03 | No conversation leaves the care team’s machine. The person decides who may read what they say. |
+| 1:07 | Sample people and a web build of the app. No real message is sent. |
 
 ## ira_care_laptop.mp4 (the coordinator's laptop)
 
-Length 1:53 including the closing card.
+Length 2:26 including the closing card.
 
 | Time | What is on screen |
 |---|---|
-| 0:05 | The care coordinator’s dashboard: everyone at a glance, who needs attention and why. |
-| 0:12 | One person’s record, in the order a carer reads it: the watch, the last check-in, today’s readings. |
-| 0:19 | Readings with the time they were taken and the time they arrived. No diagnosis is made. |
-| 0:27 | Every alert with its outcome, who answered, and the incident report behind it. |
-| 0:34 | The timeline of the day: check-ins, readings, visits and alerts, in summaries, never the person’s own words. |
-| 0:41 | The care plan, kept as versions so nothing is overwritten; the medicines and the visits. |
-| 0:52 | Each morning the server writes the day’s report for the carers; a coordinator can also make one now. |
-| 1:02 | All alerts across the caseload, open and closed, with who is on the way. |
-| 1:09 | The visit plan: who is going where, and the handover written down after each visit. |
-| 1:17 | The caseload: the team sees only the people and records they are allowed to see. |
-| 1:24 | Private by design: what IRA may remember, who may read what was said, and consent on the record. |
-| 1:32 | The operator’s view: when the system cannot vouch for a person it says why: monitoring paused, messages not getting out, the model down. |
-| 1:41 | Updates: every watch’s version, and a new version going quiet is a stop signal for the rollout. |
-| 1:46 | A working software prototype with sample people. Not a medical device; the hardware is still to be funded. |
+| 0:07 | The care coordinator’s dashboard: everyone at a glance, who needs attention and why. |
+| 0:14 | One person’s record, in the order a carer reads it: the watch, the last check-in, today’s readings. |
+| 0:22 | Readings with the time they were taken and the time they arrived. No diagnosis is made. |
+| 0:30 | The timeline of the day: check-ins, readings, visits and alerts, in summaries, never the person’s own words. |
+| 0:37 | The care plan, kept as versions so nothing is overwritten; the medicines and the visits. |
+| 0:45 | The alert board. Praveen presses Help on his wrist… |
+| 1:14 | …and the board shows it within seconds: who, where, what the wrist was told, and the escalation clock. |
+| 1:20 | Sravani answers from her phone: I’m on my way. The board, the wrist and the rest of the circle all see it. |
+| 1:30 | Every alert ends with an outcome and who answered, and an incident report sits behind it. |
+| 1:41 | Each morning the server writes the day’s report for the carers; a coordinator can also make one now. |
+| 1:51 | The visit plan: who is going where, and the handover written down after each visit. |
+| 1:58 | The caseload: the team sees only the people and records they are allowed to see. |
+| 2:05 | Private by design: what IRA may remember, who may read what was said, and consent on the record. |
+| 2:14 | The access log: every time anyone read this person’s record, and every refusal, with who and when. |
+| 2:20 | A working software prototype with sample people. Not a medical device; the hardware is still to be funded. |

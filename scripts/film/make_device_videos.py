@@ -162,7 +162,7 @@ def make(device: str) -> Path | None:
     meta = trimmed(meta, segs)
     select = "+".join(f"between(t,{a:.2f},{b:.2f})" for a, b in segs)
     body = WORK / f"{device}_body.mp4"
-    run("-i", str(webm), "-vf", f"select='{select}',setpts=N/FRAME_RATE/TB,scale={w}:{h}:flags=lanczos,fps={FPS},format=yuv420p", "-r", str(FPS),
+    run("-i", str(webm), "-vf", f"select='{select}',setpts=N/FRAME_RATE/TB,scale={w}:{h}:flags=lanczos,setsar=1,fps={FPS},format=yuv420p", "-r", str(FPS),
         "-c:v", "libx264", "-preset", "medium", "-crf", "20", str(body))
     length = dur(body)
     print(f"{device}: {len(segs)} kept segments, {sum(b - a for a, b in segs):.0f} s of {dur(webm):.0f} s", file=sys.stderr)
