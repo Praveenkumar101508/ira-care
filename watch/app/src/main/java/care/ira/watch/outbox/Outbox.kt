@@ -183,6 +183,12 @@ class Outbox(
         const val KIND_FALL_OK = "fall_ok"
         const val KIND_ANSWER = "checkin_answer"
         const val KIND_MISSED = "checkin_missed"
+        /** "No, I'm fine" within the Help confirmation window (R10): the server records the cancellation. */
+        const val KIND_HELP_CANCELLED = "help_cancelled"
+        /** A hard knock while off the wrist (R12): a device event the server turns into a notice. */
+        const val KIND_IMPACT_OFF_WRIST = "impact_off_wrist"
+        /** The monthly SOS test's Help press (R9): the same path and body as Help, `via` "sos_test"; never shown as an SOS. */
+        const val KIND_SOS_TEST = "sos_test_help"
 
         /** Kinds that only add to an event already waiting: queued behind a back-off, they wait it out. */
         val FOLLOWS_QUEUE = setOf(KIND_HELP_LOCATION)

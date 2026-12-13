@@ -27,9 +27,9 @@ class CheckinController(
     sealed class State {
         object Idle : State()
         data class Asking(val checkinId: String, val question: String, val askedAt: Long, val safety: Boolean = false,
-                          val reminderKind: String? = null) : State()
+                          val reminderKind: String? = null, val kind: String? = null) : State()
         data class Repeating(val checkinId: String, val question: String, val repeatedAt: Long, val safety: Boolean = false,
-                             val reminderKind: String? = null) : State()
+                             val reminderKind: String? = null, val kind: String? = null) : State()
         data class Answered(val checkinId: String, val text: String, val via: String) : State()
         data class Missed(val checkinId: String) : State()
     }
@@ -66,10 +66,11 @@ class CheckinController(
     /**
      * A check-in came due: speak it and listen. A safety question vibrates first and is spoken loud.
      * `reminderKind` is set when the question is a reminder (the server sent its `reminder_id`):
-     * the screen then shows the reminder's buttons (ReminderButtons).
+     * the screen then shows the reminder's buttons (ReminderButtons). `kind` is the server's question kind;
+     * the one the watch acts on is `sos_test` (SosTestWords): the Help press during it is the test's pass.
      */
-    fun ask(checkinId: String, question: String, safety: Boolean = false, reminderKind: String? = null): List<Action> {
-        state = State.Asking(checkinId, question, clock.nowMillis(), safety, if (safety) null else reminderKind)
+    fun ask(checkinId: String, question: String, safety: Boolean = false, reminderKind: String? = null, kind: String? = null): List<Action> {
+        state = State.Asking(checkinId, question, clock.nowMillis(), safety, if (safety) null else reminderKind, kind)
         return if (safety) listOf(Action.Vibrate, Action.Speak(question, louder = true), Action.Listen)
         else listOf(Action.Speak(question, louder = false), Action.Listen)
     }
@@ -84,7 +85,7 @@ class CheckinController(
                     state = State.Missed(s.checkinId)
                     listOf(Action.ReportMissed(s.checkinId))
                 } else {
-                    state = State.Repeating(s.checkinId, s.question, now, s.safety, s.reminderKind)
+                    state = State.Repeating(s.checkinId, s.question, now, s.safety, s.reminderKind, s.kind)
                     listOf(Action.Vibrate, Action.Speak(s.question, louder = true), Action.Listen, Action.ReportRepeated(s.checkinId))
                 }
             } else emptyList()
@@ -126,8 +127,25 @@ class CheckinController(
         else -> null
     }
 
-    /** The Help button, at any time, even with no check-in open. */
-    fun helpPressed(): List<Action> = listOf(Action.RequestHelp("button"))
+    /** The open question's kind (the server's `question_kind`), or null when nothing is open. */
+    fun openQuestionKind(): String? = when (val s = state) {
+        is State.Asking -> s.kind
+        is State.Repeating -> s.kind
+        else -> null
+    }
+
+    /**
+     * The Help button, at any time, even with no check-in open. During the monthly SOS test
+     * (SosTestWords) the press IS the answer: it goes up as Help `via` "sos_test", which the server
+     * records as a passed test and never as an alert, and the test question closes.
+     */
+    fun helpPressed(): List<Action> {
+        if (SosTestWords.isTest(openQuestionKind())) {
+            state = State.Idle
+            return listOf(Action.RequestHelp("sos_test"))
+        }
+        return listOf(Action.RequestHelp("button"))
+    }
 
     fun reset() {
         state = State.Idle

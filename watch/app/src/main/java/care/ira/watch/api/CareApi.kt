@@ -39,6 +39,16 @@ data class DeviceReport(
     /** G4: Talk's last failure (TalkFailure.code), and when, as an ISO time. */
     @SerialName("talk_last_error") val talkLastError: String? = null,
     @SerialName("talk_last_error_at") val talkLastErrorAt: String? = null,
+    /** R17: which network carries the traffic ("cellular", "wifi", "none", "unknown") and the SIM ("ready", "absent", "unknown"). */
+    val network: String? = null,
+    @SerialName("sim_state") val simState: String? = null,
+    /** R17/R8: on charge, so a watch charging and a watch dying do not look the same. */
+    val charging: Boolean? = null,
+    /** R1: the app's last crash (CrashRecorder): when, and the exception's class. No message, no stack. */
+    @SerialName("last_crash_at") val lastCrashAt: String? = null,
+    @SerialName("last_crash_kind") val lastCrashKind: String? = null,
+    /** R1: whether Android's battery saver leaves IRA running (REQUEST_IGNORE_BATTERY_OPTIMIZATIONS). */
+    @SerialName("battery_optimisation_ignored") val batteryOptimisationIgnored: Boolean? = null,
 )
 
 @Serializable
@@ -210,6 +220,25 @@ data class ProfileDto(
     val voice: Boolean = true,
     val touch: Boolean = true,
     val vibration: Boolean = true,
+    /** R10: the Help confirmation window in seconds (0 sends at once) and an optional hold on the button (0 = plain tap). */
+    @SerialName("help_confirm_s") val helpConfirmS: Int = 10,
+    @SerialName("help_hold_ms") val helpHoldMs: Int = 0,
+    /** R16: how long an urgent event may wait offline before the fallback channel is used (FallbackPolicy). */
+    @SerialName("fallback_after_s") val fallbackAfterS: Int = 120,
+)
+
+/** "No, I'm fine" within the Help confirmation window (R10): the server records it; no Help is sent. */
+@Serializable
+data class HelpCancelled(
+    @SerialName("cancelled_at") val cancelledAt: String,
+    @SerialName("confirm_window_s") val confirmWindowS: Int,
+)
+
+/** A hard knock while the watch was off the wrist (R12): a device event, never a fall. */
+@Serializable
+data class ImpactOffWrist(
+    @SerialName("peak_g") val peakG: Double,
+    @SerialName("recorded_at") val recordedAt: String,
 )
 
 @Serializable
@@ -489,6 +518,8 @@ class CareApi(
         const val PATH_WATCH_CODE = "/api/v1/care/devices/pair/start"
         const val PATH_WATCH_CODE_CHECK = "/api/v1/care/devices/pair/check"
         const val PATH_HELP_LOCATION = "/api/v1/care/devices/me/help/location"
+        const val PATH_HELP_CANCELLED = "/api/v1/care/devices/me/help/cancelled"
+        const val PATH_IMPACT_OFF_WRIST = "/api/v1/care/devices/me/impact-off-wrist"
         const val PATH_FALL = "/api/v1/care/devices/me/fall"
         const val PATH_FALL_OK = "/api/v1/care/devices/me/fall/ok"
         const val PATH_ACTIVITY = "/api/v1/care/devices/me/activity"

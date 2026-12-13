@@ -15,4 +15,7 @@ object BatteryLevel {
         }
         return property?.takeIf { it in 1..100 }
     }
+
+    /** Whether the watch is on charge, from the broadcast's EXTRA_PLUGGED (0 = not plugged); null when there is no broadcast. */
+    fun charging(plugged: Int?): Boolean? = plugged?.let { it > 0 }
 }
