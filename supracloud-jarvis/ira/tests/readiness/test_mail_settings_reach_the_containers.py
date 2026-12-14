@@ -45,5 +45,6 @@ def test_the_example_env_file_lists_every_mail_setting_without_a_value():
     for name in MAIL_VARS:
         found = [l for l in lines if l.startswith(name + "=")]
         assert found, name
-        # No example value: a password or key must never be committed here.
-        assert found[0].split("#")[0].strip() == name + "=", found[0]
+        # No example value (a key must never be committed here) and no comment on the line: compose
+        # reads "SMTP_PORT=  # text" as the value "# text", which stopped the API in CI.
+        assert found[0].strip() == name + "=", found[0]
