@@ -44,6 +44,20 @@ x-care-env: &care-env
   IRA_CARE_HEART_RATE_RULE_DECISION: ${IRA_CARE_HEART_RATE_RULE_DECISION:-}
   IRA_CLOUD_REGISTRATION_ENABLED: ${IRA_CLOUD_REGISTRATION_ENABLED:-false}
   IRA_MAIL_TRANSPORT: ${IRA_MAIL_TRANSPORT:-null}
+  # Sign-up and invitation mail (core/notify/mail.py), used when IRA_MAIL_TRANSPORT is smtp.
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_FROM: ${SMTP_FROM:-}
+  # Alert emails to circle members (care/providers.py): off unless host and sender are set.
+  # Separate from the sign-up mail on purpose: setting one up never starts the other.
+  IRA_CARE_SMTP_HOST: ${IRA_CARE_SMTP_HOST:-}
+  IRA_CARE_SMTP_PORT: ${IRA_CARE_SMTP_PORT:-}
+  IRA_CARE_SMTP_FROM: ${IRA_CARE_SMTP_FROM:-}
+  IRA_CARE_SMTP_USERNAME: ${IRA_CARE_SMTP_USERNAME:-}
+  IRA_CARE_SMTP_PASSWORD: ${IRA_CARE_SMTP_PASSWORD:-}
+  IRA_CARE_SMTP_STARTTLS: ${IRA_CARE_SMTP_STARTTLS:-}
   IRA_PAYMENT_PROVIDER: ${IRA_PAYMENT_PROVIDER:-}
   IRA_CARE_SMS_PROVIDER: ${IRA_CARE_SMS_PROVIDER:-log}
   IRA_WORKER_JOBS: care_checkins,care_monitoring,care_reports,care_retention,care_model_warm,care_watchdog,care_access_log_verify
