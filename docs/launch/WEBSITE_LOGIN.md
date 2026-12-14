@@ -17,8 +17,9 @@ The separation is enforced by the server and the database (row-level security), 
 
 ## 1. Host the server and the dashboard
 
-Follow `docs/DEPLOY.md`. It serves the dashboard and the care API from one domain, for example
-`https://app.iracare.co.uk`, with Caddy sending `/api/*` to the server.
+Follow `docs/DEPLOY.md`. It serves the dashboard and the care API from one domain:
+`https://app.myiracare.co.uk` (a DNS `A` record named `app` on myiracare.co.uk, pointing at the
+server; on Cloudflare, set it to "DNS only" so Caddy can obtain the certificate), with Caddy sending `/api/*` to the server.
 
 The dashboard reads the API address from configuration, not from code:
 `NEXT_PUBLIC_CARE_API_BASE_URL` (a build argument in `deploy/Dockerfile.dashboard`). Leave it empty
@@ -28,11 +29,11 @@ only if the API lives elsewhere; the dashboard's security policy then allows tha
 ## 2. Add "Log in" to the website
 
 In the site's `index.html` (and the same header in `privacy.html`, `terms.html`, `thanks.html` and
-`404.html`), add one link before the "Join the pilot" button in the header nav. Replace
-`https://app.iracare.co.uk` with the dashboard's real address from step 1.
+`404.html`), add one link before the "Join the pilot" button in the header nav. The address is
+the dashboard's from step 1.
 
 ```html
-<a href="https://app.iracare.co.uk/login" class="nav-login">Log in</a>
+<a href="https://app.myiracare.co.uk/login" class="nav-login">Log in</a>
 ```
 
 It uses the nav link style the site already has. To show it as an outlined pill instead, add the
