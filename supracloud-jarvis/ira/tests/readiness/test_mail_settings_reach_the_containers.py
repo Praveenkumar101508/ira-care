@@ -28,7 +28,10 @@ def test_the_shared_environment_forwards_every_mail_setting_empty_by_default():
     for name in MAIL_VARS:
         assert name in env, f"{name} is not forwarded to the containers"
         # Unset reaches the container as empty: no mail is sent until the operator sets a host.
-        assert env[name] == "${" + name + ":-}", (name, env[name])
+        # SMTP_PORT is the exception: the server's settings read it as a number and refuse to start
+        # on an empty one, so it reaches the container as 587 (found on 14 December 2026 in CI).
+        default = "587" if name == "SMTP_PORT" else ""
+        assert env[name] == "${" + name + ":-" + default + "}", (name, env[name])
 
 
 def test_the_server_and_the_worker_both_receive_them():

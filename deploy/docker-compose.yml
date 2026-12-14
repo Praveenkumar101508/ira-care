@@ -46,7 +46,7 @@ x-care-env: &care-env
   IRA_MAIL_TRANSPORT: ${IRA_MAIL_TRANSPORT:-null}
   # Sign-up and invitation mail (core/notify/mail.py), used when IRA_MAIL_TRANSPORT is smtp.
   SMTP_HOST: ${SMTP_HOST:-}
-  SMTP_PORT: ${SMTP_PORT:-}
+  SMTP_PORT: ${SMTP_PORT:-587}         # a number: the server's settings refuse an empty one
   SMTP_USERNAME: ${SMTP_USERNAME:-}
   SMTP_PASSWORD: ${SMTP_PASSWORD:-}
   SMTP_FROM: ${SMTP_FROM:-}
